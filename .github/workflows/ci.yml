@@ -52,6 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v4
+      - name: Validate workflow files
+        run: for w in .github/workflows/*.yml; do npx -y @action-validator/cli@0.6.0 "$w" || exit 1; done
       - run: terraform fmt -check -recursive infra
       - run: terraform -chdir=infra init -backend=false -input=false
       - run: terraform -chdir=infra validate
