@@ -24,8 +24,8 @@ variable "allowed_emails" {
   type        = string
 }
 
-variable "monthly_budget_usd" {
-  description = "Billing is disabled when spend reaches this amount"
+variable "monthly_budget_ils" {
+  description = "Billing is disabled when spend reaches this amount (ILS, the billing account currency). ~ $20."
   type        = number
-  default     = 20
+  default     = 75
 }

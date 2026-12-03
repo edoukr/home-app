@@ -7,7 +7,7 @@ Rule: every stage ends with something live you can use on your phone.
 - Firestore (DB), Cloud Scheduler + Cloud Run jobs (background jobs)
 - Google login, allow-list of 2 emails
 - Terraform in `infra/`, GH Actions for CI/CD, Workload Identity Federation (no keys)
-- Budget: $20/month. Alert at $10, auto-stop billing at $20.
+- Budget: ₪75 (~$20)/month. Email at 50% and 90%, billing auto-disabled at 100%.
 
 ## Stage 0 — Foundation (goal: 1–2 days)
 - Repo: `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, Dependabot

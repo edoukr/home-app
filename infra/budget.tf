@@ -16,8 +16,8 @@ resource "google_billing_budget" "monthly" {
 
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.monthly_budget_usd)
+      currency_code = "ILS"
+      units         = tostring(var.monthly_budget_ils)
     }
   }
 
@@ -44,6 +44,7 @@ resource "google_project_iam_member" "killswitch" {
     "roles/storage.objectViewer",    # read function source
     "roles/eventarc.eventReceiver",
     "roles/run.invoker",
+    "roles/serviceusage.serviceUsageConsumer", # needed to create the trigger
   ])
   project = var.project_id
   role    = each.value

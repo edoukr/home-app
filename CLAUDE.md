@@ -10,7 +10,7 @@ Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
 - Auth: Auth.js v5, Google login, allowlist in `ALLOWED_EMAILS` (`src/lib/allowlist.ts`).
 - DB: Firestore. Jobs: Cloud Scheduler -> Cloud Run jobs.
 - Infra: Terraform in `infra/` (GCP project `home-management-516617`, region `me-west1`).
-- Runs on Cloud Run, scale to zero. Monthly budget $20 with billing kill switch.
+- Runs on Cloud Run, scale to zero. Monthly budget ₪75 (~$20) with billing kill switch.
 
 ## Commands
 - `npm run lint` / `npm run typecheck` / `npm test` (unit + coverage) / `npm run test:e2e`
