@@ -5,6 +5,10 @@ import {
   ERRORS,
   MAX_NOTE_LENGTH,
   addExpense,
+  deleteExpense,
+  getExpense,
+  listMonthExpenses,
+  updateExpense,
   isCategory,
   isValidDate,
   parseAmountToAgorot,
@@ -113,5 +117,57 @@ describe("addExpense", () => {
     const db = createMemoryDb();
     const result = await addExpense(db, "a@example.com", { amount: "1", category: "בית" });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("month, edit and delete", () => {
+  it("lists one month only", async () => {
+    const db = createMemoryDb();
+    for (const date of ["2026-02-28", "2026-03-01", "2026-03-31", "2026-04-01"])
+      await addExpense(db, "a@x.com", { amount: "1", category: "בית", date }, NOW);
+    const list = await listMonthExpenses(db, "2026-03");
+    expect(list.map((e) => e.date).sort()).toEqual(["2026-03-01", "2026-03-31"]);
+  });
+
+  it("updates and keeps who paid", async () => {
+    const db = createMemoryDb();
+    const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" }, NOW);
+    if (!added.ok) throw new Error("setup");
+    const res = await updateExpense(db, added.expense.id, { amount: "9.5", category: "רכב", note: "דלק" }, NOW);
+    expect(res).toEqual({ ok: true });
+    expect(await getExpense(db, added.expense.id)).toMatchObject({
+      amount: 950,
+      category: "רכב",
+      note: "דלק",
+      paidBy: "a@x.com",
+      createdAt: NOW.toISOString(),
+    });
+  });
+
+  it("rejects bad edits and unknown ids", async () => {
+    const db = createMemoryDb();
+    const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" }, NOW);
+    if (!added.ok) throw new Error("setup");
+    expect(await updateExpense(db, added.expense.id, { amount: "x", category: "בית" })).toMatchObject({
+      ok: false,
+      errors: { amount: ERRORS.amount },
+    });
+    expect((await getExpense(db, added.expense.id))?.amount).toBe(100);
+    expect(await updateExpense(db, "nope", { amount: "1", category: "בית" })).toEqual({ ok: false, notFound: true });
+  });
+
+  it("uses the current time by default when editing", async () => {
+    const db = createMemoryDb();
+    const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" });
+    if (!added.ok) throw new Error("setup");
+    expect(await updateExpense(db, added.expense.id, { amount: "2", category: "בית" })).toEqual({ ok: true });
+  });
+
+  it("deletes", async () => {
+    const db = createMemoryDb();
+    const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" }, NOW);
+    if (!added.ok) throw new Error("setup");
+    await deleteExpense(db, added.expense.id);
+    expect(await getExpense(db, added.expense.id)).toBeUndefined();
   });
 });

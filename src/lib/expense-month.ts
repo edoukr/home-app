@@ -1,0 +1,155 @@
+import { CATEGORIES, type Expense } from "@/lib/expenses";
+import { firstName } from "@/lib/users";
+
+const TOP_CATEGORIES = 5;
+const OTHER = "אחר";
+
+/** "2026-03" if the text is a real month, else undefined. */
+export function parseMonth(raw: string | undefined): string | undefined {
+  return raw !== undefined && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : undefined;
+}
+
+export function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+/** Move a month (YYYY-MM) by whole months. */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+const monthFormat = new Intl.DateTimeFormat("he-IL", { month: "long", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", timeZone: "UTC" });
+const dayYearFormat = new Intl.DateTimeFormat("he-IL", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function utc(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+/** "מרץ" */
+export function monthName(month: string): string {
+  return monthFormat.format(utc(`${month}-01`));
+}
+
+/** "מרץ 2026" */
+export function monthTitle(month: string): string {
+  return `${monthName(month)} ${month.slice(0, 4)}`;
+}
+
+/** "₪1,234" or "₪1,234.50" (agorot only when not whole). */
+export function formatShekel(agorot: number): string {
+  const whole = agorot % 100 === 0;
+  const text = (agorot / 100).toLocaleString("en-US", {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  });
+  return `₪${text}`;
+}
+
+/** "היום", "אתמול", else "10 במרץ" (with the year if it is not this year). */
+export function dayLabel(date: string, today: string): string {
+  if (date === today) return "היום";
+  if (utc(date) === utc(today) - 86_400_000) return "אתמול";
+  const sameYear = date.slice(0, 4) === today.slice(0, 4);
+  return (sameYear ? dayFormat : dayYearFormat).format(utc(date));
+}
+
+export type MonthView = {
+  month: string;
+  title: string;
+  total: string;
+  count: number;
+  summary: string;
+  payers: { key: string; name: string; amount: string; share: number }[];
+  categories: { name: string; amount: string; ratio: number }[];
+  days: {
+    date: string;
+    label: string;
+    items: { id: string; category: string; detail: string; amount: string }[];
+  }[];
+};
+
+const sum = (list: Expense[]) => list.reduce((t, e) => t + e.amount, 0);
+
+function summaryLine(count: number, total: number, prev: Expense[], month: string): string {
+  const countText = count === 0 ? "אין הוצאות החודש" : count === 1 ? "הוצאה אחת החודש" : `${count} הוצאות החודש`;
+  if (count === 0 || prev.length === 0) return countText;
+  const prevName = monthName(shiftMonth(month, -1));
+  const diff = total - sum(prev);
+  if (diff === 0) return `${countText} · בדיוק כמו ב${prevName}`;
+  return `${countText} · ${formatShekel(Math.abs(diff))} ${diff < 0 ? "פחות" : "יותר"} מ${prevName}`;
+}
+
+function categoryBars(expenses: Expense[]): MonthView["categories"] {
+  const totals = new Map<string, number>();
+  for (const e of expenses) totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
+  const order = (c: string) => CATEGORIES.indexOf(c as (typeof CATEGORIES)[number]);
+  const named = [...totals].filter(([c]) => c !== OTHER).sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]));
+  const rows = named.slice(0, TOP_CATEGORIES);
+  const other = named.slice(TOP_CATEGORIES).reduce((t, [, v]) => t + v, 0) + (totals.get(OTHER) ?? 0);
+  if (other > 0) rows.push([OTHER, other]);
+  const max = Math.max(...rows.map(([, v]) => v));
+  return rows.map(([name, v]) => ({ name, amount: formatShekel(v), ratio: v / max }));
+}
+
+function payerSplit(expenses: Expense[], total: number, names: Record<string, string>): MonthView["payers"] {
+  const byPayer = new Map<string, number>();
+  for (const e of expenses) byPayer.set(e.paidBy, (byPayer.get(e.paidBy) ?? 0) + e.amount);
+  return [...byPayer]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([key, v]) => ({ key, name: names[key] ?? firstName(undefined, key), amount: formatShekel(v), share: v / total }));
+}
+
+function dayGroups(expenses: Expense[], today: string, names: Record<string, string>): MonthView["days"] {
+  const sorted = [...expenses].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+  );
+  const days: MonthView["days"] = [];
+  for (const e of sorted) {
+    let day = days.at(-1);
+    if (day?.date !== e.date) {
+      day = { date: e.date, label: dayLabel(e.date, today), items: [] };
+      days.push(day);
+    }
+    const who = names[e.paidBy] ?? firstName(undefined, e.paidBy);
+    day.items.push({
+      id: e.id,
+      category: e.category,
+      detail: e.note ? `${e.note} · ${who}` : who,
+      amount: formatShekel(e.amount),
+    });
+  }
+  return days;
+}
+
+/**
+ * Everything the month screen shows.
+ * `expenses` are this month's, `previous` last month's, `names` maps email -> first name.
+ */
+export function buildMonthView(
+  month: string,
+  expenses: Expense[],
+  previous: Expense[],
+  names: Record<string, string>,
+  today: string,
+): MonthView {
+  const total = sum(expenses);
+  return {
+    month,
+    title: monthTitle(month),
+    total: formatShekel(total),
+    count: expenses.length,
+    summary: summaryLine(expenses.length, total, previous, month),
+    payers: expenses.length ? payerSplit(expenses, total, names) : [],
+    categories: expenses.length ? categoryBars(expenses) : [],
+    days: dayGroups(expenses, today, names),
+  };
+}

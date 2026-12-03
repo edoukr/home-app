@@ -32,6 +32,13 @@ export function repoContract(name: string, makeDb: () => Db) {
       expect(await col().get(id)).toBeUndefined();
     });
 
+    it("sets by id: creates, then replaces", async () => {
+      await col().set("fixed", { name: "a", n: 1, tag: "x" });
+      expect(await col().get("fixed")).toEqual({ id: "fixed", name: "a", n: 1, tag: "x" });
+      await col().set("fixed", { name: "b", n: 2, tag: "y" });
+      expect(await col().get("fixed")).toEqual({ id: "fixed", name: "b", n: 2, tag: "y" });
+    });
+
     it("filters, orders and limits", async () => {
       await col().create({ name: "a", n: 1, tag: "x" });
       await col().create({ name: "b", n: 2, tag: "y" });

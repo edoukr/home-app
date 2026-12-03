@@ -25,6 +25,9 @@ export function createFirestoreDb(
           const ref = await col.add(data);
           return { ...data, id: ref.id } as T;
         },
+        async set(id, data) {
+          await col.doc(id).set(data);
+        },
         async update(id, patch) {
           await col.doc(id).update(patch);
         },

@@ -101,3 +101,41 @@ export async function addExpense(
     .create({ ...result.value, paidBy, createdAt: now.toISOString() });
   return { ok: true, expense };
 }
+
+export type SaveResult =
+  | { ok: true }
+  | { ok: false; notFound: true }
+  | { ok: false; errors: Partial<Record<ExpenseField, string>> };
+
+/** All expenses of a month (YYYY-MM), unsorted. */
+export async function listMonthExpenses(db: Db, month: string): Promise<Expense[]> {
+  return db.repo<Expense>("expenses").list({
+    where: [
+      { field: "date", op: ">=", value: `${month}-01` },
+      { field: "date", op: "<=", value: `${month}-31` },
+    ],
+  });
+}
+
+export async function getExpense(db: Db, id: string): Promise<Expense | undefined> {
+  return db.repo<Expense>("expenses").get(id);
+}
+
+/** Validate and change an expense. Who paid and when it was created stay as they were. */
+export async function updateExpense(
+  db: Db,
+  id: string,
+  input: ExpenseInput,
+  now: Date = new Date(),
+): Promise<SaveResult> {
+  const repo = db.repo<Expense>("expenses");
+  if (!(await repo.get(id))) return { ok: false, notFound: true };
+  const result = validateExpense(input, now);
+  if (!result.ok) return result;
+  await repo.update(id, result.value);
+  return { ok: true };
+}
+
+export async function deleteExpense(db: Db, id: string): Promise<void> {
+  await db.repo<Expense>("expenses").delete(id);
+}

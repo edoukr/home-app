@@ -18,6 +18,8 @@ export interface Repo<T extends Doc> {
   get(id: string): Promise<T | undefined>;
   list(options?: ListOptions): Promise<T[]>;
   create(data: Omit<T, "id">): Promise<T>;
+  /** Create or replace the document with this id. */
+  set(id: string, data: Omit<T, "id">): Promise<void>;
   update(id: string, patch: Partial<Omit<T, "id">>): Promise<void>;
   delete(id: string): Promise<void>;
 }

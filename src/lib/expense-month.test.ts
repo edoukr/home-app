@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildMonthView,
+  dayLabel,
+  formatShekel,
+  monthName,
+  monthOf,
+  monthTitle,
+  parseMonth,
+  shiftMonth,
+} from "./expense-month";
+import type { Expense } from "./expenses";
+
+let n = 0;
+function exp(p: Partial<Expense>): Expense {
+  n += 1;
+  return {
+    id: `id${n}`,
+    amount: 1000,
+    category: "מכולת",
+    note: "",
+    date: "2026-03-10",
+    paidBy: "a@x.com",
+    createdAt: `2026-03-10T10:00:0${n % 10}Z`,
+    ...p,
+  };
+}
+
+describe("months", () => {
+  it("parseMonth", () => {
+    expect(parseMonth("2026-03")).toBe("2026-03");
+    expect(parseMonth("2026-13")).toBeUndefined();
+    expect(parseMonth("x")).toBeUndefined();
+    expect(parseMonth(undefined)).toBeUndefined();
+  });
+  it("monthOf / names", () => {
+    expect(monthOf("2026-03-10")).toBe("2026-03");
+    expect(monthName("2026-03")).toBe("מרץ");
+    expect(monthTitle("2026-04")).toBe("אפריל 2026");
+  });
+  it("shiftMonth crosses years", () => {
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonth("2025-12", 1)).toBe("2026-01");
+    expect(shiftMonth("2026-03", 0)).toBe("2026-03");
+  });
+});
+
+describe("formatShekel", () => {
+  it("hides agorot when whole", () => {
+    expect(formatShekel(0)).toBe("₪0");
+    expect(formatShekel(123400)).toBe("₪1,234");
+  });
+  it("shows two digits otherwise", () => {
+    expect(formatShekel(4590)).toBe("₪45.90");
+    expect(formatShekel(123450)).toBe("₪1,234.50");
+  });
+});
+
+describe("dayLabel", () => {
+  const today = "2026-03-10";
+  it("היום / אתמול", () => {
+    expect(dayLabel("2026-03-10", today)).toBe("היום");
+    expect(dayLabel("2026-03-09", today)).toBe("אתמול");
+    expect(dayLabel("2026-03-01", "2026-03-02")).toBe("אתמול");
+  });
+  it("date, with year only when it differs", () => {
+    expect(dayLabel("2026-03-05", today)).toBe("5 במרץ");
+    expect(dayLabel("2025-12-31", today)).toBe("31 בדצמבר 2025");
+  });
+});
+
+describe("buildMonthView", () => {
+  const names = { "a@x.com": "דנה" };
+
+  it("is empty with no expenses", () => {
+    const v = buildMonthView("2026-03", [], [], names, "2026-03-10");
+    expect(v).toMatchObject({ total: "₪0", count: 0, summary: "אין הוצאות החודש", payers: [], categories: [], days: [] });
+  });
+
+  it("totals, delta, split, categories and days", () => {
+    const march = [
+      exp({ amount: 5000, category: "מכולת", note: "חלב", date: "2026-03-10", createdAt: "2026-03-10T08:00:00Z" }),
+      exp({ amount: 2550, category: "רכב", date: "2026-03-10", paidBy: "bob@x.com", createdAt: "2026-03-10T09:00:00Z" }),
+      exp({ amount: 1000, category: "בית", date: "2026-03-09" }),
+      exp({ amount: 1000, category: "אחר", date: "2026-03-02" }),
+    ];
+    const feb = [exp({ amount: 20000, date: "2026-02-10" })];
+    const v = buildMonthView("2026-03", march, feb, names, "2026-03-10");
+    expect(v.total).toBe("₪95.50");
+    expect(v.summary).toBe("4 הוצאות החודש · ₪104.50 פחות מפברואר");
+    expect(v.payers.map((p) => [p.name, p.amount])).toEqual([
+      ["דנה", "₪70"],
+      ["bob", "₪25.50"],
+    ]);
+    expect(v.payers[0].share).toBeCloseTo(7000 / 9550);
+    expect(v.categories).toEqual([
+      { name: "מכולת", amount: "₪50", ratio: 1 },
+      { name: "רכב", amount: "₪25.50", ratio: 0.51 },
+      { name: "בית", amount: "₪10", ratio: 0.2 },
+      { name: "אחר", amount: "₪10", ratio: 0.2 },
+    ]);
+    expect(v.days.map((d) => [d.label, d.items.length])).toEqual([
+      ["היום", 2],
+      ["אתמול", 1],
+      ["2 במרץ", 1],
+    ]);
+    // newest first inside a day
+    expect(v.days[0].items.map((i) => i.detail)).toEqual(["bob", "חלב · דנה"]);
+    expect(v.days[0].items[0]).toMatchObject({ category: "רכב", amount: "₪25.50" });
+  });
+
+  it("keeps the top 5 and folds the rest into אחר", () => {
+    const list = [
+      exp({ category: "מכולת", amount: 700 }),
+      exp({ category: "חשבונות", amount: 600 }),
+      exp({ category: "בית", amount: 500 }),
+      exp({ category: "רכב", amount: 400 }),
+      exp({ category: "אוכל בחוץ", amount: 300 }),
+      exp({ category: "בריאות", amount: 200 }),
+      exp({ category: "בילויים", amount: 100 }),
+      exp({ category: "אחר", amount: 50 }),
+    ];
+    const cats = buildMonthView("2026-03", list, [], {}, "2026-03-10").categories;
+    expect(cats.map((c) => c.name)).toEqual(["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "אחר"]);
+    expect(cats.at(-1)?.amount).toBe("₪3.50");
+  });
+
+  it("breaks category ties by the fixed category order", () => {
+    const list = [exp({ category: "בית", amount: 100 }), exp({ category: "מכולת", amount: 100 })];
+    expect(buildMonthView("2026-03", list, [], {}, "2026-03-10").categories.map((c) => c.name)).toEqual(["מכולת", "בית"]);
+  });
+
+  it("breaks payer ties by email and day ties by id", () => {
+    const same = { createdAt: "2026-03-10T08:00:00Z" };
+    const list = [
+      exp({ id: "b", paidBy: "z@x.com", ...same }),
+      exp({ id: "a", paidBy: "m@x.com", ...same }),
+    ];
+    const v = buildMonthView("2026-03", list, [], {}, "2026-03-10");
+    expect(v.payers.map((p) => p.name)).toEqual(["m", "z"]);
+    expect(v.days[0].items.map((i) => i.id)).toEqual(["a", "b"]);
+  });
+
+  it("summary variants", () => {
+    const one = [exp({ amount: 1000 })];
+    const prev = (amount: number) => [exp({ amount, date: "2026-02-01" })];
+    const s = (cur: Expense[], p: Expense[]) => buildMonthView("2026-03", cur, p, {}, "2026-03-10").summary;
+    expect(s(one, [])).toBe("הוצאה אחת החודש");
+    expect(s(one, prev(1000))).toBe("הוצאה אחת החודש · בדיוק כמו בפברואר");
+    expect(s(one, prev(500))).toBe("הוצאה אחת החודש · ₪5 יותר מפברואר");
+    expect(s([], prev(500))).toBe("אין הוצאות החודש");
+  });
+});
