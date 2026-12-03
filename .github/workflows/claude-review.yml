@@ -24,20 +24,29 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Mark review start
+        id: start
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # PRs from the dev agent are authored by claude[bot]; review them too.
+          allowed_bots: "claude[bot]"
           prompt: |
             Review PR #${{ github.event.pull_request.number }} in ${{ github.repository }}.
-            Follow your reviewer instructions. Post one summary comment with `gh pr comment`.
-            Finally write exactly PASS or FAIL to the file review-verdict.txt.
+            Follow your reviewer instructions. Post exactly one comment with `gh pr comment`.
+            Its first line must be exactly "Verdict: PASS" or "Verdict: FAIL".
           claude_args: >-
             --agent reviewer
             --max-turns 30
-            --allowedTools "Read,Glob,Grep,Write(review-verdict.txt),Bash(git diff:*),Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
+            --allowedTools "Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
+      # The verdict is the first line of the reviewer's comment from this run.
       - name: Verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SINCE: ${{ steps.start.outputs.at }}
         run: |
-          test -f review-verdict.txt || { echo "No verdict written"; exit 1; }
-          v=$(tr -d '[:space:]' < review-verdict.txt)
-          echo "Verdict: $v"
-          [ "$v" = "PASS" ]
+          first=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?since=$SINCE&per_page=100" --jq '[.[] | select(.user.login == "claude[bot]")] | last | .body // ""' | head -n1 | tr -d '*')
+          echo "Reviewer said: $first"
+          [ "$first" = "Verdict: PASS" ]
