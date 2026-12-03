@@ -1,24 +1,41 @@
 "use client";
 
 import Link from "next/link";
+import { useRef, useState } from "react";
 import { useActionState } from "react";
+import { dateText, shiftDay } from "@/lib/dates";
+import type { Payer } from "@/lib/users";
 import { saveExpense, type FormState } from "./actions";
 
-export type ExpenseValues = { amount: string; category: string; note: string; date: string };
+export type ExpenseValues = { amount: string; category: string; note: string; date: string; paidBy: string };
 
 export function ExpenseForm({
   categories,
   initial,
+  today,
+  me,
+  others = [],
   id,
 }: {
   categories: readonly string[];
   initial: ExpenseValues;
+  /** Today's date (YYYY-MM-DD, Asia/Jerusalem). */
+  today: string;
+  /** Signed-in user's email and first name. Only for a new expense. */
+  me?: Payer;
+  /** The other user(s). With none, the "who paid" toggle is hidden. */
+  others?: Payer[];
   /** Set when editing. */
   id?: string;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveExpense, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
+  const [date, setDate] = useState(v.date);
+  const picker = useRef<HTMLInputElement>(null);
+  const yesterday = shiftDay(today, -1);
+  const other = date !== today && date !== yesterday;
+  const payers = me && others.length > 0 ? [me, ...others] : [];
 
   return (
     <form action={action} className="expense-form">
@@ -26,15 +43,19 @@ export function ExpenseForm({
 
       <label className="field">
         <span>סכום (₪)</span>
-        <input
-          name="amount"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0.00"
-          defaultValue={v.amount}
-          aria-invalid={!!e.amount}
-          required
-        />
+        <span className="amount-box">
+          <span aria-hidden="true">₪</span>
+          <input
+            name="amount"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0.00"
+            defaultValue={v.amount}
+            aria-invalid={!!e.amount}
+            autoFocus={!id}
+            required
+          />
+        </span>
         {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
       </label>
 
@@ -51,20 +72,68 @@ export function ExpenseForm({
         {e.category && <small className="field-error" role="alert">{e.category}</small>}
       </fieldset>
 
+      {payers.length > 0 && (
+        <fieldset className="field">
+          <legend>מי שילם</legend>
+          <div className="chips">
+            {payers.map((p) => (
+              <label key={p.email} className="chip">
+                <input
+                  type="radio"
+                  name="paidBy"
+                  value={p.email}
+                  defaultChecked={(v.paidBy || me!.email) === p.email}
+                />
+                <span>{p.email === me!.email ? "אני" : p.name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <fieldset className="field">
+        <legend>מתי</legend>
+        <input type="hidden" name="date" value={date} />
+        <div className="chips">
+          <button type="button" className="chip-btn" aria-pressed={date === today} onClick={() => setDate(today)}>
+            היום
+          </button>
+          <button type="button" className="chip-btn" aria-pressed={date === yesterday} onClick={() => setDate(yesterday)}>
+            אתמול
+          </button>
+          <button
+            type="button"
+            className="chip-btn"
+            aria-pressed={other}
+            aria-label="בחירת תאריך אחר"
+            onClick={() => picker.current?.showPicker?.()}
+          >
+            {other ? dateText(date, today) : "…"}
+          </button>
+          {/* Only a picker: the chosen date is shown by us, in he-IL. */}
+          <input
+            ref={picker}
+            type="date"
+            className="date-picker"
+            aria-label="תאריך"
+            tabIndex={-1}
+            value={date}
+            max="9999-12-31"
+            onChange={(ev) => ev.target.value && setDate(ev.target.value)}
+          />
+        </div>
+        <small data-testid="date-text">{dateText(date, today)}</small>
+        {e.date && <small className="field-error" role="alert">{e.date}</small>}
+      </fieldset>
+
       <label className="field">
         <span>הערה (לא חובה)</span>
         <input name="note" maxLength={200} defaultValue={v.note} autoComplete="off" />
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 
-      <label className="field">
-        <span>תאריך</span>
-        <input name="date" type="date" defaultValue={v.date} required />
-        {e.date && <small className="field-error" role="alert">{e.date}</small>}
-      </label>
-
       <button className="button" type="submit" disabled={pending}>
-        {pending ? "שומר…" : "שמירת הוצאה"}
+        {pending ? "שומר…" : "שמירה"}
       </button>
       <Link href="/expenses" className="text-button">ביטול</Link>
     </form>

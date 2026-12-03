@@ -299,6 +299,20 @@ a { color: inherit; }
 .chip input:checked + span { background: var(--ochre); color: var(--on-paint); font-weight: 700; }
 .chip input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 
+.amount-box { display: flex; align-items: center; gap: 8px; font-size: 1.6rem; font-weight: 700; }
+.amount-box input { flex: 1; }
+.chip-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.chip-btn[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); font-weight: 700; }
+.field .date-picker { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .field-error { color: var(--ink); padding-inline-start: 10px; border-inline-start: var(--wall) solid var(--rose); }
 
 .success {

@@ -22,3 +22,19 @@ export async function loadFirstNames(db: Db, emails: string[]): Promise<Record<s
   for (const email of new Set(emails)) out[email] = firstName((await repo.get(email))?.name, email);
   return out;
 }
+
+export type Payer = { email: string; name: string };
+
+/** The other people in `users` (everyone except `me`), sorted by email. */
+export async function loadOtherUsers(db: Db, me: string): Promise<Payer[]> {
+  const all = await db.repo<User>("users").list();
+  return all
+    .filter((u) => u.id !== me)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((u) => ({ email: u.id, name: firstName(u.name, u.id) }));
+}
+
+/** Who paid: the requested user if it is me or a known user, else me. */
+export function resolvePayer(me: string, requested: string, others: Payer[]): string {
+  return others.some((o) => o.email === requested) ? requested : me;
+}

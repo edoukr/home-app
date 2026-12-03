@@ -17,7 +17,7 @@ if (e2eLoginEnabled()) {
       credentials: { email: {} },
       authorize: ({ email }) => {
         const e = String(email ?? "");
-        return isAllowedEmail(e, process.env.ALLOWED_EMAILS) ? { email: e, name: "Test User" } : null;
+        return isAllowedEmail(e, process.env.ALLOWED_EMAILS) ? { email: e, name: e.startsWith("partner") ? "Partner Two" : "Test User" } : null;
       },
     }),
   );

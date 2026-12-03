@@ -6,8 +6,8 @@ async function addExpense(page: Page, f: { amount: string; category: string; not
   await page.getByLabel("סכום (₪)").fill(f.amount);
   await page.getByRole("radio", { name: f.category }).check();
   if (f.note) await page.getByLabel("הערה (לא חובה)").fill(f.note);
-  if (f.date) await page.getByLabel("תאריך").fill(f.date);
-  await page.getByRole("button", { name: "שמירת הוצאה" }).click();
+  if (f.date) await page.getByLabel("תאריך", { exact: true }).fill(f.date);
+  await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 }
 
@@ -19,7 +19,7 @@ test("add button opens the form, saving returns to the month screen", async ({ p
   await page.getByLabel("סכום (₪)").fill("45.90");
   await page.getByRole("radio", { name: "מכולת" }).check();
   await page.getByLabel("הערה (לא חובה)").fill("חלב ולחם");
-  await page.getByRole("button", { name: "שמירת הוצאה" }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.getByText("חלב ולחם · Test")).toBeVisible();
   await expect(page.getByRole("heading", { name: "היום" })).toBeVisible();
@@ -30,7 +30,7 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await page.goto("/expenses/new");
   await page.getByLabel("סכום (₪)").fill("1.234");
   await page.getByRole("radio", { name: "בית" }).check();
-  await page.getByRole("button", { name: "שמירת הוצאה" }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("עד שתי ספרות");
   await expect(page.getByLabel("סכום (₪)")).toHaveValue("1.234");
 });
@@ -73,7 +73,40 @@ test("edit an expense", async ({ page }) => {
   await page.goto("/expenses?month=2020-05");
   await page.getByRole("link", { name: /נורה/ }).click();
   await page.getByLabel("סכום (₪)").fill("25");
-  await page.getByRole("button", { name: "שמירת הוצאה" }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
   await page.goto("/expenses?month=2020-05");
   await expect(page.getByTestId("month-total")).toHaveText("₪25");
+});
+
+test("add form: other payer, yesterday, and Israeli date text", async ({ page }) => {
+  await signIn(page, "partner@example.com"); // makes the partner show up in `users`
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await expect(page.getByLabel("סכום (₪)")).toBeFocused();
+  await expect(page.getByRole("radio", { name: "אני" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "היום" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByLabel("סכום (₪)").fill("33");
+  await page.getByRole("radio", { name: "אוכל בחוץ" }).check();
+  await page.getByRole("radio", { name: "Partner" }).check();
+  await page.getByRole("button", { name: "אתמול" }).click();
+  await expect(page.getByTestId("date-text")).toHaveText("אתמול");
+
+  // A picked date is shown as DD/MM/YYYY, not in the phone's order.
+  await page.getByLabel("תאריך", { exact: true }).fill("2020-12-03");
+  await expect(page.getByTestId("date-text")).toHaveText("03/12/2020");
+  await page.getByRole("button", { name: "אתמול" }).click();
+
+  await page.getByLabel("הערה (לא חובה)").fill("פיצה");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByText("פיצה · Partner")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "אתמול" })).toBeVisible();
+});
+
+test("cancel returns to the month screen", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByRole("link", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
 });

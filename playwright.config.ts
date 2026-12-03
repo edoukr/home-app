@@ -16,7 +16,7 @@ export default defineConfig({
       AUTH_GOOGLE_ID: "e2e",
       AUTH_GOOGLE_SECRET: "e2e",
       AUTH_TRUST_HOST: "true",
-      ALLOWED_EMAILS: "e2e@example.com",
+      ALLOWED_EMAILS: "e2e@example.com,partner@example.com",
       AUTH_E2E_LOGIN: "1",
       DATA_BACKEND: "memory",
     },

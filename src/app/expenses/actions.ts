@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { addExpense, deleteExpense, updateExpense, type ExpenseField } from "@/lib/expenses";
+import { loadOtherUsers, resolvePayer } from "@/lib/users";
 
 export type FormState = {
   errors?: Partial<Record<ExpenseField, string>>;
@@ -15,11 +16,14 @@ export type FormState = {
 export async function saveExpense(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = (await auth())?.user?.email;
   const values = Object.fromEntries(
-    ["amount", "category", "note", "date"].map((k) => [k, String(formData.get(k) ?? "")]),
+    ["amount", "category", "note", "date", "paidBy"].map((k) => [k, String(formData.get(k) ?? "")]),
   );
   if (!email) return { errors: { amount: "צריך להתחבר מחדש" }, values };
   const id = String(formData.get("id") ?? "");
-  const result = id ? await updateExpense(getDb(), id, values) : await addExpense(getDb(), email, values);
+  const db = getDb();
+  const result = id
+    ? await updateExpense(db, id, values)
+    : await addExpense(db, resolvePayer(email, values.paidBy, await loadOtherUsers(db, email)), values);
   if (result.ok) redirect("/expenses");
   if ("notFound" in result) redirect("/expenses");
   return { errors: result.errors, values };
