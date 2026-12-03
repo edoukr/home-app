@@ -5,6 +5,12 @@ updates:
     schedule: { interval: weekly }
     groups:
       all: { patterns: ["*"] }
+    ignore:
+      # typescript-eslint doesn't support TS 7 yet; Node runtime is 24.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 3
   - package-ecosystem: github-actions
     directory: /
