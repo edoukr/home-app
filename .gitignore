@@ -51,3 +51,6 @@ next-env.d.ts
 *.tfvars
 tf.plan
 *.plan
+
+# emulator
+*-debug.log
