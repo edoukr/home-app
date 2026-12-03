@@ -47,6 +47,6 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SINCE: ${{ steps.start.outputs.at }}
         run: |
-          first=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?since=$SINCE&per_page=100" --jq '[.[] | select(.user.login == "claude[bot]")] | last | .body // ""' | head -n1 | tr -d '*')
+          first=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?since=$SINCE&per_page=100" --jq '[.[] | select(.user.login == "claude[bot]")] | last | .body // ""' | head -n1 | tr -d '*\r')
           echo "Reviewer said: $first"
           [ "$first" = "Verdict: PASS" ]
