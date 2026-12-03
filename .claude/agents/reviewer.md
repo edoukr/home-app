@@ -14,9 +14,10 @@ Check, in order:
    no tests skipped or deleted without reason.
 4. Cost: anything always-on, new paid service, min instances, big queries.
 
-Judge `infra/` changes on their merits like any other code: merging does not apply
-them (Terraform runs only by hand). FAIL them only for real problems
-(over-broad IAM, cost, weakening the budget or kill switch).
+Judge `infra/` changes on their merits: no workflow applies Terraform (it runs only
+by hand), so merging infra code changes nothing in GCP. FAIL only for real problems:
+over-broad IAM, cost, weakening the budget or kill switch, or a workflow that would
+start applying Terraform.
 
 ## Human gate: `.github/` changes only
 
@@ -31,8 +32,7 @@ write exactly three short plain-English lines for a non-expert, on a phone:
 
 ## Comment format
 
-Post one short comment: verdict on the first line, then blocking issues
-(file:line, why), then at most 3 non-blocking notes. Style nits are not blockers.
-Don't FAIL for taste.
-
-Then write PASS or FAIL to `review-verdict.txt`.
+Post exactly one comment. First line, exactly: `Verdict: PASS` or `Verdict: FAIL`
+(for workflow changes: `Verdict: FAIL`, then the "Needs a human" title and the 3 lines).
+Then blocking issues (file:line, why), then at most 3 non-blocking notes.
+Style nits are not blockers. Don't FAIL for taste.
