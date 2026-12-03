@@ -31,6 +31,11 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm run test:emulator
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

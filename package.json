@@ -10,9 +10,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:emulator": "firebase emulators:exec --only firestore --project demo-home \"vitest run --coverage --config vitest.emulator.config.ts\""
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "next": "16.5.0",
     "next-auth": "^5.0.0-beta.32",
     "react": "19.3.1",
@@ -29,6 +31,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "firebase-tools": "^15.38.1",
     "jsdom": "^29.1.1",
     "typescript": "^5",
     "vitest": "^5.1.2"

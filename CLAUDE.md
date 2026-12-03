@@ -8,12 +8,15 @@ Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
 ## Stack
 - Next.js 16 (App Router, TypeScript), `src/`. Request guard is `src/proxy.ts` (not middleware).
 - Auth: Auth.js v5, Google login, allowlist in `ALLOWED_EMAILS` (`src/lib/allowlist.ts`).
-- DB: Firestore. Jobs: Cloud Scheduler -> Cloud Run jobs.
+- DB: Firestore via `getDb().repo<T>(collection)` (`src/lib/db`). Tests use `DATA_BACKEND=memory`.
+  Jobs: Cloud Scheduler -> Cloud Run jobs.
+- e2e sign-in: `signIn(page)` from `e2e/helpers.ts` (test-only provider, see `src/lib/e2e-login.ts`).
 - Infra: Terraform in `infra/` (GCP project `home-management-516617`, region `me-west1`).
 - Runs on Cloud Run, scale to zero. Monthly budget ₪75 (~$20) with billing kill switch.
 
 ## Commands
 - `npm run lint` / `npm run typecheck` / `npm test` (unit + coverage) / `npm run test:e2e`
+- `npm run test:emulator`: Firestore backend tests (needs Java 21)
 - `npm run build` before e2e (e2e runs the production server).
 
 ## Rules
