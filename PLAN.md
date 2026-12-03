@@ -29,6 +29,7 @@ Rule: every stage ends with something live you can use on your phone.
 
 ## Stage 3 — Automation
 - Gmail scan job → draft expenses for approval (AI parses receipts)
+- Decided: no bank/credit-card connection and no statement uploads. Gmail + manual only.
 - Refill predictions from purchase history
 
 ## Stage 4 — Projects space
