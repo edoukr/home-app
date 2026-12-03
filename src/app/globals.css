@@ -261,3 +261,50 @@ a { color: inherit; }
 }
 .greeting, .login h1, .room-header h1 { font-size: 2.7rem; line-height: 1; }
 .room-title { font-size: 1.5rem; line-height: 1.05; }
+
+/* ---------- Expense form ---------- */
+
+.expense-form { display: flex; flex-direction: column; gap: 20px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.field > span, .field > legend { font-weight: 700; padding: 0; }
+
+.field input:not([type="radio"]) {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.field input[name="amount"] { font-size: 1.6rem; font-weight: 700; }
+.field input[aria-invalid="true"] { border-color: var(--rose); border-width: var(--wall); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.chip input:checked + span { background: var(--ochre); color: var(--on-paint); font-weight: 700; }
+.chip input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.field-error { color: var(--ink); padding-inline-start: 10px; border-inline-start: var(--wall) solid var(--rose); }
+
+.success {
+  margin: 0;
+  padding: 12px 14px;
+  border-inline-start: var(--wall) solid var(--sage);
+  background: color-mix(in srgb, var(--sage) 28%, var(--paper));
+  font-weight: 700;
+}
+
+.button:disabled { opacity: 0.6; }

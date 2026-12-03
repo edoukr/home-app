@@ -1,0 +1,103 @@
+import type { Db } from "@/lib/db";
+
+export const CATEGORIES = ["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בריאות", "בילויים", "אחר"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const MAX_NOTE_LENGTH = 200;
+export const MAX_AMOUNT_AGOROT = 100_000_000; // ₪1,000,000
+
+export type Expense = {
+  id: string;
+  /** Integer agorot (1/100 ₪). */
+  amount: number;
+  category: Category;
+  note: string;
+  /** Local calendar date, YYYY-MM-DD. */
+  date: string;
+  paidBy: string;
+  createdAt: string;
+};
+
+export type ExpenseInput = {
+  amount?: string;
+  category?: string;
+  note?: string;
+  date?: string;
+};
+
+export type ExpenseField = "amount" | "category" | "date" | "note";
+export type ValidExpense = { amount: number; category: Category; note: string; date: string };
+export type ValidationResult =
+  | { ok: true; value: ValidExpense }
+  | { ok: false; errors: Partial<Record<ExpenseField, string>> };
+
+/** Hebrew error copy, shown next to the form. */
+export const ERRORS = {
+  amount: "צריך סכום גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  category: "צריך לבחור קטגוריה",
+  date: "התאריך לא תקין",
+  note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
+} as const;
+
+/** "12.5" or "12,50" -> 1250. Returns undefined if invalid. */
+export function parseAmountToAgorot(raw: string): number | undefined {
+  const text = raw.trim().replace(",", ".");
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) return undefined;
+  const agorot = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  if (agorot <= 0 || agorot > MAX_AMOUNT_AGOROT) return undefined;
+  return agorot;
+}
+
+export function isCategory(value: string): value is Category {
+  return (CATEGORIES as readonly string[]).includes(value);
+}
+
+export function isValidDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** Today's date (YYYY-MM-DD) in the given time zone. */
+export function todayIso(now: Date, timeZone = "Asia/Jerusalem"): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+export function validateExpense(input: ExpenseInput, now: Date = new Date()): ValidationResult {
+  const errors: Partial<Record<ExpenseField, string>> = {};
+
+  const amount = parseAmountToAgorot(input.amount ?? "");
+  if (amount === undefined) errors.amount = ERRORS.amount;
+
+  const category = (input.category ?? "").trim();
+  if (!isCategory(category)) errors.category = ERRORS.category;
+
+  const date = (input.date ?? "").trim() || todayIso(now);
+  if (!isValidDate(date)) errors.date = ERRORS.date;
+
+  const note = (input.note ?? "").trim();
+  if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { amount: amount!, category: category as Category, note, date } };
+}
+
+export type AddResult = { ok: true; expense: Expense } | { ok: false; errors: Partial<Record<ExpenseField, string>> };
+
+/** Validate and save one expense, paid by the signed-in user. */
+export async function addExpense(
+  db: Db,
+  paidBy: string,
+  input: ExpenseInput,
+  now: Date = new Date(),
+): Promise<AddResult> {
+  const result = validateExpense(input, now);
+  if (!result.ok) return result;
+  const expense = await db
+    .repo<Expense>("expenses")
+    .create({ ...result.value, paidBy, createdAt: now.toISOString() });
+  return { ok: true, expense };
+}
