@@ -27,9 +27,19 @@ for (const width of [320, 375, 430]) {
     await page.setViewportSize({ width, height: 800 });
     await signIn(page);
     await page.goto("/");
-    const overflowing = await page
-      .locator(".room")
-      .evaluateAll((rooms) => rooms.filter((r) => r.scrollWidth > r.clientWidth).map((r) => r.textContent));
+    // Each room's title must sit fully inside its room (doors may overhang the walls).
+    const overflowing = await page.locator(".room").evaluateAll((rooms) =>
+      rooms
+        .filter((room) => {
+          const r = room.getBoundingClientRect();
+          // Measure the text itself: the title box stretches to the room even when text overflows.
+          const range = document.createRange();
+          range.selectNodeContents(room.querySelector(".room-title")!);
+          const t = range.getBoundingClientRect();
+          return t.left < r.left || t.right > r.right;
+        })
+        .map((room) => room.textContent),
+    );
     expect(overflowing).toEqual([]);
   });
 }

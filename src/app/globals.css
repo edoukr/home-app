@@ -262,7 +262,7 @@ a { color: inherit; }
 .greeting, .login h1, .room-header h1 { font-size: 2.7rem; line-height: 1; }
 /* Room titles scale with their room so long names (פרויקטים) always fit. */
 .room { container-type: inline-size; }
-.room-title { font-size: clamp(1.05rem, 19cqi, 1.5rem); line-height: 1.05; }
+.room-title { font-size: clamp(0.95rem, 16cqi, 1.5rem); line-height: 1.05; }
 
 /* ---------- To-do list ---------- */
 .todo-add { display: flex; gap: 8px; margin-bottom: 16px; }
