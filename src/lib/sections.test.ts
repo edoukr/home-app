@@ -11,6 +11,10 @@ describe("sections", () => {
     expect(findSection("expenses")?.title).toBe("הוצאות");
   });
 
+  it("has a to-do list in the three placeholder sections only", () => {
+    expect(SECTIONS.filter((s) => s.todo).map((s) => s.slug)).toEqual(["inventory", "projects", "smart-home"]);
+  });
+
   it("returns undefined for unknown slug", () => {
     expect(findSection("nope")).toBeUndefined();
   });
