@@ -14,6 +14,8 @@ Design language (tokens live in `src/app/globals.css`):
 - Hebrew, RTL. Font: Miriam Libre for now (a custom font comes later; swap it in `layout.tsx`).
   Bold for names of things. No negative letter-spacing on Hebrew.
 - Logical CSS only (inline-start/end). Back arrows point right (→).
+- Israeli formats: DD/MM/YYYY dates, ₪ amounts, Sunday-first weeks, 24h time.
+  Never render a native date input value (it shows the phone locale).
 - Room pages open with a band in the room's paint color.
 - Quiet everywhere else: no shadows, no gradients, small radius (3px).
 - Motion only as feedback to a tap.

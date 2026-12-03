@@ -26,6 +26,13 @@ Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
 - Mobile first. The main users are on phones.
 - UI is Hebrew only, RTL (`<html lang="he" dir="rtl">`). Write UI copy in Hebrew.
   Use logical CSS (inline-start/end, not left/right). Code, PRs and issues stay English.
+- Israeli locale everywhere, not just Hebrew text:
+  - Dates DD/MM/YYYY (or "היום" / "אתמול" / "יום רביעי, 3 בדצמבר"). Never show a native
+    `<input type="date">` value: it follows the phone's locale (often US). Show our own
+    he-IL formatted text; use the native picker only to pick.
+  - Time zone Asia/Jerusalem for "today", month boundaries and display. 24h time.
+  - Money: ₪ with he-IL grouping (₪1,234.50; drop .00). Week starts Sunday.
+  - Format with `Intl` (`he-IL`) via helpers in `src/lib`, never ad hoc.
 - No secrets in the repo. Secrets live in Secret Manager.
 - Cost matters: no always-on resources, no min instances, no Cloud SQL, no paid APIs
   without a note in the PR saying the monthly cost.
