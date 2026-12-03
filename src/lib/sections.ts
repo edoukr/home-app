@@ -7,6 +7,8 @@ export type Section = {
   purpose: string;
   /** Paint color token for the room. */
   paint: "ochre" | "sage" | "sky" | "rose";
+  /** Shows the shared to-do list until the real section is built. */
+  todo?: boolean;
 };
 
 export const SECTIONS: readonly Section[] = [
@@ -23,6 +25,7 @@ export const SECTIONS: readonly Section[] = [
     room: "מזווה",
     purpose: "יודעים מה יש בבית, מה עומד להיגמר ואיפה קונים.",
     paint: "sage",
+    todo: true,
   },
   {
     slug: "projects",
@@ -30,6 +33,7 @@ export const SECTIONS: readonly Section[] = [
     room: "סטודיו",
     purpose: "מתכננים פרויקטים לבית: משימות, מה לקנות ותמונות השראה.",
     paint: "sky",
+    todo: true,
   },
   {
     slug: "smart-home",
@@ -37,6 +41,7 @@ export const SECTIONS: readonly Section[] = [
     room: "סלון",
     purpose: "שולטים באורות ובדוד ממקום אחד.",
     paint: "rose",
+    todo: true,
   },
 ];
 
