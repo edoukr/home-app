@@ -112,6 +112,12 @@ resource "google_cloud_run_v2_service" "app" {
         name  = "AUTH_TRUST_HOST"
         value = "true"
       }
+      # Cloud Run doesn't pass the public host to the container, so tell
+      # Auth.js the canonical URL (must match the OAuth redirect URI).
+      env {
+        name  = "AUTH_URL"
+        value = "https://home-app-${data.google_project.this.number}.${var.region}.run.app"
+      }
 
       dynamic "env" {
         for_each = google_secret_manager_secret.app
