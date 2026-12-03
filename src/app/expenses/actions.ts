@@ -26,6 +26,8 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
 }
 
 export async function deleteExpenseAction(formData: FormData) {
+  const email = (await auth())?.user?.email;
+  if (!email) redirect("/login");
   const id = String(formData.get("id") ?? "");
   if (id) await deleteExpense(getDb(), id);
   redirect("/expenses");
