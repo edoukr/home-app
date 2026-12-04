@@ -219,6 +219,45 @@ test("Gmail page lists the watched stores and links to them", async ({ page }) =
   await expect(page.getByLabel("שולחי חשבוניות במייל (לא חובה)")).toHaveValue(/shufersal/);
 });
 
+async function addWatchedStore(page: Page, stamp: number) {
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם", { exact: true }).fill(`חנות מייל ${stamp}`);
+  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(`orders${stamp}@shop-e2e.com`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+}
+
+test("Home: the partner sees the connect line, dismisses it, and it stays hidden", async ({ page }) => {
+  await signIn(page);
+  await addWatchedStore(page, Date.now() + 10);
+  await signIn(page, "partner@example.com");
+  await disconnectIfConnected(page);
+  await page.goto("/");
+  const line = page.getByTestId("gmail-connect");
+  await expect(line).toContainText("חיבור המייל שלך, לקבלות מהחנויות");
+  await shot(page, "gmail-connect-home");
+  await line.getByRole("button", { name: "לא עכשיו" }).click();
+  await expect(line).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("gmail-connect")).toHaveCount(0);
+});
+
+test("Home: connecting from the line returns home with a note", async ({ page }) => {
+  await signIn(page);
+  await disconnectIfConnected(page);
+  await page.request.post(`${FAKE}/__grant?bad=0`);
+  await addWatchedStore(page, Date.now() + 11);
+  await page.goto("/");
+  await page.getByTestId("gmail-connect").getByRole("link", { name: /חיבור המייל שלך/ }).click();
+  await expect(page).toHaveURL(/\/\?gmail=connected$/);
+  await expect(page.getByRole("status")).toHaveText("המייל חובר");
+  await expect(page.getByTestId("gmail-connect")).toHaveCount(0);
+  await page.goto("/settings/gmail");
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  await page.getByRole("button", { name: "נתק" }).click();
+  await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+});
+
 test("Gmail: the old ingest routes are gone", async ({ request }) => {
   expect((await request.post("/api/mail/ingest", { data: {}, maxRedirects: 0 })).status()).not.toBe(200);
   expect((await request.get("/api/mail/senders", { maxRedirects: 0 })).status()).not.toBe(200);

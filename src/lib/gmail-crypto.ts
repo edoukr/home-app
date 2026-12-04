@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { safeFrom } from "@/lib/nav";
 
 type Env = Record<string, string | undefined>;
 
@@ -35,7 +36,8 @@ export function decryptToken(encrypted: string, env: Env = process.env): string 
 
 const sign = (payload: string, env: Env) => createHmac("sha256", keyFor(STATE_INFO, env)).update(payload).digest("base64url");
 
-export type OAuthState = { email: string; nonce: string; expires: number };
+/** `from`: a safe same-origin path to return to after Google. */
+export type OAuthState = { email: string; nonce: string; expires: number; from?: string };
 
 /** A signed value the browser carries to Google and back. */
 export function makeState(state: OAuthState, env: Env = process.env): string {
@@ -53,7 +55,9 @@ export function readState(raw: string | null | undefined, now: Date, env: Env = 
   try {
     const s = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<OAuthState>;
     if (typeof s.email !== "string" || typeof s.nonce !== "string" || typeof s.expires !== "number") return undefined;
-    return s.expires > now.getTime() ? { email: s.email, nonce: s.nonce, expires: s.expires } : undefined;
+    if (s.expires <= now.getTime()) return undefined;
+    const from = safeFrom(s.from);
+    return { email: s.email, nonce: s.nonce, expires: s.expires, ...(from ? { from } : {}) };
   } catch {
     return undefined;
   }

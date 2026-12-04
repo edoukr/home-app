@@ -4,13 +4,18 @@ import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { loadHomeInfo } from "@/lib/home-info";
 import { isAdmin, loadAdminBadge } from "@/lib/admin";
-import { loadReconnectLine } from "@/lib/gmail-accounts";
+import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
+import { dismissConnectLineAction } from "./gmail-prompt-actions";
 import { FloorPlan } from "./floor-plan";
 
-export default async function Home() {
+type Props = { searchParams: Promise<{ gmail?: string }> };
+
+export default async function Home({ searchParams }: Props) {
   const session = await auth();
   const info = await loadHomeInfo(getDb());
   const reconnect = await loadReconnectLine(getDb(), session?.user?.email);
+  const connect = reconnect ? undefined : await loadConnectLine(getDb(), session?.user?.email);
+  const message = HOME_MESSAGES[(await searchParams).gmail ?? ""];
   const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
   const badge = admin ? await loadAdminBadge(getDb()) : "";
   const name = session?.user?.name?.split(" ")[0];
@@ -24,6 +29,16 @@ export default async function Home() {
           {reconnect.text} · <a href={reconnect.href} className="text-button">{reconnect.linkText} ←</a>
         </p>
       )}
+      {connect && (
+        <div className="home-last" data-testid="gmail-connect">
+          <a href={connect.href} className="text-button">{connect.text} ←</a>
+          {" · "}
+          <form action={dismissConnectLineAction} style={{ display: "inline" }}>
+            <button type="submit" className="text-button">{connect.dismissText}</button>
+          </form>
+        </div>
+      )}
+      {message && <p className="copy-status" role="status">{message}</p>}
       <p className="lede">לאיזה חדר נכנסים?</p>
       <FloorPlan info={info.rooms} />
       <div className="home-actions">

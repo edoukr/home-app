@@ -70,3 +70,12 @@ describe("state", () => {
     expect(newNonce()).not.toBe(newNonce());
   });
 });
+
+describe("state from", () => {
+  const base = { email: "me@x.com", nonce: "n", expires: Date.now() + 60_000 };
+  it("keeps a safe from and drops an unsafe one", () => {
+    const at = new Date();
+    expect(readState(makeState({ ...base, from: "/" }, env), at, env)?.from).toBe("/");
+    expect(readState(makeState({ ...base, from: "//evil.com" }, env), at, env)).not.toHaveProperty("from");
+  });
+});
