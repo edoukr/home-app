@@ -1,4 +1,4 @@
-# One-time Telegram setup. Copy the bot token from BotFather, send your bot any
+﻿# One-time Telegram setup. Copy the bot token from BotFather, send your bot any
 # message, then run:  powershell -ExecutionPolicy Bypass -File scripts\setup-telegram.ps1
 # Reads the token from the clipboard; never prints it.
 #   or, to reuse a bot from another project's .env:  ... -EnvFile path\to\.env
