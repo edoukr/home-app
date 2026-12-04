@@ -4,7 +4,9 @@ import type { Db } from "@/lib/db";
 import {
   KEEP_DAYS,
   PAGE_SIZE,
+  accountLabel,
   buildCard,
+  buildCards,
   buildRows,
   cleanAccount,
   cleanCounts,
@@ -15,8 +17,10 @@ import {
   logRun,
   parseFilter,
   parsePage,
+  parsePerson,
   quietText,
   runTimeText,
+  sourceText,
   type RunInput,
   type SyncRun,
 } from "./sync-log";
@@ -135,9 +139,9 @@ describe("buildRows", () => {
       at("2026-12-04T11:50:00Z", { id: "d" }),
     ]);
     expect(rows).toEqual([
-      { kind: "quiet", id: "a", time: "14:50", source: "ריסאפ", text: "3 ריצות בלי שינוי" },
-      { kind: "quiet", id: "g", time: "14:30", source: "מייל", text: "ריצה אחת בלי שינוי" },
-      { kind: "quiet", id: "d", time: "13:50", source: "ריסאפ", text: "ריצה אחת בלי שינוי" },
+      { kind: "quiet", id: "a", time: "14:50", source: "ריסאפ · —", text: "3 ריצות בלי שינוי" },
+      { kind: "quiet", id: "g", time: "14:30", source: "מייל · עדו", text: "ריצה אחת בלי שינוי" },
+      { kind: "quiet", id: "d", time: "13:50", source: "ריסאפ · —", text: "ריצה אחת בלי שינוי" },
     ]);
   });
   it("shows runs with news and failures one by one", () => {
@@ -148,9 +152,9 @@ describe("buildRows", () => {
       at("2026-12-04T12:20:00Z", { id: "g", source: "gmail", account: "דפנה", counts: { added: 1 } }),
     ]);
     expect(rows).toEqual([
-      { kind: "run", id: "a", time: "14:50", source: "ריסאפ", result: "הטוקן פג", failed: true, counts: "", note: "פג", manual: false },
-      { kind: "run", id: "b", time: "14:40", source: "ריסאפ", result: "תקין", failed: false, counts: "2 חדשות · 1 עודכנה", note: "", manual: true },
-      { kind: "run", id: "c", time: "14:30", source: "ריסאפ", result: "כבוי", failed: false, counts: "", note: "", manual: false },
+      { kind: "run", id: "a", time: "14:50", source: "ריסאפ · —", result: "הטוקן פג", failed: true, counts: "", note: "פג", manual: false },
+      { kind: "run", id: "b", time: "14:40", source: "ריסאפ · —", result: "תקין", failed: false, counts: "2 חדשות · 1 עודכנה", note: "", manual: true },
+      { kind: "run", id: "c", time: "14:30", source: "ריסאפ · —", result: "כבוי", failed: false, counts: "", note: "", manual: false },
       { kind: "run", id: "g", time: "14:20", source: "מייל · דפנה", result: "תקין", failed: false, counts: "חדשה אחת", note: "", manual: false },
     ]);
   });
@@ -159,7 +163,7 @@ describe("buildRows", () => {
 describe("buildCard", () => {
   it("empty source", () => {
     expect(buildCard("gmail", [], NOW)).toEqual({
-      source: "gmail", name: "מייל", last: "", result: "עוד לא רץ", failed: false, today: "היום: אין חדש", lastOk: "",
+      source: "gmail", name: "מייל", account: "", title: "מייל", last: "", result: "עוד לא רץ", failed: false, today: "היום: אין חדש", lastOk: "",
     });
   });
   it("last run, today's news (not yesterday's), last success", () => {
@@ -171,13 +175,78 @@ describe("buildCard", () => {
       at("2026-12-04T09:00:00Z", { source: "gmail", counts: { added: 7 } }),
     ];
     expect(buildCard("riseup", runs, NOW)).toEqual({
-      source: "riseup", name: "ריסאפ", last: "היום 14:30", result: "הטוקן פג", failed: true,
+      source: "riseup", name: "ריסאפ", account: "", title: "ריסאפ", last: "היום 14:30", result: "הטוקן פג", failed: true,
       today: "היום: 3 חדשות · 1 עודכנה", lastOk: "היום 12:00",
     });
   });
   it("off is not a failure; no success yet", () => {
     const card = buildCard("riseup", [at("2026-12-04T12:30:00Z", { result: "off" })], NOW);
     expect(card).toMatchObject({ result: "כבוי", failed: false, lastOk: "" });
+  });
+});
+
+describe("account labels and cards per account", () => {
+  it("labels", () => {
+    expect(accountLabel("דפנה")).toBe("דפנה");
+    expect(accountLabel("")).toBe("—");
+    expect(accountLabel(undefined)).toBe("—");
+    expect(sourceText("gmail", "דפנה")).toBe("מייל · דפנה");
+    expect(sourceText("riseup", "")).toBe("ריסאפ · —");
+  });
+  it("buildCard for one account only", () => {
+    const runs = [
+      at("2026-12-04T12:30:00Z", { source: "gmail", account: "דפנה", counts: { added: 1 } }),
+      at("2026-12-04T12:00:00Z", { source: "gmail", account: "עדו", result: "expired" }),
+    ];
+    expect(buildCard("gmail", runs, NOW, "עדו")).toMatchObject({ title: "מייל · עדו", account: "עדו", result: "הטוקן פג", today: "היום: אין חדש" });
+    expect(buildCard("gmail", runs, NOW, "")).toMatchObject({ title: "מייל · —", account: "—", result: "עוד לא רץ" });
+    expect(buildCard("gmail", runs, NOW, "דפנה")).toMatchObject({ today: "היום: חדשה אחת" });
+  });
+  it("buildCards: one per source and account, an empty card for a source that never ran", () => {
+    const runs = [
+      at("2026-12-04T12:30:00Z", { source: "gmail", account: "דפנה" }),
+      at("2026-12-04T12:20:00Z", { source: "gmail", account: "עדו" }),
+      at("2026-12-04T12:10:00Z", { source: "gmail", account: "דפנה" }),
+    ];
+    expect(buildCards(runs, NOW).map((c) => c.title)).toEqual(["ריסאפ", "מייל · דפנה", "מייל · עדו"]);
+    expect(buildCards([], NOW).map((c) => c.title)).toEqual(["ריסאפ", "מייל"]);
+  });
+  it("does not fold quiet runs of different accounts together", () => {
+    const rows = buildRows([
+      at("2026-12-04T12:30:00Z", { id: "a", source: "gmail", account: "דפנה" }),
+      at("2026-12-04T12:20:00Z", { id: "b", source: "gmail", account: "עדו" }),
+    ]);
+    expect(rows.map((r) => r.source)).toEqual(["מייל · דפנה", "מייל · עדו"]);
+  });
+});
+
+describe("person filter", () => {
+  it("parsePerson", () => {
+    expect(parsePerson("דפנה", ["דפנה", "עדו"])).toBe("דפנה");
+    expect(parsePerson("x", ["דפנה"])).toBe("");
+    expect(parsePerson(undefined, ["דפנה"])).toBe("");
+  });
+  it("loadSyncsView lists people and filters by person, with \"—\" for old runs", async () => {
+    const db = createMemoryDb();
+    const repo = db.repo<SyncRun>("sync-runs");
+    const add = (account: string, source: "gmail" | "riseup", finishedAt: string) =>
+      repo.create({ ...run({ source, account, finishedAt, startedAt: finishedAt, counts: { added: 1 } }), id: undefined } as never);
+    await add("דפנה", "gmail", "2026-12-04T12:30:00Z");
+    await add("עדו", "gmail", "2026-12-04T12:20:00Z");
+    await add("עדו", "riseup", "2026-12-04T12:10:00Z");
+    await add("", "riseup", "2026-12-04T12:00:00Z");
+    const all = await loadSyncsView(db, {}, NOW);
+    expect(all.people).toEqual(["דפנה", "עדו", "—"].sort((a, b) => a.localeCompare(b, "he")));
+    expect(all.person).toBe("");
+    expect(all.rows).toHaveLength(4);
+    const daphna = await loadSyncsView(db, { person: "דפנה" }, NOW);
+    expect(daphna.person).toBe("דפנה");
+    expect(daphna.rows.map((r) => r.source)).toEqual(["מייל · דפנה"]);
+    const adoGmail = await loadSyncsView(db, { person: "עדו", source: "gmail" }, NOW);
+    expect(adoGmail.rows.map((r) => r.source)).toEqual(["מייל · עדו"]);
+    const old = await loadSyncsView(db, { person: "—" }, NOW);
+    expect(old.rows.map((r) => r.source)).toEqual(["ריסאפ · —"]);
+    expect((await loadSyncsView(db, { person: "nobody" }, NOW)).rows).toHaveLength(4);
   });
 });
 

@@ -52,7 +52,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await page.goto("/settings/gmail");
   await expect(page.getByTestId("gmail-status")).toHaveText("צריך לחבר מחדש");
   await page.goto("/settings/syncs?source=gmail");
-  await expect(page.getByTestId("card-gmail")).toContainText("הטוקן פג");
+  await expect(page.getByTestId("card-gmail-Test")).toContainText("הטוקן פג");
   await expect(page.getByTestId("sync-list").getByRole("listitem").first()).toHaveAttribute("data-kind", "failed");
 
   await page.request.post(`${FAKE}/__grant?bad=0`);
@@ -113,6 +113,41 @@ test("Gmail: the 60-day backfill reads 3 pages over 3 runs, then stops", async (
   await page.goto("/settings/gmail");
   await page.getByRole("button", { name: "נתק" }).click();
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+});
+
+test("Syncs: two Gmail accounts show two names, and the person filter works", async ({ page }) => {
+  await page.request.post(`${FAKE}/__grant?bad=0`);
+  await page.request.post(`${FAKE}/__gmail?n=${Date.now() + 2}&sender=nobody@shop-e2e.com`);
+  for (const email of ["e2e@example.com", "partner@example.com"]) {
+    await signIn(page, email);
+    await page.goto("/settings/gmail");
+    await page.getByRole("button", { name: "חבר Gmail" }).click();
+    await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  }
+  await page.request.post("/api/sync?source=gmail");
+
+  await page.goto("/settings/syncs?source=gmail");
+  await expect(page.getByTestId("card-gmail-Test")).toContainText("מייל · Test");
+  await expect(page.getByTestId("card-gmail-Partner")).toContainText("מייל · Partner");
+  const list = page.getByTestId("sync-list");
+  await expect(list).toContainText("מייל · Test");
+  await expect(list).toContainText("מייל · Partner");
+
+  const chips = page.getByTestId("person-chips");
+  await chips.getByRole("link", { name: "Partner" }).click();
+  await expect(page).toHaveURL(/person=Partner/);
+  await expect(page).toHaveURL(/source=gmail/);
+  await expect(list).toContainText("מייל · Partner");
+  await expect(list).not.toContainText("מייל · Test");
+  await shot(page, "syncs-by-person");
+
+  // Clean up: disconnect both.
+  for (const email of ["partner@example.com", "e2e@example.com"]) {
+    await signIn(page, email);
+    await page.goto("/settings/gmail");
+    await page.getByRole("button", { name: "נתק" }).click();
+    await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+  }
 });
 
 test("Gmail: the callback refuses a missing or forged state", async ({ page, request }) => {

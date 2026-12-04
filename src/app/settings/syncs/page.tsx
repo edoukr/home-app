@@ -3,14 +3,15 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { SOURCE_NAMES, SOURCES, loadSyncsView } from "@/lib/sync-log";
 
-type Props = { searchParams: Promise<{ source?: string; page?: string }> };
+type Props = { searchParams: Promise<{ source?: string; person?: string; page?: string }> };
 
 export default async function SyncsPage({ searchParams }: Props) {
   await connection();
   const view = await loadSyncsView(getDb(), await searchParams);
-  const href = (source: string, page: number) => {
+  const href = (source: string, person: string, page: number) => {
     const q = new URLSearchParams();
     if (source) q.set("source", source);
+    if (person) q.set("person", person);
     if (page > 1) q.set("page", String(page));
     const s = q.toString();
     return s ? `/settings/syncs?${s}` : "/settings/syncs";
@@ -25,8 +26,8 @@ export default async function SyncsPage({ searchParams }: Props) {
 
       <div className="sync-cards" data-testid="sync-cards">
         {view.cards.map((c) => (
-          <section key={c.source} className="sync-card" data-failed={c.failed} data-testid={`card-${c.source}`}>
-            <h2>{c.name}</h2>
+          <section key={c.title} className="sync-card" data-failed={c.failed} data-testid={`card-${c.source}-${c.account || "none"}`}>
+            <h2>{c.title}</h2>
             <p><strong>{c.result}</strong>{c.last && ` · ${c.last}`}</p>
             <p>{c.today}</p>
             <p>{c.lastOk ? `הצלחה אחרונה: ${c.lastOk}` : "עוד אין הצלחה"}</p>
@@ -35,10 +36,18 @@ export default async function SyncsPage({ searchParams }: Props) {
       </div>
 
       <nav className="sync-chips" aria-label="סינון לפי מקור">
-        <Link href={href("", 1)} className="button button-quiet" aria-current={view.filter === "" ? "page" : undefined}>הכול</Link>
+        <Link href={href("", view.person, 1)} className="button button-quiet" aria-current={view.filter === "" ? "page" : undefined}>הכול</Link>
         {SOURCES.map((s) => (
-          <Link key={s} href={href(s, 1)} className="button button-quiet" aria-current={view.filter === s ? "page" : undefined}>
+          <Link key={s} href={href(s, view.person, 1)} className="button button-quiet" aria-current={view.filter === s ? "page" : undefined}>
             {SOURCE_NAMES[s]}
+          </Link>
+        ))}
+      </nav>
+      <nav className="sync-chips" aria-label="סינון לפי אדם" data-testid="person-chips">
+        <Link href={href(view.filter, "", 1)} className="button button-quiet" aria-current={view.person === "" ? "page" : undefined}>כולם</Link>
+        {view.people.map((p) => (
+          <Link key={p} href={href(view.filter, p, 1)} className="button button-quiet" aria-current={view.person === p ? "page" : undefined}>
+            {p}
           </Link>
         ))}
       </nav>
@@ -68,8 +77,8 @@ export default async function SyncsPage({ searchParams }: Props) {
       )}
 
       <p className="sync-pager">
-        {view.page > 1 && <Link href={href(view.filter, view.page - 1)} className="button button-quiet">הקודם</Link>}
-        {view.hasNext && <Link href={href(view.filter, view.page + 1)} className="button button-quiet">הבא</Link>}
+        {view.page > 1 && <Link href={href(view.filter, view.person, view.page - 1)} className="button button-quiet">הקודם</Link>}
+        {view.hasNext && <Link href={href(view.filter, view.person, view.page + 1)} className="button button-quiet">הבא</Link>}
       </p>
     </main>
   );

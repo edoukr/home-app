@@ -2,7 +2,7 @@ import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
 import { monthOf } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
-import { logRun } from "@/lib/sync-log";
+import { cleanAccount, logRun } from "@/lib/sync-log";
 import { loadRiseupState, riseupConfigured, syncRiseup, type FetchFn, type SyncResult } from "@/lib/riseup";
 
 type Env = Record<string, string | undefined>;
@@ -18,6 +18,7 @@ export async function runSync(
   const result = await runSyncOnce(db, env, fetchFn, now);
   await logRun(db, {
     source: "riseup",
+    account: await loadRiseupAccount(db),
     startedAt: now,
     finishedAt: new Date(),
     result: result.ok ? "ok" : result.reason,
@@ -25,6 +26,26 @@ export async function runSync(
     manual,
   });
   return result;
+}
+
+export const ACCOUNT_DOC = "riseup-account";
+export const DEFAULT_ACCOUNT = "עדו";
+export const ACCOUNT_ERROR = "שם קצר, בלי @";
+
+/** Whose RiseUp token this is. Default: the admin. */
+export async function loadRiseupAccount(db: Db): Promise<string> {
+  const doc = await db.repo<{ id: string; name?: unknown }>("settings").get(ACCOUNT_DOC);
+  return typeof doc?.name === "string" ? cleanAccount(doc.name) || DEFAULT_ACCOUNT : DEFAULT_ACCOUNT;
+}
+
+export type AccountResult = { ok: true; name: string } | { ok: false; error: string };
+
+/** Save the owner name of the RiseUp token. Short, not empty, no email. */
+export async function saveRiseupAccount(db: Db, raw: string): Promise<AccountResult> {
+  const name = raw.trim();
+  if (!name || name.length > 20 || name.includes("@")) return { ok: false, error: ACCOUNT_ERROR };
+  await db.repo<{ id: string; name: string }>("settings").set(ACCOUNT_DOC, { name });
+  return { ok: true, name };
 }
 
 async function runSyncOnce(
@@ -73,7 +94,7 @@ export function syncTimeText(iso: string, now: Date): string {
 
 export type RiseupView =
   | { configured: false }
-  | { configured: true; expired: boolean; statusText: string; lastSync: string };
+  | { configured: true; expired: boolean; statusText: string; lastSync: string; account: string };
 
 /** What the settings page shows. */
 export async function loadRiseupView(db: Db, env: Env = process.env, now: Date = new Date()): Promise<RiseupView> {
@@ -85,5 +106,6 @@ export async function loadRiseupView(db: Db, env: Env = process.env, now: Date =
     expired,
     statusText: expired ? "צריך לחדש טוקן בריסאפ" : state ? "הטוקן תקין" : "עוד לא סונכרן",
     lastSync: state?.lastSyncAt ? syncTimeText(state.lastSyncAt, now) : "",
+    account: await loadRiseupAccount(db),
   };
 }

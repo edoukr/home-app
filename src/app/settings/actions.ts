@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { runSync, syncMessage } from "@/lib/riseup-run";
+import { runSync, saveRiseupAccount, syncMessage } from "@/lib/riseup-run";
 import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings";
 
 export type SettingsFormState = {
@@ -31,6 +31,17 @@ export async function resetSettingsAction() {
   await resetSettings(getDb());
   revalidatePath("/", "layout");
   redirect("/settings");
+}
+
+export type AccountFormState = { error?: string; saved?: boolean; value?: string };
+
+export async function saveRiseupAccountAction(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
+  if (!(await auth())?.user?.email) redirect("/login");
+  const value = String(formData.get("account") ?? "");
+  const result = await saveRiseupAccount(getDb(), value);
+  if (!result.ok) return { error: result.error, value };
+  revalidatePath("/settings");
+  return { saved: true, value: result.name };
 }
 
 export async function syncNowAction(): Promise<string> {

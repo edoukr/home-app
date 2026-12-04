@@ -91,6 +91,19 @@ test("RiseUp: the sync route needs a login or the scheduler token", async ({ pag
   expect(await res.json()).toEqual({ ok: true, fetched: 10, added: 3, updated: 0 });
 });
 
+test("RiseUp settings: the account name is editable and checked", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  const input = page.getByLabel("של מי החשבון בריסאפ");
+  await expect(input).toHaveValue("עדו");
+  await input.fill("a@b.com");
+  await page.getByRole("button", { name: "שמירת שם" }).click();
+  await expect(page.locator(".field-error")).toHaveText("שם קצר, בלי @");
+  await input.fill("עדו");
+  await page.getByRole("button", { name: "שמירת שם" }).click();
+  await expect(page.getByRole("status")).toHaveText("נשמר");
+});
+
 test("Syncs page: a new run, a run without changes and an expired token", async ({ page }) => {
   await signIn(page);
   await page.request.post(`${FAKE}/__reset?year=2017`);
@@ -108,13 +121,13 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
 
   await page.getByRole("link", { name: "סנכרונים" }).click();
   await expect(page).toHaveURL(/\/settings\/syncs$/);
-  const card = page.getByTestId("card-riseup");
+  const card = page.getByTestId("card-riseup-עדו");
   await expect(card).toContainText("הטוקן פג");
   await expect(card).toContainText(/היום: \d+ חדשות/);
   await expect(card).toContainText("הצלחה אחרונה: היום");
 
   const rows = page.getByTestId("sync-list").getByRole("listitem");
-  await expect(rows.nth(0)).toContainText("ריסאפ");
+  await expect(rows.nth(0)).toContainText("ריסאפ · עדו");
   await expect(rows.nth(0)).toContainText("הטוקן פג");
   await expect(rows.nth(0)).toContainText("ידני");
   await expect(rows.nth(0)).toHaveAttribute("data-kind", "failed");
@@ -126,6 +139,6 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await page.getByRole("link", { name: "מייל" }).click();
   await expect(page).toHaveURL(/source=gmail/);
   // Other tests may log Gmail runs too (shared data), so only check the card is there.
-  await expect(page.getByTestId("card-gmail")).toBeVisible();
+  await expect(page.locator('[data-testid^="card-gmail"]').first()).toBeVisible();
   await expect(page.getByTestId("sync-list").getByText("ריסאפ")).toHaveCount(0);
 });

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { loadSettingsPage, type LearnedRow } from "@/lib/settings-info";
 import { loadRiseupView } from "@/lib/riseup-run";
+import { RiseupAccountForm } from "./riseup-account-form";
 import { SettingsForm } from "./settings-form";
 import { SyncButton } from "./sync-button";
 
@@ -94,6 +95,7 @@ export default async function SettingsPage() {
             {riseup.lastSync && ` · סנכרון אחרון: ${riseup.lastSync}`}
           </p>
           <SyncButton />
+          <RiseupAccountForm account={riseup.account} />
         </>
       )}
 

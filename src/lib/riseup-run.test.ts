@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import type { FetchFn } from "./riseup";
-import { loadRiseupView, runSync, syncMessage, syncResponse, syncTimeText } from "./riseup-run";
+import { ACCOUNT_ERROR, loadRiseupAccount, loadRiseupView, saveRiseupAccount, runSync, syncMessage, syncResponse, syncTimeText } from "./riseup-run";
 
 const NOW = new Date("2026-12-04T10:00:00Z");
 afterEach(() => vi.restoreAllMocks());
@@ -72,11 +72,37 @@ describe("syncTimeText / loadRiseupView", () => {
   it("shows never synced, ok, and expired", async () => {
     const db = createMemoryDb();
     const env = { RISEUP_PAT: "t" };
-    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא סונכרן", lastSync: "" });
+    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא סונכרן", lastSync: "", account: "עדו" });
     await db.repo("settings").set("riseup", { status: "ok", lastSyncAt: "2026-12-04T04:00:00Z" });
     expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: false, statusText: "הטוקן תקין", lastSync: "היום · 06:00" });
     await db.repo("settings").set("riseup", { status: "expired", lastSyncAt: "" });
     expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: true, statusText: "צריך לחדש טוקן בריסאפ", lastSync: "" });
+  });
+});
+
+describe("RiseUp account", () => {
+  it("defaults to the admin, saves a new name, and logs it", async () => {
+    const db = createMemoryDb();
+    expect(await loadRiseupAccount(db)).toBe("עדו");
+    expect(await saveRiseupAccount(db, "  דפנה ")).toEqual({ ok: true, name: "דפנה" });
+    expect(await loadRiseupAccount(db)).toBe("דפנה");
+    expect(await loadRiseupView(db, { RISEUP_PAT: "t" }, NOW)).toMatchObject({ account: "דפנה" });
+    await runSync(db, {}, undefined, NOW);
+    expect(await db.repo<{ id: string; account: string }>("sync-runs").list()).toMatchObject([{ account: "דפנה" }]);
+  });
+  it("rejects empty, long and email names", async () => {
+    const db = createMemoryDb();
+    for (const bad of ["", "   ", "x".repeat(21), "a@b.com"]) {
+      expect(await saveRiseupAccount(db, bad)).toEqual({ ok: false, error: ACCOUNT_ERROR });
+    }
+    expect(await loadRiseupAccount(db)).toBe("עדו");
+  });
+  it("falls back to the default for a bad stored value", async () => {
+    const db = createMemoryDb();
+    await db.repo("settings").set("riseup-account", { name: 5 });
+    expect(await loadRiseupAccount(db)).toBe("עדו");
+    await db.repo("settings").set("riseup-account", { name: "a@b.com" });
+    expect(await loadRiseupAccount(db)).toBe("עדו");
   });
 });
 
