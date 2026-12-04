@@ -14,7 +14,7 @@ export default function NewProjectPage() {
       </header>
       <ProjectForm
         statuses={CREATE_STATUSES}
-        initial={{ name: "", status: DEFAULT_STATUS, note: "" }}
+        initial={{ name: "", status: DEFAULT_STATUS, note: "", budget: "" }}
         cancelHref="/projects"
       />
     </main>

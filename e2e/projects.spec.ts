@@ -114,3 +114,58 @@ test("shows an error for a missing name and keeps the input", async ({ page }) =
   await expect(page.locator(".field-error")).toContainText("צריך שם");
   await expect(page.getByLabel("הערה (לא חובה)")).toHaveValue("הערה");
 });
+
+test("timeline with stage dates, budget and costs", async ({ page }) => {
+  await signIn(page);
+  const name = `מטבח ${Date.now()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("radio", { name: "רעיון" }).check();
+  await page.getByLabel("תקציב (₪, לא חובה)").fill("5000");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+
+  // Idea is the current stage with a date; later stages are faint.
+  const timeline = page.getByTestId("timeline");
+  await expect(timeline.locator('[data-state="current"]')).toContainText("רעיון");
+  await expect(timeline.locator('[data-state="current"] small')).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+  await expect(timeline.locator('[data-state="future"]')).toHaveCount(2);
+  await expect(page.getByTestId("budget-text")).toHaveText("₪0 מתוך ₪5,000");
+
+  // Move to "in progress" with a typed date for the idea stage; the idea folds into one row.
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await page.getByLabel("תאריך: רעיון").fill("01/11/2026");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(timeline.locator('[data-state="past"]')).toContainText("רעיון 01/11/2026");
+  await expect(timeline.locator('[data-state="current"]')).toContainText("בעבודה");
+  await expect(timeline.locator('[data-state="future"]')).toHaveCount(1);
+
+  // A bad date shows an error.
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByLabel("תאריך: רעיון").fill("99/99/2026");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("יום/חודש/שנה");
+
+  // Costs entered on the project.
+  await page.goto(page.url());
+  const costs = page.getByTestId("costs");
+  await costs.getByLabel("תיאור העלות").fill("ארונות");
+  await costs.getByLabel("סכום (₪)").fill("3200");
+  await costs.getByRole("button", { name: "הוספה" }).click();
+  await expect(costs.getByText("ארונות · ₪3,200")).toBeVisible();
+  await expect(page.getByTestId("budget-text")).toHaveText("₪3,200 מתוך ₪5,000");
+  await costs.getByLabel("תיאור העלות").fill("שיש");
+  await costs.getByLabel("סכום (₪)").fill("abc");
+  await costs.getByRole("button", { name: "הוספה" }).click();
+  await expect(costs.locator(".field-error")).toContainText("הסכום");
+  await costs.getByLabel("סכום (₪)").fill("2000.50");
+  await costs.getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByTestId("budget-text")).toContainText("₪5,200.50 מתוך ₪5,000");
+  await expect(page.getByTestId("budget-text")).toContainText("חריגה");
+  await shot(page, "project-timeline");
+
+  await costs.getByRole("button", { name: "מחיקה: שיש · ₪2,000.50" }).click();
+  await costs.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("budget-text")).toHaveText("₪3,200 מתוך ₪5,000");
+});

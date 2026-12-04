@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { saveProject, type ProjectFormState } from "./actions";
 
-export type ProjectValues = { name: string; status: string; note: string };
+/** `budget` in shekels as text; `date0`.. are the stage dates (DD/MM/YYYY), in stage order. */
+export type ProjectValues = Record<string, string> & { name: string; status: string; note: string; budget: string };
 
 export function ProjectForm({
   statuses,
@@ -43,6 +44,25 @@ export function ProjectForm({
         </div>
         {e.status && <small className="field-error" role="alert">{e.status}</small>}
       </fieldset>
+
+      <label className="field">
+        <span>תקציב (₪, לא חובה)</span>
+        <input name="budget" defaultValue={v.budget} inputMode="decimal" autoComplete="off" aria-invalid={!!e.budget} />
+        {e.budget && <small className="field-error" role="alert">{e.budget}</small>}
+      </label>
+
+      {id && (
+        <fieldset className="field">
+          <legend>תאריכי שלבים (יום/חודש/שנה)</legend>
+          {statuses.map((s, i) => (
+            <label key={s} className="field-row">
+              <span>{s}</span>
+              <input name={`date${i}`} defaultValue={v[`date${i}`] ?? ""} inputMode="numeric" placeholder="03/12/2026" autoComplete="off" aria-label={`תאריך: ${s}`} />
+            </label>
+          ))}
+          {e.dates && <small className="field-error" role="alert">{e.dates}</small>}
+        </fieldset>
+      )}
 
       <label className="field">
         <span>הערה (לא חובה)</span>

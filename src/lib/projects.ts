@@ -1,6 +1,7 @@
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
-import { parseAmountToAgorot } from "@/lib/expenses";
+import { formatDate } from "@/lib/dates";
+import { isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
 
 /** In display order: idea, then in progress, then done. */
 export const STATUSES = ["רעיון", "בעבודה", "הושלם"] as const;
@@ -20,6 +21,7 @@ export type Kind = (typeof KINDS)[number];
 
 const PROJECTS = "projects";
 export const ITEMS = "project-items";
+export const COSTS = "project-costs";
 
 export type Project = {
   id: string;
@@ -27,6 +29,20 @@ export type Project = {
   status: Status;
   /** "" when not set. */
   note: string;
+  /** Date (YYYY-MM-DD) each stage started. A stage is missing when no date is known. */
+  stageDates: Partial<Record<Status, string>>;
+  /** Integer agorot, or null when no budget was set. */
+  budget: number | null;
+  createdAt: string;
+};
+
+/** A cost entered on the project. */
+export type ProjectCost = {
+  id: string;
+  projectId: string;
+  text: string;
+  /** Integer agorot. */
+  amount: number;
   createdAt: string;
 };
 
@@ -46,7 +62,15 @@ export type ProjectItem = {
   createdAt: string;
 };
 
-export type ProjectInput = { name?: string; status?: string; note?: string };
+export type ProjectInput = {
+  name?: string;
+  status?: string;
+  note?: string;
+  /** Shekels as typed; "" for none. */
+  budget?: string;
+  /** Per stage, DD/MM/YYYY as typed; "" or missing for none. */
+  dates?: Partial<Record<Status, string>>;
+};
 export type ProjectField = keyof ProjectInput;
 export type ProjectErrors = Partial<Record<ProjectField, string>>;
 export type ValidProject = Omit<Project, "id" | "createdAt">;
@@ -62,6 +86,10 @@ export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
   status: "צריך לבחור סטטוס",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
+  budget: "התקציב צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  dates: "התאריך צריך להיות בצורה יום/חודש/שנה, למשל 03/12/2026",
+  costText: `צריך תיאור (עד ${MAX_ITEM_LENGTH} תווים)`,
+  costAmount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
   text: `צריך טקסט (עד ${MAX_ITEM_LENGTH} תווים)`,
   price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
@@ -86,8 +114,103 @@ export function validateProject(input: ProjectInput): ProjectValidation {
   const note = (input.note ?? "").trim();
   if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;
 
+  let budget: number | null = null;
+  const budgetRaw = (input.budget ?? "").trim();
+  if (budgetRaw !== "") {
+    const parsed = parseAmountToAgorot(budgetRaw);
+    if (parsed === undefined) errors.budget = ERRORS.budget;
+    else budget = parsed;
+  }
+
+  const stageDates: Partial<Record<Status, string>> = {};
+  for (const stage of STATUSES) {
+    const raw = (input.dates?.[stage] ?? "").trim();
+    if (raw === "") continue;
+    const iso = parseDisplayDate(raw);
+    if (iso === undefined) errors.dates = ERRORS.dates;
+    else stageDates[stage] = iso;
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name, status: status as Status, note } };
+  return { ok: true, value: { name, status: status as Status, note, budget, stageDates } };
+}
+
+/** "03/12/2026" (or "3.12.2026", "3-12-2026") to "2026-12-03". undefined when not a real date. */
+export function parseDisplayDate(raw: string): string | undefined {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw.trim());
+  if (!m) return undefined;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return isValidDate(iso) ? iso : undefined;
+}
+
+export type CostInput = { text?: string; amount?: string };
+export type CostField = "text" | "amount";
+export type CostErrors = Partial<Record<CostField, string>>;
+export type CostValidation =
+  | { ok: true; value: { text: string; amount: number } }
+  | { ok: false; errors: CostErrors };
+
+export function validateCost(input: CostInput): CostValidation {
+  const errors: CostErrors = {};
+  const text = (input.text ?? "").trim();
+  if (!text || text.length > MAX_ITEM_LENGTH) errors.text = ERRORS.costText;
+  const amount = parseAmountToAgorot((input.amount ?? "").trim());
+  if (amount === undefined) errors.amount = ERRORS.costAmount;
+  if (errors.text || amount === undefined) return { ok: false, errors };
+  return { ok: true, value: { text, amount } };
+}
+
+export type StageRow = { stage: Status; date: string | undefined };
+export type Timeline = { past: StageRow[]; current: StageRow; future: StageRow[] };
+
+/** Splits the stages around the current one. Dates are YYYY-MM-DD or undefined. */
+export function buildTimeline(project: Pick<Project, "status" | "stageDates">): Timeline {
+  const at = STATUSES.indexOf(project.status);
+  const row = (stage: Status): StageRow => ({ stage, date: project.stageDates[stage] });
+  return {
+    past: STATUSES.slice(0, at).map(row),
+    current: row(project.status),
+    future: STATUSES.slice(at + 1).map(row),
+  };
+}
+
+/** "רעיון 01/12/2026 · בעבודה 03/12/2026"; a stage with no date shows just its name. */
+export function pastText(past: readonly StageRow[]): string {
+  return past.map((r) => (r.date ? `${r.stage} ${formatDate(r.date)}` : r.stage)).join(" · ");
+}
+
+/** Dates after a save: typed dates win; a stage newly entered gets today; others stay. */
+export function mergeStageDates(
+  previous: Pick<Project, "status" | "stageDates"> | undefined,
+  next: Pick<ValidProject, "status" | "stageDates">,
+  today: string,
+): Partial<Record<Status, string>> {
+  const dates = { ...next.stageDates };
+  if (!dates[next.status]) {
+    dates[next.status] = (previous?.status === next.status ? previous.stageDates[next.status] : undefined) ?? today;
+  }
+  return dates;
+}
+
+export function costTotal(list: readonly Pick<ProjectCost, "amount">[]): number {
+  return list.reduce((sum, c) => sum + c.amount, 0);
+}
+
+/** "₪300 מתוך ₪1,000", "₪300" when no budget, "" when nothing to show. */
+export function budgetText(budget: number | null, spent: number): string {
+  if (budget === null) return spent > 0 ? formatShekel(spent) : "";
+  return `${formatShekel(spent)} מתוך ${formatShekel(budget)}`;
+}
+
+/** True when costs pass the budget. */
+export function overBudget(budget: number | null, spent: number): boolean {
+  return budget !== null && spent > budget;
+}
+
+/** Share of the budget spent, 0 to 100, for the bar. */
+export function budgetPercent(budget: number | null, spent: number): number {
+  if (budget === null) return 0;
+  return Math.min(100, Math.round((spent / budget) * 100));
 }
 
 /** A task has no price. A to-buy item may have one. */
@@ -224,8 +347,31 @@ export function homeProjectsText(projects: readonly Project[], tasks: readonly P
   return activeProjectsText(0);
 }
 
+/** Projects saved before the timeline and budget have no `stageDates` or `budget`. */
+type StoredProject = Omit<Project, "stageDates" | "budget"> & {
+  stageDates?: Project["stageDates"];
+  budget?: number | null;
+};
+
+const withDefaults = (p: StoredProject): Project => ({ ...p, stageDates: p.stageDates ?? {}, budget: p.budget ?? null });
+
+function costs(db: Db) {
+  return db.repo<ProjectCost>(COSTS);
+}
+
+/** Repo view that fills the new fields on read. */
 function projects(db: Db) {
-  return db.repo<Project>(PROJECTS);
+  const repo = db.repo<StoredProject>(PROJECTS);
+  return {
+    list: async (options?: Parameters<typeof repo.list>[0]) => (await repo.list(options)).map(withDefaults),
+    get: async (id: string) => {
+      const p = await repo.get(id);
+      return p && withDefaults(p);
+    },
+    create: async (data: Omit<Project, "id">) => withDefaults(await repo.create(data)),
+    update: (id: string, data: Partial<Omit<Project, "id">>) => repo.update(id, data),
+    delete: (id: string) => repo.delete(id),
+  };
 }
 
 /** Items saved before stores or the shopping list existed have no `storeId` or `checked`. */
@@ -286,7 +432,8 @@ export async function addProject(db: Db, input: ProjectInput, now: Date = new Da
   const result = validateProject(input);
   if (!result.ok) return result;
   if (!CREATE_STATUSES.includes(result.value.status)) return { ok: false, errors: { status: ERRORS.status } };
-  const project = await projects(db).create({ ...result.value, createdAt: now.toISOString() });
+  const stageDates = mergeStageDates(undefined, result.value, todayIso(now));
+  const project = await projects(db).create({ ...result.value, stageDates, createdAt: now.toISOString() });
   return { ok: true, project };
 }
 
@@ -295,11 +442,18 @@ export type SaveProjectResult =
   | { ok: false; notFound: true }
   | { ok: false; errors: ProjectErrors };
 
-export async function updateProject(db: Db, id: string, input: ProjectInput): Promise<SaveProjectResult> {
-  if (!(await projects(db).get(id))) return { ok: false, notFound: true };
+export async function updateProject(
+  db: Db,
+  id: string,
+  input: ProjectInput,
+  now: Date = new Date(),
+): Promise<SaveProjectResult> {
+  const previous = await projects(db).get(id);
+  if (!previous) return { ok: false, notFound: true };
   const result = validateProject(input);
   if (!result.ok) return result;
-  await projects(db).update(id, result.value);
+  const stageDates = mergeStageDates(previous, result.value, todayIso(now));
+  await projects(db).update(id, { ...result.value, stageDates });
   return { ok: true };
 }
 
@@ -307,7 +461,38 @@ export async function updateProject(db: Db, id: string, input: ProjectInput): Pr
 export async function deleteProject(db: Db, id: string): Promise<void> {
   const own = await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] });
   await Promise.all(own.map((i) => items(db).delete(i.id)));
+  const ownCosts = await costs(db).list({ where: [{ field: "projectId", op: "==", value: id }] });
+  await Promise.all(ownCosts.map((c) => costs(db).delete(c.id)));
   await projects(db).delete(id);
+}
+
+export async function listProjectCosts(db: Db, projectId: string): Promise<ProjectCost[]> {
+  const all = await costs(db).list({ where: [{ field: "projectId", op: "==", value: projectId }] });
+  return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+
+export type AddCostResult =
+  | { ok: true; cost: ProjectCost }
+  | { ok: false; notFound: true }
+  | { ok: false; errors: CostErrors };
+
+export async function addProjectCost(
+  db: Db,
+  projectId: string,
+  input: CostInput,
+  now: Date = new Date(),
+): Promise<AddCostResult> {
+  if (!(await projects(db).get(projectId))) return { ok: false, notFound: true };
+  const result = validateCost(input);
+  if (!result.ok) return result;
+  const cost = await costs(db).create({ ...result.value, projectId, createdAt: now.toISOString() });
+  return { ok: true, cost };
+}
+
+/** Only deletes a cost that belongs to the given project. */
+export async function deleteProjectCost(db: Db, projectId: string, id: string): Promise<void> {
+  const cost = await costs(db).get(id);
+  if (cost?.projectId === projectId) await costs(db).delete(id);
 }
 
 export type AddItemResult =

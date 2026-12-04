@@ -49,6 +49,8 @@ const project = (id: string, o: Partial<Project> = {}): Project => ({
   name: "סלון",
   status: "רעיון",
   note: "",
+  stageDates: {},
+  budget: null,
   createdAt: "2026-12-04T08:00:00.000Z",
   ...o,
 });
@@ -94,7 +96,7 @@ describe("validateProject", () => {
   it("accepts and trims", () => {
     expect(validateProject({ name: " מדף ", status: "בעבודה", note: " עץ " })).toEqual({
       ok: true,
-      value: { name: "מדף", status: "בעבודה", note: "עץ" },
+      value: { name: "מדף", status: "בעבודה", note: "עץ", budget: null, stageDates: {} },
     });
     expect(validateProject({ name: "מדף", status: "רעיון" })).toMatchObject({ ok: true, value: { note: "" } });
   });

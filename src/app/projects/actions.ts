@@ -6,12 +6,16 @@ import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import {
   addProject,
+  addProjectCost,
   addProjectItem,
   deleteProject,
+  deleteProjectCost,
   deleteProjectItem,
   isKind,
   setItemDone,
+  STATUSES,
   updateProject,
+  type CostField,
   type ItemField,
   type ProjectField,
 } from "@/lib/projects";
@@ -19,6 +23,11 @@ import {
 export type ProjectFormState = {
   errors?: Partial<Record<ProjectField, string>>;
   /** Echoed back so a failed submit keeps what was typed. */
+  values?: Record<string, string>;
+};
+
+export type CostFormState = {
+  errors?: Partial<Record<CostField, string>>;
   values?: Record<string, string>;
 };
 
@@ -35,19 +44,23 @@ const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
 /** Add (no `id` field) or edit (with `id`). Goes to the project page when saved. */
 export async function saveProject(_prev: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
-  const values = Object.fromEntries(["name", "status", "note"].map((k) => [k, text(formData, k)]));
+  const values = Object.fromEntries(
+    ["name", "status", "note", "budget", ...STATUSES.map((_, i) => `date${i}`)].map((k) => [k, text(formData, k)]),
+  );
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = text(formData, "id");
   const db = getDb();
+  const dates = Object.fromEntries(STATUSES.map((s, i) => [s, values[`date${i}`]]));
+  const input = { name: values.name, status: values.status, note: values.note, budget: values.budget, dates };
   if (id) {
-    const result = await updateProject(db, id, values);
+    const result = await updateProject(db, id, input);
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
       redirect(result.ok ? `/projects/${id}` : "/projects");
     }
     return { errors: result.errors, values };
   }
-  const added = await addProject(db, values);
+  const added = await addProject(db, input);
   if (added.ok) {
     revalidatePath("/", "layout");
     redirect(`/projects/${added.project.id}?added=1`);
@@ -84,5 +97,22 @@ export async function toggleItemAction(formData: FormData) {
 export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"));
+  revalidatePath("/", "layout");
+}
+
+export async function addCostAction(_prev: CostFormState, formData: FormData): Promise<CostFormState> {
+  const values = { text: text(formData, "text"), amount: text(formData, "amount") };
+  if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
+  const result = await addProjectCost(getDb(), text(formData, "projectId"), values);
+  if (result.ok || "notFound" in result) {
+    revalidatePath("/", "layout");
+    return {};
+  }
+  return { errors: result.errors, values };
+}
+
+export async function deleteCostAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"));
   revalidatePath("/", "layout");
 }

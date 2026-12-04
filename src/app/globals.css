@@ -596,6 +596,37 @@ span.month-step { border-color: transparent; }
 .proj-edit .expense-form { padding-top: 12px; }
 .proj-note { margin: 12px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .proj-total { margin: 0 0 8px; }
+.proj-bar-ink { background: rgb(15 46 74 / 0.15); margin-bottom: 12px; }
+.proj-bar-ink > span[data-over="true"] { background: var(--rose); }
+/* Vertical timeline: one line down the start edge, a dot per stage. */
+.tl { list-style: none; margin: 0 0 20px; padding: 0; }
+.tl-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 8px;
+  padding-inline-start: 28px;
+  border-inline-start: 2px solid var(--ink);
+  margin-inline-start: 6px;
+}
+.tl-stage::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -8px;
+  inset-block-start: 14px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.tl-stage[data-state="current"]::before { background: var(--ink); }
+.tl-stage[data-state="current"] strong { font-size: 1.15rem; }
+.tl-stage[data-state="past"] { color: var(--ink-soft); }
+.tl-stage[data-state="past"]::before { background: var(--ink-soft); border-color: var(--ink-soft); }
+.tl-stage[data-state="future"] { opacity: 0.45; }
+.tl-stage small { color: var(--ink-soft); }
 .proj-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .proj-add input {
   flex: 1;
