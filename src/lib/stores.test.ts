@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import { addItem, getItem } from "@/lib/inventory";
+import { addItem, getItem, type Item } from "@/lib/inventory";
 import { addProject, addProjectItem, listProjectItems } from "@/lib/projects";
 import {
   addStore,
@@ -11,6 +11,7 @@ import {
   effectiveStore,
   explicitStore,
   getStore,
+  groupByStore,
   isKind,
   listStores,
   normalizeWebsite,
@@ -205,5 +206,34 @@ describe("storage", () => {
     expect((await getItem(db, item.item.id))?.storeId).toBe("");
     expect((await getItem(db, keep.item.id))?.storeId).toBe(other.store.id);
     expect((await listProjectItems(db, p.project.id))[0].storeId).toBe("");
+  });
+});
+
+describe("groupByStore", () => {
+  const mk = (id: string, o: Partial<Item> = {}): Item => ({
+    id, name: id, place: "מזווה", category: "אחר", amount: 1, unit: "יח׳", want: 1, counted: true, state: "have", needNow: false,
+    hiddenUntil: null, store: "", storeId: "", price: null, note: "", checked: false, addedBy: "", createdAt: "x", ...o,
+  });
+  const st = (id: string, name: string, categories: Store["categories"] = []): Store => ({
+    id, name, kind: "חנות", website: "", note: "", categories, isProjectDefault: false, createdAt: "x",
+  });
+  it("groups by store name, items with no store last, empty stores left out", () => {
+    const stores = [st("b", "ירקן", ["פירות וירקות"]), st("a", "שופרסל"), st("c", "ריק")];
+    const groups = groupByStore(
+      [mk("z"), mk("y", { storeId: "a" }), mk("x", { category: "פירות וירקות" }), mk("w", { storeId: "a" })],
+      stores,
+    );
+    expect(groups.map((g) => [g.key, g.label, g.items.map((i) => i.id)])).toEqual([
+      ["b", "ירקן", ["x"]],
+      ["a", "שופרסל", ["w", "y"]],
+      ["", "בלי חנות", ["z"]],
+    ]);
+  });
+  it("equal names keep a stable order", () => {
+    const groups = groupByStore([mk("2", { name: "א" }), mk("1", { name: "א" })], []);
+    expect(groups[0].items.map((i) => i.id)).toEqual(["1", "2"]);
+  });
+  it("is empty with no items", () => {
+    expect(groupByStore([], [st("a", "שופרסל")])).toEqual([]);
   });
 });

@@ -37,7 +37,10 @@ export type ProjectItem = {
   price: number | null;
   /** Store id for a "buy" item, "" for the project-default store. */
   storeId: string;
+  /** Bought. */
   done: boolean;
+  /** Ticked in the cart on the shopping list, not bought yet. */
+  checked: boolean;
   createdAt: string;
 };
 
@@ -170,14 +173,14 @@ function projects(db: Db) {
   return db.repo<Project>(PROJECTS);
 }
 
-/** Items saved before stores existed have no `storeId`. */
-type StoredProjectItem = Omit<ProjectItem, "storeId"> & { storeId?: string };
+/** Items saved before stores or the shopping list existed have no `storeId` or `checked`. */
+type StoredProjectItem = Omit<ProjectItem, "storeId" | "checked"> & { storeId?: string; checked?: boolean };
 
 function items(db: Db) {
   return db.repo<StoredProjectItem>(ITEMS);
 }
 
-const withStore = (i: StoredProjectItem): ProjectItem => ({ ...i, storeId: i.storeId ?? "" });
+const withStore = (i: StoredProjectItem): ProjectItem => ({ ...i, storeId: i.storeId ?? "", checked: i.checked ?? false });
 
 export async function listProjects(db: Db): Promise<Project[]> {
   return projects(db).list();
@@ -190,6 +193,12 @@ export async function getProject(db: Db, id: string): Promise<Project | undefine
 export async function listProjectItems(db: Db, projectId: string): Promise<ProjectItem[]> {
   // Filter only: sorting in memory avoids a composite Firestore index.
   return sortItems((await items(db).list({ where: [{ field: "projectId", op: "==", value: projectId }] })).map(withStore));
+}
+
+/** Open to-buy items of every project. */
+export async function listOpenBuyItems(db: Db): Promise<ProjectItem[]> {
+  const all = await items(db).list({ where: [{ field: "kind", op: "==", value: "buy" }] });
+  return all.map(withStore).filter((i) => !i.done);
 }
 
 export type ProjectSummary = { project: Project; counts: Counts };
@@ -259,6 +268,7 @@ export async function addProjectItem(
     projectId,
     kind,
     done: false,
+    checked: false,
     createdAt: now.toISOString(),
   });
   return { ok: true, item: withStore(item) };

@@ -50,6 +50,7 @@ const item = (id: string, o: Partial<ProjectItem> = {}): ProjectItem => ({
   price: null,
   storeId: "",
   done: false,
+  checked: false,
   createdAt: "2026-12-04T08:00:00.000Z",
   ...o,
 });
@@ -205,7 +206,7 @@ describe("storage", () => {
     const legacy = await db.repo<{ id: string; projectId: string; kind: string; text: string; price: null; done: boolean; createdAt: string }>("project-items").create({
       projectId: a.project.id, kind: "buy", text: "ישן", price: null, done: false, createdAt: "2026-01-01T00:00:00Z",
     });
-    expect((await listProjectItems(db, a.project.id)).every((i) => i.storeId === "")).toBe(true);
+    expect((await listProjectItems(db, a.project.id)).every((i) => i.storeId === "" && i.checked === false)).toBe(true);
     expect((await loadProjectSummaries(db)).active[0].counts.toBuy).toBe(2);
     await db.repo("project-items").delete(legacy.id);
 

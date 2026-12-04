@@ -89,7 +89,7 @@ test("stores: item gets the category default, can override it, falls back when t
 
     // It is out, so the shopping list shows the default store.
     await page.goto("/inventory/shopping");
-    await expect(page.getByTestId("shopping-list")).toContainText(`${item} · ${b}`);
+    await expect(page.getByTestId(`store-${b}`)).toContainText(item);
 
     // Override with the other store.
     await page.goto("/inventory");
@@ -99,12 +99,12 @@ test("stores: item gets the category default, can override it, falls back when t
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/inventory$/);
     await page.goto("/inventory/shopping");
-    await expect(page.getByTestId("shopping-list")).toContainText(`${item} · ${a}`);
+    await expect(page.getByTestId(`store-${a}`)).toContainText(item);
 
     // Delete the store it was set to: back to the category default.
     await deleteStore(page, a);
     await page.goto("/inventory/shopping");
-    await expect(page.getByTestId("shopping-list")).toContainText(`${item} · ${b}`);
+    await expect(page.getByTestId(`store-${b}`)).toContainText(item);
     await page.goto("/inventory");
     await page.getByRole("link", { name: item, exact: true }).first().click();
     await expect(page.getByRole("radio", { name: "לפי קטגוריה" })).toBeChecked();

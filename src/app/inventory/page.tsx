@@ -7,10 +7,9 @@ import {
   chipLow,
   chipText,
   groupByCategory,
-  groupByPlace,
   listItems,
+  lowCountText,
   lowItems,
-  needsBuying,
   parseViewMode,
   subText,
   suggestions,
@@ -18,6 +17,7 @@ import {
   type Item,
 } from "@/lib/inventory";
 import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
+import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount } from "@/lib/units";
 import { setViewAction } from "./actions";
 import { ItemRow, SheetProvider, SuggestionRow } from "./item-row";
@@ -44,17 +44,16 @@ export default async function InventoryPage() {
   await connection();
   const db = getDb();
   const settings = await loadSettings(db);
-  const [items, rates] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays)]);
+  const [items, rates, stores] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays), listStores(db)]);
   const now = new Date();
   const low = lowItems(items);
   const maybe = suggestions(items, rates, settings.soonDays, now);
-  // A low item is shown once, in the low section.
+  // Items stay in their group when they get low: only the chip turns pink.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
-  const rest = items.filter((i) => !needsBuying(i));
   const groups =
     view === "category"
-      ? groupByCategory(rest).map((g) => ({ key: g.category, items: g.items }))
-      : groupByPlace(rest).map((g) => ({ key: g.place, items: g.items }));
+      ? groupByCategory(items).map((g) => ({ key: g.category, items: g.items }))
+      : groupByStore(items, stores).map((g) => ({ key: g.label, items: g.items }));
 
   return (
     <main>
@@ -76,6 +75,7 @@ export default async function InventoryPage() {
         </div>
       ) : (
         <SheetProvider>
+          <Link href="/inventory/shopping" className="inv-low-link" data-testid="low-link">{lowCountText(low.length)}</Link>
           {maybe.length > 0 && (
             <section aria-labelledby="inv-maybe" className="inv-maybe">
               <h2 id="inv-maybe" className="section-title">אולי נגמר?</h2>
@@ -86,17 +86,9 @@ export default async function InventoryPage() {
               </ul>
             </section>
           )}
-          {low.length > 0 && (
-            <section aria-labelledby="inv-low" className="inv-low">
-              <h2 id="inv-low" className="section-title">צריך לקנות</h2>
-              <ul className="inv-list" data-testid="low-list">
-                {low.map((i) => <Row key={i.id} item={i} rates={rates} />)}
-              </ul>
-            </section>
-          )}
           <form action={setViewAction} className="chips inv-view" aria-label="תצוגה">
             <button type="submit" name="view" value="category" className="chip-btn" aria-pressed={view === "category"}>לפי קטגוריה</button>
-            <button type="submit" name="view" value="place" className="chip-btn" aria-pressed={view === "place"}>לפי מקום</button>
+            <button type="submit" name="view" value="store" className="chip-btn" aria-pressed={view === "store"}>לפי חנות</button>
           </form>
           {groups.map((g) => (
             <section key={g.key} aria-labelledby={`group-${g.key}`}>

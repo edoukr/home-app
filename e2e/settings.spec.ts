@@ -20,7 +20,6 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await page.getByRole("button", { name: `פחות: ${name}`, exact: true }).click();
     await expect(page.getByRole("button", { name: `כמות: ${name}`, exact: true })).toHaveText(`${n} מתוך 1`);
   }
-  await expect(page.getByTestId("low-list")).toHaveCount(0);
 
   try {
     // Home links to the settings page.

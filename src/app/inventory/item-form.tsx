@@ -17,6 +17,7 @@ export type ItemValues = {
   /** Store id, "" for the default of the category. */
   storeId: string;
   price: string;
+  note: string;
 };
 
 export function ItemForm({ places, categories, units, countedUnits, initial, id, stores, defaults, oldStore = "" }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string }) {
@@ -160,6 +161,12 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         {oldStore && <small className="field-hint">הערה ישנה: {oldStore}</small>}
         {stores.length === 0 && <Link href="/settings/stores/new" className="text-button">הוספת מקום קנייה</Link>}
       </fieldset>
+
+      <label className="field">
+        <span>הערה (מותג, אחוזים… לא חובה)</span>
+        <input name="note" defaultValue={v.note} autoComplete="off" maxLength={60} aria-invalid={!!e.note} />
+        {e.note && <small className="field-error" role="alert">{e.note}</small>}
+      </label>
 
       <label className="field">
         <span>מחיר (₪, לא חובה)</span>

@@ -1,0 +1,35 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { getDb } from "@/lib/db";
+import { finishShopping, setLineChecked, undoFinish, type FinishResult, type Undo } from "@/lib/shopping";
+
+async function email(): Promise<string> {
+  const me = (await auth())?.user?.email;
+  if (!me) redirect("/login");
+  return me;
+}
+
+/** Tick or untick one line. */
+export async function checkLineAction(key: string, checked: boolean) {
+  await email();
+  await setLineChecked(getDb(), key, checked);
+  revalidatePath("/", "layout");
+}
+
+/** "סיימנו קניות" for one store. */
+export async function finishAction(storeId: string, amount: string): Promise<FinishResult> {
+  const me = await email();
+  const result = await finishShopping(getDb(), { storeId, amount, paidBy: me });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+/** The undo toast. */
+export async function undoAction(undo: Undo) {
+  await email();
+  await undoFinish(getDb(), undo);
+  revalidatePath("/", "layout");
+}

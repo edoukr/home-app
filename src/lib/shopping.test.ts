@@ -1,0 +1,273 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb, resetDb } from "@/lib/db";
+import type { Expense } from "@/lib/expenses";
+import { addItem, getItem, type Item } from "@/lib/inventory";
+import { addProject, addProjectItem, deleteProject, listProjectItems } from "@/lib/projects";
+import { addStore } from "@/lib/stores";
+import {
+  backToStockText,
+  buildSections,
+  checkedCount,
+  countText,
+  ERRORS,
+  expenseNote,
+  finishShopping,
+  lineLabel,
+  lineSub,
+  loadSections,
+  qtyText,
+  sectionLines,
+  setLineChecked,
+  shoppingText,
+  toggleLine,
+  undoFinish,
+  type Line,
+  type Section,
+  type ShoppingProject,
+} from "./shopping";
+
+beforeEach(() => {
+  process.env.DATA_BACKEND = "memory";
+  resetDb();
+});
+
+const item = (id: string, o: Partial<Item> = {}): Item => ({
+  id, name: id, place: "מקרר", category: "מוצרי חלב וביצים", amount: 0, unit: "יח׳", want: 1, counted: true, state: "have",
+  needNow: false, hiddenUntil: null, store: "", storeId: "", price: null, note: "", checked: false, addedBy: "",
+  createdAt: "2026-12-04T08:00:00.000Z", ...o,
+});
+const pitem = (id: string, o: Partial<ShoppingProject> = {}): ShoppingProject => ({
+  id, projectId: "p", kind: "buy", text: id, price: null, storeId: "", done: false, checked: false, createdAt: "x", projectName: "מטבח", ...o,
+});
+const store = (id: string, name: string, o = {}) => ({
+  id, name, kind: "חנות" as const, website: "", note: "", categories: [], isProjectDefault: false, createdAt: "x", ...o,
+});
+const line = (key: string, o: Partial<Line> = {}): Line => ({ key, name: key, qty: "", note: "", addedBy: "", checked: false, ...o });
+
+describe("texts", () => {
+  it("qtyText follows the unit", () => {
+    expect(qtyText(item("a"))).toBe("");
+    expect(qtyText(item("a", { amount: 1, want: 4 }))).toBe("×3");
+    expect(qtyText(item("a", { want: 1.5 }))).toBe("×1.5");
+    expect(qtyText(item("a", { unit: "ק״ג", amount: 0.5, want: 2 }))).toBe("1.5 ק״ג");
+    expect(qtyText(item("a", { unit: "גרם", amount: 500, want: 100 }))).toBe("100 גרם");
+    expect(qtyText(item("a", { counted: false, state: "out", want: 3 }))).toBe("");
+  });
+  it("lineSub and lineLabel", () => {
+    expect(lineSub({ note: "", addedBy: "" })).toBe("");
+    expect(lineSub({ note: "3%", addedBy: "" })).toBe("3%");
+    expect(lineSub({ note: "3%", addedBy: "דנה" })).toBe("3% · הוסיף: דנה");
+    expect(lineSub({ note: "", addedBy: "דנה" })).toBe("הוסיף: דנה");
+    expect(lineLabel({ name: "חלב", qty: "×2" })).toBe("חלב ×2");
+    expect(lineLabel({ name: "חלב", qty: "" })).toBe("חלב");
+  });
+  it("counts", () => {
+    expect(countText(1)).toBe("פריט אחד");
+    expect(countText(3)).toBe("3 פריטים");
+    expect(backToStockText(1)).toBe("פריט אחד חוזר למלאי");
+    expect(backToStockText(2)).toBe("2 פריטים חוזרים למלאי");
+    expect(expenseNote("", 2)).toBe("קניות: 2 פריטים");
+    expect(expenseNote("שופרסל", 1)).toBe("שופרסל · קניות: פריט אחד");
+  });
+});
+
+describe("buildSections", () => {
+  const stores = [store("b", "ירקן", { categories: ["פירות וירקות"] }), store("a", "שופרסל", { isProjectDefault: true })];
+
+  it("is empty when nothing is needed", () => {
+    expect(buildSections([item("x", { amount: 1 })], [], stores)).toEqual([]);
+  });
+
+  it("groups by store, category order, then projects; stores by name, no store last", () => {
+    const sections = buildSections(
+      [
+        item("חלב", { addedBy: "דנה", note: "3%", want: 2 }),
+        item("תפוח", { category: "פירות וירקות" }),
+        item("סבון", { category: "ניקיון", storeId: "a" }),
+        item("אפרסק", { category: "פירות וירקות", checked: true }),
+        item("בננה", { category: "פירות וירקות" }),
+        item("מלא", { amount: 5 }),
+      ],
+      [pitem("צבע"), pitem("מברשת", { projectName: "ארון" }), pitem("בורג", { storeId: "b" }), pitem("קנוי", { done: true })],
+      stores,
+    );
+    expect(sections.map((s) => [s.storeId, s.title])).toEqual([["b", "ירקן"], ["a", "שופרסל"], ["", "בלי מקום"]]);
+    const [veg, shufersal, none] = sections;
+    expect(veg.groups.map((g) => [g.title, g.project, g.lines.map((l) => l.name)])).toEqual([
+      ["פירות וירקות", false, ["בננה", "תפוח", "אפרסק"]],
+      ["פרויקט: מטבח", true, ["בורג"]],
+    ]);
+    expect(shufersal.groups.map((g) => [g.title, g.lines.map((l) => l.name)])).toEqual([
+      ["ניקיון", ["סבון"]],
+      ["פרויקט: ארון", ["מברשת"]],
+      ["פרויקט: מטבח", ["צבע"]],
+    ]);
+    expect(none.groups).toEqual([
+      { title: "מוצרי חלב וביצים", project: false, lines: [{ key: "i:חלב", name: "חלב", qty: "×2", note: "3%", addedBy: "דנה", checked: false }] },
+    ]);
+  });
+
+  it("project items with no default store go to the no-store section", () => {
+    const sections = buildSections([], [pitem("צבע")], [store("b", "ירקן")]);
+    expect(sections).toEqual([
+      { storeId: "", title: "בלי מקום", groups: [{ title: "פרויקט: מטבח", project: true, lines: [line("p:צבע", { name: "צבע" })] }] },
+    ]);
+  });
+});
+
+it("equal names keep a stable order", () => {
+  const sections = buildSections([item("2", { name: "חלב" }), item("1", { name: "חלב" })], [], []);
+  expect(sectionLines(sections[0]).map((l) => l.key)).toEqual(["i:1", "i:2"]);
+});
+
+describe("toggleLine, counts", () => {
+  const section: Section = {
+    storeId: "", title: "בלי מקום",
+    groups: [{ title: "אחר", project: false, lines: [line("i:a", { name: "א" }), line("i:b", { name: "ב" })] }],
+  };
+  it("ticks a line and moves it to the bottom, and back", () => {
+    const ticked = toggleLine([section], "i:a");
+    expect(ticked[0].groups[0].lines.map((l) => [l.key, l.checked])).toEqual([["i:b", false], ["i:a", true]]);
+    expect(checkedCount(ticked[0])).toBe(1);
+    expect(sectionLines(ticked[0])).toHaveLength(2);
+    const back = toggleLine(ticked, "i:a");
+    expect(back[0].groups[0].lines.map((l) => l.key)).toEqual(["i:a", "i:b"]);
+    expect(checkedCount(section)).toBe(0);
+  });
+  it("an unknown key changes nothing", () => {
+    expect(toggleLine([section], "i:zzz")).toEqual([section]);
+  });
+});
+
+describe("shoppingText", () => {
+  it("lists what is left, by store and group", () => {
+    const sections: Section[] = [
+      { storeId: "a", title: "שופרסל", groups: [{ title: "חלב", project: false, lines: [line("1", { name: "חלב", qty: "×2", note: "3%" }), line("2", { name: "גבינה" }), line("3", { name: "ביצים", checked: true })] }] },
+      { storeId: "b", title: "ירקן", groups: [{ title: "ירקות", project: false, lines: [line("4", { checked: true })] }] },
+    ];
+    expect(shoppingText(sections)).toBe("רשימת קניות\n\nשופרסל\nחלב\n- חלב ×2 (3%)\n- גבינה");
+  });
+  it("is empty when nothing is left", () => {
+    expect(shoppingText([])).toBe("");
+  });
+});
+
+describe("storage", () => {
+  async function setup() {
+    const db = getDb();
+    const shop = await addStore(db, { name: "שופרסל", kind: "חנות", categories: ["מוצרי חלב וביצים"], isProjectDefault: true });
+    if (!shop.ok) throw new Error("store");
+    const milk = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "0", want: "3" }, new Date(), "דנה");
+    const flour = await addItem(db, { name: "קמח", place: "מזווה", category: "אפייה", amount: "1", want: "1", note: "" });
+    const salt = await addItem(db, { name: "מלח", place: "מזווה", category: "תבלינים", unit: "גרם", counted: "no" });
+    const proj = await addProject(db, { name: "מטבח", status: "בעבודה" });
+    if (!milk.ok || !flour.ok || !salt.ok || !proj.ok) throw new Error("setup");
+    await db.repo<Item>("inventory").update(flour.item.id, { needNow: true });
+    await db.repo<Item>("inventory").update(salt.item.id, { state: "out" });
+    const paint = await addProjectItem(db, proj.project.id, "buy", { text: "צבע" });
+    if (!paint.ok) throw new Error("paint");
+    return { db, shop: shop.store, milk: milk.item, flour: flour.item, salt: salt.item, project: proj.project, paint: paint.item };
+  }
+
+  it("loadSections reads items, project items and stores; deleted projects are skipped", async () => {
+    const s = await setup();
+    const sections = await loadSections(s.db);
+    expect(sections.map((x) => x.title)).toEqual(["שופרסל", "בלי מקום"]);
+    expect(sectionLines(sections[0]).map((l) => l.name)).toEqual(["חלב", "צבע"]);
+    await s.db.repo("project-items").create({ projectId: "gone", kind: "buy", text: "יתום", price: null, done: false, createdAt: "x" });
+    await deleteProject(s.db, s.project.id);
+    expect(sectionLines((await loadSections(s.db))[0]).map((l) => l.name)).toEqual(["חלב"]);
+  });
+
+  it("setLineChecked ticks items and project items; unknown keys do nothing", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    await setLineChecked(s.db, "x:1", true);
+    await setLineChecked(s.db, "i:nope", true);
+    expect((await getItem(s.db, s.milk.id))?.checked).toBe(true);
+    expect((await listProjectItems(s.db, s.project.id))[0].checked).toBe(true);
+    await setLineChecked(s.db, `i:${s.milk.id}`, false);
+    expect((await getItem(s.db, s.milk.id))?.checked).toBe(false);
+  });
+
+  it("finish: restocks ticked items, buys project items, logs one expense, leaves the rest", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const now = new Date("2026-12-04T10:00:00Z");
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "87.50", paidBy: "a@x.com" }, now);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.count).toBe(2);
+    expect(await getItem(s.db, s.milk.id)).toMatchObject({ amount: 3, checked: false, needNow: false });
+    expect((await listProjectItems(s.db, s.project.id))[0]).toMatchObject({ done: true, checked: false });
+    // Not ticked: still there. Not in this store: untouched.
+    expect((await getItem(s.db, s.flour.id))?.needNow).toBe(true);
+    expect((await getItem(s.db, s.salt.id))?.state).toBe("out");
+    const expenses = await s.db.repo<Expense>("expenses").list();
+    expect(expenses).toHaveLength(1);
+    expect(expenses[0]).toMatchObject({ amount: 8750, category: "מכולת", paidBy: "a@x.com", date: "2026-12-04", note: "שופרסל · קניות: 2 פריטים" });
+    expect(r.undo.expenseId).toBe(expenses[0].id);
+  });
+
+  it("finish: no sum, no expense; not counted items go back to יש; extra stock stays", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `i:${s.salt.id}`, true);
+    await setLineChecked(s.db, `i:${s.flour.id}`, true);
+    await s.db.repo<Item>("inventory").update(s.flour.id, { amount: 5 });
+    const r = await finishShopping(s.db, { storeId: "", amount: "  ", paidBy: "a@x.com" });
+    expect(r.ok && r.undo.expenseId).toBe("");
+    expect(r.ok && (await undoFinish(s.db, r.undo))).toBe(true);
+    expect(await getItem(s.db, s.salt.id)).toMatchObject({ state: "out", checked: true });
+    await finishShopping(s.db, { storeId: "", amount: "", paidBy: "a" });
+    expect(await getItem(s.db, s.salt.id)).toMatchObject({ state: "have", needNow: false, checked: false });
+    expect(await getItem(s.db, s.flour.id)).toMatchObject({ amount: 5, needNow: false });
+    expect(await s.db.repo("expenses").list()).toHaveLength(0);
+  });
+
+  it("finish: only project items -> category בית, no store name when there is no store", async () => {
+    const db = getDb();
+    const proj = await addProject(db, { name: "גינה", status: "בעבודה" });
+    if (!proj.ok) throw new Error("p");
+    const paint = await addProjectItem(db, proj.project.id, "buy", { text: "עציץ" });
+    if (!paint.ok) throw new Error("i");
+    await setLineChecked(db, `p:${paint.item.id}`, true);
+    const r = await finishShopping(db, { storeId: "", amount: "20", paidBy: "a@x.com" });
+    expect(r.ok).toBe(true);
+    expect((await db.repo<Expense>("expenses").list())[0]).toMatchObject({ category: "בית", note: "קניות: פריט אחד" });
+  });
+
+  it("finish: errors change nothing", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    expect(await finishShopping(s.db, { storeId: s.shop.id, amount: "abc", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.amount });
+    expect(await finishShopping(s.db, { storeId: s.shop.id, amount: "0", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.amount });
+    expect((await getItem(s.db, s.milk.id))?.amount).toBe(0);
+    expect(await finishShopping(s.db, { storeId: "", amount: "", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.nothing });
+    expect(await finishShopping(s.db, { storeId: "nope", amount: "", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.nothing });
+  });
+
+  it("undo puts everything back", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "10", paidBy: "a" });
+    if (!r.ok) throw new Error(r.error);
+    expect(await undoFinish(s.db, r.undo)).toBe(true);
+    expect(await getItem(s.db, s.milk.id)).toMatchObject({ amount: 0, checked: true });
+    expect((await listProjectItems(s.db, s.project.id))[0]).toMatchObject({ done: false, checked: true });
+    expect(await s.db.repo("expenses").list()).toHaveLength(0);
+  });
+
+  it("undo ignores junk, missing items, and expenses that are not shopping", async () => {
+    const s = await setup();
+    for (const junk of [null, "x", {}, { expenseId: "", items: [{ id: "a" }], projectIds: [] }, { expenseId: "", items: [], projectIds: [1] }, { expenseId: 1, items: [], projectIds: [] },
+      { expenseId: "", items: [{ id: "a", amount: 1, state: "bad", needNow: false, checked: false }], projectIds: [] }]) {
+      expect(await undoFinish(s.db, junk)).toBe(false);
+    }
+    const other = await s.db.repo<Expense>("expenses").create({ amount: 100, category: "אחר", note: "ארנונה", date: "2026-12-04", paidBy: "a", createdAt: "x" });
+    expect(await undoFinish(s.db, { expenseId: other.id, items: [{ id: "gone", amount: 1, state: "have", needNow: false, checked: false }], projectIds: ["gone"] })).toBe(true);
+    expect(await s.db.repo("expenses").get(other.id)).toBeDefined();
+    expect(await undoFinish(s.db, { expenseId: "missing", items: [], projectIds: [] })).toBe(true);
+  });
+});

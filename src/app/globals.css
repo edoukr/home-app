@@ -647,3 +647,65 @@ span.month-step { border-color: transparent; }
 
 /* Settings: learned items stay closed until asked for. */
 .learn-group summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+/* ---------- Shopping list ---------- */
+.inv-low-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding-inline: 12px;
+  border-inline-start: var(--outer-wall) solid var(--rose);
+  font-weight: 700;
+  color: var(--ink);
+}
+.shop-store { margin-top: 20px; }
+.shop-store-title { margin: 0; padding: 8px 12px; background: var(--sage); color: var(--on-paint); font-size: 1.1rem; border-radius: var(--radius); }
+.shop-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.shop-item { border-bottom: 1.5px solid var(--ink-soft); }
+.shop-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  font-weight: 700;
+}
+.shop-info { display: flex; flex-direction: column; min-width: 0; }
+.shop-name { font-weight: 700; overflow-wrap: anywhere; }
+.shop-item[data-checked="true"] .shop-line { color: var(--ink-soft); }
+.shop-item[data-checked="true"] .shop-name { text-decoration: line-through; font-weight: 400; }
+.shop-item[data-checked="true"] .shop-box { background: var(--sage); color: var(--on-paint); border-color: var(--sage); }
+.shop-finish { position: sticky; bottom: 12px; padding-top: 12px; }
+.shop-finish .button { width: 100%; border: 2px solid var(--paper); }
+.shop-sheet { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
+.toast {
+  position: fixed;
+  inset-inline: 16px;
+  bottom: 16px;
+  max-width: 480px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius);
+}
+.toast-btn { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--paper); border-radius: var(--radius); background: transparent; color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }

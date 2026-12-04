@@ -22,7 +22,6 @@ import {
   DEFAULT_CATEGORY,
   getItem,
   groupByCategory,
-  groupByPlace,
   isCategory,
   isLow,
   isPlace,
@@ -33,9 +32,6 @@ import {
   parseQuantity,
   parseViewMode,
   priceInputText,
-  shoppingGroups,
-  shoppingLine,
-  shoppingListText,
   stepAmount,
   toBuy,
   fromStored,
@@ -64,6 +60,9 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   store: "",
   storeId: "",
   price: null,
+  note: "",
+  checked: false,
+  addedBy: "",
   createdAt: "2026-12-04T08:00:00.000Z",
   ...o,
 });
@@ -98,13 +97,13 @@ describe("validateItem", () => {
   it("accepts the minimum and applies defaults", () => {
     expect(validateItem(good)).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, counted: true, storeId: "", price: null },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, counted: true, storeId: "", price: null, note: "" },
     });
   });
   it("accepts every field", () => {
     expect(validateItem({ ...good, want: "0", storeId: " s1 ", price: "7,9" })).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, counted: true, storeId: "s1", price: 790 },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, counted: true, storeId: "s1", price: 790, note: "" },
     });
   });
   it("takes a unit and decimals", () => {
@@ -155,23 +154,6 @@ describe("isLow / lowItems", () => {
   });
 });
 
-describe("groupByPlace", () => {
-  it("groups in place order and skips empty places", () => {
-    const groups = groupByPlace([
-      item("1", { name: "ב", place: "ניקיון" }),
-      item("2", { name: "ב" }),
-      item("3", { name: "א" }),
-    ]);
-    expect(groups.map((g) => [g.place, g.items.map((i) => i.id)])).toEqual([
-      ["מקרר", ["3", "2"]],
-      ["ניקיון", ["1"]],
-    ]);
-  });
-  it("is empty with no items", () => {
-    expect(groupByPlace([])).toEqual([]);
-  });
-});
-
 describe("categories", () => {
   it("has the supermarket order, ending with אחר", () => {
     expect(CATEGORIES).toHaveLength(18);
@@ -201,15 +183,12 @@ describe("categories", () => {
     ]);
     expect(groupByCategory([])).toEqual([]);
   });
-  it("shoppingGroups only has what to buy", () => {
-    const groups = shoppingGroups([item("1", { amount: 0 }), item("2", { category: "ניקיון" })]);
-    expect(groups.map((g) => g.category)).toEqual(["מוצרי חלב וביצים"]);
-  });
   it("parseViewMode defaults to category", () => {
     expect(parseViewMode(undefined)).toBe("category");
     expect(parseViewMode("junk")).toBe("category");
     expect(parseViewMode("category")).toBe("category");
-    expect(parseViewMode("place")).toBe("place");
+    expect(parseViewMode("place")).toBe("category");
+    expect(parseViewMode("store")).toBe("store");
   });
 });
 
@@ -218,29 +197,6 @@ describe("texts", () => {
     expect(lowCountText(0)).toBe("הכול במלאי");
     expect(lowCountText(1)).toBe("דבר אחד לקנות");
     expect(lowCountText(4)).toBe("4 דברים לקנות");
-  });
-  it("shoppingLine", () => {
-    expect(shoppingLine(item("1"))).toBe("חלב");
-    expect(shoppingLine(item("1", { store: "שופרסל" }))).toBe("חלב · שופרסל");
-    expect(shoppingLine(item("1", { store: "שופרסל", price: 790 }))).toBe("חלב · שופרסל · ₪7.90");
-    expect(shoppingLine(item("1", { price: 1000 }))).toBe("חלב · ₪10");
-    expect(shoppingLine(item("1", { store: "ישן" }), "ירקן")).toBe("חלב · ירקן");
-    expect(shoppingLine(item("1", { amount: 1, want: 4, store: "שופרסל" }))).toBe("חלב ×3 · שופרסל");
-  });
-  it("shoppingLine uses the unit", () => {
-    expect(shoppingLine(item("1", { name: "קמח", unit: "ק״ג", amount: 0, want: 2 }))).toBe("קמח 2 ק״ג");
-    expect(shoppingLine(item("1", { name: "קמח", unit: "ק״ג", amount: 0.5, want: 2, store: "שופרסל" }))).toBe("קמח 1.5 ק״ג · שופרסל");
-    expect(shoppingLine(item("1", { name: "שמן", unit: "מ״ל", amount: 300, want: 1000 }))).toBe("שמן 700 מ״ל");
-    // runs out soon but not below want: buy one step
-    expect(shoppingLine(item("1", { name: "אורז", unit: "גרם", amount: 500, want: 100 }))).toBe("אורז 100 גרם");
-    expect(shoppingLine(item("1", { amount: 0, want: 1.5 }))).toBe("חלב ×1.5");
-  });
-  it("shoppingListText", () => {
-    expect(shoppingListText([item("1")])).toBe("");
-    expect(shoppingListText([item("1", { amount: 0 })], () => "ירקן")).toBe("רשימת קניות\n\nמוצרי חלב וביצים\n- חלב · ירקן");
-    expect(shoppingListText([item("1", { amount: 0, store: "שופרסל" }), item("2", { name: "סבון", category: "ניקיון", amount: 1, want: 3 }), item("3", { name: "תפוח", category: "פירות וירקות", amount: 0 })])).toBe(
-      "רשימת קניות\n\nפירות וירקות\n- תפוח\n\nמוצרי חלב וביצים\n- חלב · שופרסל\n\nניקיון\n- סבון ×2",
-    );
   });
   it("priceInputText", () => {
     expect(priceInputText(null)).toBe("");
@@ -428,7 +384,7 @@ describe("items saved before \"want\"", () => {
     const base = { id: "1", name: "חלב", place: "מקרר" as const, amount: 1, store: "", price: null, createdAt: "x" };
     expect(fromStored({ ...base, want: 2 }).want).toBe(2);
     expect(fromStored({ ...base, lowAt: 3 }).want).toBe(3);
-    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1, counted: true, state: "have", needNow: false, hiddenUntil: null, storeId: "" });
+    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1, counted: true, state: "have", needNow: false, hiddenUntil: null, storeId: "", note: "", checked: false, addedBy: "" });
     expect(fromStored({ ...base, storeId: "s1" }).storeId).toBe("s1");
     expect(fromStored({ ...base, counted: false, state: "out", needNow: true, hiddenUntil: "x" })).toMatchObject({ counted: false, state: "out", needNow: true, hiddenUntil: "x" });
     expect(fromStored({ ...base, category: "אפייה" }).category).toBe("אפייה");
@@ -492,10 +448,6 @@ describe("new item fields", () => {
     expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · ייגמר בעוד ~2 ימים");
     expect(subText(item("1", { counted: false }), 1)).toBe("מקרר");
   });
-  it("shopping line of a not counted item is just the name", () => {
-    expect(shoppingLine(item("1", { counted: false, state: "out", unit: "ק״ג", want: 3 }))).toBe("חלב");
-    expect(shoppingLine(item("1", { needNow: true }))).toBe("חלב");
-  });
 });
 
 describe("suggestions", () => {
@@ -526,5 +478,43 @@ describe("countLow", () => {
     await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
     await addItem(db, { name: "אורז", place: "מזווה", category: "אחר", amount: "5", counted: "no" });
     expect(await countLow(db)).toBe(1);
+  });
+});
+
+describe("note, checked, addedBy", () => {
+  it("note is trimmed and limited", () => {
+    expect(validateItem({ ...good, note: " 3% " })).toMatchObject({ ok: true, value: { note: "3%" } });
+    expect(validateItem({ ...good })).toMatchObject({ ok: true, value: { note: "" } });
+    expect(validateItem({ ...good, note: "x".repeat(61) })).toMatchObject({ ok: false, errors: { note: expect.any(String) } });
+  });
+  it("new items are not checked and remember who added them", async () => {
+    const db = getDb();
+    const a = await addItem(db, good, new Date(), "דנה");
+    expect(await getItem(db, a.ok ? a.item.id : "")).toMatchObject({ note: "", checked: false, addedBy: "דנה" });
+    const b = await addItem(db, good);
+    expect(await getItem(db, b.ok ? b.item.id : "")).toMatchObject({ addedBy: "" });
+  });
+  it("the cart button remembers who, and clears the tick", async () => {
+    const db = getDb();
+    const a = await addItem(db, good);
+    const id = a.ok ? a.item.id : "";
+    await db.repo<Item>("inventory").update(id, { checked: true });
+    await toggleNeedNow(db, id, "דנה");
+    expect(await getItem(db, id)).toMatchObject({ needNow: true, addedBy: "דנה", checked: false });
+    await db.repo<Item>("inventory").update(id, { checked: true });
+    await toggleNeedNow(db, id);
+    expect(await getItem(db, id)).toMatchObject({ needNow: false, checked: false });
+    await addToList(db, id, "רון");
+    expect(await getItem(db, id)).toMatchObject({ needNow: true, addedBy: "רון" });
+    await addToList(db, id);
+    expect(await getItem(db, id)).toMatchObject({ addedBy: "" });
+  });
+  it("haveAll clears the tick", async () => {
+    const db = getDb();
+    const a = await addItem(db, good);
+    const id = a.ok ? a.item.id : "";
+    await db.repo<Item>("inventory").update(id, { checked: true });
+    await haveAll(db, id);
+    expect(await getItem(db, id)).toMatchObject({ checked: false });
   });
 });

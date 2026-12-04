@@ -1,0 +1,250 @@
+import type { Db } from "@/lib/db";
+import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expense } from "@/lib/expenses";
+import { CATEGORIES, COLLECTION as INVENTORY, listItems, needsBuying, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
+import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
+import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
+
+export const NO_STORE_TITLE = "בלי מקום";
+export const GROCERIES = "מכולת";
+export const HOME = "בית";
+/** How long the undo toast stays. */
+export const UNDO_SECONDS = 10;
+
+export type Line = {
+  /** "i:<id>" for an inventory item, "p:<id>" for a project item. */
+  key: string;
+  name: string;
+  /** "×2", "2 ק״ג" or "". */
+  qty: string;
+  note: string;
+  /** First name, "" when unknown. */
+  addedBy: string;
+  checked: boolean;
+};
+export type Group = { title: string; project: boolean; lines: Line[] };
+/** One store (storeId "" is "בלי מקום"). Finishing shopping works on one section. */
+export type Section = { storeId: string; title: string; groups: Group[] };
+
+/** How many to buy: "×2", "2 ק״ג". Empty for one unit and for items we do not count. */
+export function qtyText(item: Item): string {
+  if (!item.counted) return "";
+  const n = Math.max(stepFor(item.unit), toBuy(item));
+  if (item.unit !== DEFAULT_UNIT) return formatAmount(n, item.unit);
+  return n > 1 ? `×${formatQuantity(n)}` : "";
+}
+
+/** The small line under the name: "3% · הוסיף: דנה". */
+export function lineSub(line: Pick<Line, "note" | "addedBy">): string {
+  return [line.note, line.addedBy && `הוסיף: ${line.addedBy}`].filter(Boolean).join(" · ");
+}
+
+/** "חלב ×2", "קמח 2 ק״ג". */
+export function lineLabel(line: Pick<Line, "name" | "qty">): string {
+  return line.qty ? `${line.name} ${line.qty}` : line.name;
+}
+
+const byName = (a: Line, b: Line) => a.name.localeCompare(b.name, "he") || a.key.localeCompare(b.key);
+/** Open lines first, ticked ones at the bottom. */
+const sortLines = (lines: Line[]) => [...lines].sort((a, b) => Number(a.checked) - Number(b.checked) || byName(a, b));
+
+export type ShoppingProject = ProjectItem & { projectName: string };
+
+/**
+ * The list: by store (by name, "בלי מקום" last), then inventory categories in supermarket order,
+ * then one group per project. Project items go to their store, else the project default.
+ */
+export function buildSections(items: readonly Item[], projectItems: readonly ShoppingProject[], stores: readonly Store[]): Section[] {
+  const storeIds = [...sortStores(stores).map((s) => s.id), ""];
+  const title = (id: string) => stores.find((s) => s.id === id)?.name ?? NO_STORE_TITLE;
+  const wanted = items.filter(needsBuying);
+  return storeIds
+    .map((storeId) => {
+      const mine = wanted.filter((i) => (effectiveStore(i, stores)?.id ?? "") === storeId);
+      const categories: Group[] = CATEGORIES.map((category) => ({
+        title: category,
+        project: false,
+        lines: sortLines(
+          mine
+            .filter((i) => i.category === category)
+            .map((i) => ({ key: `i:${i.id}`, name: i.name, qty: qtyText(i), note: i.note, addedBy: i.addedBy, checked: i.checked })),
+        ),
+      }));
+      const theirs = projectItems.filter((p) => !p.done && (projectItemStore(p, stores)?.id ?? "") === storeId);
+      const names = [...new Set(theirs.map((p) => p.projectName))].sort((a, b) => a.localeCompare(b, "he"));
+      const projects: Group[] = names.map((name) => ({
+        title: `פרויקט: ${name}`,
+        project: true,
+        lines: sortLines(
+          theirs
+            .filter((p) => p.projectName === name)
+            .map((p) => ({ key: `p:${p.id}`, name: p.text, qty: "", note: "", addedBy: "", checked: p.checked })),
+        ),
+      }));
+      const groups = [...categories, ...projects].filter((g) => g.lines.length > 0);
+      return { storeId, title: title(storeId), groups };
+    })
+    .filter((s) => s.groups.length > 0);
+}
+
+/** Flip one line and move it (up or down) inside its group. Pure, so the page can show it before the server answers. */
+export function toggleLine(sections: readonly Section[], key: string): Section[] {
+  return sections.map((s) => ({
+    ...s,
+    groups: s.groups.map((g) => ({ ...g, lines: sortLines(g.lines.map((l) => (l.key === key ? { ...l, checked: !l.checked } : l))) })),
+  }));
+}
+
+/** All lines of a section. */
+export function sectionLines(section: Section): Line[] {
+  return section.groups.flatMap((g) => g.lines);
+}
+
+/** Ticked lines in the section. */
+export function checkedCount(section: Section): number {
+  return sectionLines(section).filter((l) => l.checked).length;
+}
+
+/** "פריט אחד", "3 פריטים". */
+export function countText(n: number): string {
+  return n === 1 ? "פריט אחד" : `${n} פריטים`;
+}
+
+/** The sheet title: "3 פריטים חוזרים למלאי". */
+export function backToStockText(n: number): string {
+  return n === 1 ? "פריט אחד חוזר למלאי" : `${n} פריטים חוזרים למלאי`;
+}
+
+/** Text to copy: what is left to buy, per store and group. Empty when all is ticked. */
+export function shoppingText(sections: readonly Section[]): string {
+  const parts = sections.flatMap((s) => {
+    const groups = s.groups
+      .map((g) => ({ ...g, lines: g.lines.filter((l) => !l.checked) }))
+      .filter((g) => g.lines.length > 0);
+    if (groups.length === 0) return [];
+    return ["", s.title, ...groups.flatMap((g) => [g.title, ...g.lines.map((l) => `- ${lineLabel(l)}${l.note ? ` (${l.note})` : ""}`)])];
+  });
+  return parts.length === 0 ? "" : ["רשימת קניות", ...parts].join("\n");
+}
+
+/** Everything the page needs. */
+export async function loadSections(db: Db): Promise<Section[]> {
+  const [items, projectItems, projects, stores] = await Promise.all([listItems(db), listOpenBuyItems(db), listProjects(db), listStores(db)]);
+  const names = new Map(projects.map((p) => [p.id, p.name]));
+  // Items of a deleted project are not on the list.
+  const shown = projectItems.filter((p) => names.has(p.projectId)).map((p) => ({ ...p, projectName: names.get(p.projectId)! }));
+  return buildSections(items, shown, stores);
+}
+
+/** Tick or untick a line (shared by both phones). */
+export async function setLineChecked(db: Db, key: string, checked: boolean): Promise<void> {
+  const [kind, id] = [key.slice(0, 2), key.slice(2)];
+  if (kind === "i:") await db.repo<Item>(INVENTORY).mutate(id, () => ({ checked }));
+  else if (kind === "p:") await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ checked }));
+}
+
+/** What we need to put things back. */
+export type Undo = {
+  /** "" when no expense was logged. */
+  expenseId: string;
+  items: { id: string; amount: number; state: StockState; needNow: boolean; checked: boolean }[];
+  /** Project items that were ticked and are now bought. */
+  projectIds: string[];
+};
+
+export const ERRORS = {
+  nothing: "אין פריטים מסומנים",
+  amount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+} as const;
+
+export type FinishResult = { ok: true; count: number; undo: Undo } | { ok: false; error: string };
+
+/** The expense note: "שופרסל · קניות: 3 פריטים". */
+export function expenseNote(store: string, count: number): string {
+  return [store, `קניות: ${countText(count)}`].filter(Boolean).join(" · ");
+}
+
+/**
+ * "סיימנו קניות" for one store: ticked items go back to stock (counted: amount = at least want,
+ * not counted: יש), ticked project items are bought. With a sum, one expense is logged.
+ * Unticked items stay on the list.
+ */
+export async function finishShopping(
+  db: Db,
+  input: { storeId: string; amount: string; paidBy: string },
+  now: Date = new Date(),
+): Promise<FinishResult> {
+  const amountText = input.amount.trim();
+  if (amountText !== "" && parseAmountToAgorot(amountText) === undefined) return { ok: false, error: ERRORS.amount };
+
+  const sections = await loadSections(db);
+  const section = sections.find((s) => s.storeId === input.storeId);
+  const ticked = section ? sectionLines(section).filter((l) => l.checked) : [];
+  if (!section || ticked.length === 0) return { ok: false, error: ERRORS.nothing };
+
+  const inventory = db.repo<Item>(INVENTORY);
+  const undo: Undo = { expenseId: "", items: [], projectIds: [] };
+  const stock = await listItems(db);
+
+  if (amountText !== "") {
+    const hasItems = ticked.some((l) => l.key.startsWith("i:"));
+    const store = section.storeId === "" ? "" : section.title;
+    const added = await addExpense(
+      db,
+      input.paidBy,
+      { amount: amountText, category: hasItems ? GROCERIES : HOME, note: expenseNote(store, ticked.length) },
+      now,
+    );
+    // The amount was checked above and the note is short, so this always works.
+    undo.expenseId = (added as { expense: Expense }).expense.id;
+  }
+
+  for (const line of ticked) {
+    const id = line.key.slice(2);
+    if (line.key.startsWith("p:")) {
+      await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ done: true, checked: false }));
+      undo.projectIds.push(id);
+      continue;
+    }
+    const item = stock.find((i) => i.id === id)!;
+    undo.items.push({ id, amount: item.amount, state: item.state, needNow: item.needNow, checked: item.checked });
+    await inventory.mutate(id, () => (item.counted ? { amount: Math.max(item.amount, item.want), needNow: false, checked: false } : { state: "have", needNow: false, checked: false }));
+  }
+  return { ok: true, count: ticked.length, undo };
+}
+
+const isUndo = (u: unknown): u is Undo => {
+  const v = u as Undo | null;
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    typeof v.expenseId === "string" &&
+    Array.isArray(v.projectIds) &&
+    v.projectIds.every((p) => typeof p === "string") &&
+    Array.isArray(v.items) &&
+    v.items.every(
+      (i) =>
+        typeof i?.id === "string" &&
+        Number.isFinite(i.amount) &&
+        (STOCK_STATES as readonly unknown[]).includes(i.state) &&
+        typeof i.needNow === "boolean" &&
+        typeof i.checked === "boolean",
+    )
+  );
+};
+
+/** Put the stock back, un-buy project items (ticked again) and delete the expense. Ignores anything that is not an undo record. */
+export async function undoFinish(db: Db, undo: unknown): Promise<boolean> {
+  if (!isUndo(undo)) return false;
+  if (undo.expenseId) {
+    // Only a shopping expense can be undone here.
+    const expense: Expense | undefined = await getExpense(db, undo.expenseId);
+    if (expense?.note.includes("קניות:")) await deleteExpense(db, undo.expenseId);
+  }
+  for (const i of undo.items) {
+    await db.repo<Item>(INVENTORY).mutate(i.id, () => ({ amount: i.amount, state: i.state, needNow: i.needNow, checked: i.checked }));
+  }
+  for (const id of undo.projectIds) await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ done: false, checked: true }));
+  return true;
+}
+

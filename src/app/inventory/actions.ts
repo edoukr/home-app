@@ -20,6 +20,7 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
+import { firstName } from "@/lib/users";
 
 export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
@@ -27,10 +28,16 @@ export type ItemFormState = {
   values?: Record<string, string>;
 };
 
-const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price"];
+const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price", "note"];
 
 async function signedIn(): Promise<boolean> {
   return !!(await auth())?.user?.email;
+}
+
+/** First name of the signed-in user, "" when not signed in. */
+async function whoAmI(): Promise<string> {
+  const user = (await auth())?.user;
+  return user?.email ? firstName(user.name, user.email) : "";
 }
 
 /** Add (no `id` field) or edit (with `id`). Goes back to the list when saved. */
@@ -39,7 +46,7 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = String(formData.get("id") ?? "");
   const db = getDb();
-  const result = id ? await updateItem(db, id, values) : await addItem(db, values);
+  const result = id ? await updateItem(db, id, values) : await addItem(db, values, new Date(), await whoAmI());
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
     redirect("/inventory");
@@ -71,13 +78,13 @@ export async function rowAction(id: string, action: RowAction) {
       await haveAll(db, id);
       break;
     case "cart":
-      await toggleNeedNow(db, id);
+      await toggleNeedNow(db, id, await whoAmI());
       break;
     case "state":
       await cycleState(db, id);
       break;
     case "addToList":
-      await addToList(db, id);
+      await addToList(db, id, await whoAmI());
       break;
     case "dismiss":
       await dismissSuggestion(db, id);
@@ -93,7 +100,7 @@ export async function deleteItemAction(formData: FormData) {
   redirect("/inventory");
 }
 
-/** Remember the list view (by category or by place) for a year. */
+/** Remember the list view (by category or by store) for a year. */
 export async function setViewAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const mode = parseViewMode(String(formData.get("view") ?? ""));
