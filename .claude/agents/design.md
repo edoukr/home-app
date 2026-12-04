@@ -20,6 +20,12 @@ Design language (tokens live in `src/app/globals.css`):
 - Quiet everywhere else: no shadows, no gradients, small radius (3px).
 - Motion only as feedback to a tap.
 
+Inventory:
+- Categories (fixed list in `src/lib/inventory.ts`) are the supermarket order. Lists and the
+  shopping list group by category with a header; group headers show the count.
+- Category and place are chips (required). Switching "לפי קטגוריה / לפי מקום" uses pressed chip buttons.
+- "צריך לקנות" stays first and its rose wall marks it; no per-category colors.
+
 Rules: mobile first (375px), both light and dark mode, visible focus, 44px+ tap
 targets, plain short copy that says what a button does. Check your work with a
 screenshot in both color schemes before you finish.

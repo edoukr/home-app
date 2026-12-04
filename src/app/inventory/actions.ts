@@ -1,10 +1,11 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { addItem, adjustAmount, deleteItem, updateItem, type ItemField } from "@/lib/inventory";
+import { addItem, adjustAmount, deleteItem, updateItem, parseViewMode, VIEW_COOKIE, type ItemField } from "@/lib/inventory";
 
 export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
@@ -12,7 +13,7 @@ export type ItemFormState = {
   values?: Record<string, string>;
 };
 
-const FIELDS: ItemField[] = ["name", "place", "amount", "unit", "want", "store", "price"];
+const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "store", "price"];
 
 async function signedIn(): Promise<boolean> {
   return !!(await auth())?.user?.email;
@@ -44,4 +45,12 @@ export async function deleteItemAction(formData: FormData) {
   await deleteItem(getDb(), String(formData.get("id") ?? ""));
   revalidatePath("/", "layout");
   redirect("/inventory");
+}
+
+/** Remember the list view (by category or by place) for a year. */
+export async function setViewAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  const mode = parseViewMode(String(formData.get("view") ?? ""));
+  (await cookies()).set(VIEW_COOKIE, mode, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/inventory");
 }

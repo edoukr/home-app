@@ -7,6 +7,31 @@ import { deleteUses, loadRates, logUse, runsOutSoon, type Rates } from "@/lib/in
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
 export type Place = (typeof PLACES)[number];
 
+/** Kinds of items, in the order we walk the supermarket. */
+export const CATEGORIES = [
+  "פירות וירקות",
+  "לחם ומאפים",
+  "מוצרי חלב וביצים",
+  "בשר ודגים",
+  "קפואים",
+  "יבשים (אורז, פסטה, קטניות)",
+  "אפייה",
+  "שימורים",
+  "רטבים וממרחים",
+  "שמנים וחומץ",
+  "תבלינים",
+  "קפה ותה",
+  "חטיפים ומתוקים",
+  "משקאות",
+  "אלכוהול",
+  "ניקיון",
+  "היגיינה",
+  "אחר",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+/** Items saved before categories existed read as this. */
+export const DEFAULT_CATEGORY: Category = "אחר";
+
 export const MAX_NAME_LENGTH = 80;
 export const MAX_STORE_LENGTH = 80;
 export const MAX_QUANTITY = 9999;
@@ -18,6 +43,7 @@ export type Item = {
   id: string;
   name: string;
   place: Place;
+  category: Category;
   /** How many we have. */
   amount: number;
   /** What we count in. Items saved before units existed are יח׳. */
@@ -34,6 +60,7 @@ export type Item = {
 export type ItemInput = {
   name?: string;
   place?: string;
+  category?: string;
   amount?: string;
   unit?: string;
   want?: string;
@@ -49,6 +76,7 @@ export type ItemValidation = { ok: true; value: ValidItem } | { ok: false; error
 export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
   place: "צריך לבחור מקום",
+  category: "צריך לבחור קטגוריה",
   unit: "צריך לבחור יחידה",
   amount: `הכמות היא מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
   want: `מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
@@ -58,6 +86,10 @@ export const ERRORS = {
 
 export function isPlace(value: string): value is Place {
   return (PLACES as readonly string[]).includes(value);
+}
+
+export function isCategory(value: string): value is Category {
+  return (CATEGORIES as readonly string[]).includes(value);
 }
 
 /** "3" -> 3, "1.5" or "0,5" -> 1.5. undefined unless 0-9999 with up to 2 decimals. */
@@ -76,6 +108,9 @@ export function validateItem(input: ItemInput): ItemValidation {
 
   const place = (input.place ?? "").trim();
   if (!isPlace(place)) errors.place = ERRORS.place;
+
+  const category = (input.category ?? "").trim();
+  if (!isCategory(category)) errors.category = ERRORS.category;
 
   const unitRaw = (input.unit ?? "").trim();
   const unit = unitRaw === "" ? DEFAULT_UNIT : unitRaw;
@@ -98,7 +133,7 @@ export function validateItem(input: ItemInput): ItemValidation {
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { name, place: place as Place, amount: amount!, unit: unit as Unit, want: want!, store, price: price! },
+    value: { name, place: place as Place, category: category as Category, amount: amount!, unit: unit as Unit, want: want!, store, price: price! },
   };
 }
 
@@ -113,18 +148,18 @@ export function toBuy(item: Pick<Item, "amount" | "want">): number {
 }
 
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id);
-const placeOrder = (p: Place) => PLACES.indexOf(p);
+const categoryOrder = (c: Category) => CATEGORIES.indexOf(c);
 
 /** Goes on the shopping list: below what we want, or runs out soon. */
 export function needsBuying(item: Item, rates: Rates = {}): boolean {
   return isLow(item) || runsOutSoon(item, rates[item.id]);
 }
 
-/** Items to buy, in order (place, then name). */
+/** Items to buy, in supermarket order (category, then name). */
 export function lowItems(items: readonly Item[], rates: Rates = {}): Item[] {
   return items
     .filter((i) => needsBuying(i, rates))
-    .sort((a, b) => placeOrder(a.place) - placeOrder(b.place) || byName(a, b));
+    .sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || byName(a, b));
 }
 
 export type PlaceGroup = { place: Place; items: Item[] };
@@ -132,6 +167,15 @@ export type PlaceGroup = { place: Place; items: Item[] };
 /** Items by place, in the fixed place order, sorted by name. Empty places are left out. */
 export function groupByPlace(items: readonly Item[]): PlaceGroup[] {
   return PLACES.map((place) => ({ place, items: items.filter((i) => i.place === place).sort(byName) })).filter(
+    (g) => g.items.length > 0,
+  );
+}
+
+export type CategoryGroup = { category: Category; items: Item[] };
+
+/** Items by category, in supermarket order, sorted by name. Empty categories are left out. */
+export function groupByCategory(items: readonly Item[]): CategoryGroup[] {
+  return CATEGORIES.map((category) => ({ category, items: items.filter((i) => i.category === category).sort(byName) })).filter(
     (g) => g.items.length > 0,
   );
 }
@@ -152,11 +196,24 @@ export function shoppingLine(item: Item): string {
   return [label, item.store, item.price === null ? "" : formatShekel(item.price)].filter(Boolean).join(" · ");
 }
 
-/** Plain text for copying. Empty string when nothing is low. */
+/** Items to buy, grouped by category in supermarket order. */
+export function shoppingGroups(items: readonly Item[], rates: Rates = {}): CategoryGroup[] {
+  return groupByCategory(lowItems(items, rates));
+}
+
+/** Plain text for copying, with a header per category. Empty string when nothing is low. */
 export function shoppingListText(items: readonly Item[], rates: Rates = {}): string {
-  const low = lowItems(items, rates);
-  if (low.length === 0) return "";
-  return ["רשימת קניות", ...low.map((i) => `- ${shoppingLine(i)}`)].join("\n");
+  const groups = shoppingGroups(items, rates);
+  if (groups.length === 0) return "";
+  return ["רשימת קניות", ...groups.flatMap((g) => ["", g.category, ...g.items.map((i) => `- ${shoppingLine(i)}`)])].join("\n");
+}
+
+export type ViewMode = "category" | "place";
+export const VIEW_COOKIE = "inventory-view";
+
+/** Cookie value to view mode. Anything unknown is "category". */
+export function parseViewMode(value: string | undefined): ViewMode {
+  return value === "place" ? "place" : "category";
 }
 
 /** Amount after a +/- tap of `delta` (already a whole step). Never below 0 or above the maximum. */
@@ -174,11 +231,11 @@ function repo(db: Db) {
 }
 
 /** Items saved before "want" existed have "lowAt"; treat it as what we want. */
-type StoredItem = Omit<Item, "want" | "unit"> & { want?: number; lowAt?: number; unit?: Unit };
+type StoredItem = Omit<Item, "want" | "unit" | "category"> & { want?: number; lowAt?: number; unit?: Unit; category?: Category };
 
 export function fromStored(s: StoredItem): Item {
-  const { lowAt, want, unit, ...rest } = s;
-  return { ...rest, unit: unit ?? DEFAULT_UNIT, want: want ?? lowAt ?? DEFAULT_WANT };
+  const { lowAt, want, unit, category, ...rest } = s;
+  return { ...rest, category: category ?? DEFAULT_CATEGORY, unit: unit ?? DEFAULT_UNIT, want: want ?? lowAt ?? DEFAULT_WANT };
 }
 
 export async function listItems(db: Db): Promise<Item[]> {

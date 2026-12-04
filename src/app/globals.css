@@ -572,3 +572,4 @@ span.month-step { border-color: transparent; }
 }
 .expense-form textarea { width: 100%; }
 .confirm-inline .button { width: auto; }
+.inv-view { margin-top: 16px; }

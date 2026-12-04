@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { guessCategory } from "@/lib/inventory-category";
 import { saveItem, type ItemFormState } from "./actions";
 
 export type ItemValues = {
   name: string;
   place: string;
+  category: string;
   amount: string;
   unit: string;
   want: string;
@@ -14,10 +16,17 @@ export type ItemValues = {
   price: string;
 };
 
-export function ItemForm({ places, units, initial, id }: { places: readonly string[]; units: readonly string[]; initial: ItemValues; id?: string }) {
+export function ItemForm({ places, categories, units, initial, id }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; initial: ItemValues; id?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
+  const [category, setCategory] = useState(v.category);
+  // Adding: follow the name until the user picks a category by hand.
+  const [picked, setPicked] = useState(!!id);
+  const guess = (name: string) => {
+    const g = guessCategory(name);
+    if (!picked && g) setCategory(g);
+  };
 
   return (
     <form action={action} className="expense-form">
@@ -25,9 +34,32 @@ export function ItemForm({ places, units, initial, id }: { places: readonly stri
 
       <label className="field">
         <span>שם</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={80} aria-invalid={!!e.name} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={80} aria-invalid={!!e.name} onChange={(ev) => guess(ev.target.value)} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
+
+      <fieldset className="field">
+        <legend>קטגוריה</legend>
+        <div className="chips">
+          {categories.map((c) => (
+            <label key={c} className="chip">
+              <input
+                type="radio"
+                name="category"
+                value={c}
+                checked={category === c}
+                onChange={() => {
+                  setCategory(c);
+                  setPicked(true);
+                }}
+                required
+              />
+              <span>{c}</span>
+            </label>
+          ))}
+        </div>
+        {e.category && <small className="field-error" role="alert">{e.category}</small>}
+      </fieldset>
 
       <fieldset className="field">
         <legend>מקום</legend>

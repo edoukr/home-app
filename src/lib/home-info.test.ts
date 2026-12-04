@@ -92,8 +92,8 @@ describe("loadHomeInfo", () => {
     await db.repo("todos").create({ section: "smart-home", text: "x", done: true, createdAt: 2 });
     await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
     await db.repo("projects").create({ name: "סלון", status: "רעיון", note: "", createdAt: "x" });
-    await addItem(db, { name: "חלב", place: "מקרר", amount: "0" });
-    await addItem(db, { name: "אורז", place: "מזווה", amount: "5" });
+    await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
+    await addItem(db, { name: "אורז", place: "מזווה", category: "אחר", amount: "5" });
     await db.repo("todos").create({ section: "smart-home", text: "c", done: false, createdAt: 3 });
     await db.repo("todos").create({ section: "smart-home", text: "d", done: false, createdAt: 4 });
     await db.repo("users").set("a@x.com", { name: "דנה כהן" });

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { getItem, PLACES, priceInputText } from "@/lib/inventory";
+import { CATEGORIES, getItem, PLACES, priceInputText } from "@/lib/inventory";
 import { loadRates, rateText } from "@/lib/inventory-usage";
 import { UNITS } from "@/lib/units";
 import { DeleteButton } from "../delete-button";
@@ -23,10 +23,12 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
       <ItemForm
         id={item.id}
         places={PLACES}
+        categories={CATEGORIES}
         units={UNITS}
         initial={{
           name: item.name,
           place: item.place,
+          category: item.category,
           amount: String(item.amount),
           unit: item.unit,
           want: String(item.want),

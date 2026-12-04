@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { groupByPlace, listItems, lowItems, needsBuying, type Item } from "@/lib/inventory";
+import { groupByCategory, groupByPlace, listItems, lowItems, needsBuying, parseViewMode, VIEW_COOKIE, type Item } from "@/lib/inventory";
 import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
 import { formatAmount } from "@/lib/units";
-import { adjustAmountAction } from "./actions";
+import { adjustAmountAction, setViewAction } from "./actions";
 
 function Row({ item, rates }: { item: Item; rates: Rates }) {
   const rate = rates[item.id];
@@ -36,7 +37,12 @@ export default async function InventoryPage() {
   const [items, rates] = await Promise.all([listItems(db), loadRates(db)]);
   const low = lowItems(items, rates);
   // A low item is shown once, in the low section.
-  const groups = groupByPlace(items.filter((i) => !needsBuying(i, rates)));
+  const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
+  const rest = items.filter((i) => !needsBuying(i, rates));
+  const groups =
+    view === "category"
+      ? groupByCategory(rest).map((g) => ({ key: g.category, items: g.items }))
+      : groupByPlace(rest).map((g) => ({ key: g.place, items: g.items }));
 
   return (
     <main>
@@ -66,9 +72,13 @@ export default async function InventoryPage() {
               </ul>
             </section>
           )}
+          <form action={setViewAction} className="chips inv-view" aria-label="תצוגה">
+            <button type="submit" name="view" value="category" className="chip-btn" aria-pressed={view === "category"}>לפי קטגוריה</button>
+            <button type="submit" name="view" value="place" className="chip-btn" aria-pressed={view === "place"}>לפי מקום</button>
+          </form>
           {groups.map((g) => (
-            <section key={g.place} aria-labelledby={`place-${g.place}`}>
-              <h2 id={`place-${g.place}`} className="section-title">{g.place}</h2>
+            <section key={g.key} aria-labelledby={`group-${g.key}`}>
+              <h2 id={`group-${g.key}`} className="section-title">{g.key} ({g.items.length})</h2>
               <ul className="inv-list">
                 {g.items.map((i) => <Row key={i.id} item={i} rates={rates} />)}
               </ul>
