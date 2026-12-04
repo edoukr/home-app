@@ -755,6 +755,11 @@ span.month-step { border-color: transparent; }
 .sync-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
 .sync-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 10px; }
 .sync-row[data-kind="quiet"] { color: var(--ink-soft); }
+.sync-details { flex-basis: 100%; }
+.sync-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.sync-details ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sync-details li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding-inline-start: 10px; border-inline-start: 2px solid var(--ink-soft); }
+.sync-details li a { min-height: 44px; display: inline-flex; align-items: center; }
 .sync-pager { display: flex; gap: 10px; }
 .sync-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sync-chips [aria-current="page"] { background: var(--ochre); color: var(--on-paint); font-weight: 700; }

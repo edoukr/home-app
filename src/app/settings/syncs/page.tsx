@@ -71,6 +71,22 @@ export default async function SyncsPage({ searchParams }: Props) {
                 {r.counts && <span>{r.counts}</span>}
                 {r.manual && <small>ידני</small>}
                 {r.note && <small>{r.note}</small>}
+                {r.details.length > 0 && (
+                  <details className="sync-details" data-testid="run-details">
+                    <summary>מה נמצא ({r.details.length})</summary>
+                    <ul>
+                      {r.details.map((d) => (
+                        <li key={d.key}>
+                          {/* React escapes all text here: names and subjects come from the bank and from email. */}
+                          <strong>{d.title}</strong>
+                          <small>{d.meta}</small>
+                          {d.notes.map((n) => <small key={n}>{n}</small>)}
+                          {d.href && <Link href={d.href}>{d.linkText}</Link>}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </li>
             ),
           )}

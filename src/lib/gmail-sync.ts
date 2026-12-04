@@ -3,10 +3,10 @@ import { geminiModel } from "@/lib/gemini";
 import { COLLECTION, MAX_SEEN, listAccounts, type GmailAccount } from "@/lib/gmail-accounts";
 import { decryptToken } from "@/lib/gmail-crypto";
 import { gmailBase, refreshAccess, type FetchFn } from "@/lib/gmail-oauth";
-import { ingestMail, MAX_BODY_CHARS } from "@/lib/mail-ingest";
+import { ingestMail, MAX_BODY_CHARS, parsePayload, receiptId } from "@/lib/mail-ingest";
 import { processReceipts, type ReceiptModel } from "@/lib/receipts";
 import { listStores } from "@/lib/stores";
-import { BACKFILL_NOTE, logRun, type Counts, type RunResult } from "@/lib/sync-log";
+import { BACKFILL_NOTE, logRun, type Counts, type RunItem, type RunResult } from "@/lib/sync-log";
 import { loadFirstNames } from "@/lib/users";
 
 type Env = Record<string, string | undefined>;
@@ -111,7 +111,7 @@ export async function getMessage(token: string, id: string, env: Env, fetchFn: F
   return body ? ({ ...body, id } as GmailMessage) : undefined;
 }
 
-export type AccountRun = { result: RunResult; counts: Counts; note: string; backfill?: AccountRun };
+export type AccountRun = { result: RunResult; counts: Counts; items?: RunItem[]; note: string; backfill?: AccountRun };
 
 /** Fetch and save these mails. Adds to `seen` and `counts`. true when some mail could not be read. */
 async function ingestIds(
@@ -120,6 +120,7 @@ async function ingestIds(
   ids: readonly string[],
   seen: Set<string>,
   counts: Counts,
+  items: RunItem[],
   name: string,
   env: Env,
   fetchFn: FetchFn,
@@ -133,9 +134,14 @@ async function ingestIds(
       continue;
     }
     counts.fetched!++;
-    const result = await ingestMail(db, toPayload(message, name), now);
-    if (result === "saved") counts.added!++;
-    else counts.skipped!++;
+    const payload = toPayload(message, name);
+    const result = await ingestMail(db, payload, now);
+    if (result === "saved") {
+      counts.added!++;
+      // Saved, so the mail is valid. Same parsing as ingestMail, so the id is the receipt id.
+      const mail = parsePayload(payload)!;
+      items.push({ kind: "mail", id: receiptId(mail), subject: mail.subject, date: mail.date });
+    } else counts.skipped!++;
     seen.add(id);
   }
   return failed;
@@ -160,7 +166,8 @@ async function backfillStep(
   if (!page) return { result: "error", counts: {}, note: `${BACKFILL_NOTE}: קריאת המיילים נכשלה` };
   const fresh = page.ids.filter((id) => !seen.has(id)).reverse();
   const counts: Counts = { fetched: 0, added: 0, skipped: 0 };
-  const failed = await ingestIds(db, token, fresh.slice(0, MAX_PER_RUN), seen, counts, name, env, fetchFn, now);
+  const items: RunItem[] = [];
+  const failed = await ingestIds(db, token, fresh.slice(0, MAX_PER_RUN), seen, counts, items, name, env, fetchFn, now);
   const total = (account.backfillCount ?? 0) + counts.fetched!;
   const patch: Partial<GmailAccount> = { seen: [...seen].slice(-MAX_SEEN), backfillCount: total };
   if (!failed && fresh.length <= MAX_PER_RUN) {
@@ -168,8 +175,8 @@ async function backfillStep(
     if (!page.next) patch.backfilledAt = now.toISOString();
   }
   await db.repo<GmailAccount>(COLLECTION).update(account.id, patch);
-  if (failed) return { result: "error", counts, note: `${BACKFILL_NOTE}: חלק מהמיילים לא נקראו` };
-  return { result: "ok", counts, note: `${BACKFILL_NOTE} (${total} עד עכשיו)` };
+  if (failed) return { result: "error", counts, items, note: `${BACKFILL_NOTE}: חלק מהמיילים לא נקראו` };
+  return { result: "ok", counts, items, note: `${BACKFILL_NOTE} (${total} עד עכשיו)` };
 }
 
 /** One account: fetch what we have not seen (max 20), save it as receipts. Counts only. */
@@ -204,9 +211,10 @@ export async function syncAccount(
   const seen = new Set(account.seen);
   const fresh = ids.filter((id) => !seen.has(id)).slice(0, MAX_PER_RUN);
   const counts: Counts = { fetched: 0, added: 0, skipped: 0 };
-  const failed = await ingestIds(db, access.accessToken, fresh, seen, counts, name, env, fetchFn, now);
+  const items: RunItem[] = [];
+  const failed = await ingestIds(db, access.accessToken, fresh, seen, counts, items, name, env, fetchFn, now);
   await repo.update(account.id, { seen: [...seen].slice(-MAX_SEEN) });
-  const run: AccountRun = failed ? { result: "error", counts, note: "חלק מהמיילים לא נקראו" } : { result: "ok", counts, note: "" };
+  const run: AccountRun = failed ? { result: "error", counts, items, note: "חלק מהמיילים לא נקראו" } : { result: "ok", counts, items, note: "" };
   if (!account.backfilledAt) run.backfill = await backfillStep(db, account, seen, access.accessToken, name, senders, env, fetchFn, now);
   return run;
 }

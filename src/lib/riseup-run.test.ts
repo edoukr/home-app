@@ -36,7 +36,7 @@ describe("runSync", () => {
 
 describe("syncResponse / syncMessage", () => {
   it("returns counts only", () => {
-    expect(syncResponse({ ok: true, fetched: 5, added: 2, updated: 1 })).toEqual({
+    expect(syncResponse({ ok: true, fetched: 5, added: 2, updated: 1, items: [] })).toEqual({
       status: 200,
       body: { ok: true, fetched: 5, added: 2, updated: 1 },
     });
@@ -50,8 +50,8 @@ describe("syncResponse / syncMessage", () => {
     expect(syncResponse({ ok: false, reason })).toEqual({ status, body: { ok: false, reason } });
   });
   it("messages in Hebrew", () => {
-    expect(syncMessage({ ok: true, fetched: 1, added: 2, updated: 0 })).toBe("נוספו 2 תנועות חדשות");
-    expect(syncMessage({ ok: true, fetched: 1, added: 0, updated: 0 })).toBe("אין תנועות חדשות");
+    expect(syncMessage({ ok: true, fetched: 1, added: 2, updated: 0, items: [] })).toBe("נוספו 2 תנועות חדשות");
+    expect(syncMessage({ ok: true, fetched: 1, added: 0, updated: 0, items: [] })).toBe("אין תנועות חדשות");
     expect(syncMessage({ ok: false, reason: "expired" })).toBe("צריך לחדש טוקן בריסאפ");
     expect(syncMessage({ ok: false, reason: "rate-limited" })).toContain("יותר מדי בקשות");
     expect(syncMessage({ ok: false, reason: "off" })).toContain("לא מוגדר");

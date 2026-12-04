@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 const FAKE = "http://localhost:3101";
 
@@ -134,6 +134,22 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(rows.nth(1)).toContainText(/ריצ(ה|ות).* בלי שינוי/);
   await expect(rows.nth(2)).toContainText("3 חדשות");
   await expect(rows.nth(2)).toHaveText(/\d\d:\d\d/);
+
+  // Open the run with news: what it found, and a link to the row in the inbox.
+  const found = rows.nth(2);
+  await expect(rows.nth(1).getByTestId("run-details")).toHaveCount(0);
+  await found.getByText(/מה נמצא \(3\)/).click();
+  const shopLine = found.getByTestId("run-details").getByRole("listitem").filter({ hasText: "סופר שכונתי" });
+  await expect(shopLine).toContainText("₪77.77");
+  await expect(shopLine).toContainText(`10/02/2017`);
+  await expect(shopLine).toContainText("מכולת");
+  await expect(shopLine).toContainText("חדשה");
+  await shot(page, "sync-run-details");
+  await shopLine.getByRole("link", { name: "לאישור מהבנק" }).click();
+  await expect(page).toHaveURL(/\/expenses\/inbox#tx-g\d+-a$/);
+  const target = new URL(page.url()).hash.slice(1);
+  await expect(page.locator(`[id="${target}"]`)).toContainText("סופר שכונתי");
+  await page.goBack();
 
   // Filter by source.
   await page.getByRole("link", { name: "מייל" }).click();

@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import type { Db } from "@/lib/db";
+import type { Receipt } from "./receipts";
+import type { BankTransaction } from "./riseup";
 import {
+  MAX_ITEMS,
+  bankDetail,
+  cleanItems,
+  loadDetails,
+  mailDetail,
+  type RunItem,
   KEEP_DAYS,
   PAGE_SIZE,
   accountLabel,
@@ -152,10 +160,10 @@ describe("buildRows", () => {
       at("2026-12-04T12:20:00Z", { id: "g", source: "gmail", account: "דפנה", counts: { added: 1 } }),
     ]);
     expect(rows).toEqual([
-      { kind: "run", id: "a", time: "14:50", source: "ריסאפ · —", result: "הטוקן פג", failed: true, counts: "", note: "פג", manual: false },
-      { kind: "run", id: "b", time: "14:40", source: "ריסאפ · —", result: "תקין", failed: false, counts: "2 חדשות · 1 עודכנה", note: "", manual: true },
-      { kind: "run", id: "c", time: "14:30", source: "ריסאפ · —", result: "כבוי", failed: false, counts: "", note: "", manual: false },
-      { kind: "run", id: "g", time: "14:20", source: "מייל · דפנה", result: "תקין", failed: false, counts: "חדשה אחת", note: "", manual: false },
+      { kind: "run", id: "a", time: "14:50", source: "ריסאפ · —", result: "הטוקן פג", failed: true, counts: "", note: "פג", manual: false, details: [] },
+      { kind: "run", id: "b", time: "14:40", source: "ריסאפ · —", result: "תקין", failed: false, counts: "2 חדשות · 1 עודכנה", note: "", manual: true, details: [] },
+      { kind: "run", id: "c", time: "14:30", source: "ריסאפ · —", result: "כבוי", failed: false, counts: "", note: "", manual: false, details: [] },
+      { kind: "run", id: "g", time: "14:20", source: "מייל · דפנה", result: "תקין", failed: false, counts: "חדשה אחת", note: "", manual: false, details: [] },
     ]);
   });
 });
@@ -282,6 +290,19 @@ describe("loadSyncsView", () => {
     expect(view.hasNext).toBe(false);
     expect(view.rows.map((r) => r.time)).toEqual(["15:00", "14:30", "12:30"]);
   });
+  it("opens a run with its refs, and leaves runs without refs alone", async () => {
+    const db = createMemoryDb();
+    await db.repo<BankTransaction>("bank-transactions").set("t1", tx({ id: "t1" }) as never);
+    const repo = db.repo<SyncRun>("sync-runs");
+    await repo.create({ ...run({ id: "x", finishedAt: "2026-12-04T12:00:00Z", counts: { added: 1 }, items: [bank({ id: "t1" })] }), id: undefined } as never);
+    await repo.create({ ...run({ id: "y", finishedAt: "2026-12-04T11:00:00Z", counts: { added: 1 } }), id: undefined } as never);
+    const view = await loadSyncsView(db, {}, NOW);
+    const [withItems, without] = view.rows;
+    expect(withItems.kind === "run" && withItems.details).toEqual([
+      expect.objectContaining({ key: "t1", title: "שופרסל", href: "/expenses/inbox#tx-t1" }),
+    ]);
+    expect(without.kind === "run" && without.details).toEqual([]);
+  });
   it("works without a query or now", async () => {
     expect((await loadSyncsView(createMemoryDb())).rows).toEqual([]);
   });
@@ -295,5 +316,156 @@ describe("loadSyncsView", () => {
     expect(second.rows).toHaveLength(5);
     expect(second.hasNext).toBe(false);
     expect((await loadSyncsView(db, { source: "gmail" }, NOW)).rows).toHaveLength(1);
+  });
+});
+
+type BankItem = Extract<RunItem, { kind: "bank" }>;
+type MailItem = Extract<RunItem, { kind: "mail" }>;
+function bank(over: Partial<BankItem> = {}): BankItem {
+  return { kind: "bank", id: "t1", business: "שופרסל", amount: 7777, date: "2026-12-03", category: "מכולת", duplicate: false, change: "new", ...over };
+}
+function mail(over: Partial<MailItem> = {}): MailItem {
+  return { kind: "mail", id: "r1", subject: "ההזמנה שלך", date: "2026-12-04T10:00:00.000Z", ...over };
+}
+function tx(over: Partial<BankTransaction> = {}): BankTransaction {
+  return {
+    id: "t1",
+    date: "2026-12-03",
+    businessName: "שופרסל",
+    amount: 7777,
+    categoryLabel: "",
+    category: "מכולת",
+    installment: "",
+    accountNickname: "",
+    status: "pending",
+    likelyDuplicate: false,
+    expenseId: "",
+    syncedAt: "",
+    ...over,
+  };
+}
+function receipt(over: Partial<Receipt> = {}): Receipt {
+  return {
+    id: "r1",
+    messageId: "",
+    gmailId: "g",
+    account: "עדו",
+    from: "a@shop.com",
+    storeId: "s1",
+    subject: "ההזמנה שלך",
+    text: "SECRET BODY",
+    sentAt: "2026-12-04T10:00:00.000Z",
+    status: "parsed",
+    parsed: { store: "x", date: "2026-12-04", total: 7777, items: [{ name: "חלב", quantity: 1, unit: "", price: 7777 }] },
+    txId: "",
+    receivedAt: "2026-12-04T10:00:00.000Z",
+    ...over,
+  };
+}
+const stores = [{ id: "s1", name: "סופר שכונתי" }];
+const TODAY = "2026-12-04";
+
+describe("cleanItems", () => {
+  it("defaults to none and keeps at most 50", () => {
+    expect(cleanItems()).toEqual([]);
+    expect(cleanItems(Array.from({ length: MAX_ITEMS + 5 }, () => mail()))).toHaveLength(MAX_ITEMS);
+  });
+  it("shortens fields and fixes odd values", () => {
+    const [b, m] = cleanItems([
+      bank({ id: "i".repeat(200), business: "b".repeat(200), amount: -5, date: "2026-12-03-extra", category: "c".repeat(50), change: "x" as never, duplicate: 1 as never }),
+      mail({ id: "i".repeat(200), subject: "s".repeat(200), date: "d".repeat(50) }),
+    ]) as [BankItem, MailItem];
+    expect(b).toMatchObject({ amount: 0, date: "2026-12-03", change: "new", duplicate: false });
+    expect([b.id.length, b.business.length, b.category.length]).toEqual([100, 100, 20]);
+    expect([m.id.length, m.subject.length, m.date.length]).toEqual([100, 100, 30]);
+    expect(cleanItems([bank({ change: "updated", duplicate: true })])[0]).toMatchObject({ change: "updated", duplicate: true });
+  });
+  it("logRun stores the refs, nothing else", async () => {
+    const db = createMemoryDb();
+    await logRun(db, base({ items: [mail()] }));
+    expect((await db.repo<SyncRun>("sync-runs").list())[0].items).toEqual([mail()]);
+  });
+});
+
+describe("bankDetail", () => {
+  it("a new row waiting in the inbox", () => {
+    expect(bankDetail(bank(), tx(), TODAY)).toEqual({
+      key: "t1",
+      title: "שופרסל",
+      meta: "₪77.77 · אתמול · מכולת",
+      notes: ["חדשה"],
+      href: "/expenses/inbox#tx-t1",
+      linkText: "לאישור מהבנק",
+    });
+  });
+  it("updated, maybe written already, no name", () => {
+    const d = bankDetail(bank({ change: "updated", duplicate: true, business: "" }), tx(), TODAY);
+    expect(d.title).toBe("ללא שם");
+    expect(d.notes).toEqual(["עודכנה", "כנראה כבר נרשם"]);
+  });
+  it("links to the expense once approved", () => {
+    expect(bankDetail(bank(), tx({ status: "approved", expenseId: "e9" }), TODAY)).toMatchObject({ href: "/expenses/e9", linkText: "להוצאה" });
+    expect(bankDetail(bank(), tx({ status: "approved", expenseId: "" }), TODAY).href).toBe("/expenses/inbox#tx-t1");
+  });
+  it("no link when ignored or gone", () => {
+    const ignored = bankDetail(bank(), tx({ status: "ignored" }), TODAY);
+    expect(ignored).toMatchObject({ href: "", linkText: "" });
+    expect(ignored.notes).toContain("התעלמתם");
+    expect(bankDetail(bank(), undefined, TODAY).href).toBe("");
+  });
+});
+
+describe("mailDetail", () => {
+  it("total, items and the matched bank row", () => {
+    const d = mailDetail(mail(), receipt({ status: "matched", txId: "t1" }), tx(), stores, TODAY);
+    expect(d).toEqual({
+      key: "r1",
+      title: "סופר שכונתי · ההזמנה שלך",
+      meta: "היום",
+      notes: ["סה״כ ₪77.77 · פריט אחד", "הותאם: שופרסל ₪77.77"],
+      href: "/expenses/inbox#tx-t1",
+      linkText: "לאישור מהבנק",
+    });
+    expect(JSON.stringify(d)).not.toContain("SECRET");
+  });
+  it("not matched yet, many items", () => {
+    const parsed = { store: "x", date: "2026-12-04", total: 5000, items: [1, 2, 3].map(() => ({ name: "n", quantity: 1, unit: "", price: null })) };
+    expect(mailDetail(mail(), receipt({ parsed }), undefined, stores, TODAY).notes).toEqual(["סה״כ ₪50 · 3 פריטים", "עוד לא הותאם"]);
+  });
+  it("matched bank row without a name", () => {
+    expect(mailDetail(mail(), receipt(), tx({ businessName: "" }), stores, TODAY).notes[1]).toBe("הותאם: ללא שם ₪77.77");
+  });
+  it("same order read twice", () => {
+    expect(mailDetail(mail(), receipt({ status: "duplicate" }), undefined, stores, TODAY).notes[1]).toBe("אותה הזמנה כבר נקראה");
+  });
+  it("not read yet, failed, or receipt gone", () => {
+    expect(mailDetail(mail(), receipt({ parsed: null, status: "new" }), undefined, stores, TODAY).notes).toEqual(["עוד לא נקרא"]);
+    expect(mailDetail(mail(), receipt({ parsed: null, status: "failed" }), undefined, stores, TODAY).notes).toEqual(["לא הצלחנו לקרוא את ההזמנה"]);
+    const gone = mailDetail(mail(), undefined, undefined, stores, TODAY);
+    expect(gone.title).toBe("ההזמנה שלך");
+    expect(gone.notes).toEqual(["עוד לא נקרא"]);
+  });
+  it("title falls back to the store, then to a plain word", () => {
+    expect(mailDetail(mail({ subject: "" }), receipt(), undefined, stores, TODAY).title).toBe("סופר שכונתי");
+    expect(mailDetail(mail({ subject: "" }), undefined, undefined, stores, TODAY).title).toBe("מייל");
+  });
+});
+
+describe("loadDetails", () => {
+  it("looks up each ref of each run", async () => {
+    const db = createMemoryDb();
+    await db.repo<BankTransaction>("bank-transactions").set("t1", tx() as never);
+    await db.repo<Receipt>("receipts").set("r1", receipt({ status: "matched", txId: "t1" }) as never);
+    await db.repo<Receipt>("receipts").set("r2", receipt({ id: "r2" }) as never);
+    await db.repo<{ id: string; name: string }>("stores").set("s1", { name: "סופר שכונתי" } as never);
+    const out = await loadDetails(
+      db,
+      [run({ id: "a", items: [bank(), mail(), mail({ id: "r2" }), mail({ id: "missing" })] }), run({ id: "b" })],
+      NOW,
+    );
+    expect(out.get("a")?.map((d) => d.key)).toEqual(["t1", "r1", "r2", "missing"]);
+    expect(out.get("a")?.[1].notes[1]).toBe("הותאם: שופרסל ₪77.77");
+    expect(out.get("a")?.[2].notes[1]).toBe("עוד לא הותאם");
+    expect(out.get("b")).toEqual([]);
   });
 });

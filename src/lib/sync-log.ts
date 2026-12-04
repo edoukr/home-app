@@ -1,6 +1,10 @@
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
+import { formatShekel } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
+import type { Receipt } from "@/lib/receipts";
+import type { BankTransaction } from "@/lib/riseup";
+import type { Store } from "@/lib/stores";
 
 export const COLLECTION = "sync-runs";
 export const KEEP_DAYS = 14;
@@ -14,6 +18,36 @@ export type Source = (typeof SOURCES)[number];
 export type RunResult = "ok" | "expired" | "rate-limited" | "error" | "off";
 export type Counts = { fetched?: number; added?: number; updated?: number; skipped?: number };
 
+/** Most refs kept per run. */
+export const MAX_ITEMS = 50;
+
+/**
+ * A small ref to what a run touched: ids and short display fields only.
+ * Never email text, tokens or anything else from the source.
+ */
+export type RunItem =
+  | {
+      kind: "bank";
+      /** Bank transaction id. */
+      id: string;
+      business: string;
+      /** Agorot. */
+      amount: number;
+      /** YYYY-MM-DD */
+      date: string;
+      category: string;
+      duplicate: boolean;
+      change: "new" | "updated";
+    }
+  | {
+      kind: "mail";
+      /** Receipt id. */
+      id: string;
+      subject: string;
+      /** ISO time of the email. */
+      date: string;
+    };
+
 export type SyncRun = {
   id: string;
   source: Source;
@@ -22,6 +56,8 @@ export type SyncRun = {
   finishedAt: string;
   result: RunResult;
   counts: Counts;
+  /** What the run added or updated (max 50). Old runs have none. */
+  items?: RunItem[];
   /** Short fixed Hebrew text. Never error text, tokens or email/transaction content. */
   note: string;
   manual: boolean;
@@ -35,6 +71,7 @@ export type RunInput = {
   finishedAt: Date;
   result: RunResult;
   counts?: Counts;
+  items?: readonly RunItem[];
   note?: string;
   manual?: boolean;
   account?: string;
@@ -59,6 +96,27 @@ export function cleanCounts(counts: Counts = {}): Counts {
   return out;
 }
 
+const str = (v: string, max: number) => v.slice(0, max);
+
+/** At most MAX_ITEMS refs, every field shortened. */
+export function cleanItems(items: readonly RunItem[] = []): RunItem[] {
+  return items.slice(0, MAX_ITEMS).map((i): RunItem => {
+    if (i.kind === "bank") {
+      return {
+        kind: "bank",
+        id: str(i.id, 100),
+        business: str(i.business, 100),
+        amount: smallNumber(i.amount) ?? 0,
+        date: str(i.date, 10),
+        category: str(i.category, 20),
+        duplicate: i.duplicate === true,
+        change: i.change === "updated" ? "updated" : "new",
+      };
+    }
+    return { kind: "mail", id: str(i.id, 100), subject: str(i.subject, 100), date: str(i.date, 30) };
+  });
+}
+
 /** A short account name, never an email address. */
 export function cleanAccount(account: string | undefined): string {
   const a = (account ?? "").trim().slice(0, 20);
@@ -78,6 +136,7 @@ export async function logRun(db: Db, input: RunInput): Promise<void> {
       finishedAt: input.finishedAt.toISOString(),
       result: input.result,
       counts: cleanCounts(input.counts),
+      items: cleanItems(input.items),
       note: (input.note ?? "").slice(0, 100),
       manual: input.manual === true,
       account: cleanAccount(input.account),
@@ -144,6 +203,19 @@ export function isQuiet(run: Pick<SyncRun, "result" | "counts" | "note">): boole
   return run.result === "ok" && !run.counts.added && !run.counts.updated && !run.note.startsWith(BACKFILL_NOTE);
 }
 
+/** One line in an opened run. */
+export type Detail = {
+  key: string;
+  title: string;
+  /** "₪77.77 · 10/02/2026 · מכולת" */
+  meta: string;
+  /** Short facts: "חדשה", "כנראה כבר נרשם", "עוד לא הותאם". */
+  notes: string[];
+  /** Where to see it, or "". */
+  href: string;
+  linkText: string;
+};
+
 export type RunRow = {
   kind: "run";
   id: string;
@@ -154,6 +226,7 @@ export type RunRow = {
   counts: string;
   note: string;
   manual: boolean;
+  details: Detail[];
 };
 export type QuietRow = { kind: "quiet"; id: string; time: string; source: string; text: string };
 export type ListRow = RunRow | QuietRow;
@@ -213,6 +286,7 @@ export function buildRows(runs: readonly SyncRun[]): ListRow[] {
       counts: countsText(run.counts),
       note: run.note,
       manual: run.manual,
+      details: [],
     });
   }
   return rows;
@@ -311,13 +385,90 @@ export async function loadSyncsView(
   const shown = all.filter((r) => (!filter || r.source === filter) && (!person || accountLabel(r.account) === person));
   const rows = buildRows(shown);
   const start = (page - 1) * PAGE_SIZE;
+  const pageRows = rows.slice(start, start + PAGE_SIZE);
+  const onPage = new Set(pageRows.map((r) => r.id));
+  const details = await loadDetails(db, shown.filter((r) => onPage.has(r.id) && r.items?.length), now);
+  for (const r of pageRows) if (r.kind === "run") r.details = details.get(r.id) ?? [];
   return {
     cards: buildCards(all, now),
-    rows: rows.slice(start, start + PAGE_SIZE),
+    rows: pageRows,
     filter,
     people,
     person,
     page,
     hasNext: rows.length > start + PAGE_SIZE,
   };
+}
+
+const NO_NAME = "ללא שם";
+
+/** Where a bank transaction can be seen: its expense once approved, else its row in the inbox. */
+function txLink(tx: BankTransaction | undefined): { href: string; linkText: string } {
+  if (!tx || tx.status === "ignored") return { href: "", linkText: "" };
+  if (tx.status === "approved" && tx.expenseId) return { href: `/expenses/${tx.expenseId}`, linkText: "להוצאה" };
+  return { href: `/expenses/inbox#tx-${encodeURIComponent(tx.id)}`, linkText: "לאישור מהבנק" };
+}
+
+export function bankDetail(item: Extract<RunItem, { kind: "bank" }>, tx: BankTransaction | undefined, today: string): Detail {
+  const notes = [item.change === "new" ? "חדשה" : "עודכנה"];
+  if (item.duplicate) notes.push("כנראה כבר נרשם");
+  if (tx?.status === "ignored") notes.push("התעלמתם");
+  return {
+    key: item.id,
+    title: item.business || NO_NAME,
+    meta: [formatShekel(item.amount), dateText(item.date, today), item.category].join(" · "),
+    notes,
+    ...txLink(tx),
+  };
+}
+
+export function mailDetail(
+  item: Extract<RunItem, { kind: "mail" }>,
+  receipt: Receipt | undefined,
+  tx: BankTransaction | undefined,
+  stores: readonly Pick<Store, "id" | "name">[],
+  today: string,
+): Detail {
+  const store = stores.find((s) => s.id === receipt?.storeId)?.name ?? "";
+  const notes: string[] = [];
+  const parsed = receipt?.parsed;
+  if (receipt?.status === "failed") notes.push("לא הצלחנו לקרוא את ההזמנה");
+  else if (!parsed) notes.push("עוד לא נקרא");
+  else {
+    const n = parsed.items.length;
+    notes.push(`סה״כ ${formatShekel(parsed.total)} · ${n === 1 ? "פריט אחד" : `${n} פריטים`}`);
+    if (receipt?.status === "duplicate") notes.push("אותה הזמנה כבר נקראה");
+    else if (tx) notes.push(`הותאם: ${tx.businessName || NO_NAME} ${formatShekel(tx.amount)}`);
+    else notes.push("עוד לא הותאם");
+  }
+  return {
+    key: item.id,
+    title: [store, item.subject].filter(Boolean).join(" · ") || "מייל",
+    meta: dateText(todayIso(new Date(item.date)), today),
+    notes,
+    ...txLink(tx),
+  };
+}
+
+/** Details of the given runs, by run id. Looks up only the refs the runs hold. */
+export async function loadDetails(db: Db, runs: readonly SyncRun[], now: Date): Promise<Map<string, Detail[]>> {
+  const today = todayIso(now);
+  const txRepo = db.repo<BankTransaction>("bank-transactions");
+  const receiptRepo = db.repo<Receipt>("receipts");
+  const stores = await db.repo<Store>("stores").list();
+  const out = new Map<string, Detail[]>();
+  for (const run of runs) {
+    const details: Detail[] = [];
+    for (const item of run.items ?? []) {
+      if (item.kind === "bank") {
+        details.push(bankDetail(item, await txRepo.get(item.id), today));
+        continue;
+      }
+      const receipt = await receiptRepo.get(item.id);
+      const tx = receipt?.txId ? await txRepo.get(receipt.txId) : undefined;
+      details.push(mailDetail(item, receipt, tx, stores, today));
+    }
+    out.set(run.id, details);
+  }
+  return out;
 }

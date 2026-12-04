@@ -154,7 +154,7 @@ describe("syncRiseup", () => {
   it("asks for this and the previous month with the token", async () => {
     const fetchFn = vi.fn<FetchFn>(async () => reply(200, { transactions: [] }));
     const result = await run(fetchFn, { apiBase: "http://fake" });
-    expect(result).toEqual({ ok: true, fetched: 0, added: 0, updated: 0 });
+    expect(result).toEqual({ ok: true, fetched: 0, added: 0, updated: 0, items: [] });
     expect(fetchFn.mock.calls.map((c) => c[0])).toEqual([
       "http://fake/api/external/transactions?cashflowMonth=2026-11",
       "http://fake/api/external/transactions?cashflowMonth=2026-12",
@@ -176,7 +176,8 @@ describe("syncRiseup", () => {
           ? [raw({ transactionId: "a" }), raw({ transactionId: "inc", isIncome: true })]
           : [raw({ transactionId: "b", isInstallment: true, installmentNumber: 1, totalNumberOfInstallments: 3 }), raw({ transactionId: "x", isExcluded: true })],
       });
-    expect(await run(fetchFn)).toEqual({ ok: true, fetched: 4, added: 2, updated: 0 });
+    const item = (id: string) => ({ kind: "bank", id, business: "שופרסל", amount: 12346, date: "2026-12-03", category: "מכולת", duplicate: false, change: "new" });
+    expect(await run(fetchFn)).toEqual({ ok: true, fetched: 4, added: 2, updated: 0, items: [item("a"), item("b")] });
     const all = await txs().list();
     expect(all.map((t) => t.id).sort()).toEqual(["a", "b"]);
     expect(all.every((t) => t.status === "pending" && t.expenseId === "")).toBe(true);
@@ -189,7 +190,10 @@ describe("syncRiseup", () => {
     const fetchFn: FetchFn = async () =>
       reply(200, { transactions: [raw({ transactionId: "done", amount: 999 }), raw({ transactionId: "wait", amount: 7 })] });
     const result = await run(fetchFn);
-    expect(result).toEqual({ ok: true, fetched: 4, added: 0, updated: 1 });
+    expect(result).toMatchObject({ ok: true, fetched: 4, added: 0, updated: 1 });
+    expect(result.ok && result.items).toEqual([
+      { kind: "bank", id: "wait", business: "שופרסל", amount: 700, date: "2026-12-03", category: "מכולת", duplicate: false, change: "updated" },
+    ]);
     expect((await txs().get("done"))?.status).toBe("approved");
     expect((await txs().get("done"))?.amount).toBe(12346);
     const wait = await txs().get("wait");

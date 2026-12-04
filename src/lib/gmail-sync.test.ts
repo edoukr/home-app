@@ -99,7 +99,12 @@ describe("syncAccount", () => {
     const db = await setup();
     const f = fake({ ids: ["m1", "m2"] });
     const out = await syncAccount(db, await account(db), "עדו", ["orders@shop.com"], env, f, now);
-    expect(out).toEqual({ result: "ok", counts: { fetched: 2, added: 2, skipped: 0 }, note: "" });
+    expect(out).toMatchObject({ result: "ok", counts: { fetched: 2, added: 2, skipped: 0 }, note: "" });
+    const receipts = await listReceipts(db);
+    expect(out.items).toEqual(
+      expect.arrayContaining(receipts.map((r) => ({ kind: "mail", id: r.id, subject: r.subject, date: r.sentAt }))),
+    );
+    expect(out.items).toHaveLength(2);
     expect(await listReceipts(db)).toHaveLength(2);
     expect((await account(db)).seen).toEqual(["m1", "m2"]);
     const again = await syncAccount(db, await account(db), "עדו", ["orders@shop.com"], env, f, now);
@@ -171,7 +176,8 @@ describe("backfill", () => {
     const f = fake({ ids: [], pages });
     const first = await step(db, f);
     expect(first.counts).toEqual({ fetched: 0, added: 0, skipped: 0 });
-    expect(first.backfill).toEqual({ result: "ok", counts: { fetched: 3, added: 3, skipped: 0 }, note: "השלמה (3 עד עכשיו)" });
+    expect(first.backfill).toMatchObject({ result: "ok", counts: { fetched: 3, added: 3, skipped: 0 }, note: "השלמה (3 עד עכשיו)" });
+    expect(first.backfill?.items).toHaveLength(3);
     expect((await account(db)).seen).toEqual(["a1", "a2", "a3"]);
     expect(await account(db)).toMatchObject({ backfillCursor: "p1", backfillCount: 3 });
     expect((await account(db)).backfilledAt).toBeNull();
@@ -204,7 +210,8 @@ describe("backfill", () => {
   it("a mail that cannot be read keeps the page for the next run", async () => {
     const db = await setup("orders@shop.com", false);
     const out = await step(db, fake({ ids: [], pages: [["x2", "x1"]], failGet: ["x2"] }));
-    expect(out.backfill).toEqual({ result: "error", counts: { fetched: 1, added: 1, skipped: 0 }, note: "השלמה: חלק מהמיילים לא נקראו" });
+    expect(out.backfill).toMatchObject({ result: "error", counts: { fetched: 1, added: 1, skipped: 0 }, note: "השלמה: חלק מהמיילים לא נקראו" });
+    expect(out.backfill?.items).toHaveLength(1);
     expect((await account(db)).backfilledAt).toBeNull();
     expect(await account(db)).toMatchObject({ backfillCount: 1, backfillCursor: "" });
   });

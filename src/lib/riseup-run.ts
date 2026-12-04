@@ -23,6 +23,7 @@ export async function runSync(
     finishedAt: new Date(),
     result: result.ok ? "ok" : result.reason,
     counts: result.ok ? { fetched: result.fetched, added: result.added, updated: result.updated } : {},
+    items: result.ok ? result.items : [],
     manual,
   });
   return result;

@@ -2,6 +2,7 @@ import type { Db } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
 import { shiftMonth } from "@/lib/expense-month";
 import { isCategory, MAX_AMOUNT_AGOROT, todayIso, type Category, type Expense } from "@/lib/expenses";
+import type { RunItem } from "@/lib/sync-log";
 
 export const DEFAULT_RISEUP_BASE = "https://input.riseup.co.il";
 export const MAX_TEXT_LENGTH = 100;
@@ -120,7 +121,7 @@ export function isLikelyDuplicate(tx: { amount: number; date: string }, expenses
 }
 
 export type SyncResult =
-  | { ok: true; fetched: number; added: number; updated: number }
+  | { ok: true; fetched: number; added: number; updated: number; items: RunItem[] }
   | { ok: false; reason: "expired" | "rate-limited" | "error" };
 
 export type SyncOptions = {
@@ -212,6 +213,7 @@ export async function syncRiseup(db: Db, options: SyncOptions): Promise<SyncResu
   const repo = db.repo<BankTransaction>("bank-transactions");
   let added = 0;
   let updated = 0;
+  const items: RunItem[] = [];
   if (txs.length > 0) {
     const dates = txs.map((t) => t.date).sort();
     const from = shiftDay(dates[0], -2);
@@ -238,8 +240,18 @@ export async function syncRiseup(db: Db, options: SyncOptions): Promise<SyncResu
         await repo.set(id, { ...data, status: "pending", expenseId: "" });
         added++;
       }
+      items.push({
+        kind: "bank",
+        id,
+        business: tx.businessName,
+        amount: tx.amount,
+        date: tx.date,
+        category: tx.category,
+        duplicate: data.likelyDuplicate,
+        change: existing ? "updated" : "new",
+      });
     }
   }
   await saveState(db, "ok", stamp);
-  return { ok: true, fetched, added, updated };
+  return { ok: true, fetched, added, updated, items };
 }

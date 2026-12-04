@@ -33,7 +33,7 @@ export default async function InboxPage() {
           </form>
           <ul className="inbox-list" data-testid="inbox">
             {rows.map((r) => (
-              <li key={r.id} className="inbox-row">
+              <li key={r.id} id={`tx-${r.id}`} className="inbox-row">
                 {/* React escapes all text here: the names come from the bank. */}
                 <div className="inbox-head">
                   <strong className="inbox-business">{r.business}</strong>

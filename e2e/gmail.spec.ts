@@ -57,6 +57,15 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await expect(page.getByTestId("sync-list")).toContainText("מייל · Test");
   await expect(page.getByTestId("sync-list")).toContainText("חדשה אחת");
 
+  // Open the run: the mail (store, subject), the parsed order, and that it has no bank match yet.
+  const mailRun = page.getByTestId("sync-list").getByRole("listitem").filter({ hasText: "חדשה אחת" }).first();
+  await mailRun.getByText(/מה נמצא \(1\)/).click();
+  const line = mailRun.getByTestId("run-details").getByRole("listitem");
+  await expect(line).toContainText(`סופר שכונתי ${stamp} · ההזמנה שלך`);
+  await expect(line).toContainText("סה״כ ₪77.77 · פריט אחד");
+  await expect(line).toContainText("עוד לא הותאם");
+  await expect(line).not.toContainText("הזמנה מחנות");
+
   // invalid_grant: needs a reconnect, on both pages.
   await page.request.post(`${FAKE}/__grant?bad=1`);
   await page.request.post("/api/sync?source=gmail");
