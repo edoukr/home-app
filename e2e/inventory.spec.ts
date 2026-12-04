@@ -1,0 +1,71 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signIn } from "./helpers";
+
+async function addItem(page: Page, f: { name: string; place: string; amount: string; lowAt?: string; store?: string; price?: string }) {
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(f.name);
+  await page.getByRole("radio", { name: f.place }).check();
+  await page.getByLabel("כמות").fill(f.amount);
+  if (f.lowAt) await page.getByLabel("עומד להיגמר ב-").fill(f.lowAt);
+  if (f.store) await page.getByLabel("איפה קונים (לא חובה)").fill(f.store);
+  if (f.price) await page.getByLabel("מחיר (₪, לא חובה)").fill(f.price);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+}
+
+test("add items, run one low, see it in the low list, shopping list and home room", async ({ page }) => {
+  await signIn(page);
+  await addItem(page, { name: "אורז", place: "מזווה", amount: "3" });
+  await addItem(page, { name: "חלב", place: "מקרר", amount: "2", store: "שופרסל", price: "7.9" });
+  await addItem(page, { name: "סבון כלים", place: "ניקיון", amount: "4", lowAt: "2" });
+
+  await expect(page.getByTestId("low-list")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "מזווה", level: 2 })).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.locator(".room-inventory .room-live")).toHaveText("הכול במלאי");
+
+  await page.goto("/inventory");
+  await page.getByRole("button", { name: "פחות: חלב" }).click();
+  await expect(page.getByTestId("low-list")).toContainText("חלב");
+  await expect(page.getByTestId("low-list").getByLabel("כמות: חלב")).toHaveText("1");
+  await expect(page.getByRole("heading", { name: "חסר / עומד להיגמר" })).toBeVisible();
+
+  await page.getByRole("link", { name: "רשימת קניות" }).click();
+  await expect(page.getByTestId("shopping-list")).toHaveText("חלב · שופרסל · ₪7.90");
+
+  await page.goto("/");
+  await expect(page.locator(".room-inventory .room-live")).toHaveText("אחד עומד להיגמר");
+
+  await page.goto("/inventory");
+  await page.getByRole("button", { name: "עוד: חלב" }).click();
+  await expect(page.getByTestId("low-list")).toHaveCount(0);
+});
+
+test("edit and delete an item (delete asks first)", async ({ page }) => {
+  await signIn(page);
+  await addItem(page, { name: "קפה", place: "מזווה", amount: "2" });
+  await page.getByRole("link", { name: "קפה" }).click();
+  await page.getByLabel("שם").fill("קפה טורקי");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("link", { name: "קפה טורקי" })).toBeVisible();
+
+  await page.getByRole("link", { name: "קפה טורקי" }).click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "לא, להשאיר" }).click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByText("קפה טורקי")).toHaveCount(0);
+});
+
+test("shows an error for a bad amount and keeps the input", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill("מלח");
+  await page.getByRole("radio", { name: "אחר" }).check();
+  await page.getByLabel("כמות").fill("1.5");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("מספר שלם");
+  await expect(page.getByLabel("שם")).toHaveValue("מלח");
+});

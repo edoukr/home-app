@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 
 for (const [slug, title] of [
-  ["inventory", "מלאי"],
   ["projects", "פרויקטים"],
   ["smart-home", "בית חכם"],
 ]) {

@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb, resetDb } from "@/lib/db";
+import {
+  addItem,
+  adjustAmount,
+  countLow,
+  deleteItem,
+  getItem,
+  groupByPlace,
+  isLow,
+  isPlace,
+  listItems,
+  lowCountText,
+  lowItems,
+  parseQuantity,
+  priceInputText,
+  shoppingLine,
+  shoppingListText,
+  stepAmount,
+  updateItem,
+  validateItem,
+  type Item,
+} from "./inventory";
+
+beforeEach(() => {
+  process.env.DATA_BACKEND = "memory";
+  resetDb();
+});
+
+const item = (id: string, o: Partial<Item> = {}): Item => ({
+  id,
+  name: "חלב",
+  place: "מקרר",
+  amount: 3,
+  lowAt: 1,
+  store: "",
+  price: null,
+  createdAt: "2026-12-04T08:00:00.000Z",
+  ...o,
+});
+
+const good = { name: "אורז", place: "מזווה", amount: "2" };
+
+describe("parseQuantity", () => {
+  it("accepts whole numbers in range", () => {
+    expect(parseQuantity("0")).toBe(0);
+    expect(parseQuantity(" 12 ")).toBe(12);
+    expect(parseQuantity("9999")).toBe(9999);
+  });
+  it("rejects the rest", () => {
+    for (const bad of ["", "-1", "1.5", "abc", "10000", "12345"]) expect(parseQuantity(bad)).toBeUndefined();
+  });
+});
+
+describe("isPlace", () => {
+  it("knows places", () => {
+    expect(isPlace("מקפיא")).toBe(true);
+    expect(isPlace("מרתף")).toBe(false);
+  });
+});
+
+describe("validateItem", () => {
+  it("accepts the minimum and applies defaults", () => {
+    expect(validateItem(good)).toEqual({
+      ok: true,
+      value: { name: "אורז", place: "מזווה", amount: 2, lowAt: 1, store: "", price: null },
+    });
+  });
+  it("accepts every field", () => {
+    expect(validateItem({ ...good, lowAt: "0", store: " שופרסל ", price: "7,9" })).toEqual({
+      ok: true,
+      value: { name: "אורז", place: "מזווה", amount: 2, lowAt: 0, store: "שופרסל", price: 790 },
+    });
+  });
+  it("reports every bad field", () => {
+    const r = validateItem({ name: " ", place: "x", amount: "-1", lowAt: "q", store: "a".repeat(81), price: "0" });
+    expect(r).toMatchObject({ ok: false });
+    expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(
+      ["amount", "lowAt", "name", "place", "price", "store"],
+    );
+  });
+  it("treats missing input as empty", () => {
+    expect(validateItem({})).toMatchObject({ ok: false });
+  });
+  it("rejects a too long name", () => {
+    expect(validateItem({ ...good, name: "a".repeat(81) })).toMatchObject({ ok: false });
+  });
+});
+
+describe("isLow / lowItems", () => {
+  it("is low at or below the threshold", () => {
+    expect(isLow({ amount: 1, lowAt: 1 })).toBe(true);
+    expect(isLow({ amount: 0, lowAt: 1 })).toBe(true);
+    expect(isLow({ amount: 2, lowAt: 1 })).toBe(false);
+  });
+  it("orders low items by place, then name", () => {
+    const list = [
+      item("1", { name: "ב", place: "ניקיון", amount: 0 }),
+      item("2", { name: "ב", place: "מקרר", amount: 1 }),
+      item("3", { name: "א", place: "מקרר", amount: 1 }),
+      item("4", { name: "ג", amount: 9 }),
+      item("5", { name: "א", place: "מקרר", amount: 1 }),
+    ];
+    expect(lowItems(list).map((i) => i.id)).toEqual(["3", "5", "2", "1"]);
+  });
+});
+
+describe("groupByPlace", () => {
+  it("groups in place order and skips empty places", () => {
+    const groups = groupByPlace([
+      item("1", { name: "ב", place: "ניקיון" }),
+      item("2", { name: "ב" }),
+      item("3", { name: "א" }),
+    ]);
+    expect(groups.map((g) => [g.place, g.items.map((i) => i.id)])).toEqual([
+      ["מקרר", ["3", "2"]],
+      ["ניקיון", ["1"]],
+    ]);
+  });
+  it("is empty with no items", () => {
+    expect(groupByPlace([])).toEqual([]);
+  });
+});
+
+describe("texts", () => {
+  it("lowCountText", () => {
+    expect(lowCountText(0)).toBe("הכול במלאי");
+    expect(lowCountText(1)).toBe("אחד עומד להיגמר");
+    expect(lowCountText(4)).toBe("4 עומדים להיגמר");
+  });
+  it("shoppingLine", () => {
+    expect(shoppingLine(item("1"))).toBe("חלב");
+    expect(shoppingLine(item("1", { store: "שופרסל" }))).toBe("חלב · שופרסל");
+    expect(shoppingLine(item("1", { store: "שופרסל", price: 790 }))).toBe("חלב · שופרסל · ₪7.90");
+    expect(shoppingLine(item("1", { price: 1000 }))).toBe("חלב · ₪10");
+  });
+  it("shoppingListText", () => {
+    expect(shoppingListText([item("1")])).toBe("");
+    expect(shoppingListText([item("1", { amount: 0, store: "שופרסל" }), item("2", { name: "סבון", place: "אמבטיה", amount: 1 })])).toBe(
+      "רשימת קניות\n- חלב · שופרסל\n- סבון",
+    );
+  });
+  it("priceInputText", () => {
+    expect(priceInputText(null)).toBe("");
+    expect(priceInputText(790)).toBe("7.9");
+  });
+});
+
+describe("stepAmount", () => {
+  it("stays in range", () => {
+    expect(stepAmount(3, 1)).toBe(4);
+    expect(stepAmount(0, -1)).toBe(0);
+    expect(stepAmount(9999, 1)).toBe(9999);
+  });
+});
+
+describe("storage", () => {
+  it("adds, reads, lists and counts low", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "1" }, new Date("2026-12-04T08:00:00Z"));
+    expect(a.ok && a.item.createdAt).toBe("2026-12-04T08:00:00.000Z");
+    await addItem(db, { ...good, name: "פסטה", amount: "5" });
+    expect(await listItems(db)).toHaveLength(2);
+    expect(await countLow(db)).toBe(1);
+    expect(await getItem(db, a.ok ? a.item.id : "")).toMatchObject({ name: "אורז" });
+  });
+  it("does not add an invalid item", async () => {
+    const r = await addItem(getDb(), { name: "" });
+    expect(r.ok).toBe(false);
+    expect(await listItems(getDb())).toHaveLength(0);
+  });
+  it("updates, with not-found and validation", async () => {
+    const db = getDb();
+    const a = await addItem(db, good);
+    const id = a.ok ? a.item.id : "";
+    expect(await updateItem(db, id, { ...good, name: "אורז בסמטי" })).toEqual({ ok: true });
+    expect(await getItem(db, id)).toMatchObject({ name: "אורז בסמטי" });
+    expect(await updateItem(db, id, { name: "" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+    expect(await updateItem(db, "nope", good)).toEqual({ ok: false, notFound: true });
+  });
+  it("adjusts the amount and ignores unknown ids", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "1" });
+    const id = a.ok ? a.item.id : "";
+    await adjustAmount(db, id, -1);
+    await adjustAmount(db, id, -1);
+    expect((await getItem(db, id))?.amount).toBe(0);
+    await adjustAmount(db, id, 1);
+    expect((await getItem(db, id))?.amount).toBe(1);
+    await adjustAmount(db, "nope", 1);
+  });
+  it("deletes", async () => {
+    const db = getDb();
+    const a = await addItem(db, good);
+    await deleteItem(db, a.ok ? a.item.id : "");
+    expect(await listItems(db)).toEqual([]);
+  });
+});
