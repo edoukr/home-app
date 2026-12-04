@@ -41,13 +41,25 @@ resource "google_project_iam_member" "runtime_firestore" {
   member  = google_service_account.runtime.member
 }
 
+# Gemini on Vertex AI, called as the runtime service account (no API key).
+resource "google_project_iam_member" "runtime_vertex" {
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = google_service_account.runtime.member
+}
+
 resource "random_password" "auth_secret" {
   length  = 48
   special = false
 }
 
+resource "random_password" "mail_ingest_key" {
+  length  = 48
+  special = false
+}
+
 resource "google_secret_manager_secret" "app" {
-  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT"])
+  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY"])
   secret_id = each.value
   replication {
     auto {}
@@ -58,6 +70,12 @@ resource "google_secret_manager_secret" "app" {
 resource "google_secret_manager_secret_version" "auth_secret" {
   secret      = google_secret_manager_secret.app["AUTH_SECRET"].id
   secret_data = random_password.auth_secret.result
+}
+
+# Sent by the Gmail Apps Script in a header.
+resource "google_secret_manager_secret_version" "mail_ingest_key" {
+  secret      = google_secret_manager_secret.app["MAIL_INGEST_KEY"].id
+  secret_data = random_password.mail_ingest_key.result
 }
 
 # OAuth clients for personal accounts can't be created by API, so the real
@@ -118,6 +136,10 @@ resource "google_cloud_run_v2_service" "app" {
         name  = "AUTH_URL"
         value = "https://home-app-${data.google_project.this.number}.${var.region}.run.app"
       }
+      env {
+        name  = "VERTEX_LOCATION"
+        value = "global"
+      }
 
       dynamic "env" {
         for_each = google_secret_manager_secret.app
@@ -147,6 +169,7 @@ resource "google_cloud_run_v2_service" "app" {
   depends_on = [
     google_secret_manager_secret_iam_member.runtime,
     google_secret_manager_secret_version.auth_secret,
+    google_secret_manager_secret_version.mail_ingest_key,
     google_secret_manager_secret_version.oauth_placeholder,
   ]
 }
