@@ -12,6 +12,12 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await expect(page.locator(".proj-note")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("הפרויקט נוסף");
+  await expect(page.getByRole("link", { name: "הוספת משימה ראשונה" })).toBeVisible();
+  await shot(page, "project-added");
+  // Delete is a quiet text button at the end, never a primary button.
+  await expect(page.getByRole("button", { name: "מחיקת פרויקט" })).toHaveClass(/text-button/);
+  await expect(page.locator("main .button-danger")).toHaveCount(0);
 
   const tasks = page.getByTestId("list-task");
   const buy = page.getByTestId("list-buy");

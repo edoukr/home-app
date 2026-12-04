@@ -22,7 +22,7 @@ export function ConfirmDelete({
     return (
       <button
         type="button"
-        className={compact ? "todo-delete" : "button button-danger"}
+        className={compact ? "todo-delete" : "text-button text-button-danger"}
         aria-label={label}
         onClick={() => setAsking(true)}
       >

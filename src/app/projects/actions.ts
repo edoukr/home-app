@@ -50,7 +50,7 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
   const added = await addProject(db, values);
   if (added.ok) {
     revalidatePath("/", "layout");
-    redirect(`/projects/${added.project.id}`);
+    redirect(`/projects/${added.project.id}?added=1`);
   }
   return { errors: added.errors, values };
 }

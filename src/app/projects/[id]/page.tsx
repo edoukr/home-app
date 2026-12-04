@@ -79,6 +79,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   await connection();
   const db = getDb();
   const id = (await props.params).id;
+  const justAdded = (await props.searchParams).added === "1";
   const project = await getProject(db, id);
   if (!project) notFound();
   const [items, stores] = await Promise.all([listProjectItems(db, id), listStores(db)]);
@@ -86,6 +87,12 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   return (
     <main>
       <BackLink href="/projects" />
+      {justAdded && (
+        <div className="flash" role="status">
+          <strong>הפרויקט נוסף</strong>
+          <a className="button" href="#list-task">הוספת משימה ראשונה</a>
+        </div>
+      )}
       <header className="room-header" data-paint="sky">
         <h1>{project.name}</h1>
         <p>{project.status}</p>
