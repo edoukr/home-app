@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DEFAULT_LOW_AT, PLACES } from "@/lib/inventory";
+import { DEFAULT_WANT, PLACES } from "@/lib/inventory";
 import { ItemForm } from "../item-form";
 
 export default function NewItemPage() {
@@ -11,7 +11,7 @@ export default function NewItemPage() {
       </header>
       <ItemForm
         places={PLACES}
-        initial={{ name: "", place: "", amount: "1", lowAt: String(DEFAULT_LOW_AT), store: "", price: "" }}
+        initial={{ name: "", place: "", amount: "1", want: String(DEFAULT_WANT), store: "", price: "" }}
       />
     </main>
   );

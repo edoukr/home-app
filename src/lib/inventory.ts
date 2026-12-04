@@ -8,7 +8,7 @@ export type Place = (typeof PLACES)[number];
 export const MAX_NAME_LENGTH = 80;
 export const MAX_STORE_LENGTH = 80;
 export const MAX_QUANTITY = 9999;
-export const DEFAULT_LOW_AT = 1;
+export const DEFAULT_WANT = 1;
 
 const COLLECTION = "inventory";
 
@@ -18,8 +18,8 @@ export type Item = {
   place: Place;
   /** How many we have. */
   amount: number;
-  /** Running low when amount <= lowAt. */
-  lowAt: number;
+  /** How many we want at home. Below this it goes on the shopping list. */
+  want: number;
   /** Where to buy ("" when not set). */
   store: string;
   /** Integer agorot, or null when not set. */
@@ -31,7 +31,7 @@ export type ItemInput = {
   name?: string;
   place?: string;
   amount?: string;
-  lowAt?: string;
+  want?: string;
   store?: string;
   price?: string;
 };
@@ -45,7 +45,7 @@ export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
   place: "צריך לבחור מקום",
   amount: `הכמות היא מספר שלם בין 0 ל-${MAX_QUANTITY}`,
-  lowAt: `הסף הוא מספר שלם בין 0 ל-${MAX_QUANTITY}`,
+  want: `מספר שלם בין 0 ל-${MAX_QUANTITY}`,
   store: `המקום לקנייה ארוך מדי (עד ${MAX_STORE_LENGTH} תווים)`,
   price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
@@ -73,9 +73,9 @@ export function validateItem(input: ItemInput): ItemValidation {
   const amount = parseQuantity(input.amount ?? "");
   if (amount === undefined) errors.amount = ERRORS.amount;
 
-  const lowRaw = (input.lowAt ?? "").trim();
-  const lowAt = lowRaw === "" ? DEFAULT_LOW_AT : parseQuantity(lowRaw);
-  if (lowAt === undefined) errors.lowAt = ERRORS.lowAt;
+  const wantRaw = (input.want ?? "").trim();
+  const want = wantRaw === "" ? DEFAULT_WANT : parseQuantity(wantRaw);
+  if (want === undefined) errors.want = ERRORS.want;
 
   const store = (input.store ?? "").trim();
   if (store.length > MAX_STORE_LENGTH) errors.store = ERRORS.store;
@@ -87,12 +87,18 @@ export function validateItem(input: ItemInput): ItemValidation {
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { name, place: place as Place, amount: amount!, lowAt: lowAt!, store, price: price! },
+    value: { name, place: place as Place, amount: amount!, want: want!, store, price: price! },
   };
 }
 
-export function isLow(item: Pick<Item, "amount" | "lowAt">): boolean {
-  return item.amount <= item.lowAt;
+/** Below what we want at home: goes on the shopping list. */
+export function isLow(item: Pick<Item, "amount" | "want">): boolean {
+  return item.amount < item.want;
+}
+
+/** How many to buy to get back to what we want. */
+export function toBuy(item: Pick<Item, "amount" | "want">): number {
+  return Math.max(0, item.want - item.amount);
 }
 
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id);
@@ -114,16 +120,17 @@ export function groupByPlace(items: readonly Item[]): PlaceGroup[] {
   );
 }
 
-/** "אחד עומד להיגמר", "3 עומדים להיגמר", "הכול במלאי". */
+/** "דבר אחד לקנות", "3 דברים לקנות", "הכול במלאי". */
 export function lowCountText(count: number): string {
   if (count === 0) return "הכול במלאי";
-  if (count === 1) return "אחד עומד להיגמר";
-  return `${count} עומדים להיגמר`;
+  if (count === 1) return "דבר אחד לקנות";
+  return `${count} דברים לקנות`;
 }
 
-/** One shopping line: "חלב · שופרסל · ₪7.90". */
+/** One shopping line: "חלב ×2 · שופרסל · ₪7.90" (no "×1"). */
 export function shoppingLine(item: Item): string {
-  return [item.name, item.store, item.price === null ? "" : formatShekel(item.price)].filter(Boolean).join(" · ");
+  const n = toBuy(item);
+  return [n > 1 ? `${item.name} ×${n}` : item.name, item.store, item.price === null ? "" : formatShekel(item.price)].filter(Boolean).join(" · ");
 }
 
 /** Plain text for copying. Empty string when nothing is low. */
@@ -147,12 +154,21 @@ function repo(db: Db) {
   return db.repo<Item>(COLLECTION);
 }
 
+/** Items saved before "want" existed have "lowAt"; treat it as what we want. */
+type StoredItem = Omit<Item, "want"> & { want?: number; lowAt?: number };
+
+export function fromStored(s: StoredItem): Item {
+  const { lowAt, want, ...rest } = s;
+  return { ...rest, want: want ?? lowAt ?? DEFAULT_WANT };
+}
+
 export async function listItems(db: Db): Promise<Item[]> {
-  return repo(db).list();
+  return (await db.repo<StoredItem>(COLLECTION).list()).map(fromStored);
 }
 
 export async function getItem(db: Db, id: string): Promise<Item | undefined> {
-  return repo(db).get(id);
+  const s = await db.repo<StoredItem>(COLLECTION).get(id);
+  return s && fromStored(s);
 }
 
 export type AddItemResult = { ok: true; item: Item } | { ok: false; errors: ItemErrors };

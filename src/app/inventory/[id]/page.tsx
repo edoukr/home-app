@@ -23,7 +23,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
           name: item.name,
           place: item.place,
           amount: String(item.amount),
-          lowAt: String(item.lowAt),
+          want: String(item.want),
           store: item.store,
           price: priceInputText(item.price),
         }}

@@ -100,7 +100,7 @@ describe("loadHomeInfo", () => {
     const info = await loadHomeInfo(db, now);
     expect(info.rooms).toMatchObject({
       expenses: "₪55.90 החודש",
-      inventory: "אחד עומד להיגמר",
+      inventory: "דבר אחד לקנות",
       projects: "פרויקט אחד בעבודה",
       "smart-home": "2 משימות פתוחות",
     });

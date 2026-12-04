@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers";
 
-async function addItem(page: Page, f: { name: string; place: string; amount: string; lowAt?: string; store?: string; price?: string }) {
+async function addItem(page: Page, f: { name: string; place: string; amount: string; want?: string; store?: string; price?: string }) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("radio", { name: f.place }).check();
   await page.getByLabel("כמות").fill(f.amount);
-  if (f.lowAt) await page.getByLabel("עומד להיגמר ב-").fill(f.lowAt);
+  if (f.want) await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
   if (f.store) await page.getByLabel("איפה קונים (לא חובה)").fill(f.store);
   if (f.price) await page.getByLabel("מחיר (₪, לא חובה)").fill(f.price);
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -16,9 +16,10 @@ async function addItem(page: Page, f: { name: string; place: string; amount: str
 test("add items, run one low, see it in the low list, shopping list and home room", async ({ page }) => {
   await signIn(page);
   await addItem(page, { name: "אורז", place: "מזווה", amount: "3" });
-  await addItem(page, { name: "חלב", place: "מקרר", amount: "2", store: "שופרסל", price: "7.9" });
-  await addItem(page, { name: "סבון כלים", place: "ניקיון", amount: "4", lowAt: "2" });
+  await addItem(page, { name: "חלב", place: "מקרר", amount: "1", store: "שופרסל", price: "7.9" });
+  await addItem(page, { name: "סבון כלים", place: "ניקיון", amount: "4", want: "2" });
 
+  // One milk when we want one is fine: nothing to buy.
   await expect(page.getByTestId("low-list")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "מזווה", level: 2 })).toBeVisible();
 
@@ -28,14 +29,14 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   await page.goto("/inventory");
   await page.getByRole("button", { name: "פחות: חלב" }).click();
   await expect(page.getByTestId("low-list")).toContainText("חלב");
-  await expect(page.getByTestId("low-list").getByLabel("כמות: חלב")).toHaveText("1");
-  await expect(page.getByRole("heading", { name: "חסר / עומד להיגמר" })).toBeVisible();
+  await expect(page.getByTestId("low-list").getByLabel("כמות: חלב")).toHaveText("0");
+  await expect(page.getByRole("heading", { name: "צריך לקנות" })).toBeVisible();
 
   await page.getByRole("link", { name: "רשימת קניות" }).click();
   await expect(page.getByTestId("shopping-list")).toHaveText("חלב · שופרסל · ₪7.90");
 
   await page.goto("/");
-  await expect(page.locator(".room-inventory .room-live")).toHaveText("אחד עומד להיגמר");
+  await expect(page.locator(".room-inventory .room-live")).toHaveText("דבר אחד לקנות");
 
   await page.goto("/inventory");
   await page.getByRole("button", { name: "עוד: חלב" }).click();

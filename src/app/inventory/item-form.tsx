@@ -8,7 +8,7 @@ export type ItemValues = {
   name: string;
   place: string;
   amount: string;
-  lowAt: string;
+  want: string;
   store: string;
   price: string;
 };
@@ -48,9 +48,9 @@ export function ItemForm({ places, initial, id }: { places: readonly string[]; i
           {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
         </label>
         <label className="field">
-          <span>עומד להיגמר ב-</span>
-          <input name="lowAt" inputMode="numeric" autoComplete="off" defaultValue={v.lowAt} aria-invalid={!!e.lowAt} />
-          {e.lowAt && <small className="field-error" role="alert">{e.lowAt}</small>}
+          <span>כמה צריך שיהיה בבית</span>
+          <input name="want" inputMode="numeric" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
+          {e.want && <small className="field-error" role="alert">{e.want}</small>}
         </label>
       </div>
 

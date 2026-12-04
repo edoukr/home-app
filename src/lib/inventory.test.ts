@@ -17,6 +17,8 @@ import {
   shoppingLine,
   shoppingListText,
   stepAmount,
+  toBuy,
+  fromStored,
   updateItem,
   validateItem,
   type Item,
@@ -32,7 +34,7 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   name: "חלב",
   place: "מקרר",
   amount: 3,
-  lowAt: 1,
+  want: 1,
   store: "",
   price: null,
   createdAt: "2026-12-04T08:00:00.000Z",
@@ -63,20 +65,20 @@ describe("validateItem", () => {
   it("accepts the minimum and applies defaults", () => {
     expect(validateItem(good)).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", amount: 2, lowAt: 1, store: "", price: null },
+      value: { name: "אורז", place: "מזווה", amount: 2, want: 1, store: "", price: null },
     });
   });
   it("accepts every field", () => {
-    expect(validateItem({ ...good, lowAt: "0", store: " שופרסל ", price: "7,9" })).toEqual({
+    expect(validateItem({ ...good, want: "0", store: " שופרסל ", price: "7,9" })).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", amount: 2, lowAt: 0, store: "שופרסל", price: 790 },
+      value: { name: "אורז", place: "מזווה", amount: 2, want: 0, store: "שופרסל", price: 790 },
     });
   });
   it("reports every bad field", () => {
-    const r = validateItem({ name: " ", place: "x", amount: "-1", lowAt: "q", store: "a".repeat(81), price: "0" });
+    const r = validateItem({ name: " ", place: "x", amount: "-1", want: "q", store: "a".repeat(81), price: "0" });
     expect(r).toMatchObject({ ok: false });
     expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(
-      ["amount", "lowAt", "name", "place", "price", "store"],
+      ["amount", "name", "place", "price", "store", "want"],
     );
   });
   it("treats missing input as empty", () => {
@@ -88,18 +90,23 @@ describe("validateItem", () => {
 });
 
 describe("isLow / lowItems", () => {
-  it("is low at or below the threshold", () => {
-    expect(isLow({ amount: 1, lowAt: 1 })).toBe(true);
-    expect(isLow({ amount: 0, lowAt: 1 })).toBe(true);
-    expect(isLow({ amount: 2, lowAt: 1 })).toBe(false);
+  it("is low only below what we want (1 milk of 1 is fine)", () => {
+    expect(isLow({ amount: 1, want: 1 })).toBe(false);
+    expect(isLow({ amount: 0, want: 1 })).toBe(true);
+    expect(isLow({ amount: 1, want: 4 })).toBe(true);
+    expect(isLow({ amount: 0, want: 0 })).toBe(false);
+  });
+  it("toBuy is what is missing, never negative", () => {
+    expect(toBuy({ amount: 1, want: 4 })).toBe(3);
+    expect(toBuy({ amount: 5, want: 2 })).toBe(0);
   });
   it("orders low items by place, then name", () => {
     const list = [
       item("1", { name: "ב", place: "ניקיון", amount: 0 }),
-      item("2", { name: "ב", place: "מקרר", amount: 1 }),
-      item("3", { name: "א", place: "מקרר", amount: 1 }),
+      item("2", { name: "ב", place: "מקרר", amount: 0 }),
+      item("3", { name: "א", place: "מקרר", amount: 0 }),
       item("4", { name: "ג", amount: 9 }),
-      item("5", { name: "א", place: "מקרר", amount: 1 }),
+      item("5", { name: "א", place: "מקרר", amount: 0 }),
     ];
     expect(lowItems(list).map((i) => i.id)).toEqual(["3", "5", "2", "1"]);
   });
@@ -125,19 +132,20 @@ describe("groupByPlace", () => {
 describe("texts", () => {
   it("lowCountText", () => {
     expect(lowCountText(0)).toBe("הכול במלאי");
-    expect(lowCountText(1)).toBe("אחד עומד להיגמר");
-    expect(lowCountText(4)).toBe("4 עומדים להיגמר");
+    expect(lowCountText(1)).toBe("דבר אחד לקנות");
+    expect(lowCountText(4)).toBe("4 דברים לקנות");
   });
   it("shoppingLine", () => {
     expect(shoppingLine(item("1"))).toBe("חלב");
     expect(shoppingLine(item("1", { store: "שופרסל" }))).toBe("חלב · שופרסל");
     expect(shoppingLine(item("1", { store: "שופרסל", price: 790 }))).toBe("חלב · שופרסל · ₪7.90");
     expect(shoppingLine(item("1", { price: 1000 }))).toBe("חלב · ₪10");
+    expect(shoppingLine(item("1", { amount: 1, want: 4, store: "שופרסל" }))).toBe("חלב ×3 · שופרסל");
   });
   it("shoppingListText", () => {
     expect(shoppingListText([item("1")])).toBe("");
-    expect(shoppingListText([item("1", { amount: 0, store: "שופרסל" }), item("2", { name: "סבון", place: "אמבטיה", amount: 1 })])).toBe(
-      "רשימת קניות\n- חלב · שופרסל\n- סבון",
+    expect(shoppingListText([item("1", { amount: 0, store: "שופרסל" }), item("2", { name: "סבון", place: "אמבטיה", amount: 1, want: 3 })])).toBe(
+      "רשימת קניות\n- חלב · שופרסל\n- סבון ×2",
     );
   });
   it("priceInputText", () => {
@@ -157,7 +165,7 @@ describe("stepAmount", () => {
 describe("storage", () => {
   it("adds, reads, lists and counts low", async () => {
     const db = getDb();
-    const a = await addItem(db, { ...good, amount: "1" }, new Date("2026-12-04T08:00:00Z"));
+    const a = await addItem(db, { ...good, amount: "0" }, new Date("2026-12-04T08:00:00Z"));
     expect(a.ok && a.item.createdAt).toBe("2026-12-04T08:00:00.000Z");
     await addItem(db, { ...good, name: "פסטה", amount: "5" });
     expect(await listItems(db)).toHaveLength(2);
@@ -194,5 +202,23 @@ describe("storage", () => {
     const a = await addItem(db, good);
     await deleteItem(db, a.ok ? a.item.id : "");
     expect(await listItems(db)).toEqual([]);
+  });
+});
+
+describe("items saved before \"want\"", () => {
+  it("fromStored keeps want, else uses the old lowAt, else the default", () => {
+    const base = { id: "1", name: "חלב", place: "מקרר" as const, amount: 1, store: "", price: null, createdAt: "x" };
+    expect(fromStored({ ...base, want: 2 }).want).toBe(2);
+    expect(fromStored({ ...base, lowAt: 3 }).want).toBe(3);
+    expect(fromStored(base)).toEqual({ ...base, want: 1 });
+  });
+  it("getItem and listItems read old items", async () => {
+    const db = getDb();
+    const old = await db.repo<{ id: string; [k: string]: unknown }>("inventory").create({
+      name: "חלב", place: "מקרר", amount: 1, lowAt: 1, store: "", price: null, createdAt: "x",
+    });
+    expect((await getItem(db, old.id))?.want).toBe(1);
+    expect(await getItem(db, "nope")).toBeUndefined();
+    expect((await listItems(db)).filter(isLow)).toEqual([]);
   });
 });

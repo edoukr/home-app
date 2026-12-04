@@ -53,7 +53,7 @@ export default async function InventoryPage() {
         <>
           {low.length > 0 && (
             <section aria-labelledby="inv-low" className="inv-low">
-              <h2 id="inv-low" className="section-title">חסר / עומד להיגמר</h2>
+              <h2 id="inv-low" className="section-title">צריך לקנות</h2>
               <ul className="inv-list" data-testid="low-list">
                 {low.map((i) => <Row key={i.id} item={i} />)}
               </ul>
