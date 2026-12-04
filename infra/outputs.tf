@@ -13,3 +13,8 @@ output "deployer_email" {
 output "registry" {
   value = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.app.repository_id}"
 }
+
+output "riseup_pat_command" {
+  description = "Run this to set or renew the RiseUp token. The token is read from stdin."
+  value       = "gcloud secrets versions add RISEUP_PAT --project=${var.project_id} --data-file=-"
+}

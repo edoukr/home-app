@@ -47,7 +47,7 @@ resource "random_password" "auth_secret" {
 }
 
 resource "google_secret_manager_secret" "app" {
-  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"])
+  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT"])
   secret_id = each.value
   replication {
     auto {}
@@ -61,10 +61,10 @@ resource "google_secret_manager_secret_version" "auth_secret" {
 }
 
 # OAuth clients for personal accounts can't be created by API, so the real
-# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET values are added by hand as new versions.
+# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET / RISEUP_PAT values are added by hand as new versions.
 # These placeholders only let Cloud Run start before that.
 resource "google_secret_manager_secret_version" "oauth_placeholder" {
-  for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"])
+  for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT"])
   secret      = google_secret_manager_secret.app[each.value].id
   secret_data = "unset"
 
