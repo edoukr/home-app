@@ -39,9 +39,12 @@ export const ERRORS = {
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
 } as const;
 
-/** "12.5" or "12,50" -> 1250. Returns undefined if invalid. */
+/** "12.5", "12,50" or "1,234.5" -> agorot. Returns undefined if invalid. */
 export function parseAmountToAgorot(raw: string): number | undefined {
-  const text = raw.trim().replace(",", ".");
+  const trimmed = raw.trim();
+  // Thousands separators ("1,234.50", "1,234"): a comma followed by exactly 3 digits groups.
+  const grouped = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(trimmed);
+  const text = grouped ? trimmed.replace(/,/g, "") : trimmed.replace(",", ".");
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
   if (!match) return undefined;
   const agorot = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));

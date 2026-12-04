@@ -25,11 +25,14 @@ describe("parseAmountToAgorot", () => {
     ["12.5", 1250],
     ["12.50", 1250],
     ["12,5", 1250],
+    ["1,234.5", 123_450],
+    ["1,234", 123_400],
+    ["123,456.78", 12_345_678],
     [" 0.01 ", 1],
     ["1000000", 100_000_000],
   ])("accepts %s", (raw, agorot) => expect(parseAmountToAgorot(raw)).toBe(agorot));
 
-  it.each(["", "0", "0.00", "-5", "1.234", "abc", "1.", ".5", "1e3", "1000000.01"])("rejects %j", (raw) =>
+  it.each(["", "0", "0.00", "-5", "1.234", "abc", "1.", ".5", "1e3", "1000000.01", "1,2345", ",234", "1,234.567"])("rejects %j", (raw) =>
     expect(parseAmountToAgorot(raw)).toBeUndefined(),
   );
 });
