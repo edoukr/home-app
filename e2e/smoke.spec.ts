@@ -21,3 +21,13 @@ test("login shows error for blocked account", async ({ page }) => {
   await page.goto("/login?error=AccessDenied");
   await expect(page.getByText("לא ברשימה", { exact: false })).toBeVisible();
 });
+
+test("app opens full screen from the home screen: manifest and icons are public", async ({ page, request }) => {
+  const res = await request.get("/manifest.webmanifest");
+  expect(res.ok()).toBe(true);
+  const m = await res.json();
+  expect(m).toMatchObject({ name: "בית", display: "standalone", start_url: "/", dir: "rtl", lang: "he" });
+  for (const icon of m.icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  await page.goto("/login");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+});
