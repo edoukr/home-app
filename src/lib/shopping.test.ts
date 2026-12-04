@@ -40,7 +40,7 @@ const pitem = (id: string, o: Partial<ShoppingProject> = {}): ShoppingProject =>
   id, projectId: "p", kind: "buy", text: id, price: null, storeId: "", done: false, checked: false, createdAt: "x", projectName: "מטבח", ...o,
 });
 const store = (id: string, name: string, o = {}) => ({
-  id, name, kind: "חנות" as const, website: "", note: "", categories: [], isProjectDefault: false, createdAt: "x", ...o,
+  id, name, kind: "חנות" as const, website: "", note: "", categories: [], isProjectDefault: false, senders: [], createdAt: "x", ...o,
 });
 const line = (key: string, o: Partial<Line> = {}): Line => ({ key, name: key, qty: "", note: "", addedBy: "", checked: false, ...o });
 

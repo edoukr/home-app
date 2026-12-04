@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES } from "@/lib/inventory";
-import { categoryDefaults, KINDS, listStores } from "@/lib/stores";
+import { categoryDefaults, KINDS, listStores, sendersText } from "@/lib/stores";
 import { ConfirmDelete } from "../../../projects/confirm-delete";
 import { deleteStoreAction } from "../actions";
 import { StoreForm } from "../store-form";
@@ -27,7 +27,7 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
         kinds={KINDS}
         categories={CATEGORIES}
         owners={owners}
-        initial={{ name: store.name, kind: store.kind, website: store.website, note: store.note, categories: store.categories, isProjectDefault: store.isProjectDefault }}
+        initial={{ name: store.name, kind: store.kind, website: store.website, note: store.note, categories: store.categories, isProjectDefault: store.isProjectDefault, senders: sendersText(store.senders) }}
       />
       <div className="danger-zone">
         <ConfirmDelete

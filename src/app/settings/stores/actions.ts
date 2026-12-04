@@ -27,6 +27,7 @@ export async function saveStore(_prev: StoreFormState, formData: FormData): Prom
     note: text(formData, "note"),
     categories: formData.getAll("categories").map(String),
     isProjectDefault: formData.get("isProjectDefault") === "yes",
+    senders: text(formData, "senders"),
   };
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, input };
   const id = text(formData, "id");

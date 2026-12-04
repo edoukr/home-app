@@ -9,6 +9,7 @@ export const DEFAULT_KIND: StoreKind = "חנות";
 export const MAX_NAME_LENGTH = 60;
 export const MAX_NOTE_LENGTH = 300;
 export const MAX_WEBSITE_LENGTH = 200;
+export const MAX_SENDERS = 10;
 
 const COLLECTION = "stores";
 
@@ -24,6 +25,8 @@ export type Store = {
   categories: Category[];
   /** Default store for project to-buy items. At most one store has it. */
   isProjectDefault: boolean;
+  /** Lowercase sender emails ("a@b.com") or whole domains ("@b.com") of this store's receipt emails. */
+  senders: string[];
   createdAt: string;
 };
 
@@ -34,6 +37,8 @@ export type StoreInput = {
   note?: string;
   categories?: readonly string[];
   isProjectDefault?: boolean;
+  /** Comma or newline separated. */
+  senders?: string;
 };
 export type StoreField = keyof StoreInput;
 export type StoreErrors = Partial<Record<StoreField, string>>;
@@ -47,6 +52,8 @@ export const ERRORS = {
   website: "כתובת האתר לא תקינה",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
   categories: "יש קטגוריה לא מוכרת",
+  sendersTooMany: `אפשר עד ${MAX_SENDERS} שולחים`,
+  sendersInvalid: "כתובת שולח לא תקינה. אפשר name@example.com או @example.com",
 } as const;
 
 export function isKind(value: string): value is StoreKind {
@@ -65,6 +72,44 @@ export function normalizeWebsite(raw: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+const SENDER_EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+const SENDER_DOMAIN = /^@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
+export function isSender(value: string): boolean {
+  return SENDER_EMAIL.test(value) || SENDER_DOMAIN.test(value);
+}
+
+/** "a@b.com, @c.com" -> ["a@b.com", "@c.com"]. Lowercase, no empty parts, no repeats. */
+export function parseSenders(raw: string): string[] {
+  const parts = raw.split(/[,;\n]/).map((p) => p.trim().toLowerCase()).filter((p) => p !== "");
+  return [...new Set(parts)];
+}
+
+/** Senders as one editable text, one per line. */
+export function sendersText(senders: readonly string[]): string {
+  return senders.join("\n");
+}
+
+/** The address of a From header: "Shop <a@b.com>" -> "a@b.com". */
+export function senderAddress(from: string): string {
+  const angle = /<([^<>]*)>/.exec(from);
+  return (angle ? angle[1] : from).trim().toLowerCase();
+}
+
+/** The store whose senders match the From header: an exact email first, then its domain. */
+export function storeForSender(from: string, stores: readonly Store[]): Store | undefined {
+  const address = senderAddress(from);
+  const at = address.lastIndexOf("@");
+  if (at < 0) return undefined;
+  const domain = address.slice(at);
+  return stores.find((s) => s.senders.includes(address)) ?? stores.find((s) => s.senders.includes(domain));
+}
+
+/** Old stores have no senders. */
+function withSenders(store: Store): Store {
+  return store.senders ? store : { ...store, senders: [] };
 }
 
 /** `others` are the other stores: names are unique among all stores. */
@@ -90,8 +135,12 @@ export function validateStore(input: StoreInput, others: readonly Store[] = []):
   // Keep the supermarket order and drop repeats.
   const categories = CATEGORIES.filter((c) => picked.includes(c));
 
+  const senders = parseSenders(input.senders ?? "");
+  if (senders.length > MAX_SENDERS) errors.senders = ERRORS.sendersTooMany;
+  else if (!senders.every(isSender)) errors.senders = ERRORS.sendersInvalid;
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name, kind: kind as StoreKind, website: website!, note, categories, isProjectDefault: !!input.isProjectDefault } };
+  return { ok: true, value: { name, kind: kind as StoreKind, website: website!, note, categories, isProjectDefault: !!input.isProjectDefault, senders } };
 }
 
 /** Stores by name. */
@@ -180,11 +229,12 @@ function repo(db: Db) {
 }
 
 export async function listStores(db: Db): Promise<Store[]> {
-  return sortStores(await repo(db).list());
+  return sortStores((await repo(db).list()).map(withSenders));
 }
 
 export async function getStore(db: Db, id: string): Promise<Store | undefined> {
-  return repo(db).get(id);
+  const store = await repo(db).get(id);
+  return store && withSenders(store);
 }
 
 /** Take the categories and project-default flag away from every store except `ownerId`. */

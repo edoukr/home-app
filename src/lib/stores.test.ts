@@ -12,7 +12,13 @@ import {
   explicitStore,
   getStore,
   groupByStore,
+  ERRORS,
   isKind,
+  isSender,
+  parseSenders,
+  senderAddress,
+  sendersText,
+  storeForSender,
   listStores,
   normalizeWebsite,
   projectDefaultStore,
@@ -39,6 +45,7 @@ const store = (id: string, o: Partial<Store> = {}): Store => ({
   note: "",
   categories: [],
   isProjectDefault: false,
+  senders: [],
   createdAt: "2026-12-04T08:00:00.000Z",
   ...o,
 });
@@ -47,20 +54,20 @@ describe("validateStore", () => {
   it("accepts a name and a kind", () => {
     expect(validateStore({ name: " ירקן ", kind: "חנות" })).toEqual({
       ok: true,
-      value: { name: "ירקן", kind: "חנות", website: "", note: "", categories: [], isProjectDefault: false },
+      value: { name: "ירקן", kind: "חנות", website: "", note: "", categories: [], isProjectDefault: false, senders: [] },
     });
   });
   it("accepts every field, orders categories and drops repeats", () => {
     expect(
-      validateStore({ name: "א", kind: "אונליין", website: "shop.co.il", note: " הערה ", categories: ["אפייה", "פירות וירקות", "אפייה"], isProjectDefault: true }),
+      validateStore({ name: "א", kind: "אונליין", website: "shop.co.il", note: " הערה ", categories: ["אפייה", "פירות וירקות", "אפייה"], isProjectDefault: true, senders: " A@Shop.co.il,\n@shop.co.il; a@shop.co.il " }),
     ).toEqual({
       ok: true,
-      value: { name: "א", kind: "אונליין", website: "https://shop.co.il/", note: "הערה", categories: ["פירות וירקות", "אפייה"], isProjectDefault: true },
+      value: { name: "א", kind: "אונליין", website: "https://shop.co.il/", note: "הערה", categories: ["פירות וירקות", "אפייה"], isProjectDefault: true, senders: ["a@shop.co.il", "@shop.co.il"] },
     });
   });
   it("reports every bad field", () => {
-    const r = validateStore({ name: " ", kind: "x", website: "nope", note: "x".repeat(301), categories: ["x"] });
-    expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(["categories", "kind", "name", "note", "website"]);
+    const r = validateStore({ name: " ", kind: "x", website: "nope", note: "x".repeat(301), categories: ["x"], senders: "nope" });
+    expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(["categories", "kind", "name", "note", "senders", "website"]);
   });
   it("treats missing input as empty", () => {
     expect(validateStore({})).toMatchObject({ ok: false, errors: { name: expect.any(String), kind: expect.any(String) } });
@@ -215,7 +222,7 @@ describe("groupByStore", () => {
     hiddenUntil: null, store: "", storeId: "", price: null, note: "", checked: false, addedBy: "", createdAt: "x", ...o,
   });
   const st = (id: string, name: string, categories: Store["categories"] = []): Store => ({
-    id, name, kind: "חנות", website: "", note: "", categories, isProjectDefault: false, createdAt: "x",
+    id, name, kind: "חנות", website: "", note: "", categories, isProjectDefault: false, senders: [], createdAt: "x",
   });
   it("groups by store name, items with no store last, empty stores left out", () => {
     const stores = [st("b", "ירקן", ["פירות וירקות"]), st("a", "שופרסל"), st("c", "ריק")];
@@ -235,5 +242,48 @@ describe("groupByStore", () => {
   });
   it("is empty with no items", () => {
     expect(groupByStore([], [st("a", "שופרסל")])).toEqual([]);
+  });
+});
+
+describe("senders", () => {
+  it("parses, lowercases and drops repeats and blanks", () => {
+    expect(parseSenders(" A@b.com,, @C.com\n a@b.com ")).toEqual(["a@b.com", "@c.com"]);
+    expect(parseSenders("")).toEqual([]);
+  });
+  it("checks the shape", () => {
+    for (const ok of ["a@b.com", "@b.co.il", "x.y+z@b.co"]) expect(isSender(ok)).toBe(true);
+    for (const bad of ["a", "a@b", "@b", "a b@c.com", "a@@b.com", "b.com"]) expect(isSender(bad)).toBe(false);
+  });
+  it("limits to 10 and reports bad ones", () => {
+    const many = Array.from({ length: 11 }, (_, i) => `a${i}@b.com`).join(",");
+    expect(validateStore({ name: "א", kind: "חנות", senders: many })).toMatchObject({ ok: false, errors: { senders: ERRORS.sendersTooMany } });
+    const ten = many.split(",").slice(0, 10).join(",");
+    expect(validateStore({ name: "א", kind: "חנות", senders: ten }).ok).toBe(true);
+    expect(validateStore({ name: "א", kind: "חנות", senders: "oops" })).toMatchObject({ ok: false, errors: { senders: ERRORS.sendersInvalid } });
+  });
+  it("shows senders one per line", () => {
+    expect(sendersText(["a@b.com", "@c.com"])).toBe("a@b.com\n@c.com");
+  });
+  it("reads the address of a From header", () => {
+    expect(senderAddress('"Shop" <Orders@Shop.com>')).toBe("orders@shop.com");
+    expect(senderAddress(" Plain@Shop.com ")).toBe("plain@shop.com");
+  });
+  it("matches an exact email before a domain", () => {
+    const domain = store("d", { senders: ["@shop.com"] });
+    const exact = store("e", { senders: ["orders@shop.com"] });
+    expect(storeForSender("Shop <orders@shop.com>", [domain, exact])?.id).toBe("e");
+    expect(storeForSender("news@shop.com", [domain, exact])?.id).toBe("d");
+    expect(storeForSender("news@other.com", [domain, exact])).toBeUndefined();
+    expect(storeForSender("no address", [domain, exact])).toBeUndefined();
+  });
+  it("reads old stores without senders as empty", async () => {
+    const db = getDb();
+    const old = await db.repo<{ id: string; name: string; kind: string; website: string; note: string; categories: string[]; isProjectDefault: boolean; createdAt: string }>("stores").create({ name: "ישן", kind: "חנות", website: "", note: "", categories: [], isProjectDefault: false, createdAt: "x" });
+    expect((await getStore(db, old.id))?.senders).toEqual([]);
+    expect((await listStores(db))[0].senders).toEqual([]);
+    const a = await addStore(db, { name: "חדש", kind: "חנות", senders: "a@b.com" });
+    if (!a.ok) throw new Error("add");
+    expect((await getStore(db, a.store.id))?.senders).toEqual(["a@b.com"]);
+    expect(await getStore(db, "missing")).toBeUndefined();
   });
 });

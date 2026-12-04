@@ -141,3 +141,25 @@ test("stores: item gets the category default, can override it, falls back when t
     await deleteStore(page, b);
   }
 });
+
+test("stores: edit sender emails", async ({ page }) => {
+  await signIn(page);
+  const name = `שולחים ${Date.now()}`;
+  try {
+    await addStore(page, { name, kind: "אונליין" });
+    await row(page, name).click();
+    const senders = page.getByLabel("שולחי חשבוניות במייל (לא חובה)");
+    await senders.fill("nope");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByText("כתובת שולח לא תקינה")).toBeVisible();
+
+    await senders.fill("Orders@Shop.com, @shop.co.il");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/settings\/stores$/);
+
+    await row(page, name).click();
+    await expect(senders).toHaveValue("orders@shop.com\n@shop.co.il");
+  } finally {
+    await deleteStore(page, name);
+  }
+});

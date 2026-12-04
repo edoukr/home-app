@@ -18,7 +18,7 @@ export default async function NewStorePage() {
         kinds={KINDS}
         categories={CATEGORIES}
         owners={categoryDefaults(stores)}
-        initial={{ name: "", kind: DEFAULT_KIND, website: "", note: "", categories: [], isProjectDefault: false }}
+        initial={{ name: "", kind: DEFAULT_KIND, website: "", note: "", categories: [], isProjectDefault: false, senders: "" }}
       />
     </main>
   );

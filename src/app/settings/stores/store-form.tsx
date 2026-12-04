@@ -80,6 +80,13 @@ export function StoreForm({
       </fieldset>
 
       <label className="field">
+        <span>שולחי חשבוניות במייל (לא חובה)</span>
+        <textarea name="senders" defaultValue={v.senders} rows={3} dir="ltr" autoComplete="off" aria-invalid={!!e.senders} />
+        <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. עד 10.</small>
+        {e.senders && <small className="field-error" role="alert">{e.senders}</small>}
+      </label>
+
+      <label className="field">
         <span>הערה (לא חובה)</span>
         <textarea name="note" defaultValue={v.note} rows={3} maxLength={300} aria-invalid={!!e.note} />
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
