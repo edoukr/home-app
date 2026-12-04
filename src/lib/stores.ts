@@ -224,6 +224,17 @@ export function storeMeta(store: Pick<Store, "kind" | "isProjectDefault">): stri
   return store.isProjectDefault ? `${store.kind} · ברירת מחדל לפרויקטים` : store.kind;
 }
 
+/** "מייל: שולח אחד" / "מייל: 2 שולחים", or "" when the store has no senders. */
+export function sendersCount(store: Pick<Store, "senders">): string {
+  const n = store.senders.length;
+  return n === 0 ? "" : `מייל: ${n === 1 ? "שולח אחד" : `${n} שולחים`}`;
+}
+
+/** Stores the Gmail sync reads from: the ones with at least one sender. */
+export function watchedStores(stores: readonly Store[]): Store[] {
+  return sortStores(stores.filter((s) => s.senders.length > 0));
+}
+
 function repo(db: Db) {
   return db.repo<Store>(COLLECTION);
 }

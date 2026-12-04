@@ -2,7 +2,7 @@ import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { categoriesText, listStores, storeMeta } from "@/lib/stores";
+import { categoriesText, listStores, sendersCount, storeMeta } from "@/lib/stores";
 
 export default async function StoresPage() {
   await connection();
@@ -32,6 +32,7 @@ export default async function StoresPage() {
                 <strong>{s.name}</strong>
                 <span>{storeMeta(s)}</span>
                 <small>{categoriesText(s)}</small>
+                {sendersCount(s) && <small>{sendersCount(s)}</small>}
               </Link>
             </li>
           ))}

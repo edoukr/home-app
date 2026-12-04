@@ -199,6 +199,26 @@ test("Gmail: the callback refuses a missing or forged state", async ({ page, req
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
 });
 
+test("Gmail page lists the watched stores and links to them", async ({ page }) => {
+  await signIn(page);
+  const stamp = Date.now();
+  const name = `שופרסל ${stamp}`;
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם", { exact: true }).fill(name);
+  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(`a${stamp}@shufersal.example, @shufersal.example`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+  await expect(page.getByTestId("stores").getByRole("link", { name: new RegExp(`${name}[\\s\\S]*מייל: 2 שולחים`) })).toBeVisible();
+
+  await page.goto("/settings/gmail");
+  const list = page.getByTestId("gmail-senders");
+  await expect(list).toContainText("קורא מיילים מ:");
+  await shot(page, "gmail-senders");
+  await list.getByRole("link", { name: new RegExp(name) }).click();
+  await expect(page).toHaveURL(/\/settings\/stores\/[^/]+$/);
+  await expect(page.getByLabel("שולחי חשבוניות במייל (לא חובה)")).toHaveValue(/shufersal/);
+});
+
 test("Gmail: the old ingest routes are gone", async ({ request }) => {
   expect((await request.post("/api/mail/ingest", { data: {}, maxRedirects: 0 })).status()).not.toBe(200);
   expect((await request.get("/api/mail/senders", { maxRedirects: 0 })).status()).not.toBe(200);

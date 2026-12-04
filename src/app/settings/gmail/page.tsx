@@ -5,6 +5,8 @@ import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
+import Link from "next/link";
+import { listStores, watchedStores } from "@/lib/stores";
 import { disconnectGmailAction } from "./actions";
 
 type Props = { searchParams: Promise<{ msg?: string }> };
@@ -14,6 +16,7 @@ export default async function GmailPage({ searchParams }: Props) {
   const email = (await auth())?.user?.email;
   if (!email) redirect("/login");
   const view = await loadGmailView(getDb(), email);
+  const watched = watchedStores(await listStores(getDb()));
   const message = CONNECT_MESSAGES[(await searchParams).msg ?? ""];
   return (
     <main>
@@ -45,6 +48,27 @@ export default async function GmailPage({ searchParams }: Props) {
       ) : (
         <p>החיבור לגוגל לא מוגדר.</p>
       )}
+      <section data-testid="gmail-senders">
+        {watched.length === 0 ? (
+          <p>
+            אין שולחים מוגדרים. <Link href="/settings/stores">מוסיפים שולח במקומות הקנייה ←</Link>
+          </p>
+        ) : (
+          <>
+            <p>קורא מיילים מ:</p>
+            <ul className="learn-list">
+              {watched.map((s) => (
+                <li key={s.id}>
+                  <Link href={`/settings/stores/${s.id}`} className="learn-row">
+                    <strong>{s.name} ←</strong>
+                    <small>{s.senders.join(", ")}</small>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
       <p><small>האפליקציה קוראת רק מיילים מהשולחים שהוגדרו בחנויות, ולא שומרת שום דבר אחר.</small></p>
       {view.state === "none" && (
         <p><small>גוגל תציג &quot;האפליקציה לא מאומתת&quot;: לוחצים &quot;מתקדם&quot; ואז &quot;המשך&quot;.</small></p>

@@ -36,6 +36,13 @@ export function StoreForm({
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
 
+      <label className="field">
+        <span>שולחי חשבוניות במייל (לא חובה)</span>
+        <textarea name="senders" defaultValue={v.senders} rows={3} dir="ltr" autoComplete="off" aria-invalid={!!e.senders} />
+        <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. עד 10.</small>
+        {e.senders && <small className="field-error" role="alert">{e.senders}</small>}
+      </label>
+
       <fieldset className="field">
         <legend>סוג</legend>
         <div className="chips">
@@ -81,13 +88,6 @@ export function StoreForm({
           </label>
         </div>
       </fieldset>
-
-      <label className="field">
-        <span>שולחי חשבוניות במייל (לא חובה)</span>
-        <textarea name="senders" defaultValue={v.senders} rows={3} dir="ltr" autoComplete="off" aria-invalid={!!e.senders} />
-        <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. עד 10.</small>
-        {e.senders && <small className="field-error" role="alert">{e.senders}</small>}
-      </label>
 
       <label className="field">
         <span>הערה (לא חובה)</span>

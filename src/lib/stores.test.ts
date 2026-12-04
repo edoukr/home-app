@@ -27,6 +27,8 @@ import {
   sortStores,
   storeLabel,
   storeMeta,
+  sendersCount,
+  watchedStores,
   updateStore,
   validateStore,
   type Store,
@@ -112,6 +114,18 @@ describe("helpers", () => {
     expect(categoriesText(store("1", { categories: ["אפייה", "שימורים"] }))).toBe("אפייה, שימורים");
     expect(storeMeta(store("1"))).toBe("חנות");
     expect(storeMeta(store("1", { kind: "אונליין", isProjectDefault: true }))).toBe("אונליין · ברירת מחדל לפרויקטים");
+  });
+});
+
+describe("senders summary", () => {
+  it("sendersCount", () => {
+    expect(sendersCount(store("1"))).toBe("");
+    expect(sendersCount(store("1", { senders: ["a@b.com"] }))).toBe("מייל: שולח אחד");
+    expect(sendersCount(store("1", { senders: ["a@b.com", "@c.com"] }))).toBe("מייל: 2 שולחים");
+  });
+  it("watchedStores keeps stores with senders, by name", () => {
+    const list = [store("1", { name: "ת", senders: ["a@b.com"] }), store("2", { name: "א" }), store("3", { name: "ב", senders: ["@c.com"] })];
+    expect(watchedStores(list).map((s) => s.id)).toEqual(["3", "1"]);
   });
 });
 
