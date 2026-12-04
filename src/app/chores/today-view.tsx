@@ -17,12 +17,14 @@ function Card({
   card,
   done,
   onDone,
+  onUndo,
   burst,
   testId = "chore-card",
 }: {
   card: ChoreRow;
   done: boolean;
   onDone: () => void;
+  onUndo?: () => void;
   burst: boolean;
   testId?: string;
 }) {
@@ -38,8 +40,8 @@ function Card({
         className="chore-done"
         aria-label={`סימון כבוצע: ${card.name}`}
         aria-pressed={done}
-        disabled={done}
-        onClick={onDone}
+        disabled={done && !onUndo}
+        onClick={done ? onUndo : onDone}
       >
         {done ? "✓" : ""}
       </button>
@@ -109,7 +111,7 @@ export function TodayView({
   allClear: boolean;
   bonus?: ChoreRow;
 }) {
-  const { overrides, done, toastView } = useDone();
+  const { overrides, done, undone, toastView } = useDone();
   const [burst, setBurst] = useState<string | null>(null);
   const [ordered, setOrdered] = useState<string | null>(null);
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
@@ -129,7 +131,7 @@ export function TodayView({
             c.order ? (
               <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
             ) : (
-            <Card key={c.id} card={c} done={isDone(c)} burst={burst === c.id} onDone={() => tap(c.id, c.name)} />
+            <Card key={c.id} card={c} done={isDone(c)} burst={burst === c.id} onDone={() => tap(c.id, c.name)} onUndo={() => undone(c.id)} />
             ),
           )}
         </ul>

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { addChore, deleteChore, markDone, undoDone, updateChore, type ChoreField } from "@/lib/chores";
+import { addChore, deleteChore, markDone, undoDone, undoToday, updateChore, type ChoreField } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { afterSave } from "@/lib/nav";
 import { saveOrder } from "@/lib/order-day";
@@ -34,6 +34,13 @@ export async function doneAction(id: string): Promise<DoneState> {
 export async function undoAction(id: string, logId: string, previous: number | null): Promise<void> {
   if (!(await email())) return;
   await undoDone(getDb(), id, logId, typeof previous === "number" ? previous : null);
+  revalidatePath("/", "layout");
+}
+
+/** Tap a checked chore again: untick today's tap. */
+export async function undoTodayAction(id: string): Promise<void> {
+  if (!(await email())) return;
+  await undoToday(getDb(), id);
   revalidatePath("/", "layout");
 }
 

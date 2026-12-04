@@ -68,7 +68,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // Done shows the toast; undo brings it back.
   await button.click();
-  await expect(page.getByRole("status")).toContainText("יופי! כלים ✓");
+  await expect(page.getByRole("status")).toContainText("כלים ✓");
   await expect(page.getByTestId("week-line")).toHaveText("השבוע עשיתם דבר אחד ביחד");
   await page.getByRole("button", { name: "בטל" }).click();
   await expect(page.getByRole("button", { name: "סימון כבוצע: כלים" })).toBeEnabled();
@@ -77,7 +77,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // Finish all 3.
   for (const name of ["כלים", "ניגוב משטחים", "שואב אבק"]) {
     await page.getByRole("button", { name: `סימון כבוצע: ${name}` }).click();
-    await expect(page.getByRole("button", { name: `סימון כבוצע: ${name}` })).toBeDisabled();
+    await expect(page.getByRole("button", { name: `סימון כבוצע: ${name}` })).toHaveAttribute("aria-pressed", "true");
   }
   await expect(page.getByTestId("chore-clear")).toHaveText("הכול נקי להיום");
   await expect(page.getByTestId("week-line")).toHaveText("השבוע עשיתם 3 דברים ביחד");
@@ -90,6 +90,15 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.reload();
   await expect(page.getByTestId("chore-clear")).toBeVisible();
   await expect(cards).toHaveCount(3);
+
+  // A checked chore can be unticked later (after the toast is gone), and it stays unticked.
+  await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
+  await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("chore-clear")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
+  await expect(page.getByTestId("chore-clear")).toBeVisible();
 
   // The home card has nothing worn left among today's cards.
   await page.goto("/");

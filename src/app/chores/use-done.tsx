@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { UNDO_SECONDS } from "@/lib/chores";
-import { doneAction, undoAction, type DoneState } from "./actions";
+import { doneAction, undoAction, undoTodayAction, type DoneState } from "./actions";
 
 type Toast = { id: string; name: string; state: NonNullable<DoneState> };
 
 /**
- * Tap = done. Shows "יופי! <name> ✓" with "בטל" for a few seconds.
+ * Tap = done. Shows "<name> ✓" with "בטל" for a few seconds. Tap a checked chore = untick.
  * `overrides` lets a card look done (or not) right away, before the server answers.
  */
 export function useDone() {
@@ -40,12 +40,23 @@ export function useDone() {
     });
   }
 
+  function undone(id: string) {
+    if (toast?.id === id) {
+      undo();
+      return;
+    }
+    setOverrides((o) => ({ ...o, [id]: false }));
+    startTransition(async () => {
+      await undoTodayAction(id);
+    });
+  }
+
   const toastView = toast && (
     <div className="toast" role="status">
-      <span>יופי! {toast.name} ✓</span>
+      <span>{toast.name} ✓</span>
       <button type="button" className="toast-btn" onClick={undo}>בטל</button>
     </div>
   );
 
-  return { overrides, done, toastView };
+  return { overrides, done, undone, toastView };
 }

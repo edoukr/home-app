@@ -23,6 +23,7 @@ import {
   STARTERS,
   toneOf,
   undoDone,
+  undoToday,
   updateChore,
   validateChore,
   wear,
@@ -359,6 +360,48 @@ describe("storage", () => {
     const undone = await loadChores(db, NOW + 2000);
     expect(undone.weekLine).toBe("");
     expect(undone.today.cards[0]).toMatchObject({ done: false });
+  });
+
+  it("unticks today's tap later, back to when it was done before", async () => {
+    const db = getDb();
+    const first = (await loadChores(db, NOW)).today.cards[0].chore;
+    await markDone(db, first.id, "a@x.com", NOW);
+    await markDone(db, first.id, "b@x.com", NOW + 1000);
+    // The latest tap goes first.
+    expect(await undoToday(db, first.id, NOW + 60_000)).toBe(true);
+    expect((await getChore(db, first.id))?.lastDoneAt).toBe(NOW);
+    expect(await undoToday(db, first.id, NOW + 60_000)).toBe(true);
+    expect((await getChore(db, first.id))?.lastDoneAt).toBe(first.lastDoneAt);
+    expect((await loadChores(db, NOW + 61_000)).today.cards.find((c) => c.chore.id === first.id)).toMatchObject({ done: false });
+    // Nothing done today: nothing to untick.
+    expect(await undoToday(db, first.id, NOW + 62_000)).toBe(false);
+  });
+
+  it("untick on an old log without previous uses the tap before it, or never done", async () => {
+    const db = getDb();
+    const [a, b] = (await loadChores(db, NOW)).today.cards.map((c) => c.chore);
+    const day = 24 * 60 * 60 * 1000;
+    const logs = db.repo<ChoreLog>("chore-log");
+    await logs.create({ choreId: a.id, doneAt: NOW - 5 * day, by: "a@x.com", card: true });
+    await logs.create({ choreId: a.id, doneAt: NOW - 3 * day, by: "a@x.com", card: true });
+    await logs.create({ choreId: a.id, doneAt: NOW, by: "a@x.com", card: true });
+    await db.repo<Chore>("chores").mutate(a.id, () => ({ lastDoneAt: NOW }));
+    expect(await undoToday(db, a.id, NOW)).toBe(true);
+    expect((await getChore(db, a.id))?.lastDoneAt).toBe(NOW - 3 * day);
+
+    await logs.create({ choreId: b.id, doneAt: NOW, by: "a@x.com", card: true });
+    await db.repo<Chore>("chores").mutate(b.id, () => ({ lastDoneAt: NOW }));
+    await undoToday(db, b.id, NOW);
+    expect((await getChore(db, b.id))?.lastDoneAt).toBeNull();
+  });
+
+  it("untick leaves lastDoneAt alone when it changed since", async () => {
+    const db = getDb();
+    const a = (await loadChores(db, NOW)).today.cards[0].chore;
+    await markDone(db, a.id, "a@x.com", NOW);
+    await db.repo<Chore>("chores").mutate(a.id, () => ({ lastDoneAt: NOW + 9 }));
+    expect(await undoToday(db, a.id, NOW + 10)).toBe(true);
+    expect((await getChore(db, a.id))?.lastDoneAt).toBe(NOW + 9);
   });
 
   it("records a bonus as not due, and finishing all cards shows it", async () => {

@@ -29,6 +29,8 @@ export type ChoreLog = {
   by: string;
   /** It was one of today's cards when it was done (otherwise a bonus, or done from the list). */
   card: boolean;
+  /** lastDoneAt before this tap, to put it back when unticked. Missing on old logs. */
+  previous?: number | null;
 };
 
 export const DAY_MS = 86_400_000;
@@ -426,7 +428,7 @@ export async function markDone(db: Db, id: string, by: string, now: number = clo
     return { lastDoneAt: now };
   });
   if (!updated) return undefined;
-  const log = await logRepo(db).create({ choreId: id, doneAt: now, by, card });
+  const log = await logRepo(db).create({ choreId: id, doneAt: now, by, card, previous });
   return { logId: log.id, previous };
 }
 
@@ -436,6 +438,23 @@ export async function undoDone(db: Db, id: string, logId: string, previous: numb
   if (!log || log.choreId !== id) return;
   await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
   await logRepo(db).delete(logId);
+}
+
+/**
+ * Untick a chore that was done today: the latest tap today is removed and the
+ * chore goes back to when it was last done before. Returns false when there is nothing to untick.
+ */
+export async function undoToday(db: Db, id: string, now: number = clock()): Promise<boolean> {
+  const today = dayOf(now);
+  const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: id }] });
+  const todays = logs.filter((l) => dayOf(l.doneAt) === today).sort((a, b) => b.doneAt - a.doneAt);
+  const log = todays[0];
+  if (!log) return false;
+  const earlier = logs.filter((l) => l.doneAt < log.doneAt).sort((a, b) => b.doneAt - a.doneAt)[0];
+  const previous = log.previous !== undefined ? log.previous : (earlier?.doneAt ?? null);
+  await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
+  await logRepo(db).delete(log.id);
+  return true;
 }
 
 export type SaveResult =
