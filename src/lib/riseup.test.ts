@@ -12,6 +12,7 @@ import {
   syncRiseup,
   type BankTransaction,
   type FetchFn,
+  sameFields,
 } from "./riseup";
 
 const NOW = new Date("2026-12-04T10:00:00Z");
@@ -193,6 +194,19 @@ describe("syncRiseup", () => {
     const wait = await txs().get("wait");
     expect(wait?.status).toBe("pending");
     expect(wait?.amount).toBe(700);
+  });
+
+  it("writes nothing when a pending one has not changed", async () => {
+    const fetchFn: FetchFn = async () => reply(200, { transactions: [raw({ transactionId: "same" })] });
+    expect(await run(fetchFn)).toMatchObject({ added: 1, updated: 0 });
+    const set = vi.spyOn(txs(), "set");
+    expect(await run(fetchFn)).toMatchObject({ added: 0, updated: 0 });
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("sameFields ignores the sync time only", () => {
+    expect(sameFields({ a: 1, syncedAt: "x" }, { a: 1, syncedAt: "y" })).toBe(true);
+    expect(sameFields({ a: 1 }, { a: 2 })).toBe(false);
   });
 
   it("marks a likely duplicate of a manual expense, but not of one made by an approval", async () => {

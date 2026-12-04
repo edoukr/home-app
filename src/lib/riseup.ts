@@ -178,6 +178,12 @@ async function fetchMonth(fetchFn: FetchFn, base: string, token: string, month: 
   return { ok: true, items };
 }
 
+/** True when nothing but the sync time would change. */
+export function sameFields(stored: object, next: Record<string, unknown>): boolean {
+  const s = stored as Record<string, unknown>;
+  return Object.keys(next).every((k) => k === "syncedAt" || JSON.stringify(s[k]) === JSON.stringify(next[k]));
+}
+
 /**
  * Pull this and the previous cashflow month into `bank-transactions`.
  * New ones are "pending". A transaction that already has a status keeps it.
@@ -212,15 +218,17 @@ export async function syncRiseup(db: Db, options: SyncOptions): Promise<SyncResu
       { field: "date", op: ">=" as const, value: from },
       { field: "date", op: "<=" as const, value: to },
     ];
-    const fromApprovals = new Set(
-      (await repo.list({ where: range })).filter((t) => t.status === "approved").map((t) => t.expenseId),
-    );
+    // One read for the whole range: the sync runs every 10 minutes, so no read or write per transaction.
+    const stored = await repo.list({ where: range });
+    const byId = new Map(stored.map((t) => [t.id, t]));
+    const fromApprovals = new Set(stored.filter((t) => t.status === "approved").map((t) => t.expenseId));
     const manual = (await db.repo<Expense>("expenses").list({ where: range })).filter((e) => !fromApprovals.has(e.id));
     for (const tx of txs) {
-      const existing = await repo.get(tx.id);
+      const existing = byId.get(tx.id);
       if (existing && existing.status !== "pending") continue;
       const { id, ...fields } = tx;
       const data = { ...fields, likelyDuplicate: isLikelyDuplicate(tx, manual), syncedAt: stamp };
+      if (existing && sameFields(existing, data)) continue;
       if (existing) {
         await repo.update(id, data);
         updated++;
