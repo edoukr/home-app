@@ -302,9 +302,12 @@ export function nextTask(items: readonly ProjectItem[]): string | undefined {
   return sortItems(items.filter((i) => i.kind === "task" && !i.done))[0]?.text;
 }
 
-/** "3 משימות פתוחות · 2 לקנות". */
+/** "3 משימות פתוחות · 2 לקנות", "משימה אחת פתוחה · פריט אחד לקנות". */
 export function countsText(counts: Counts): string {
-  return `${counts.openTasks} משימות פתוחות · ${counts.toBuy} לקנות`;
+  const { openTasks: t, toBuy: b } = counts;
+  const tasks = t === 0 ? "אין משימות פתוחות" : t === 1 ? "משימה אחת פתוחה" : `${t} משימות פתוחות`;
+  const buy = b === 0 ? "אין מה לקנות" : b === 1 ? "פריט אחד לקנות" : `${b} לקנות`;
+  return `${tasks} · ${buy}`;
 }
 
 /** One list line: "צבע לבן · ₪120". */

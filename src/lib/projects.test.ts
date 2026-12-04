@@ -190,6 +190,8 @@ describe("counts and totals", () => {
   });
   it("writes the texts", () => {
     expect(countsText({ openTasks: 3, toBuy: 2 })).toBe("3 משימות פתוחות · 2 לקנות");
+    expect(countsText({ openTasks: 1, toBuy: 1 })).toBe("משימה אחת פתוחה · פריט אחד לקנות");
+    expect(countsText({ openTasks: 0, toBuy: 0 })).toBe("אין משימות פתוחות · אין מה לקנות");
     expect(itemLine({ text: "צבע", price: null })).toBe("צבע");
     expect(itemLine({ text: "צבע", price: 12050 })).toBe("צבע · ₪120.50");
     expect(activeProjectsText(0)).toBe("אין פרויקט פעיל");
