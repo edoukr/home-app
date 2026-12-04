@@ -1,3 +1,5 @@
+import { BackLink } from "@/app/back-link";
+import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -57,7 +59,7 @@ export default async function InventoryPage() {
 
   return (
     <main>
-      <Link href="/" className="back">→ כל החדרים</Link>
+      <BackLink href="/" />
       <header className="room-header" data-paint="sage">
         <h1>מלאי</h1>
         <p>מזווה</p>
@@ -65,7 +67,7 @@ export default async function InventoryPage() {
 
       <div className="inv-actions">
         <Link href="/inventory/new" className="button">+ פריט</Link>
-        <Link href="/inventory/shopping" className="button button-quiet">רשימת קניות</Link>
+        <Link href={withFrom("/inventory/shopping", "/inventory")} className="button button-quiet">רשימת קניות</Link>
       </div>
 
       {items.length === 0 ? (
@@ -75,7 +77,7 @@ export default async function InventoryPage() {
         </div>
       ) : (
         <SheetProvider>
-          <Link href="/inventory/shopping" className="inv-low-link" data-testid="low-link">{lowCountText(low.length)}</Link>
+          <Link href={withFrom("/inventory/shopping", "/inventory")} className="inv-low-link" data-testid="low-link">{lowCountText(low.length)}</Link>
           {maybe.length > 0 && (
             <section aria-labelledby="inv-maybe" className="inv-maybe">
               <h2 id="inv-maybe" className="section-title">אולי נגמר?</h2>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { notFound } from "next/navigation";
 import { findSection } from "@/lib/sections";
 import { TodoList } from "../todo-list";
@@ -9,7 +9,7 @@ export default async function SectionPage({ params }: PageProps<"/[section]">) {
 
   return (
     <main>
-      <Link href="/" className="back">→ כל החדרים</Link>
+      <BackLink href="/" />
       <header className="room-header" data-paint={section.paint}>
         <h1>{section.title}</h1>
         <p>{section.room}</p>

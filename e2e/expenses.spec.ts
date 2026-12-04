@@ -125,7 +125,7 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
 
   await page.goto("/expenses");
   await page.getByRole("link", { name: "תקציב" }).click();
-  await expect(page).toHaveURL(/\/expenses\/budgets$/);
+  await expect(page).toHaveURL(/\/expenses\/budgets(\?.*)?$/);
   await page.getByLabel("מכולת").fill("100");
   await page.getByLabel("רכב").fill("100");
   await page.getByLabel("בית").fill("abc");

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
+import { afterSave } from "@/lib/nav";
 import { addStore, deleteStore, updateStore, type StoreField, type StoreInput } from "@/lib/stores";
 
 export type StoreFormState = {
@@ -35,7 +36,7 @@ export async function saveStore(_prev: StoreFormState, formData: FormData): Prom
   const result = id ? await updateStore(db, id, input) : await addStore(db, input);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
-    redirect("/settings/stores");
+    redirect(afterSave(formData.get("from"), "/settings/stores"));
   }
   return { errors: result.errors, input };
 }
@@ -44,5 +45,5 @@ export async function deleteStoreAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteStore(getDb(), text(formData, "id"));
   revalidatePath("/", "layout");
-  redirect("/settings/stores");
+  redirect(afterSave(formData.get("from"), "/settings/stores"));
 }

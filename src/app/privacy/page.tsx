@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 
 export const metadata = { title: "פרטיות · בית" };
 
@@ -6,7 +6,7 @@ export const metadata = { title: "פרטיות · בית" };
 export default function PrivacyPage() {
   return (
     <main>
-      <Link href="/" className="back">→ בית</Link>
+      <BackLink href="/" />
       <h1>פרטיות</h1>
       <p>&quot;בית&quot; היא אפליקציה פרטית לשני אנשים שגרים יחד. אין בה משתמשים אחרים.</p>
       <h2 className="section-title">מה נשמר</h2>

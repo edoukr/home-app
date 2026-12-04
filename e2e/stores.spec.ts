@@ -33,7 +33,7 @@ test("stores: add, validate, a category belongs to one store, edit", async ({ pa
   try {
     await page.goto("/settings");
     await page.getByRole("link", { name: "מקומות קנייה" }).click();
-    await expect(page).toHaveURL(/\/settings\/stores$/);
+    await expect(page).toHaveURL(/\/settings\/stores(\?.*)?$/);
 
     await addStore(page, { name: a, kind: "אונליין", website: "example.com", categories: ["אלכוהול"] });
     await expect(row(page, a)).toContainText("אונליין");

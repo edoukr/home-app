@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -85,7 +85,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
 
   return (
     <main>
-      <Link href="/projects" className="back">→ פרויקטים</Link>
+      <BackLink href="/projects" />
       <header className="room-header" data-paint="sky">
         <h1>{project.name}</h1>
         <p>{project.status}</p>

@@ -1,11 +1,11 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { DEFAULT_STATUS, STATUSES } from "@/lib/projects";
 import { ProjectForm } from "../project-form";
 
 export default function NewProjectPage() {
   return (
     <main>
-      <Link href="/projects" className="back">→ פרויקטים</Link>
+      <BackLink href="/projects" />
       <header className="room-header" data-paint="sky">
         <h1>פרויקט חדש</h1>
       </header>

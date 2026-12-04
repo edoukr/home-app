@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
+import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { categoryDefaults, listStores } from "@/lib/stores";
@@ -6,16 +7,18 @@ import { CATEGORIES, COUNTED_UNITS, DEFAULT_WANT, PLACES } from "@/lib/inventory
 import { DEFAULT_UNIT, UNITS } from "@/lib/units";
 import { ItemForm } from "../item-form";
 
-export default async function NewItemPage() {
+export default async function NewItemPage(props: PageProps<"/inventory/new">) {
+  const from = safeFrom((await props.searchParams).from);
   await connection();
   const stores = await listStores(getDb());
   return (
     <main>
-      <Link href="/inventory" className="back">→ מלאי</Link>
+      <BackLink href="/inventory" from={from} />
       <header className="room-header" data-paint="sage">
         <h1>פריט חדש</h1>
       </header>
       <ItemForm
+        from={from}
         places={PLACES}
         categories={CATEGORIES}
         units={UNITS}

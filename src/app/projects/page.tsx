@@ -1,3 +1,4 @@
+import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -21,7 +22,7 @@ export default async function ProjectsPage() {
 
   return (
     <main>
-      <Link href="/" className="back">→ כל החדרים</Link>
+      <BackLink href="/" />
       <header className="room-header" data-paint="sky">
         <h1>פרויקטים</h1>
         <p>סטודיו</p>

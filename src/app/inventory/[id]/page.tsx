@@ -1,5 +1,6 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { notFound } from "next/navigation";
+import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
@@ -11,6 +12,7 @@ import { DeleteButton } from "../delete-button";
 import { ItemForm } from "../item-form";
 
 export default async function EditItemPage(props: PageProps<"/inventory/[id]">) {
+  const from = safeFrom((await props.searchParams).from);
   await connection();
   const db = getDb();
   const item = await getItem(db, (await props.params).id);
@@ -20,11 +22,12 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
   const rates = await loadRates(db, new Date(), (await loadSettings(db)).windowDays);
   return (
     <main>
-      <Link href="/inventory" className="back">→ מלאי</Link>
+      <BackLink href="/inventory" from={from} />
       <header className="room-header" data-paint="sage">
         <h1>עריכת פריט</h1>
       </header>
       <ItemForm
+        from={from}
         id={item.id}
         places={PLACES}
         categories={CATEGORIES}
@@ -48,7 +51,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
       />
       <p className="inv-rate" data-testid="rate">{rateText(rates[item.id], item.unit)}</p>
       <div className="danger-zone">
-        <DeleteButton id={item.id} />
+        <DeleteButton id={item.id} from={from} />
       </div>
     </main>
   );

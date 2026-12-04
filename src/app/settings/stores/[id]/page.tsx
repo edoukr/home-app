@@ -1,5 +1,6 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { notFound } from "next/navigation";
+import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES } from "@/lib/inventory";
@@ -9,6 +10,7 @@ import { deleteStoreAction } from "../actions";
 import { StoreForm } from "../store-form";
 
 export default async function EditStorePage(props: PageProps<"/settings/stores/[id]">) {
+  const from = safeFrom((await props.searchParams).from);
   await connection();
   const id = (await props.params).id;
   const stores = await listStores(getDb());
@@ -18,11 +20,12 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
   const owners = categoryDefaults(stores.filter((s) => s.id !== store.id));
   return (
     <main>
-      <Link href="/settings/stores" className="back">→ מקומות קנייה</Link>
+      <BackLink href="/settings/stores" from={from} />
       <header className="room-header" data-paint="sky">
         <h1>עריכת מקום קנייה</h1>
       </header>
       <StoreForm
+        from={from}
         id={store.id}
         kinds={KINDS}
         categories={CATEGORIES}
@@ -32,7 +35,7 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
       <div className="danger-zone">
         <ConfirmDelete
           action={deleteStoreAction}
-          fields={{ id: store.id }}
+          fields={{ id: store.id, ...(from ? { from } : {}) }}
           label="מחיקת מקום קנייה"
           question="למחוק? פריטים שהיו שלו יחזרו לברירת המחדל של הקטגוריה."
         />

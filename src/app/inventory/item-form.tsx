@@ -20,7 +20,7 @@ export type ItemValues = {
   note: string;
 };
 
-export function ItemForm({ places, categories, units, countedUnits, initial, id, stores, defaults, oldStore = "" }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string }) {
+export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "" }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
@@ -40,6 +40,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   return (
     <form action={action} className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
+      {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
         <span>שם</span>

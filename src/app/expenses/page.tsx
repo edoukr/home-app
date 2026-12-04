@@ -1,3 +1,5 @@
+import { BackLink } from "@/app/back-link";
+import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { connection } from "next/server";
 import { countPending, pendingText } from "@/lib/bank-inbox";
@@ -30,10 +32,10 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
 
   return (
     <main className="month-screen">
-      <Link href="/" className="back">→ כל החדרים</Link>
+      <BackLink href="/" />
       <header className="room-header" data-paint="ochre">
         <h1>הוצאות</h1>
-        <Link href="/expenses/budgets" className="header-link">תקציב</Link>
+        <Link href={withFrom("/expenses/budgets", "/expenses")} className="header-link">תקציב</Link>
         <div className="month-nav">
           <Link href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</Link>
           <h2 className="month-title">{view.title}</h2>

@@ -1,16 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { useActionState } from "react";
 import { saveBudgetsAction, type BudgetFormState } from "./actions";
 
-export function BudgetForm({ categories, initial }: { categories: readonly string[]; initial: Record<string, string> }) {
+export function BudgetForm({ categories, initial, from }: { categories: readonly string[]; initial: Record<string, string>; from?: string | null }) {
   const [state, action, pending] = useActionState<BudgetFormState, FormData>(saveBudgetsAction, {});
   const values = state.values ?? initial;
   const errors = state.errors ?? {};
 
   return (
     <form action={action} className="expense-form">
+      {from && <input type="hidden" name="from" value={from} />}
       {categories.map((c) => (
         <label key={c} className="field">
           <span>{c}</span>
@@ -29,7 +30,7 @@ export function BudgetForm({ categories, initial }: { categories: readonly strin
         </label>
       ))}
       <button type="submit" className="button" disabled={pending}>שמירה</button>
-      <Link href="/expenses" className="back">ביטול</Link>
+      <BackLink href="/expenses" from={from} label="ביטול" />
     </form>
   );
 }

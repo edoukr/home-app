@@ -37,7 +37,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(row).toContainText("שימוש אחרון: היום");
     await expect(row).toContainText("3 שימושים");
     await expect(page.getByTestId("info")).toContainText("פריטים במלאי");
-    await expect(page.getByRole("link", { name: "תקציבים חודשיים" })).toHaveAttribute("href", "/expenses/budgets");
+    await expect(page.getByRole("link", { name: "תקציבים חודשיים" })).toHaveAttribute("href", "/expenses/budgets?from=%2Fsettings");
 
     // Bad value shows an error.
     await page.getByLabel("כמה ימים מראש").fill("20");

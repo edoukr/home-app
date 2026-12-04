@@ -61,10 +61,10 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await expect(page.locator(".room-name")).toHaveCount(0);
   await shot(page, "home-tiles");
   await page.getByRole("link", { name: "רשימת קניות" }).click();
-  await expect(page).toHaveURL(/\/inventory\/shopping$/);
+  await expect(page).toHaveURL(/\/inventory\/shopping(\?.*)?$/);
   await page.goBack();
   await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
-  await expect(page).toHaveURL(/\/expenses\/new$/);
+  await expect(page).toHaveURL(/\/expenses\/new(\?.*)?$/);
 });
 
 test("home: the front door swing does not cover room text", async ({ page }) => {

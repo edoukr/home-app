@@ -1,3 +1,5 @@
+import { BackLink } from "@/app/back-link";
+import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -10,7 +12,7 @@ import { SyncButton } from "./sync-button";
 function Row({ row }: { row: LearnedRow }) {
   return (
     <li>
-      <Link href={`/settings/items/${row.id}`} className="learn-row">
+      <Link href={withFrom(`/settings/items/${row.id}`, "/settings")} className="learn-row">
         <strong>{row.name}</strong>
         <span>{row.rate}</span>
         {row.daysLeft && <span>{row.daysLeft}</span>}
@@ -30,7 +32,7 @@ export default async function SettingsPage() {
   const riseup = await loadRiseupView(getDb());
   return (
     <main>
-      <Link href="/" className="back">→ כל החדרים</Link>
+      <BackLink href="/" />
       <header className="room-header" data-paint="sky">
         <h1>ניהול</h1>
         <p>מה האפליקציה למדה, והגדרות</p>
@@ -58,7 +60,7 @@ export default async function SettingsPage() {
             <ul className="learn-list" data-testid="learning">
               {learned.learning.map((r) => (
                 <li key={r.id}>
-                  <Link href={`/settings/items/${r.id}`} className="learn-row">
+                  <Link href={withFrom(`/settings/items/${r.id}`, "/settings")} className="learn-row">
                     <strong>{r.name}</strong>
                     <span>{r.rate}</span>
                     {r.lastUse && <small>שימוש אחרון: {r.lastUse}</small>}
@@ -74,10 +76,10 @@ export default async function SettingsPage() {
       <h2 className="section-title">הגדרות</h2>
       <SettingsForm soonDays={settings.soonDays} windowDays={settings.windowDays} />
       <p>
-        <Link href="/settings/stores" className="button button-quiet">מקומות קנייה</Link>
+        <Link href={withFrom("/settings/stores", "/settings")} className="button button-quiet">מקומות קנייה</Link>
       </p>
       <p>
-        <Link href="/expenses/budgets" className="button button-quiet">תקציבים חודשיים</Link>
+        <Link href={withFrom("/expenses/budgets", "/settings")} className="button button-quiet">תקציבים חודשיים</Link>
       </p>
 
       <p>

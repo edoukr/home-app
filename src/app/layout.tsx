@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Miriam_Libre } from "next/font/google";
 import "./globals.css";
+import { NavTracker } from "./nav-tracker";
 
 // One family for now. To swap in a custom font later, replace this with
 // next/font/local and keep the --font-display / --font-sans variables.
@@ -23,7 +24,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="he" dir="rtl" className={miriam.variable}>
-      <body>{children}</body>
+      <body>
+        <NavTracker />
+        {children}
+      </body>
     </html>
   );
 }

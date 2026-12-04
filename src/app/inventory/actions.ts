@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
+import { afterSave } from "@/lib/nav";
 import {
   addItem,
   addToList,
@@ -49,7 +50,7 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   const result = id ? await updateItem(db, id, values) : await addItem(db, values, new Date(), await whoAmI());
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
-    redirect("/inventory");
+    redirect(afterSave(formData.get("from"), "/inventory"));
   }
   return { errors: result.errors, values };
 }
@@ -97,7 +98,7 @@ export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteItem(getDb(), String(formData.get("id") ?? ""));
   revalidatePath("/", "layout");
-  redirect("/inventory");
+  redirect(afterSave(formData.get("from"), "/inventory"));
 }
 
 /** Remember the list view (by category or by store) for a year. */

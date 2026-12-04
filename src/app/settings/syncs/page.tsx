@@ -1,3 +1,4 @@
+import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -18,7 +19,7 @@ export default async function SyncsPage({ searchParams }: Props) {
   };
   return (
     <main>
-      <Link href="/settings" className="back">→ ניהול</Link>
+      <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
         <h1>סנכרונים</h1>
         <p>ריצות אחרונות של ריסאפ ומייל</p>

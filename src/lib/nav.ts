@@ -1,0 +1,84 @@
+/** Navigation helpers: "back" and "after save" return to where the user came from. */
+
+const MAX_FROM = 200;
+
+/**
+ * A `from` value is only trusted when it is a same-origin path:
+ * starts with a single `/`, no scheme, no backslash, no control characters.
+ * Returns the path, or null when it is missing or unsafe.
+ */
+export function safeFrom(value: unknown): string | null {
+  const v = Array.isArray(value) ? value[0] : value;
+  if (typeof v !== "string") return null;
+  if (!v.startsWith("/") || v.startsWith("//")) return null;
+  if (v.length > MAX_FROM) return null;
+  if (/[\\\u0000-\u001f\u007f]/.test(v)) return null;
+  return v;
+}
+
+/** Where to go after a save/delete: `from` when safe, else the screen's default. */
+export function afterSave(from: unknown, fallback: string): string {
+  return safeFrom(from) ?? fallback;
+}
+
+/** `href` with a `from` query so the target screen knows where to return. */
+export function withFrom(href: string, from: string): string {
+  const safe = safeFrom(from);
+  if (!safe) return href;
+  return `${href}${href.includes("?") ? "&" : "?"}from=${encodeURIComponent(safe)}`;
+}
+
+const LABELS: Record<string, string> = {
+  "/": "כל החדרים",
+  "/settings": "ניהול",
+  "/settings/stores": "מקומות קנייה",
+  "/inventory": "מלאי",
+  "/inventory/shopping": "רשימת קניות",
+  "/expenses": "הוצאות",
+  "/expenses/budgets": "תקציב חודשי",
+  "/expenses/inbox": "הוצאות לאישור",
+  "/projects": "פרויקטים",
+};
+
+/** Hebrew name of a screen, or null when we have no name for it. */
+export function screenLabel(path: string): string | null {
+  const pathname = path.split(/[?#]/)[0];
+  if (LABELS[pathname]) return LABELS[pathname];
+  if (/^\/projects\/[^/]+$/.test(pathname)) return "פרויקט";
+  return null;
+}
+
+/** Back-link text: "→ <screen>" when the target is known, else "→ חזרה". */
+export function backLabel(target: string | null | undefined): string {
+  const name = target ? screenLabel(target) : null;
+  return `→ ${name ?? "חזרה"}`;
+}
+
+const MAX_STACK = 30;
+
+/**
+ * Track the pages visited in this tab. Going to the page before the current
+ * one counts as "back" and pops; the same page again changes nothing.
+ */
+export function pushPath(stack: readonly string[], path: string): string[] {
+  if (stack[stack.length - 1] === path) return [...stack];
+  if (stack.length >= 2 && stack[stack.length - 2] === path) return stack.slice(0, -1);
+  return [...stack, path].slice(-MAX_STACK);
+}
+
+/** The page before the current one in this tab, or null. */
+export function previousPath(stack: readonly string[]): string | null {
+  return stack.length >= 2 ? stack[stack.length - 2] : null;
+}
+
+/** Parse the stack stored in sessionStorage; anything odd gives an empty stack. */
+export function parseStack(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!Array.isArray(data)) return [];
+    return data.filter((p): p is string => safeFrom(p) !== null).slice(-MAX_STACK);
+  } catch {
+    return [];
+  }
+}

@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { afterSave, backLabel, parseStack, previousPath, pushPath, safeFrom, screenLabel, withFrom } from "./nav";
+
+describe("safeFrom", () => {
+  it("accepts same-origin paths", () => {
+    expect(safeFrom("/settings")).toBe("/settings");
+    expect(safeFrom("/projects/abc?x=1")).toBe("/projects/abc?x=1");
+    expect(safeFrom("/")).toBe("/");
+  });
+  it("takes the first of a repeated param", () => {
+    expect(safeFrom(["/expenses", "https://x"])).toBe("/expenses");
+  });
+  it.each([
+    "//evil.com",
+    "https://x",
+    "http://x/y",
+    "javascript:alert(1)",
+    "evil.com",
+    "",
+    "/\\evil.com",
+    "/a\nb",
+    "/a\u0000b",
+    "/" + "a".repeat(200),
+  ])("rejects %j", (v) => {
+    expect(safeFrom(v)).toBeNull();
+  });
+  it("rejects non-strings", () => {
+    expect(safeFrom(undefined)).toBeNull();
+    expect(safeFrom(5)).toBeNull();
+    expect(safeFrom([])).toBeNull();
+  });
+});
+
+describe("afterSave", () => {
+  it("uses from when safe, else the default", () => {
+    expect(afterSave("/settings", "/expenses")).toBe("/settings");
+    expect(afterSave("//evil.com", "/expenses")).toBe("/expenses");
+    expect(afterSave(null, "/expenses")).toBe("/expenses");
+  });
+});
+
+describe("withFrom", () => {
+  it("adds an encoded from", () => {
+    expect(withFrom("/expenses/budgets", "/settings")).toBe("/expenses/budgets?from=%2Fsettings");
+    expect(withFrom("/a?x=1", "/b")).toBe("/a?x=1&from=%2Fb");
+  });
+  it("leaves the link alone for an unsafe from", () => {
+    expect(withFrom("/a", "//evil.com")).toBe("/a");
+  });
+});
+
+describe("labels", () => {
+  it("names known screens", () => {
+    expect(screenLabel("/settings")).toBe("ניהול");
+    expect(screenLabel("/inventory?x=1")).toBe("מלאי");
+    expect(screenLabel("/projects/p1")).toBe("פרויקט");
+    expect(screenLabel("/nope")).toBeNull();
+  });
+  it("builds the back text", () => {
+    expect(backLabel("/settings")).toBe("→ ניהול");
+    expect(backLabel("/nope")).toBe("→ חזרה");
+    expect(backLabel(null)).toBe("→ חזרה");
+    expect(backLabel(undefined)).toBe("→ חזרה");
+  });
+});
+
+describe("stack", () => {
+  it("pushes new pages", () => {
+    expect(pushPath([], "/")).toEqual(["/"]);
+    expect(pushPath(["/"], "/settings")).toEqual(["/", "/settings"]);
+  });
+  it("ignores the same page", () => {
+    expect(pushPath(["/", "/a"], "/a")).toEqual(["/", "/a"]);
+  });
+  it("pops when going back", () => {
+    expect(pushPath(["/", "/a", "/b"], "/a")).toEqual(["/", "/a"]);
+  });
+  it("is capped", () => {
+    let s: string[] = [];
+    for (let i = 0; i < 40; i++) s = pushPath(s, `/p${i}`);
+    expect(s).toHaveLength(30);
+    expect(s[29]).toBe("/p39");
+  });
+  it("finds the previous page", () => {
+    expect(previousPath([])).toBeNull();
+    expect(previousPath(["/a"])).toBeNull();
+    expect(previousPath(["/a", "/b"])).toBe("/a");
+  });
+  it("parses stored stacks safely", () => {
+    expect(parseStack(null)).toEqual([]);
+    expect(parseStack("nope")).toEqual([]);
+    expect(parseStack("[1]")).toEqual([]);
+    expect(parseStack("5")).toEqual([]);
+    expect(parseStack(JSON.stringify(["/a", "//x", 3, "/b"]))).toEqual(["/a", "/b"]);
+    expect(parseStack(JSON.stringify(Array.from({ length: 40 }, (_, i) => `/p${i}`)))).toHaveLength(30);
+  });
+});

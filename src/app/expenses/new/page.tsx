@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
+import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { auth } from "@/auth";
 import { buildCategoryHints, loadHintExpenses } from "@/lib/category-hints";
@@ -7,7 +8,8 @@ import { CATEGORIES, todayIso } from "@/lib/expenses";
 import { firstName, loadOtherUsers } from "@/lib/users";
 import { ExpenseForm } from "../expense-form";
 
-export default async function NewExpensePage() {
+export default async function NewExpensePage(props: PageProps<"/expenses/new">) {
+  const from = safeFrom((await props.searchParams).from);
   await connection(); // today's date must not be frozen at build time
   const session = await auth();
   const email = session?.user?.email ?? "";
@@ -16,11 +18,12 @@ export default async function NewExpensePage() {
   const hints = buildCategoryHints(await loadHintExpenses(getDb(), today), CATEGORIES, today);
   return (
     <main>
-      <Link href="/expenses" className="back">→ הוצאות</Link>
+      <BackLink href="/expenses" from={from} />
       <header className="room-header" data-paint="ochre">
         <h1>הוספת הוצאה</h1>
       </header>
       <ExpenseForm
+        from={from}
         categories={CATEGORIES}
         hints={hints}
         today={today}

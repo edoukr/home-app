@@ -55,7 +55,7 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   await expect(chip(page, milk)).toHaveClass(/inv-chip-low/);
   // No separate "to buy" section: the item stays in its group, one line links to the shopping list.
   await expect(page.getByRole("heading", { name: "צריך לקנות" })).toHaveCount(0);
-  await expect(page.getByTestId("low-link")).toHaveAttribute("href", "/inventory/shopping");
+  await expect(page.getByTestId("low-link")).toHaveAttribute("href", "/inventory/shopping?from=%2Finventory");
   await expect(page.getByTestId("low-link")).toContainText("לקנות");
 
   await page.getByRole("link", { name: "רשימת קניות" }).click();

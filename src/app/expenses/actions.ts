@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
+import { afterSave } from "@/lib/nav";
 import { addExpense, deleteExpense, updateExpense, type ExpenseField } from "@/lib/expenses";
 import { loadOtherUsers, resolvePayer } from "@/lib/users";
 
@@ -24,8 +25,9 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
   const result = id
     ? await updateExpense(db, id, values)
     : await addExpense(db, resolvePayer(email, values.paidBy, await loadOtherUsers(db, email)), values);
-  if (result.ok) redirect("/expenses");
-  if ("notFound" in result) redirect("/expenses");
+  const next = afterSave(formData.get("from"), "/expenses");
+  if (result.ok) redirect(next);
+  if ("notFound" in result) redirect(next);
   return { errors: result.errors, values };
 }
 
@@ -34,5 +36,5 @@ export async function deleteExpenseAction(formData: FormData) {
   if (!email) redirect("/login");
   const id = String(formData.get("id") ?? "");
   if (id) await deleteExpense(getDb(), id);
-  redirect("/expenses");
+  redirect(afterSave(formData.get("from"), "/expenses"));
 }

@@ -19,7 +19,10 @@ export function ExpenseForm({
   others = [],
   id,
   hints,
+  from,
 }: {
+  /** Where to return after saving (validated). */
+  from?: string | null;
   categories: readonly string[];
   initial: ExpenseValues;
   /** Today's date (YYYY-MM-DD, Asia/Jerusalem). */
@@ -47,6 +50,7 @@ export function ExpenseForm({
   return (
     <form action={action} className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
+      {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
         <span>סכום (₪)</span>

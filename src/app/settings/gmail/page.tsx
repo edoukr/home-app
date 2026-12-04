@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -17,7 +17,7 @@ export default async function GmailPage({ searchParams }: Props) {
   const message = CONNECT_MESSAGES[(await searchParams).msg ?? ""];
   return (
     <main>
-      <Link href="/settings" className="back">→ ניהול</Link>
+      <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
         <h1>Gmail</h1>
         <p>חשבוניות מהמייל שלך, רק משולחים של חנויות</p>

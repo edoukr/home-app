@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { listPending, toInboxRow } from "@/lib/bank-inbox";
@@ -15,7 +15,7 @@ export default async function InboxPage() {
 
   return (
     <main>
-      <Link href="/expenses" className="back">→ הוצאות</Link>
+      <BackLink href="/expenses" />
       <header className="room-header" data-paint="ochre">
         <h1>לאישור מהבנק</h1>
         <p>תנועות מהבנק ומהכרטיסים</p>

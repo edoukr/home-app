@@ -1,4 +1,5 @@
 import { auth, signOut } from "@/auth";
+import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { loadHomeInfo } from "@/lib/home-info";
@@ -16,8 +17,8 @@ export default async function Home() {
       <p className="lede">לאיזה חדר נכנסים?</p>
       <FloorPlan info={info.rooms} />
       <div className="home-actions">
-        <Link href="/expenses/new" className="button">+ הוספת הוצאה</Link>
-        <Link href="/inventory/shopping" className="button button-quiet">רשימת קניות</Link>
+        <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>
+        <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>
       </div>
       {info.lastExpense && <p className="home-last" data-testid="last-expense">{info.lastExpense}</p>}
       <div className="home-footer">

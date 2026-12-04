@@ -11,7 +11,9 @@ export function StoreForm({
   owners,
   initial,
   id,
+  from,
 }: {
+  from?: string | null;
   kinds: readonly string[];
   categories: readonly string[];
   /** Store name that owns each category now, for other stores. */
@@ -26,6 +28,7 @@ export function StoreForm({
   return (
     <form action={action} className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
+      {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
         <span>שם</span>

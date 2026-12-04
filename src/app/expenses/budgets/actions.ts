@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { CATEGORIES } from "@/lib/expenses";
 import { saveBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
+import { afterSave } from "@/lib/nav";
 
 export type BudgetFormState = {
   errors?: Record<string, string>;
@@ -17,6 +18,6 @@ export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormDa
   const values = Object.fromEntries(CATEGORIES.map((c) => [c, String(formData.get(c) ?? "")]));
   if (!email) redirect("/login");
   const result = await saveBudgets(getDb(), values);
-  if (result.ok) redirect("/expenses");
+  if (result.ok) redirect(afterSave(formData.get("from"), "/expenses"));
   return { errors: result.errors, values };
 }
