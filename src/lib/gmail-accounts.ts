@@ -18,6 +18,12 @@ export type GmailAccount = {
   /** Gmail ids already handled. */
   seen: string[];
   connectedAt: string;
+  /** When the one-time 60-day backfill finished. null or missing: not done yet (old accounts have none). */
+  backfilledAt?: string | null;
+  /** Gmail pageToken of the next backfill page. "" or missing: start from the first page. */
+  backfillCursor?: string;
+  /** Mails read by the backfill so far. */
+  backfillCount?: number;
 };
 
 const repoOf = (db: Db) => db.repo<GmailAccount>(COLLECTION);
@@ -31,6 +37,9 @@ export async function saveAccount(db: Db, email: string, refreshToken: string, g
     status: "ok",
     seen: [],
     connectedAt: now.toISOString(),
+    backfilledAt: null,
+    backfillCursor: "",
+    backfillCount: 0,
   });
 }
 
@@ -63,14 +72,15 @@ export async function disconnectAccount(db: Db, email: string, env: Env = proces
   await repoOf(db).delete(account.id);
 }
 
-export type GmailView = { state: "connected" | "reauth" | "none"; text: string; gmail: string };
+export type GmailView = { state: "connected" | "reauth" | "none"; text: string; gmail: string; backfill: string };
 
 /** What /settings/gmail shows for one user. */
 export async function loadGmailView(db: Db, email: string): Promise<GmailView> {
   const account = await repoOf(db).get(email.toLowerCase());
-  if (!account) return { state: "none", text: "לא מחובר", gmail: "" };
-  if (account.status === "reauth") return { state: "reauth", text: "צריך לחבר מחדש", gmail: account.gmail };
-  return { state: "connected", text: `מחובר כ-${account.gmail}`, gmail: account.gmail };
+  if (!account) return { state: "none", text: "לא מחובר", gmail: "", backfill: "" };
+  if (account.status === "reauth") return { state: "reauth", text: "צריך לחבר מחדש", gmail: account.gmail, backfill: "" };
+  const backfill = account.backfilledAt ? "" : `מייבא הזמנות מ-60 הימים האחרונים… (${account.backfillCount ?? 0} עד עכשיו)`;
+  return { state: "connected", text: `מחובר כ-${account.gmail}`, gmail: account.gmail, backfill };
 }
 
 export const CONNECT_MESSAGES: Record<string, string> = {

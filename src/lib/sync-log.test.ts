@@ -120,6 +120,7 @@ describe("text", () => {
     expect(isQuiet(run())).toBe(true);
     expect(isQuiet(run({ counts: { added: 1 } }))).toBe(false);
     expect(isQuiet(run({ counts: { updated: 1 } }))).toBe(false);
+    expect(isQuiet(run({ note: "השלמה (3 עד עכשיו)" }))).toBe(false);
     expect(isQuiet(run({ result: "error" }))).toBe(false);
   });
 });

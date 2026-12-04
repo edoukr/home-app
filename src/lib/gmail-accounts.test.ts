@@ -13,7 +13,7 @@ describe("connectAccount", () => {
     const f = vi.fn(async (url: string) => (url.endsWith("/token") ? res({ access_token: "a", refresh_token: "REFRESH" }) : res({ emailAddress: "me@gmail.com" })));
     expect(await connectAccount(db, "Me@x.com", "code", "http://x", env, f, now)).toBe("connected");
     const [acc] = await listAccounts(db);
-    expect(acc).toMatchObject({ id: "me@x.com", gmail: "me@gmail.com", status: "ok", seen: [], connectedAt: now.toISOString() });
+    expect(acc).toMatchObject({ id: "me@x.com", gmail: "me@gmail.com", status: "ok", seen: [], connectedAt: now.toISOString(), backfilledAt: null, backfillCursor: "", backfillCount: 0 });
     expect(JSON.stringify(acc)).not.toContain("REFRESH");
     expect(decryptToken(acc.token, env)).toBe("REFRESH");
   });
@@ -70,9 +70,15 @@ describe("disconnectAccount", () => {
 describe("loadGmailView", () => {
   it("shows the three states", async () => {
     const db = createMemoryDb();
-    expect(await loadGmailView(db, "me@x.com")).toEqual({ state: "none", text: "לא מחובר", gmail: "" });
+    expect(await loadGmailView(db, "me@x.com")).toEqual({ state: "none", text: "לא מחובר", gmail: "", backfill: "" });
     await saveAccount(db, "me@x.com", "R", "me@gmail.com", env, now);
-    expect(await loadGmailView(db, "ME@x.com")).toEqual({ state: "connected", text: "מחובר כ-me@gmail.com", gmail: "me@gmail.com" });
+    expect(await loadGmailView(db, "ME@x.com")).toEqual({ state: "connected", text: "מחובר כ-me@gmail.com", gmail: "me@gmail.com", backfill: "מייבא הזמנות מ-60 הימים האחרונים… (0 עד עכשיו)" });
+    await db.repo("gmail-accounts").update("me@x.com", { backfillCount: undefined });
+    expect((await loadGmailView(db, "me@x.com")).backfill).toContain("(0 עד עכשיו)");
+    await db.repo("gmail-accounts").update("me@x.com", { backfillCount: 12 });
+    expect((await loadGmailView(db, "me@x.com")).backfill).toContain("(12 עד עכשיו)");
+    await db.repo("gmail-accounts").update("me@x.com", { backfilledAt: now.toISOString() });
+    expect((await loadGmailView(db, "me@x.com")).backfill).toBe("");
     await db.repo("gmail-accounts").update("me@x.com", { status: "reauth" });
     expect(await loadGmailView(db, "me@x.com")).toMatchObject({ state: "reauth", text: "צריך לחבר מחדש" });
   });

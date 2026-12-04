@@ -27,6 +27,8 @@ export default async function GmailPage({ searchParams }: Props) {
 
       <p className="sync-status" data-testid="gmail-status" data-state={view.state}>{view.text}</p>
 
+      {view.backfill && <p data-testid="gmail-backfill"><small>{view.backfill}</small></p>}
+
       {oauthConfigured() ? (
         <>
           {view.state !== "connected" && (

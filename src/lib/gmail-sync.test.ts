@@ -29,12 +29,17 @@ function message(id: string, extra: Partial<GmailMessage> = {}): GmailMessage {
 }
 
 /** A fake Google + Gmail. */
-function fake(opts: { ids?: string[]; grant?: "ok" | "invalid_grant" | "error"; listOk?: boolean; failGet?: string[]; body?: (id: string) => GmailMessage } = {}) {
+function fake(opts: { ids?: string[]; grant?: "ok" | "invalid_grant" | "error"; listOk?: boolean; pages?: string[][]; failGet?: string[]; body?: (id: string) => GmailMessage } = {}) {
   const ids = opts.ids ?? ["m1"];
   return vi.fn(async (url: string) => {
     if (url.endsWith("/token")) {
       if (opts.grant === "invalid_grant") return res({ error: "invalid_grant" }, false);
       return opts.grant === "error" ? res({}, false) : res({ access_token: "acc" });
+    }
+    if (url.includes("newer_than%3A60d") && opts.pages) {
+      const token = new URL(url).searchParams.get("pageToken");
+      const i = token ? Number(token.slice(1)) : 0;
+      return res({ messages: opts.pages[i].map((id) => ({ id })), ...(i + 1 < opts.pages.length ? { nextPageToken: `p${i + 1}` } : {}) });
     }
     if (url.includes("/messages?")) return opts.listOk === false ? res({}, false) : res({ messages: ids.map((id) => ({ id })), junk: 1 });
     const id = decodeURIComponent(url.split("/messages/")[1].split("?")[0]);
@@ -43,11 +48,12 @@ function fake(opts: { ids?: string[]; grant?: "ok" | "invalid_grant" | "error"; 
   });
 }
 
-async function setup(senders = "orders@shop.com") {
+async function setup(senders = "orders@shop.com", backfilled = true) {
   const db = createMemoryDb();
   await addStore(db, { name: "חישוק", kind: "אונליין", senders });
   await saveAccount(db, "me@x.com", "R", "me@gmail.com", env, now);
   await db.repo("users").set("me@x.com", { name: "עדו כהן" });
+  if (backfilled) await db.repo<GmailAccount>("gmail-accounts").update("me@x.com", { backfilledAt: now.toISOString() });
   return db;
 }
 const runs = (db: ReturnType<typeof createMemoryDb>) => db.repo<{ id: string } & Record<string, unknown>>("sync-runs").list();
@@ -55,6 +61,7 @@ const runs = (db: ReturnType<typeof createMemoryDb>) => db.repo<{ id: string } &
 describe("message parsing", () => {
   it("builds the search", () => {
     expect(searchQuery(["a@b.com", "@c.co.il"])).toBe("from:(a@b.com OR c.co.il) newer_than:3d");
+    expect(searchQuery(["a@b.com"], "60d")).toBe("from:(a@b.com) newer_than:60d");
   });
   it("prefers plain text, then html as text", () => {
     expect(messageBody(message("1"))).toBe("חלב x2");
@@ -150,6 +157,80 @@ describe("syncAccount", () => {
     const out = await syncAccount(db, await account(db), "a", [], env, f, now);
     expect(out.result).toBe("ok");
     expect(f.mock.calls.every(([u]) => String(u).endsWith("/token"))).toBe(true);
+  });
+});
+
+describe("backfill", () => {
+  const account = async (db: ReturnType<typeof createMemoryDb>) => (await listAccounts(db))[0];
+  const step = async (db: ReturnType<typeof createMemoryDb>, f: ReturnType<typeof fake>) =>
+    syncAccount(db, await account(db), "עדו", ["orders@shop.com"], env, f, now);
+  const pages = [["a3", "a2", "a1"], ["b2", "b1"], []];
+
+  it("reads one page per run, oldest first, then is done", async () => {
+    const db = await setup("orders@shop.com", false);
+    const f = fake({ ids: [], pages });
+    const first = await step(db, f);
+    expect(first.counts).toEqual({ fetched: 0, added: 0, skipped: 0 });
+    expect(first.backfill).toEqual({ result: "ok", counts: { fetched: 3, added: 3, skipped: 0 }, note: "השלמה (3 עד עכשיו)" });
+    expect((await account(db)).seen).toEqual(["a1", "a2", "a3"]);
+    expect(await account(db)).toMatchObject({ backfillCursor: "p1", backfillCount: 3 });
+    expect((await account(db)).backfilledAt).toBeNull();
+    expect((await step(db, f)).backfill?.counts.fetched).toBe(2);
+    expect(await account(db)).toMatchObject({ backfillCursor: "p2", backfillCount: 5 });
+    const last = await step(db, f);
+    expect(last.backfill).toMatchObject({ result: "ok", counts: { fetched: 0 } });
+    expect((await account(db)).backfilledAt).toBe(now.toISOString());
+    expect(await listReceipts(db)).toHaveLength(5);
+    const calls = f.mock.calls.length;
+    expect((await step(db, f)).backfill).toBeUndefined();
+    expect(f.mock.calls.slice(calls).every(([u]) => !String(u).includes("60d"))).toBe(true);
+  });
+  it("an account without the fields (connected before) gets a backfill", async () => {
+    const db = await setup("orders@shop.com", false);
+    await db.repo("gmail-accounts").set("me@x.com", { ...(await account(db)), backfilledAt: undefined, backfillCursor: undefined, backfillCount: undefined });
+    expect((await step(db, fake({ ids: [], pages }))).backfill?.counts.fetched).toBe(3);
+  });
+  it("takes at most 20 per run and stays on the page until it is read", async () => {
+    const db = await setup("orders@shop.com", false);
+    const ids = Array.from({ length: 30 }, (_, i) => `n${i}`);
+    const f = fake({ ids: [], pages: [ids] });
+    expect((await step(db, f)).backfill?.counts.fetched).toBe(MAX_PER_RUN);
+    expect((await account(db)).backfilledAt).toBeNull();
+    expect((await account(db)).backfillCursor).toBe("");
+    expect((await account(db)).seen[0]).toBe("n29");
+    expect((await step(db, f)).backfill?.counts.fetched).toBe(10);
+    expect((await account(db)).backfilledAt).toBe(now.toISOString());
+  });
+  it("a mail that cannot be read keeps the page for the next run", async () => {
+    const db = await setup("orders@shop.com", false);
+    const out = await step(db, fake({ ids: [], pages: [["x2", "x1"]], failGet: ["x2"] }));
+    expect(out.backfill).toEqual({ result: "error", counts: { fetched: 1, added: 1, skipped: 0 }, note: "השלמה: חלק מהמיילים לא נקראו" });
+    expect((await account(db)).backfilledAt).toBeNull();
+    expect(await account(db)).toMatchObject({ backfillCount: 1, backfillCursor: "" });
+  });
+  it("a failed list call is an error and changes nothing", async () => {
+    const db = await setup("orders@shop.com", false);
+    const f = vi.fn(async (url: string) => (url.endsWith("/token") ? res({ access_token: "acc" }) : url.includes("newer_than%3A60d") ? res({}, false) : res({ messages: [] })));
+    expect((await step(db, f as never)).backfill).toEqual({ result: "error", counts: {}, note: "השלמה: קריאת המיילים נכשלה" });
+    expect((await account(db)).backfilledAt).toBeNull();
+  });
+  it("is not run when no store has senders", async () => {
+    const db = await setup("orders@shop.com", false);
+    expect((await syncAccount(db, await account(db), "a", [], env, fake(), now)).backfill).toBeUndefined();
+  });
+  it("runGmail logs it as its own run and adds its counts", async () => {
+    const db = await setup("orders@shop.com", false);
+    const model = vi.fn(async () => null);
+    const out = await runGmail(db, env, fake({ ids: [], pages }), now, false, model as never);
+    expect(out).toEqual({ accounts: 1, ok: true, fetched: 3, added: 3 });
+    const all = await runs(db);
+    expect(all).toHaveLength(2);
+    expect(all).toContainEqual(expect.objectContaining({ note: "השלמה (3 עד עכשיו)", counts: { fetched: 3, added: 3, skipped: 0 } }));
+  });
+  it("runGmail reports a failed backfill", async () => {
+    const db = await setup("orders@shop.com", false);
+    const out = await runGmail(db, env, fake({ ids: [], pages: [["x1"]], failGet: ["x1"] }), now, false, vi.fn() as never);
+    expect(out.ok).toBe(false);
   });
 });
 

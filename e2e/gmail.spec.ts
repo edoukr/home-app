@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 const FAKE = "http://localhost:3101";
 
@@ -68,6 +68,51 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   expect((await (await page.request.get(`${FAKE}/__state`)).json()).revoked).toBe(before + 1);
   const after = await (await page.request.post("/api/sync?source=gmail")).json();
   expect(after.gmail.accounts).toBe(0);
+});
+
+test("Gmail: the 60-day backfill reads 3 pages over 3 runs, then stops", async ({ page }) => {
+  await signIn(page);
+  const stamp = Date.now() + 1;
+  const sender = `orders${stamp}@shop-e2e.com`;
+  await page.request.post(`${FAKE}/__grant?bad=0`);
+  await page.request.post(`${FAKE}/__gmail?n=${stamp}&sender=${sender}&pages=3`);
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם", { exact: true }).fill(`חנות השלמה ${stamp}`);
+  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(sender);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+
+  await page.goto("/settings/gmail");
+  await page.getByRole("button", { name: "חבר Gmail" }).click();
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  await expect(page.getByTestId("gmail-backfill")).toHaveText("מייבא הזמנות מ-60 הימים האחרונים… (0 עד עכשיו)");
+
+  // Run 1 and 2: 2 mails each (plus the regular 3-day mail on run 1).
+  const one = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(one.gmail).toMatchObject({ ok: true, fetched: 3 });
+  await page.goto("/settings/gmail");
+  await expect(page.getByTestId("gmail-backfill")).toHaveText("מייבא הזמנות מ-60 הימים האחרונים… (2 עד עכשיו)");
+  const two = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(two.gmail).toMatchObject({ ok: true, fetched: 2 });
+  await page.goto("/settings/gmail");
+  await expect(page.getByTestId("gmail-backfill")).toContainText("(4 עד עכשיו)");
+  await shot(page, "gmail-backfill");
+
+  // Run 3 reads the last page and finishes.
+  const three = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(three.gmail).toMatchObject({ ok: true, fetched: 2 });
+  await page.goto("/settings/gmail");
+  await expect(page.getByTestId("gmail-backfill")).toHaveCount(0);
+
+  // Done: later runs do not read old mail again.
+  const four = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(four.gmail).toMatchObject({ ok: true, fetched: 0 });
+
+  await page.goto("/settings/syncs?source=gmail");
+  await expect(page.getByTestId("sync-list")).toContainText("השלמה (6 עד עכשיו)");
+  await page.goto("/settings/gmail");
+  await page.getByRole("button", { name: "נתק" }).click();
+  await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
 });
 
 test("Gmail: the callback refuses a missing or forged state", async ({ page, request }) => {

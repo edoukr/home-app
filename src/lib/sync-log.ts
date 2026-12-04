@@ -40,6 +40,9 @@ export type RunInput = {
   account?: string;
 };
 
+/** Note of a backfill run. Such runs are always shown, never folded into "no change". */
+export const BACKFILL_NOTE = "השלמה";
+
 const DAY_MS = 86_400_000;
 
 function smallNumber(n: unknown): number | undefined {
@@ -137,8 +140,8 @@ export function countsText(counts: Counts): string {
 }
 
 /** A run with nothing new: ok, and nothing added or updated. */
-export function isQuiet(run: Pick<SyncRun, "result" | "counts">): boolean {
-  return run.result === "ok" && !run.counts.added && !run.counts.updated;
+export function isQuiet(run: Pick<SyncRun, "result" | "counts" | "note">): boolean {
+  return run.result === "ok" && !run.counts.added && !run.counts.updated && !run.note.startsWith(BACKFILL_NOTE);
 }
 
 export type RunRow = {

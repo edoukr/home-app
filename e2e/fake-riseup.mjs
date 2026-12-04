@@ -7,7 +7,7 @@
 //   POST /token, /revoke      OAuth token endpoint (refresh fails with invalid_grant after /__grant?bad=1)
 //   GET  /gmail/v1/users/me/{profile,messages,messages/:id}
 //   POST /v1/projects/...:generateContent   Gemini
-//   POST /__gmail?n=1&sender=a@b.com   which mail Gmail has; GET /__state for what was seen
+//   POST /__gmail?n=1&sender=a@b.com&pages=3   which mail Gmail has (pages: 60-day backfill pages of 2); GET /__state for what was seen
 import http from "node:http";
 
 const TOKEN = "e2e-token";
@@ -15,7 +15,7 @@ let generation = 0;
 let year = 2019;
 let expired = false;
 let badGrant = false;
-let mail = { n: "0", sender: "orders@shop-e2e.com" };
+let mail = { n: "0", sender: "orders@shop-e2e.com", pages: 0 };
 const seen = { authQuery: {}, revoked: 0 };
 
 function transactions() {
@@ -65,7 +65,11 @@ const server = http.createServer((req, res) => {
     return send(200, { badGrant });
   }
   if (url.pathname === "/__gmail") {
-    mail = { n: url.searchParams.get("n") ?? "0", sender: url.searchParams.get("sender") ?? mail.sender };
+    mail = {
+      n: url.searchParams.get("n") ?? "0",
+      sender: url.searchParams.get("sender") ?? mail.sender,
+      pages: Number(url.searchParams.get("pages") ?? 0),
+    };
     return send(200, mail);
   }
   if (url.pathname === "/__state") return send(200, seen);
@@ -96,6 +100,13 @@ const server = http.createServer((req, res) => {
     if (req.headers.authorization !== "Bearer fake-access") return send(401, {});
     const what = url.pathname.slice("/gmail/v1/users/me/".length);
     if (what === "profile") return send(200, { emailAddress: "e2e.person@gmail.example" });
+    if (what === "messages" && (url.searchParams.get("q") ?? "").includes("newer_than:60d")) {
+      // Backfill: `mail.pages` pages of 2 mails each, newest first, paged by pageToken.
+      const page = Number(url.searchParams.get("pageToken") ?? 0);
+      if (page >= mail.pages) return send(200, {});
+      const messages = [2, 1].map((i) => ({ id: `bf-${mail.n}-${page}-${i}` }));
+      return send(200, page + 1 < mail.pages ? { messages, nextPageToken: String(page + 1) } : { messages });
+    }
     if (what === "messages") return send(200, { messages: [{ id: `msg-${mail.n}` }] });
     if (what.startsWith("messages/")) {
       const id = what.slice("messages/".length);
