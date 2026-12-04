@@ -36,7 +36,7 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "" }: { p
       )}
       {buy && stores.length > 0 && (
         <select name="storeId" defaultValue={state.values?.storeId ?? ""} aria-label="איפה קונים (לא חובה)" className="proj-store">
-          <option value="">{defaultStore ? `ברירת מחדל: ${defaultStore}` : "בלי מקום קנייה"}</option>
+          <option value="">{defaultStore ? `ברירת מחדל: ${defaultStore}` : "בלי חנות"}</option>
           {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}

@@ -35,7 +35,7 @@ Inventory:
 
 Shopping list (/inventory/shopping):
 - Sections by store (sage band), then category headers in supermarket order, then "פרויקט: <name>" groups.
-  Items with no store: "בלי מקום", last.
+  Items with no store: "בלי חנות", last.
 - A line is a 56px checkbox row: tap = in the cart, struck through, sinks to the bottom of its group.
   Small line: note · "הוסיף: <first name>".
 - "סיימנו קניות · <store> (n)" is sticky at the bottom of its section and opens an inline sheet

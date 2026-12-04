@@ -5,7 +5,7 @@ import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectIte
 import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
 
-export const NO_STORE_TITLE = "בלי מקום";
+export const NO_STORE_TITLE = "בלי חנות";
 export const GROCERIES = "מכולת";
 export const HOME = "בית";
 /** How long the undo toast stays. */
@@ -23,7 +23,7 @@ export type Line = {
   checked: boolean;
 };
 export type Group = { title: string; project: boolean; lines: Line[] };
-/** One store (storeId "" is "בלי מקום"). Finishing shopping works on one section. */
+/** One store (storeId "" is "בלי חנות"). Finishing shopping works on one section. */
 export type Section = { storeId: string; title: string; groups: Group[] };
 
 /** How many to buy: "×2", "2 ק״ג". Empty for one unit and for items we do not count. */
@@ -51,7 +51,7 @@ const sortLines = (lines: Line[]) => [...lines].sort((a, b) => Number(a.checked)
 export type ShoppingProject = ProjectItem & { projectName: string };
 
 /**
- * The list: by store (by name, "בלי מקום" last), then inventory categories in supermarket order,
+ * The list: by store (by name, "בלי חנות" last), then inventory categories in supermarket order,
  * then one group per project. Project items go to their store, else the project default.
  */
 export function buildSections(items: readonly Item[], projectItems: readonly ShoppingProject[], stores: readonly Store[]): Section[] {

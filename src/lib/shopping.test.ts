@@ -91,7 +91,7 @@ describe("buildSections", () => {
       [pitem("צבע"), pitem("מברשת", { projectName: "ארון" }), pitem("בורג", { storeId: "b" }), pitem("קנוי", { done: true })],
       stores,
     );
-    expect(sections.map((s) => [s.storeId, s.title])).toEqual([["b", "ירקן"], ["a", "שופרסל"], ["", "בלי מקום"]]);
+    expect(sections.map((s) => [s.storeId, s.title])).toEqual([["b", "ירקן"], ["a", "שופרסל"], ["", "בלי חנות"]]);
     const [veg, shufersal, none] = sections;
     expect(veg.groups.map((g) => [g.title, g.project, g.lines.map((l) => l.name)])).toEqual([
       ["פירות וירקות", false, ["בננה", "תפוח", "אפרסק"]],
@@ -110,7 +110,7 @@ describe("buildSections", () => {
   it("project items with no default store go to the no-store section", () => {
     const sections = buildSections([], [pitem("צבע")], [store("b", "ירקן")]);
     expect(sections).toEqual([
-      { storeId: "", title: "בלי מקום", groups: [{ title: "פרויקט: מטבח", project: true, lines: [line("p:צבע", { name: "צבע" })] }] },
+      { storeId: "", title: "בלי חנות", groups: [{ title: "פרויקט: מטבח", project: true, lines: [line("p:צבע", { name: "צבע" })] }] },
     ]);
   });
 });
@@ -122,7 +122,7 @@ it("equal names keep a stable order", () => {
 
 describe("toggleLine, counts", () => {
   const section: Section = {
-    storeId: "", title: "בלי מקום",
+    storeId: "", title: "בלי חנות",
     groups: [{ title: "אחר", project: false, lines: [line("i:a", { name: "א" }), line("i:b", { name: "ב" })] }],
   };
   it("ticks a line and moves it to the bottom, and back", () => {
@@ -172,7 +172,7 @@ describe("storage", () => {
   it("loadSections reads items, project items and stores; deleted projects are skipped", async () => {
     const s = await setup();
     const sections = await loadSections(s.db);
-    expect(sections.map((x) => x.title)).toEqual(["שופרסל", "בלי מקום"]);
+    expect(sections.map((x) => x.title)).toEqual(["שופרסל", "בלי חנות"]);
     expect(sectionLines(sections[0]).map((l) => l.name)).toEqual(["חלב", "צבע"]);
     await s.db.repo("project-items").create({ projectId: "gone", kind: "buy", text: "יתום", price: null, done: false, createdAt: "x" });
     await deleteProject(s.db, s.project.id);
