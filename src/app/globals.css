@@ -312,7 +312,8 @@ a { color: inherit; }
   cursor: pointer;
 }
 .chip-btn[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); font-weight: 700; }
-.field .date-picker { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+/* Beats `.field input:not([type="radio"])` (width: 100%), which made the page scroll sideways. */
+.field input.date-picker { position: absolute; inset-inline-start: 0; opacity: 0; width: 1px; min-width: 0; height: 1px; padding: 0; border: 0; pointer-events: none; }
 .field-error { color: var(--ink); padding-inline-start: 10px; border-inline-start: var(--wall) solid var(--rose); }
 
 .success {

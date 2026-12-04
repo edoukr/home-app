@@ -67,14 +67,17 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await expect(page.getByText("דלק")).toHaveCount(0);
 });
 
-test("edit an expense", async ({ page }) => {
+test("edit an expense", async ({ page }, testInfo) => {
   await signIn(page);
-  await addExpense(page, { amount: "20", category: "בית", note: "נורה", date: "2020-05-05" });
-  await page.goto("/expenses?month=2020-05");
+  // A retry gets its own month, so leftovers from the failed attempt do not count.
+  const y = 2020 + testInfo.retry;
+  await addExpense(page, { amount: "20", category: "בית", note: "נורה", date: `${y}-05-05` });
+  await page.goto(`/expenses?month=${y}-05`);
   await page.getByRole("link", { name: /נורה/ }).click();
   await page.getByLabel("סכום (₪)").fill("25");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await page.goto("/expenses?month=2020-05");
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.goto(`/expenses?month=${y}-05`);
   await expect(page.getByTestId("month-total")).toHaveText("₪25");
 });
 
@@ -107,15 +110,18 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
 test("cancel returns to the month screen", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
+  // No sideways scroll on a phone (the hidden date input once made the page wider).
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.getByRole("link", { name: "ביטול" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 });
 
-test("monthly budgets: bars, texts and the remaining line", async ({ page }) => {
+test("monthly budgets: bars, texts and the remaining line", async ({ page }, testInfo) => {
   await signIn(page);
+  const y = 2020 + testInfo.retry;
   // Past month so other tests do not change the numbers; budgets are the same every month.
-  await addExpense(page, { amount: "40", category: "מכולת", date: "2020-07-05" });
-  await addExpense(page, { amount: "150", category: "רכב", date: "2020-07-06" });
+  await addExpense(page, { amount: "40", category: "מכולת", date: `${y}-07-05` });
+  await addExpense(page, { amount: "150", category: "רכב", date: `${y}-07-06` });
 
   await page.goto("/expenses");
   await page.getByRole("link", { name: "תקציב" }).click();
@@ -129,7 +135,7 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }) => 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 
-  await page.goto("/expenses?month=2020-07");
+  await page.goto(`/expenses?month=${y}-07`);
   const groceries = page.locator(".cat-bars li", { hasText: "מכולת" });
   const car = page.locator(".cat-bars li", { hasText: "רכב" });
   await expect(groceries).toContainText("₪40 מתוך ₪100");
@@ -141,8 +147,8 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }) => 
   // ₪190 spent of ₪200
   await expect(page.getByTestId("budget-line")).toHaveText("נשאר ₪10 מהתקציב");
 
-  await addExpense(page, { amount: "20", category: "מכולת", date: "2020-07-07" });
-  await page.goto("/expenses?month=2020-07");
+  await addExpense(page, { amount: "20", category: "מכולת", date: `${y}-07-07` });
+  await page.goto(`/expenses?month=${y}-07`);
   await expect(page.getByTestId("budget-line")).toHaveText("חריגה של ₪10");
 
   // The form shows what was saved.
@@ -154,6 +160,7 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }) => 
   await page.getByLabel("מכולת").fill("");
   await page.getByLabel("רכב").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await page.goto("/expenses?month=2020-07");
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.goto(`/expenses?month=${y}-07`);
   await expect(page.getByTestId("budget-line")).toHaveCount(0);
 });
