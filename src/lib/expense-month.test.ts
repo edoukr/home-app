@@ -138,7 +138,13 @@ describe("buildMonthView", () => {
       { name: "בית", amount: "₪7", ratio: 7 / 120, over: false },
       { name: "בריאות", amount: "₪0 מתוך ₪20", ratio: 0, over: false },
     ]);
-    expect(v.budgetLine).toEqual({ text: "נשאר ₪43 מהתקציב", over: false });
+    expect(v.budgetLine).toEqual({ text: "נשאר ₪50 מהתקציב", over: false });
+  });
+
+  it("does not count spending in unbudgeted categories as an overrun", () => {
+    const list = [exp({ category: "בית", amount: 25000 }), exp({ category: "בית", amount: 25000 })];
+    const v = buildMonthView("2026-03", list, [], {}, "2026-03-10", { מכולת: 10000 });
+    expect(v.budgetLine).toEqual({ text: "נשאר ₪100 מהתקציב", over: false });
   });
 
   it("budgeted categories are not folded, and a budget on אחר stops folding", () => {

@@ -1,6 +1,6 @@
 import type { Db, Doc } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
-import { CATEGORIES, isCategory, parseAmountToAgorot } from "@/lib/expenses";
+import { CATEGORIES, isCategory, parseAmountToAgorot, type Expense } from "@/lib/expenses";
 
 /** Monthly budget per category, in agorot. A missing category has no budget. */
 export type Budgets = Partial<Record<string, number>>;
@@ -72,7 +72,12 @@ export function totalBudget(budgets: Budgets): number {
   return Object.values(budgets).reduce<number>((t, v) => t + (v ?? 0), 0);
 }
 
-/** Month total against the sum of budgets. Undefined when no budget is set. */
+/** Spending in categories that have a budget. Other categories do not count against the budget. */
+export function budgetedSpent(expenses: Expense[], budgets: Budgets): number {
+  return expenses.reduce((t, e) => ((budgets[e.category] ?? 0) > 0 ? t + e.amount : t), 0);
+}
+
+/** Budgeted spending against the sum of budgets. `spent` is budgeted spending only (see budgetedSpent). Undefined when no budget is set. */
 export function totalStatus(spent: number, budgets: Budgets): { text: string; over: boolean } | undefined {
   const total = totalBudget(budgets);
   if (total === 0) return undefined;

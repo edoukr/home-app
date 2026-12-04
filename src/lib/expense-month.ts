@@ -1,4 +1,4 @@
-import { categoryStatus, totalStatus, type Budgets } from "@/lib/budgets";
+import { budgetedSpent, categoryStatus, totalStatus, type Budgets } from "@/lib/budgets";
 import { CATEGORIES, type Expense } from "@/lib/expenses";
 import { firstName } from "@/lib/users";
 
@@ -168,7 +168,7 @@ export function buildMonthView(
     summary: summaryLine(expenses.length, total, previous, month),
     payers: expenses.length ? payerSplit(expenses, total, names) : [],
     categories: expenses.length ? categoryBars(expenses, budgets) : [],
-    budgetLine: totalStatus(total, budgets),
+    budgetLine: totalStatus(budgetedSpent(expenses, budgets), budgets),
     days: dayGroups(expenses, today, names),
   };
 }

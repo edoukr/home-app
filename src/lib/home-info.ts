@@ -1,4 +1,4 @@
-import { loadBudgets, totalStatus, type Budgets } from "@/lib/budgets";
+import { budgetedSpent, loadBudgets, totalStatus, type Budgets } from "@/lib/budgets";
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { countLow, lowCountText } from "@/lib/inventory";
@@ -29,7 +29,7 @@ export function openTodosText(count: number): string {
 /** "₪1,234 החודש", or "חריגה מהתקציב" when the month is over the total budget. */
 export function monthTotalText(expenses: Expense[], budgets: Budgets = {}): string {
   const total = expenses.reduce((t, e) => t + e.amount, 0);
-  if (totalStatus(total, budgets)?.over) return "חריגה מהתקציב";
+  if (totalStatus(budgetedSpent(expenses, budgets), budgets)?.over) return "חריגה מהתקציב";
   return `${formatShekel(total)} החודש`;
 }
 

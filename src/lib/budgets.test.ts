@@ -8,6 +8,7 @@ import {
   saveBudgets,
   totalBudget,
   totalStatus,
+  budgetedSpent,
   validateBudgets,
 } from "./budgets";
 
@@ -89,5 +90,15 @@ describe("totalStatus", () => {
     expect(totalStatus(4000, b)).toEqual({ text: "נשאר ₪110 מהתקציב", over: false });
     expect(totalStatus(15000, b)).toEqual({ text: "נשאר ₪0 מהתקציב", over: false });
     expect(totalStatus(16000, b)).toEqual({ text: "חריגה של ₪10", over: true });
+  });
+});
+
+describe("budgetedSpent", () => {
+  const e = (category: string, amount: number) => ({ category, amount }) as never;
+  it("counts only categories with a budget", () => {
+    const list = [e("בית", 25000), e("בית", 25000), e("מכולת", 3000)];
+    expect(budgetedSpent(list, { מכולת: 10000 })).toBe(3000);
+    expect(budgetedSpent(list, {})).toBe(0);
+    expect(budgetedSpent(list, { בית: 0 })).toBe(0);
   });
 });

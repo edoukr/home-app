@@ -44,6 +44,9 @@ describe("monthTotalText", () => {
     expect(monthTotalText([e("1")], { מכולת: 5000 })).toBe("₪45.90 החודש");
     expect(monthTotalText([e("1")], { מכולת: 4000 })).toBe("חריגה מהתקציב");
   });
+  it("ignores spending in categories without a budget", () => {
+    expect(monthTotalText([e("1", { category: "בית", amount: 50000 })], { מכולת: 10000 })).toBe("₪500 החודש");
+  });
 });
 
 describe("lastExpenseText", () => {
