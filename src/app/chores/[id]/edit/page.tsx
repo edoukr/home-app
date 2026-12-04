@@ -2,7 +2,7 @@ import { BackLink } from "@/app/back-link";
 import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { getChore } from "@/lib/chores";
+import { getChore, isFixed } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { safeFrom } from "@/lib/nav";
 import { deleteChoreAction } from "../../actions";
@@ -30,6 +30,7 @@ export default async function EditChorePage({ params, searchParams }: PageProps<
           intervalDays: String(chore.intervalDays),
           effort: chore.effort,
           minutes: chore.minutes ? String(chore.minutes) : "",
+          ...(isFixed(chore) ? { weekday: String(chore.weekday) } : {}),
         }}
       />
       <div className="chore-delete">

@@ -159,6 +159,11 @@ export const ERRORS = {
 
 export type FinishResult = { ok: true; count: number; undo: Undo } | { ok: false; error: string };
 
+/** Expense category of some lines: groceries when any is a pantry item, else home (project items). */
+export function linesCategory(lines: readonly Pick<Line, "key">[]): typeof GROCERIES | typeof HOME {
+  return lines.some((l) => l.key.startsWith("i:")) ? GROCERIES : HOME;
+}
+
 /** The expense note: "שופרסל · קניות: 3 פריטים". */
 export function expenseNote(store: string, count: number): string {
   return [store, `קניות: ${countText(count)}`].filter(Boolean).join(" · ");
@@ -187,12 +192,11 @@ export async function finishShopping(
   const stock = await listItems(db);
 
   if (amountText !== "") {
-    const hasItems = ticked.some((l) => l.key.startsWith("i:"));
     const store = section.storeId === "" ? "" : section.title;
     const added = await addExpense(
       db,
       input.paidBy,
-      { amount: amountText, category: hasItems ? GROCERIES : HOME, note: expenseNote(store, ticked.length) },
+      { amount: amountText, category: linesCategory(ticked), note: expenseNote(store, ticked.length) },
       now,
     );
     // The amount was checked above and the note is short, so this always works.

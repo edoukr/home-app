@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import type { ChoreRow, Dot } from "@/lib/chores";
+import { withFrom } from "@/lib/nav";
+import type { OrderInfo } from "@/lib/order-day";
 import { ChoreBar } from "./chore-bar";
+import { OrderSheet } from "./order-sheet";
 import { useDone } from "./use-done";
 
-export type TodayCard = ChoreRow & { done: boolean };
+export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo };
 
 const CONFETTI = [0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -49,6 +52,47 @@ function Card({
   );
 }
 
+/** The order day card: flat ochre, the list one tap away, and the sheet after ordering. */
+function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; onOrdered: () => void }) {
+  const [open, setOpen] = useState(false);
+  const order = card.order!;
+  return (
+    <li className="chore-card chore-order" data-done={done} data-testid="order-card">
+      <button
+        type="button"
+        className="chore-done"
+        aria-label={`סימון כבוצע: ${card.name}`}
+        aria-pressed={done}
+        disabled={done}
+        onClick={() => setOpen(true)}
+      >
+        {done ? "✓" : ""}
+      </button>
+      <span className="chore-info">
+        <span className="chore-name">{done ? card.name : order.text}</span>
+      </span>
+      {!done && (
+        <Link href={withFrom("/inventory/shopping", "/chores")} className="text-button">
+          לרשימה ←
+        </Link>
+      )}
+      {open && !done && (
+        <div className="chore-order-sheet">
+          <OrderSheet
+            choreId={card.id}
+            stores={order.stores}
+            onCancel={() => setOpen(false)}
+            onDone={() => {
+              setOpen(false);
+              onOrdered();
+            }}
+          />
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** The "היום" screen: up to 3 cards, the week row and one quiet link. */
 export function TodayView({
   cards,
@@ -67,7 +111,8 @@ export function TodayView({
 }) {
   const { overrides, done, toastView } = useDone();
   const [burst, setBurst] = useState<string | null>(null);
-  const isDone = (c: TodayCard) => overrides[c.id] ?? c.done;
+  const [ordered, setOrdered] = useState<string | null>(null);
+  const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
   const clear = allClear || cards.every(isDone);
 
   function tap(id: string, name: string) {
@@ -80,9 +125,13 @@ export function TodayView({
     <>
       {cards.length > 0 && (
         <ul className="chore-cards" data-testid="chore-cards">
-          {cards.map((c) => (
+          {cards.map((c) =>
+            c.order ? (
+              <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
+            ) : (
             <Card key={c.id} card={c} done={isDone(c)} burst={burst === c.id} onDone={() => tap(c.id, c.name)} />
-          ))}
+            ),
+          )}
         </ul>
       )}
 

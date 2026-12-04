@@ -1,0 +1,59 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import type { OrderStore } from "@/lib/order-day";
+import { orderAction } from "./actions";
+
+/** After the order: one amount per store, saved as one expense each. A store with mail receipts can stay empty. */
+export function OrderSheet({
+  choreId,
+  stores,
+  onDone,
+  onCancel,
+}: {
+  choreId: string;
+  stores: OrderStore[];
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, startTransition] = useTransition();
+
+  function send(amounts: Record<string, string>) {
+    startTransition(async () => {
+      const result = await orderAction(choreId, amounts);
+      if (result.ok) onDone();
+      else setErrors(result.errors);
+    });
+  }
+
+  function submit(form: FormData) {
+    send(Object.fromEntries(stores.map((s) => [s.storeId, String(form.get(`amount-${s.storeId}`) ?? "")])));
+  }
+
+  return (
+    <form action={submit} className="shop-sheet" role="group" aria-label="הוזמן? נרשום את ההוצאה" data-testid="order-sheet">
+      <strong>הוזמן? נרשום את ההוצאה</strong>
+      {stores.map((s) => (
+        <label key={s.storeId} className="field">
+          <span>{s.title} (₪)</span>
+          <input
+            name={`amount-${s.storeId}`}
+            inputMode="decimal"
+            autoComplete="off"
+            aria-invalid={!!errors[s.storeId]}
+          />
+          {s.mail && <small className="chore-sub">המייל מהחנות ירשום לבד</small>}
+          {errors[s.storeId] && <small className="field-error" role="alert">{errors[s.storeId]}</small>}
+        </label>
+      ))}
+      <div className="sug-actions">
+        <button type="submit" className="button" disabled={pending}>{pending ? "שומר…" : "שמירה"}</button>
+        <button type="button" className="button button-quiet" disabled={pending} onClick={() => send({})}>
+          דילוג
+        </button>
+        <button type="button" className="button button-quiet" onClick={onCancel}>ביטול</button>
+      </div>
+    </form>
+  );
+}

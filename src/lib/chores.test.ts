@@ -318,7 +318,7 @@ describe("storage", () => {
   it("seeds the starter chores once, with a few due", async () => {
     const db = getDb();
     const data = await loadChores(db, NOW);
-    expect(data.chores).toHaveLength(STARTERS.length);
+    expect(data.chores).toHaveLength(STARTERS.length + 1);
     expect(data.now).toBe(NOW);
     expect(data.chores.find((c) => c.name === "קרצוף מקלחת")).toMatchObject({ intervalDays: 21, minutes: 20, effort: "heavy" });
     expect(data.chores.find((c) => c.name === "כלים")).toMatchObject({ intervalDays: 1, minutes: null });
@@ -330,7 +330,7 @@ describe("storage", () => {
     expect(data.dots).toHaveLength(7);
 
     await loadChores(db, NOW);
-    expect((await loadChores(db, NOW)).chores).toHaveLength(STARTERS.length);
+    expect((await loadChores(db, NOW)).chores).toHaveLength(STARTERS.length + 1);
   });
 
   it("does not bring starters back after they are deleted", async () => {

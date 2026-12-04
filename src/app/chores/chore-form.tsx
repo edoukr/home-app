@@ -2,10 +2,11 @@
 
 import { useActionState, useState } from "react";
 import { BackLink } from "@/app/back-link";
-import { EFFORTS, EFFORT_LABELS, PRESETS } from "@/lib/chores";
+import { EFFORTS, EFFORT_LABELS, PICKABLE_WEEKDAYS, PRESETS, WEEKDAY_NAMES } from "@/lib/chores";
 import { saveChore, type ChoreFormState } from "./actions";
 
-export type ChoreFormValues = { name: string; intervalDays: string; effort: string; minutes: string };
+/** `weekday` is set (even as "") only for a chore with its own day. */
+export type ChoreFormValues = { name: string; intervalDays: string; effort: string; minutes: string; weekday?: string };
 
 export function ChoreForm({
   initial,
@@ -22,6 +23,7 @@ export function ChoreForm({
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [days, setDays] = useState(v.intervalDays);
+  const fixed = initial.weekday !== undefined;
 
   return (
     <form action={action} className="expense-form">
@@ -34,6 +36,25 @@ export function ChoreForm({
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
 
+      {fixed ? (
+        <>
+          <input type="hidden" name="intervalDays" value={days} />
+          <input type="hidden" name="effort" value={v.effort} />
+          <fieldset className="field">
+            <legend>יום בשבוע</legend>
+            <div className="chips">
+              {PICKABLE_WEEKDAYS.map((d) => (
+                <label key={d} className="chip">
+                  <input type="radio" name="weekday" value={d} defaultChecked={v.weekday === String(d)} required />
+                  <span>{WEEKDAY_NAMES[d]}</span>
+                </label>
+              ))}
+            </div>
+            {e.weekday && <small className="field-error" role="alert">{e.weekday}</small>}
+          </fieldset>
+        </>
+      ) : (
+        <>
       <fieldset className="field">
         <legend>כל כמה זמן</legend>
         <div className="chips">
@@ -75,6 +96,8 @@ export function ChoreForm({
         </div>
         {e.effort && <small className="field-error" role="alert">{e.effort}</small>}
       </fieldset>
+        </>
+      )}
 
       <label className="field">
         <span>דקות (לא חובה)</span>

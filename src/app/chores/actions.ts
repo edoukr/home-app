@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { addChore, deleteChore, markDone, undoDone, updateChore, type ChoreField } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { afterSave } from "@/lib/nav";
+import { saveOrder } from "@/lib/order-day";
 
 export type ChoreFormState = {
   errors?: Partial<Record<ChoreField, string>>;
@@ -43,6 +44,7 @@ export async function doneFormAction(formData: FormData): Promise<void> {
 
 export async function saveChore(_prev: ChoreFormState, formData: FormData): Promise<ChoreFormState> {
   const values = Object.fromEntries(["name", "intervalDays", "effort", "minutes"].map((k) => [k, text(formData, k)]));
+  if (formData.has("weekday")) values.weekday = text(formData, "weekday");
   if (!(await email())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = text(formData, "id");
   const to = afterSave(text(formData, "from"), "/chores/all");
@@ -53,6 +55,21 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
     redirect(to);
   }
   return { errors: result.errors, values };
+}
+
+export type OrderState = { ok: true } | { ok: false; errors: Record<string, string> };
+
+/** "הוזמן": one expense per store with an amount, then the order chore is done. */
+export async function orderAction(choreId: string, amounts: Record<string, string>): Promise<OrderState> {
+  const by = await email();
+  if (!by) return { ok: false, errors: { "": "צריך להתחבר מחדש" } };
+  const clean = Object.fromEntries(Object.entries(amounts ?? {}).map(([k, v]) => [k, String(v)]));
+  const result = await saveOrder(getDb(), choreId, by, clean);
+  if (result.ok || "notFound" in result) {
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
+  return { ok: false, errors: result.errors };
 }
 
 export async function deleteChoreAction(formData: FormData): Promise<void> {

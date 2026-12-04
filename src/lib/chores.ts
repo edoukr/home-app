@@ -14,8 +14,10 @@ export type Chore = {
   lastDoneAt: number | null;
   effort: Effort;
   minutes: number | null;
-  /** Optional fixed weekday (0 = Sunday). Stored for the grocery day; not used for picking. */
+  /** Fixed weekday (0 = Sunday) for a chore that has its own day, else null. Freshness does not apply to it. */
   weekday: number | null;
+  /** "order" is the supermarket order day. Old chores have no kind. */
+  kind?: "order";
   createdAt: number;
 };
 
@@ -48,13 +50,26 @@ export const MINUTES_RANGE = { min: 1, max: 240 } as const;
 
 // ---------- Freshness ----------
 
-/** Time since last done / interval. A chore that was never done counts as exactly due. */
-export function wear(chore: Pick<Chore, "lastDoneAt" | "intervalDays">, now: number): number {
+/** A chore with its own weekday. It shows on that day only, and moves to the next one when skipped. */
+export function isFixed(chore: { weekday?: number | null }): boolean {
+  return typeof chore.weekday === "number";
+}
+
+/** Weekday names, Sunday first. */
+export const WEEKDAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"] as const;
+/** Saturday is never offered: nothing is suggested then. */
+export const PICKABLE_WEEKDAYS = [0, 1, 2, 3, 4, 5] as const;
+
+type Worn = Pick<Chore, "lastDoneAt" | "intervalDays"> & { weekday?: number | null };
+
+/** Time since last done / interval. A chore that was never done counts as exactly due. Fixed-day chores do not wear. */
+export function wear(chore: Worn, now: number): number {
+  if (isFixed(chore)) return 0;
   if (chore.lastDoneAt === null) return 1;
   return Math.max(0, now - chore.lastDoneAt) / (chore.intervalDays * DAY_MS);
 }
 
-export function isDue(chore: Pick<Chore, "lastDoneAt" | "intervalDays">, now: number): boolean {
+export function isDue(chore: Worn, now: number): boolean {
   return wear(chore, now) >= 1;
 }
 
@@ -90,8 +105,9 @@ export function minutesText(minutes: number | null): string {
 }
 
 /** The small line on a card: how often, and minutes when set. */
-export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes">): string {
-  return [intervalText(chore.intervalDays), minutesText(chore.minutes)].filter(Boolean).join(" · ");
+export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes"> & { weekday?: number | null }): string {
+  const often = isFixed(chore) ? `כל יום ${WEEKDAY_NAMES[chore.weekday!]}` : intervalText(chore.intervalDays);
+  return [often, minutesText(chore.minutes)].filter(Boolean).join(" · ");
 }
 
 /** What a card or a row needs to draw: plain data the client can take as props. */
@@ -194,12 +210,19 @@ export function pickToday(chores: readonly Chore[], logs: readonly ChoreLog[], n
   const doneIds = new Set(todayLogs.map((l) => l.choreId));
   const pickedIds = new Set(todayLogs.filter((l) => l.card).map((l) => l.choreId));
 
-  const doneCards = chores.filter((c) => pickedIds.has(c.id)).slice(0, MAX_CARDS);
-  const cards: Card[] = doneCards.map((chore) => ({ chore, done: true }));
+  // A fixed-day chore is a card on its day until it is done, and keeps its place before anything else.
+  const weekday = weekdayOf(today);
+  const fixedCards: Card[] = chores
+    .filter((c) => c.weekday === weekday && !doneIds.has(c.id))
+    .slice(0, MAX_CARDS)
+    .map((chore) => ({ chore, done: false }));
+  const picked = chores.filter((c) => pickedIds.has(c.id));
+  const doneCards = [...picked.filter(isFixed), ...picked.filter((c) => !isFixed(c))].slice(0, MAX_CARDS - fixedCards.length);
+  const cards: Card[] = [...fixedCards, ...doneCards.map((chore) => ({ chore, done: true }))];
   let heavy = doneCards.some((c) => c.effort === "heavy");
 
   let more = 0;
-  for (const chore of byWear(chores.filter((c) => !doneIds.has(c.id) && isDue(c, now)), now)) {
+  for (const chore of byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && isDue(c, now)), now)) {
     if (cards.length >= MAX_CARDS || (chore.effort === "heavy" && heavy)) {
       more += 1;
       continue;
@@ -212,7 +235,7 @@ export function pickToday(chores: readonly Chore[], logs: readonly ChoreLog[], n
   const bonusTaken = todayLogs.some((l) => !l.card);
   const bonus =
     allClear && cards.length > 0 && !bonusTaken
-      ? byWear(chores.filter((c) => !doneIds.has(c.id) && c.effort !== "heavy"), now)[0]
+      ? byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && c.effort !== "heavy"), now)[0]
       : undefined;
   return { cards, more, bonus, allClear };
 }
@@ -224,9 +247,10 @@ export function nextChore(today: Today): Chore | undefined {
 
 // ---------- Validation ----------
 
-export type ChoreField = "name" | "intervalDays" | "effort" | "minutes";
-export type ChoreInput = { name?: string; intervalDays?: string; effort?: string; minutes?: string };
-export type ChoreValues = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes">;
+export type ChoreField = "name" | "intervalDays" | "effort" | "minutes" | "weekday";
+export type ChoreInput = { name?: string; intervalDays?: string; effort?: string; minutes?: string; weekday?: string };
+/** `weekday` is only there when the form sent one (fixed-day chores). */
+export type ChoreValues = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes"> & { weekday?: number };
 export type ChoreErrors = Partial<Record<ChoreField, string>>;
 export type ChoreResult = { ok: true; value: ChoreValues } | { ok: false; errors: ChoreErrors };
 
@@ -235,6 +259,7 @@ export const CHORE_ERRORS: Record<ChoreField, string> = {
   intervalDays: `מספר ימים שלם בין ${INTERVAL_RANGE.min} ל-${INTERVAL_RANGE.max}`,
   effort: "בוחרים גודל",
   minutes: `מספר דקות שלם בין ${MINUTES_RANGE.min} ל-${MINUTES_RANGE.max}, או ריק`,
+  weekday: "בוחרים יום בשבוע",
 };
 
 function wholeNumber(raw: string, range: { min: number; max: number }): number | undefined {
@@ -258,8 +283,20 @@ export function validateChore(input: ChoreInput): ChoreResult {
   const rawMinutes = (input.minutes ?? "").trim();
   const minutes = rawMinutes === "" ? null : wholeNumber(rawMinutes, MINUTES_RANGE);
   if (minutes === undefined) errors.minutes = CHORE_ERRORS.minutes;
+  const hasWeekday = input.weekday !== undefined;
+  const weekday = Number((input.weekday ?? "").trim() || NaN);
+  if (hasWeekday && !(PICKABLE_WEEKDAYS as readonly number[]).includes(weekday)) errors.weekday = CHORE_ERRORS.weekday;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name, intervalDays: intervalDays!, effort: effort as Effort, minutes: minutes! } };
+  return {
+    ok: true,
+    value: {
+      name,
+      intervalDays: intervalDays!,
+      effort: effort as Effort,
+      minutes: minutes!,
+      ...(hasWeekday ? { weekday } : {}),
+    },
+  };
 }
 
 // ---------- Starter chores ----------
@@ -310,6 +347,31 @@ export async function seedChores(db: Db, now: number): Promise<void> {
   await meta.set(SEEDED, {});
 }
 
+// ---------- Supermarket order day ----------
+
+export const ORDER_ID = "supermarket-order";
+export const ORDER_NAME = "הזמנת סופר";
+/** Monday. */
+export const ORDER_WEEKDAY = 1;
+const ORDER_SEEDED = "order-seeded";
+
+/** Add the supermarket order chore once, also for homes seeded before it existed. Deleting it keeps it gone. */
+export async function ensureOrderChore(db: Db, now: number): Promise<void> {
+  const meta = db.repo<Doc>(META);
+  if (await meta.get(ORDER_SEEDED)) return;
+  await db.repo<Chore>("chores").set(ORDER_ID, {
+    name: ORDER_NAME,
+    intervalDays: 7,
+    effort: "small",
+    minutes: null,
+    weekday: ORDER_WEEKDAY,
+    kind: "order",
+    lastDoneAt: null,
+    createdAt: now,
+  });
+  await meta.set(ORDER_SEEDED, {});
+}
+
 // ---------- Storage ----------
 
 type Env = Record<string, string | undefined>;
@@ -338,6 +400,7 @@ const dateFormat = new Intl.DateTimeFormat("he-IL", {
 /** Everything the "היום" screen shows (seeds the starter chores on first open). */
 export async function loadChores(db: Db, now: number = clock()): Promise<ChoresData> {
   await seedChores(db, now);
+  await ensureOrderChore(db, now);
   const [all, recent] = await Promise.all([
     choreRepo(db).list(),
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - LOG_WINDOW_MS }] }),
@@ -384,7 +447,7 @@ export type SaveResult =
 export async function addChore(db: Db, input: ChoreInput, now: number = clock()): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
-  const chore = await choreRepo(db).create({ ...result.value, weekday: null, lastDoneAt: now, createdAt: now });
+  const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, lastDoneAt: now, createdAt: now });
   return { ok: true, chore };
 }
 

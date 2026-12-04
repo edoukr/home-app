@@ -1,0 +1,85 @@
+import { clock, getChore, markDone } from "@/lib/chores";
+import type { Db } from "@/lib/db";
+import { addExpense, validateExpense } from "@/lib/expenses";
+import { ERRORS, expenseNote, linesCategory, loadSections, sectionLines } from "@/lib/shopping";
+import { listStores } from "@/lib/stores";
+
+/** One store on the order sheet. */
+export type OrderStore = {
+  /** "" is "בלי חנות". */
+  storeId: string;
+  title: string;
+  count: number;
+  /** The store sends receipts by mail, so the amount can be left empty. */
+  mail: boolean;
+};
+
+export type OrderInfo = {
+  /** Products on the list, all stores. */
+  count: number;
+  /** The line on the card. */
+  text: string;
+  stores: OrderStore[];
+};
+
+/** "יום הזמנת סופר. הרשימה מוכנה: 5 מוצרים". */
+export function orderText(count: number): string {
+  if (count === 0) return "יום הזמנת סופר. הרשימה ריקה";
+  return `יום הזמנת סופר. הרשימה מוכנה: ${count === 1 ? "מוצר אחד" : `${count} מוצרים`}`;
+}
+
+/** The shopping list as the order card and the sheet need it: all stores, nothing ticked off. */
+export async function loadOrder(db: Db): Promise<OrderInfo> {
+  const [sections, stores] = await Promise.all([loadSections(db), listStores(db)]);
+  const rows = sections.map((s) => ({
+    storeId: s.storeId,
+    title: s.title,
+    count: sectionLines(s).length,
+    mail: (stores.find((st) => st.id === s.storeId)?.senders.length ?? 0) > 0,
+  }));
+  const count = rows.reduce((sum, r) => sum + r.count, 0);
+  return { count, text: orderText(count), stores: rows };
+}
+
+export type OrderResult =
+  | { ok: true; expenses: number }
+  | { ok: false; notFound: true }
+  | { ok: false; errors: Record<string, string> };
+
+/**
+ * "הוזמן": one expense per store that has an amount (category from its lines, payer = who tapped),
+ * then the chore is done. Stores left empty are skipped, their mail receipt will do it.
+ * Nothing is saved when any amount is bad.
+ */
+export async function saveOrder(
+  db: Db,
+  choreId: string,
+  paidBy: string,
+  amounts: Record<string, string>,
+  now: number = clock(),
+): Promise<OrderResult> {
+  const chore = await getChore(db, choreId);
+  if (chore?.kind !== "order") return { ok: false, notFound: true };
+
+  const sections = await loadSections(db);
+  const date = new Date(now);
+  const errors: Record<string, string> = {};
+  const inputs: { amount: string; category: string; note: string }[] = [];
+  for (const section of sections) {
+    const amount = (amounts[section.storeId] ?? "").trim();
+    if (amount === "") continue;
+    const lines = sectionLines(section);
+    const input = {
+      amount,
+      category: linesCategory(lines),
+      note: expenseNote(section.storeId === "" ? "" : section.title, lines.length),
+    };
+    if (validateExpense(input, date).ok) inputs.push(input);
+    else errors[section.storeId] = ERRORS.amount;
+  }
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  for (const input of inputs) await addExpense(db, paidBy, input, date);
+  await markDone(db, choreId, paidBy, now);
+  return { ok: true, expenses: inputs.length };
+}
