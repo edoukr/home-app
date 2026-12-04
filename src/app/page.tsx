@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { loadHomeInfo } from "@/lib/home-info";
 import { homeChore } from "@/lib/chores";
+import { loadReconnectLine } from "@/lib/gmail-accounts";
 import { doneFormAction } from "./chores/actions";
 import { FloorPlan } from "./floor-plan";
 
@@ -11,12 +12,18 @@ export default async function Home() {
   const session = await auth();
   const info = await loadHomeInfo(getDb());
   const chore = await homeChore(getDb());
-  const name = session?.user?.name?.split(" ")[0];
+  const reconnect = await loadReconnectLine(getDb(), session?.user?.email);
+  const name =session?.user?.name?.split(" ")[0];
 
   return (
     <main>
       <h1 className="greeting">{name ? `היי ${name}` : "היי"}</h1>
       <p className="home-date" data-testid="home-date">{info.date}</p>
+      {reconnect && (
+        <p className="home-last" data-testid="gmail-reconnect">
+          {reconnect.text} · <a href={reconnect.href} className="text-button">{reconnect.linkText} ←</a>
+        </p>
+      )}
       <p className="lede">לאיזה חדר נכנסים?</p>
       <FloorPlan info={info.rooms} />
       <div className="chore-home" data-testid="chore-home">

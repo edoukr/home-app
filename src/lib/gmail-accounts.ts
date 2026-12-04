@@ -1,6 +1,6 @@
 import type { Db } from "@/lib/db";
 import { decryptToken, encryptToken } from "@/lib/gmail-crypto";
-import { exchangeCode, gmailAddress, revokeToken, type FetchFn } from "@/lib/gmail-oauth";
+import { exchangeCode, gmailAddress, oauthConfigured, revokeToken, type FetchFn } from "@/lib/gmail-oauth";
 
 type Env = Record<string, string | undefined>;
 
@@ -81,6 +81,15 @@ export async function loadGmailView(db: Db, email: string): Promise<GmailView> {
   if (account.status === "reauth") return { state: "reauth", text: "צריך לחבר מחדש", gmail: account.gmail, backfill: "" };
   const backfill = account.backfilledAt ? "" : `מייבא הזמנות מ-60 הימים האחרונים… (${account.backfillCount ?? 0} עד עכשיו)`;
   return { state: "connected", text: `מחובר כ-${account.gmail}`, gmail: account.gmail, backfill };
+}
+
+export const RECONNECT_LINE = { text: "המייל שלך התנתק", linkText: "חיבור מחדש", href: "/api/gmail/connect" };
+
+/** The quiet line on the user's own home, only when their own Gmail needs them. undefined otherwise. */
+export async function loadReconnectLine(db: Db, email: string | null | undefined, env: Env = process.env) {
+  if (!email || !oauthConfigured(env)) return undefined;
+  const account = await repoOf(db).get(email.toLowerCase());
+  return account?.status === "reauth" ? RECONNECT_LINE : undefined;
 }
 
 export const CONNECT_MESSAGES: Record<string, string> = {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "./db/memory";
-import { connectAccount, disconnectAccount, listAccounts, loadGmailView, saveAccount } from "./gmail-accounts";
+import { RECONNECT_LINE, connectAccount, disconnectAccount, listAccounts, loadGmailView, loadReconnectLine, saveAccount } from "./gmail-accounts";
 import { decryptToken } from "./gmail-crypto";
 
 const env = { AUTH_SECRET: "s", AUTH_GOOGLE_ID: "cid", AUTH_GOOGLE_SECRET: "csec" };
@@ -81,5 +81,19 @@ describe("loadGmailView", () => {
     expect((await loadGmailView(db, "me@x.com")).backfill).toBe("");
     await db.repo("gmail-accounts").update("me@x.com", { status: "reauth" });
     expect(await loadGmailView(db, "me@x.com")).toMatchObject({ state: "reauth", text: "צריך לחבר מחדש" });
+  });
+});
+
+describe("loadReconnectLine", () => {
+  it("shows only when the user's own connection needs them", async () => {
+    const db = createMemoryDb();
+    expect(await loadReconnectLine(db, undefined, env)).toBeUndefined();
+    expect(await loadReconnectLine(db, "me@x.com", env)).toBeUndefined();
+    await saveAccount(db, "me@x.com", "R", "me@gmail.com", env, now);
+    expect(await loadReconnectLine(db, "me@x.com", env)).toBeUndefined();
+    await db.repo("gmail-accounts").update("me@x.com", { status: "reauth" });
+    expect(await loadReconnectLine(db, "ME@x.com", env)).toEqual(RECONNECT_LINE);
+    expect(await loadReconnectLine(db, "other@x.com", env)).toBeUndefined();
+    expect(await loadReconnectLine(db, "me@x.com", {})).toBeUndefined();
   });
 });

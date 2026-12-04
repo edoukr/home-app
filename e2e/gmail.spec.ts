@@ -81,11 +81,19 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await expect(page.getByTestId("attention")).toContainText("מנותק");
 
   await page.request.post(`${FAKE}/__grant?bad=0`);
-  await page.goto("/settings/gmail");
-  await page.getByRole("button", { name: "חבר מחדש" }).click();
+  // The person's own home shows one quiet line.
+  await page.goto("/");
+  await expect(page.getByTestId("gmail-reconnect")).toHaveText("המייל שלך התנתק · חיבור מחדש ←");
+  await shot(page, "gmail-reconnect-home");
+  // One tap on the line goes to Google, and back connected. The line is gone.
+  await page.goto("/");
+  await page.getByRole("link", { name: /חיבור מחדש/ }).click();
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  await page.goto("/");
+  await expect(page.getByTestId("gmail-reconnect")).toHaveCount(0);
 
   // Disconnect: revoked at Google and gone.
+  await page.goto("/settings/gmail");
   const before = (await (await page.request.get(`${FAKE}/__state`)).json()).revoked;
   await page.getByRole("button", { name: "נתק" }).click();
   await expect(page.getByRole("status")).toHaveText("Gmail נותק");
@@ -151,6 +159,11 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
     await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
   }
   await page.request.post("/api/sync?source=gmail");
+
+  // Healthy connection: no reconnect line on home.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "היי Partner" })).toBeVisible();
+  await expect(page.getByTestId("gmail-reconnect")).toHaveCount(0);
 
   await page.goto("/settings/syncs?source=gmail");
   await expect(page.getByTestId("card-gmail-Test")).toContainText("מייל · Test");
