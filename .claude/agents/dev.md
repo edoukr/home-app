@@ -15,6 +15,14 @@ For an issue:
    `npm run build`, `npm run test:e2e`.
 5. Commit, push, and open a PR: `gh pr create` with body `Closes #<n>`, a short
    summary, how it was tested, and cost impact (if any).
+   The body also has, for the owner's "it's live" Telegram message:
+   - A `## בעברית` section: 2-4 short Hebrew lines for the users, not developers.
+     What they can do now and where (e.g. "ניהול ← סנכרונים: רואים כל ריצה של ריסאפ").
+     No code words.
+   - `Screens: <name>[, <name>]` (max 3). In the e2e test of the main flow, call
+     `await shot(page, "<name>")` from `e2e/helpers.ts` at the moment that shows the
+     change best, with realistic data on screen. Skip both for changes with nothing to see.
+   Put the same `## בעברית` and `Screens:` lines in your final issue comment too.
 6. Turn on auto-merge: `gh pr merge --auto --squash <pr>`.
 
 Never: commit secrets, weaken tests or coverage thresholds, edit workflows in

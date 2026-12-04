@@ -39,6 +39,14 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Phone screenshots from e2e (shot() in e2e/helpers.ts) for the owner's Telegram message.
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: screens
+          path: screens/
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -92,13 +100,17 @@ jobs:
           URL=$(gcloud run services describe home-app --region $GCP_REGION --project $GCP_PROJECT --format 'value(status.url)')
           curl -fsS "$URL/api/health" | tee /dev/stderr | grep -q "\"${GITHUB_SHA::7}\""
       # Owner alerts: only feature PRs (they close an issue), and failures.
+      # Screenshots from the app job's e2e run (if any).
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: screens
+          path: screens/
       - name: Tell owner it's live
         run: |
-          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0] // empty')
-          body=$(jq -r '.body // ""' <<<"$pr")
-          title=$(jq -r '.title // ""' <<<"$pr")
-          if grep -qiE '(closes|fixes|resolves) #[0-9]+' <<<"$body"; then
-            .github/scripts/telegram.sh "$(printf '✅ באוויר: %s\n%s' "$title" "https://home-app-619581499934.me-west1.run.app")"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0] // {}' > pr.json
+          if jq -r '.body // ""' pr.json | grep -qiE '(closes|fixes|resolves) #[0-9]+'; then
+            .github/scripts/telegram-live.sh pr.json screens "https://home-app-619581499934.me-west1.run.app"
           fi
       - name: Tell owner deploy failed
         if: failure()

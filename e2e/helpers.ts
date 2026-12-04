@@ -11,3 +11,12 @@ export async function signIn(page: Page, email = TEST_EMAIL) {
   });
   if (res.status() >= 400) throw new Error(`e2e sign-in failed: ${res.status()}`);
 }
+
+/**
+ * Save a phone screenshot for the owner's "it's live" Telegram message.
+ * Name it in the PR body: `Screens: <name>`. Files go to `screens/` (not committed).
+ */
+export async function shot(page: Page, name: string) {
+  if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error(`bad screen name: ${name}`);
+  await page.screenshot({ path: `screens/${name}.png`, fullPage: false });
+}
