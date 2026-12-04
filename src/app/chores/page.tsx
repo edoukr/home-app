@@ -14,8 +14,8 @@ export default async function ChoresTodayPage() {
   return (
     <main>
       <BackLink href="/" />
-      <header className="room-header" data-paint="sage">
-        <h1>היום</h1>
+      <header className="room-header" data-paint="rose">
+        <h1>שירות</h1>
         <p data-testid="chores-date">{data.dateText}</p>
       </header>
       <TodayView

@@ -5,14 +5,15 @@ import { TodoList } from "../todo-list";
 
 export default async function SectionPage({ params }: PageProps<"/[section]">) {
   const section = findSection((await params).section);
-  if (!section) notFound();
+  // Only rooms that are not on the floor plan live here (the real rooms have their own pages).
+  if (!section?.todo) notFound();
 
   return (
     <main>
       <BackLink href="/" />
       <header className="room-header" data-paint={section.paint}>
         <h1>{section.title}</h1>
-        <p>{section.room}</p>
+        <p>{section.holds}</p>
       </header>
       {section.todo ? (
         <TodoList section={section.slug} />

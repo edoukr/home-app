@@ -79,8 +79,8 @@ a { color: inherit; }
   grid-template-columns: repeat(5, 1fr);
   grid-template-rows: 1fr 1.25fr;
   grid-template-areas:
-    "expenses expenses inventory inventory inventory"
-    "projects projects projects home home";
+    "work work kitchen kitchen kitchen"
+    "workshop workshop workshop service service";
   gap: var(--wall);
   padding: var(--outer-wall);
   aspect-ratio: 1 / 1.08;
@@ -106,11 +106,12 @@ a { color: inherit; }
 .room[data-paint="sky"] { background: var(--sky); }
 .room[data-paint="rose"] { background: var(--rose); }
 
-.room-expenses { grid-area: expenses; }
-.room-inventory { grid-area: inventory; }
-.room-projects { grid-area: projects; }
+.room-work { grid-area: work; }
+.room-kitchen { grid-area: kitchen; }
+.room-workshop { grid-area: workshop; }
 /* Room text sits above the front door swing (44px arc), never under it. */
-.room-smart-home { grid-area: home; padding-block-end: calc(14px + 44px); }
+.room-service { grid-area: service; padding-block-end: calc(14px + 44px); }
+.room-holds { font-size: clamp(0.65rem, 8cqi, 0.8rem); line-height: 1.2; margin-top: 2px; opacity: 0.85; }
 
 .room-title {
   font-size: 1.3rem;
@@ -131,10 +132,10 @@ a { color: inherit; }
   position: absolute;
   background: var(--paper);
 }
-.room-expenses .door { bottom: calc(-1 * var(--wall)); inset-inline-start: 22%; width: 34px; height: var(--wall); }
-.room-inventory .door { inset-inline-start: calc(-1 * var(--wall)); top: 38%; width: var(--wall); height: 30px; }
-.room-projects .door { inset-inline-end: calc(-1 * var(--wall)); top: 30%; width: var(--wall); height: 30px; }
-.room-smart-home .door { top: calc(-1 * var(--wall)); inset-inline-end: 24%; width: 34px; height: var(--wall); }
+.room-work .door { bottom: calc(-1 * var(--wall)); inset-inline-start: 22%; width: 34px; height: var(--wall); }
+.room-kitchen .door { inset-inline-start: calc(-1 * var(--wall)); top: 38%; width: var(--wall); height: 30px; }
+.room-workshop .door { inset-inline-end: calc(-1 * var(--wall)); top: 30%; width: var(--wall); height: 30px; }
+.room-service .door { top: calc(-1 * var(--wall)); inset-inline-end: 24%; width: 34px; height: var(--wall); }
 
 /* Front door: an opening in the outer wall with its swing drawn as an arc. */
 .front-door {
@@ -901,20 +902,23 @@ span.month-step { border-color: transparent; }
 .chore-more { display: flex; justify-content: flex-end; margin-block-start: 8px; }
 .chore-add { margin-block-end: 8px; }
 .chore-delete { margin-block-start: 28px; display: flex; justify-content: center; }
-.chore-home {
-  display: flex;
+/* Tabs at the top of a room, under the band (מטבח: מלאי · קניות). */
+.room-tabs { display: flex; gap: 8px; margin-block: 12px 4px; }
+.room-tab {
+  flex: 1;
+  min-block-size: 48px;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  margin-block-start: 16px;
-  padding: 8px 12px;
+  justify-content: center;
   border: 1.5px solid var(--ink);
   border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
 }
-.chore-home form { order: -1; }
-.chore-home-link { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 48px; color: inherit; text-decoration: none; }
-.chore-home-link small { color: var(--ink-soft); inline-size: 100%; }
-.chore-home-link strong { flex: 1; }
-.chore-home-go { margin-inline-start: auto; }
+.room-tab[aria-pressed="true"] { background: var(--sage); color: var(--on-paint); font-weight: 700; }
+.room-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .confetti { position: absolute; inset-inline-start: 40px; inset-block-start: 50%; inline-size: 0; block-size: 0; pointer-events: none; }
 .confetti i {
   position: absolute;

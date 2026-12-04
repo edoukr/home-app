@@ -36,13 +36,13 @@ const LABELS: Record<string, string> = {
   "/settings/learned": "מה האפליקציה למדה",
   "/settings/riseup": "ריסאפ",
   "/settings/gmail": "מייל",
-  "/inventory": "מלאי",
-  "/inventory/shopping": "רשימת קניות",
-  "/expenses": "הוצאות",
+  "/inventory": "מטבח",
+  "/inventory/shopping": "מטבח · קניות",
+  "/expenses": "חדר עבודה",
   "/expenses/budgets": "תקציב חודשי",
   "/expenses/inbox": "הוצאות לאישור",
-  "/projects": "פרויקטים",
-  "/chores": "היום",
+  "/projects": "סדנה",
+  "/chores": "שירות",
   "/chores/all": "כל המטלות",
 };
 

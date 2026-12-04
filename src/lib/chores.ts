@@ -242,9 +242,11 @@ export function pickToday(chores: readonly Chore[], logs: readonly ChoreLog[], n
   return { cards, more, bonus, allClear };
 }
 
-/** The next chore to do, for the home card. */
-export function nextChore(today: Today): Chore | undefined {
-  return today.cards.find((c) => !c.done)?.chore;
+/** Live line of the שירות room: "2 מתוך 3 היום", or "הכול נקי להיום" when there are no cards. */
+export function choresText(today: Today): string {
+  if (today.cards.length === 0) return "הכול נקי להיום";
+  const done = today.cards.filter((c) => c.done).length;
+  return `${done} מתוך ${today.cards.length} היום`;
 }
 
 // ---------- Validation ----------
@@ -483,9 +485,4 @@ export async function deleteChore(db: Db, id: string): Promise<void> {
 
 export async function getChore(db: Db, id: string): Promise<Chore | undefined> {
   return choreRepo(db).get(id);
-}
-
-/** The chore for the home card, or undefined when nothing is worn. */
-export async function homeChore(db: Db, now: number = clock()): Promise<Chore | undefined> {
-  return nextChore((await loadChores(db, now)).today);
 }

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
-import { dateLine, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText, openTodosText } from "./home-info";
+import { dateLine, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -24,14 +24,6 @@ describe("dateLine", () => {
   it("uses Jerusalem time", () => {
     expect(dateLine(new Date("2026-12-03T10:00:00Z"))).toBe("יום חמישי, 3 בדצמבר");
     expect(dateLine(new Date("2026-12-03T22:30:00Z"))).toBe("יום שישי, 4 בדצמבר");
-  });
-});
-
-describe("openTodosText", () => {
-  it("handles 0, 1 and many", () => {
-    expect(openTodosText(0)).toBe("אין משימות פתוחות");
-    expect(openTodosText(1)).toBe("משימה פתוחה אחת");
-    expect(openTodosText(3)).toBe("3 משימות פתוחות");
   });
 });
 
@@ -81,16 +73,17 @@ describe("lastExpenseText", () => {
 
 describe("loadHomeInfo", () => {
   const now = new Date("2026-12-04T08:00:00Z");
+  const serviceLine = expect.stringMatching(/^(הכול נקי להיום|\d+ מתוך \d+ היום)$/);
 
   it("is empty on a new database", async () => {
     const info = await loadHomeInfo(getDb(), now);
     expect(info).toEqual({
       date: "יום שישי, 4 בדצמבר",
       rooms: {
-        expenses: "₪0 החודש",
-        inventory: "הכול במלאי",
-        projects: "אין פרויקט פעיל",
-        "smart-home": "",
+        work: "₪0 החודש",
+        kitchen: "הכול במלאי",
+        workshop: "אין פרויקט פעיל",
+        service: serviceLine,
       },
       lastExpense: undefined,
     });
@@ -101,20 +94,17 @@ describe("loadHomeInfo", () => {
     const x1: Omit<Expense, "id"> = { ...e("x"), id: undefined } as never;
     await db.repo<Expense>("expenses").create(x1);
     await db.repo<Expense>("expenses").create({ ...x1, amount: 1000, note: "" });
-    await db.repo("todos").create({ section: "smart-home", text: "x", done: true, createdAt: 2 });
     await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
     await db.repo("projects").create({ name: "סלון", status: "רעיון", note: "", createdAt: "x" });
     await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
     await addItem(db, { name: "אורז", place: "מזווה", category: "אחר", amount: "5" });
-    await db.repo("todos").create({ section: "smart-home", text: "c", done: false, createdAt: 3 });
-    await db.repo("todos").create({ section: "smart-home", text: "d", done: false, createdAt: 4 });
     await db.repo("users").set("a@x.com", { name: "דנה כהן" });
     const info = await loadHomeInfo(db, now);
     expect(info.rooms).toMatchObject({
-      expenses: "₪55.90 החודש",
-      inventory: "חסר: חלב",
-      projects: "פרויקט אחד בעבודה",
-      "smart-home": "2 משימות פתוחות",
+      work: "₪55.90 החודש",
+      kitchen: "חסר: חלב",
+      workshop: "פרויקט אחד בעבודה",
+      service: serviceLine,
     });
     expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);
   });
@@ -123,21 +113,14 @@ describe("loadHomeInfo", () => {
     const db = getDb();
     const p = await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
     await db.repo("project-items").create({ projectId: p.id, kind: "task", text: "לקדוח", price: null, done: false, createdAt: "1" });
-    expect((await loadHomeInfo(db, now)).rooms.projects).toBe("הבא: לקדוח · מדף");
-  });
-
-  it("shows the next task of an active project", async () => {
-    const db = getDb();
-    const p = await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
-    await db.repo("project-items").create({ projectId: p.id, kind: "task", text: "לקדוח", price: null, done: false, createdAt: "1" });
-    expect((await loadHomeInfo(db, now)).rooms.projects).toBe("הבא: לקדוח · מדף");
+    expect((await loadHomeInfo(db, now)).rooms.workshop).toBe("הבא: לקדוח · מדף");
   });
 
   it("says over budget on the expenses room", async () => {
     const db = getDb();
     await db.repo("expenses").create({ ...e("x"), id: undefined } as never);
     await db.repo("budgets").set("household", { מכולת: 1000 });
-    expect((await loadHomeInfo(db, now)).rooms.expenses).toBe("₪45.90 החודש\nחריגה של ₪35.90");
+    expect((await loadHomeInfo(db, now)).rooms.work).toBe("₪45.90 החודש\nחריגה של ₪35.90");
   });
 
   it("shows the last expense from an earlier month", async () => {
@@ -145,7 +128,7 @@ describe("loadHomeInfo", () => {
     const old: Omit<Expense, "id"> = { ...e("x", { date: "2026-11-20" }), id: undefined } as never;
     await db.repo<Expense>("expenses").create(old);
     const info = await loadHomeInfo(db, now);
-    expect(info.rooms.expenses).toBe("₪0 החודש");
+    expect(info.rooms.work).toBe("₪0 החודש");
     expect(info.lastExpense).toContain("20 בנובמבר");
   });
 });

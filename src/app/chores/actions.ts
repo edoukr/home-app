@@ -44,11 +44,6 @@ export async function undoTodayAction(id: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/** Home card: done, no toast. */
-export async function doneFormAction(formData: FormData): Promise<void> {
-  await doneAction(text(formData, "id"));
-}
-
 export async function saveChore(_prev: ChoreFormState, formData: FormData): Promise<ChoreFormState> {
   const values = Object.fromEntries(["name", "intervalDays", "effort", "minutes"].map((k) => [k, text(formData, k)]));
   if (formData.has("weekday")) values.weekday = text(formData, "weekday");
