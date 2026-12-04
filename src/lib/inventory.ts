@@ -1,0 +1,189 @@
+import type { Db } from "@/lib/db";
+import { formatShekel } from "@/lib/expense-month";
+import { parseAmountToAgorot } from "@/lib/expenses";
+
+export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
+export type Place = (typeof PLACES)[number];
+
+export const MAX_NAME_LENGTH = 80;
+export const MAX_STORE_LENGTH = 80;
+export const MAX_QUANTITY = 9999;
+export const DEFAULT_LOW_AT = 1;
+
+const COLLECTION = "inventory";
+
+export type Item = {
+  id: string;
+  name: string;
+  place: Place;
+  /** How many we have. */
+  amount: number;
+  /** Running low when amount <= lowAt. */
+  lowAt: number;
+  /** Where to buy ("" when not set). */
+  store: string;
+  /** Integer agorot, or null when not set. */
+  price: number | null;
+  createdAt: string;
+};
+
+export type ItemInput = {
+  name?: string;
+  place?: string;
+  amount?: string;
+  lowAt?: string;
+  store?: string;
+  price?: string;
+};
+
+export type ItemField = keyof ItemInput;
+export type ItemErrors = Partial<Record<ItemField, string>>;
+export type ValidItem = Omit<Item, "id" | "createdAt">;
+export type ItemValidation = { ok: true; value: ValidItem } | { ok: false; errors: ItemErrors };
+
+export const ERRORS = {
+  name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
+  place: "צריך לבחור מקום",
+  amount: `הכמות היא מספר שלם בין 0 ל-${MAX_QUANTITY}`,
+  lowAt: `הסף הוא מספר שלם בין 0 ל-${MAX_QUANTITY}`,
+  store: `המקום לקנייה ארוך מדי (עד ${MAX_STORE_LENGTH} תווים)`,
+  price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+} as const;
+
+export function isPlace(value: string): value is Place {
+  return (PLACES as readonly string[]).includes(value);
+}
+
+/** "3" -> 3. undefined unless 0-9999 (MAX_QUANTITY) as a whole number. */
+export function parseQuantity(raw: string): number | undefined {
+  const text = raw.trim();
+  if (!/^\d{1,4}$/.test(text)) return undefined;
+  return Number(text);
+}
+
+export function validateItem(input: ItemInput): ItemValidation {
+  const errors: ItemErrors = {};
+
+  const name = (input.name ?? "").trim();
+  if (!name || name.length > MAX_NAME_LENGTH) errors.name = ERRORS.name;
+
+  const place = (input.place ?? "").trim();
+  if (!isPlace(place)) errors.place = ERRORS.place;
+
+  const amount = parseQuantity(input.amount ?? "");
+  if (amount === undefined) errors.amount = ERRORS.amount;
+
+  const lowRaw = (input.lowAt ?? "").trim();
+  const lowAt = lowRaw === "" ? DEFAULT_LOW_AT : parseQuantity(lowRaw);
+  if (lowAt === undefined) errors.lowAt = ERRORS.lowAt;
+
+  const store = (input.store ?? "").trim();
+  if (store.length > MAX_STORE_LENGTH) errors.store = ERRORS.store;
+
+  const priceRaw = (input.price ?? "").trim();
+  const price = priceRaw === "" ? null : (parseAmountToAgorot(priceRaw) ?? undefined);
+  if (price === undefined) errors.price = ERRORS.price;
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { name, place: place as Place, amount: amount!, lowAt: lowAt!, store, price: price! },
+  };
+}
+
+export function isLow(item: Pick<Item, "amount" | "lowAt">): boolean {
+  return item.amount <= item.lowAt;
+}
+
+const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id);
+const placeOrder = (p: Place) => PLACES.indexOf(p);
+
+/** Items that are running low or out, grouped order (place, then name). */
+export function lowItems(items: readonly Item[]): Item[] {
+  return items
+    .filter(isLow)
+    .sort((a, b) => placeOrder(a.place) - placeOrder(b.place) || byName(a, b));
+}
+
+export type PlaceGroup = { place: Place; items: Item[] };
+
+/** Items by place, in the fixed place order, sorted by name. Empty places are left out. */
+export function groupByPlace(items: readonly Item[]): PlaceGroup[] {
+  return PLACES.map((place) => ({ place, items: items.filter((i) => i.place === place).sort(byName) })).filter(
+    (g) => g.items.length > 0,
+  );
+}
+
+/** "אחד עומד להיגמר", "3 עומדים להיגמר", "הכול במלאי". */
+export function lowCountText(count: number): string {
+  if (count === 0) return "הכול במלאי";
+  if (count === 1) return "אחד עומד להיגמר";
+  return `${count} עומדים להיגמר`;
+}
+
+/** One shopping line: "חלב · שופרסל · ₪7.90". */
+export function shoppingLine(item: Item): string {
+  return [item.name, item.store, item.price === null ? "" : formatShekel(item.price)].filter(Boolean).join(" · ");
+}
+
+/** Plain text for copying. Empty string when nothing is low. */
+export function shoppingListText(items: readonly Item[]): string {
+  const low = lowItems(items);
+  if (low.length === 0) return "";
+  return ["רשימת קניות", ...low.map((i) => `- ${shoppingLine(i)}`)].join("\n");
+}
+
+/** Amount after a +/- tap. Never below 0 or above the maximum. */
+export function stepAmount(amount: number, delta: number): number {
+  return Math.min(MAX_QUANTITY, Math.max(0, amount + delta));
+}
+
+/** Price for the edit form: 790 -> "7.9", null -> "". */
+export function priceInputText(price: number | null): string {
+  return price === null ? "" : String(price / 100);
+}
+
+function repo(db: Db) {
+  return db.repo<Item>(COLLECTION);
+}
+
+export async function listItems(db: Db): Promise<Item[]> {
+  return repo(db).list();
+}
+
+export async function getItem(db: Db, id: string): Promise<Item | undefined> {
+  return repo(db).get(id);
+}
+
+export type AddItemResult = { ok: true; item: Item } | { ok: false; errors: ItemErrors };
+
+export async function addItem(db: Db, input: ItemInput, now: Date = new Date()): Promise<AddItemResult> {
+  const result = validateItem(input);
+  if (!result.ok) return result;
+  const item = await repo(db).create({ ...result.value, createdAt: now.toISOString() });
+  return { ok: true, item };
+}
+
+export type SaveItemResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: ItemErrors };
+
+export async function updateItem(db: Db, id: string, input: ItemInput): Promise<SaveItemResult> {
+  if (!(await repo(db).get(id))) return { ok: false, notFound: true };
+  const result = validateItem(input);
+  if (!result.ok) return result;
+  await repo(db).update(id, result.value);
+  return { ok: true };
+}
+
+/** The − / + buttons. Does nothing for an unknown item. */
+export async function adjustAmount(db: Db, id: string, delta: number): Promise<void> {
+  const item = await repo(db).get(id);
+  if (item) await repo(db).update(id, { amount: stepAmount(item.amount, delta) });
+}
+
+export async function deleteItem(db: Db, id: string): Promise<void> {
+  await repo(db).delete(id);
+}
+
+export async function countLow(db: Db): Promise<number> {
+  return (await listItems(db)).filter(isLow).length;
+}

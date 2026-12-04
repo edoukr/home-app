@@ -25,7 +25,6 @@ export const SECTIONS: readonly Section[] = [
     room: "מזווה",
     purpose: "יודעים מה יש בבית, מה עומד להיגמר ואיפה קונים.",
     paint: "sage",
-    todo: true,
   },
   {
     slug: "projects",

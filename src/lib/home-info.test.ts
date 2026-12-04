@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
+import { addItem } from "@/lib/inventory";
 import { dateLine, lastExpenseText, loadHomeInfo, monthTotalText, openTodosText } from "./home-info";
 
 beforeEach(() => {
@@ -71,7 +72,7 @@ describe("loadHomeInfo", () => {
       date: "יום שישי, 4 בדצמבר",
       rooms: {
         expenses: "₪0 החודש",
-        inventory: "אין משימות פתוחות",
+        inventory: "הכול במלאי",
         projects: "אין משימות פתוחות",
         "smart-home": "אין משימות פתוחות",
       },
@@ -84,15 +85,16 @@ describe("loadHomeInfo", () => {
     const x1: Omit<Expense, "id"> = { ...e("x"), id: undefined } as never;
     await db.repo<Expense>("expenses").create(x1);
     await db.repo<Expense>("expenses").create({ ...x1, amount: 1000, note: "" });
-    await db.repo("todos").create({ section: "inventory", text: "a", done: false, createdAt: 1 });
-    await db.repo("todos").create({ section: "inventory", text: "b", done: true, createdAt: 2 });
+    await db.repo("todos").create({ section: "projects", text: "x", done: true, createdAt: 2 });
+    await addItem(db, { name: "חלב", place: "מקרר", amount: "0" });
+    await addItem(db, { name: "אורז", place: "מזווה", amount: "5" });
     await db.repo("todos").create({ section: "projects", text: "c", done: false, createdAt: 3 });
     await db.repo("todos").create({ section: "projects", text: "d", done: false, createdAt: 4 });
     await db.repo("users").set("a@x.com", { name: "דנה כהן" });
     const info = await loadHomeInfo(db, now);
     expect(info.rooms).toMatchObject({
       expenses: "₪55.90 החודש",
-      inventory: "משימה פתוחה אחת",
+      inventory: "אחד עומד להיגמר",
       projects: "2 משימות פתוחות",
     });
     expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);

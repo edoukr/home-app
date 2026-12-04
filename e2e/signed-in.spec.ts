@@ -56,7 +56,7 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await page.goto("/");
   await expect(page.getByTestId("home-date")).toHaveText(/^יום .+, \d{1,2} ב/);
   await expect(page.locator(".room-expenses .room-live")).toContainText("החודש");
-  await expect(page.locator(".room-inventory .room-live")).toContainText("משימ");
+  await expect(page.locator(".room-inventory .room-live")).toHaveText(/במלאי|להיגמר/);
   await expect(page.getByTestId("last-expense")).toContainText("אחרונה: רכב ₪12 · חניה בבית · היום");
   await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
   await expect(page).toHaveURL(/\/expenses\/new$/);

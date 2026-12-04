@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
+import { listItems, isLow, lowCountText } from "@/lib/inventory";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import type { Todo } from "@/lib/todos";
 import { firstName, loadFirstNames } from "@/lib/users";
@@ -53,9 +54,10 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, open] = await Promise.all([
+  const [monthExpenses, open, items] = await Promise.all([
     listMonthExpenses(db, month),
     db.repo<Todo>("todos").list({ where: [{ field: "done", op: "==", value: false }] }),
+    listItems(db),
   ]);
   const openIn = (section: string) => open.filter((t) => t.section === section).length;
 
@@ -70,7 +72,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     date: dateLine(now),
     rooms: {
       expenses: monthTotalText(monthExpenses),
-      inventory: openTodosText(openIn("inventory")),
+      inventory: lowCountText(items.filter(isLow).length),
       projects: openTodosText(openIn("projects")),
       "smart-home": openTodosText(openIn("smart-home")),
     },
