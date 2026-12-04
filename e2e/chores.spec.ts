@@ -17,11 +17,12 @@ async function addLowItem(page: Page, name: string, store: string) {
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("0");
   await page.getByLabel("כמה צריך שיהיה בבית").fill("1");
   await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: store }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 }
 
 async function setOrderDay(page: Page, day: string) {

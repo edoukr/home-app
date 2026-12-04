@@ -82,10 +82,11 @@ test("stores: item gets the category default, can override it, falls back when t
     await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
     // The name already guessed the category; pick it anyway.
     await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אלכוהול" }).check();
+    await page.getByText("עוד פרטים").click();
     await expect(page.getByText(`ברירת מחדל לפי קטגוריה: ${b}`)).toBeVisible();
     await page.getByLabel("כמות", { exact: true }).fill("0");
     await page.getByRole("button", { name: "שמירה" }).click();
-    await expect(page).toHaveURL(/\/inventory$/);
+    await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 
     // It is out, so the shopping list shows the default store.
     await page.goto("/inventory/shopping");

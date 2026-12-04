@@ -9,10 +9,12 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("30");
   await page.getByLabel("כמה צריך שיהיה בבית").fill("1");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await page.goto("/inventory");
 
   // Three uses in one day: about 3 a day, so 27 left lasts about 9 days.
   await page.getByRole("button", { name: `כמות: ${name}`, exact: true }).click();
@@ -92,9 +94,10 @@ test("settings: items without a rate say they are still learning", async ({ page
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("5");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 
   await page.goto("/settings/learned");
   await expect(page.getByTestId("learning")).toBeHidden();

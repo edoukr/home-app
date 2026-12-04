@@ -1,18 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 async function addItem(page: Page, f: { name: string; place: string; category?: string; amount?: string; unit?: string; want?: string; counted?: boolean; price?: string }) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: f.place }).check();
   await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: f.category ?? "אחר" }).check();
+  await page.getByText("עוד פרטים").click();
   if (f.unit) await page.getByRole("radio", { name: f.unit }).check();
   if (f.counted !== undefined) await page.getByRole("radio", { name: f.counted ? "כן" : "לא, רק יש / נגמר" }).check();
   if (f.counted !== false) await page.getByLabel("כמות", { exact: true }).fill(f.amount ?? "1");
   if (f.want && f.counted !== false) await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
   if (f.price) await page.getByLabel("מחיר (₪, לא חובה)").fill(f.price);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  // A fresh form to add another one.
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await page.goto("/inventory");
 }
 
 /** Delete an item from its edit page. */
@@ -221,12 +224,53 @@ test("edit and delete an item (delete asks first)", async ({ page }) => {
   await expect(page.getByText(`${name} טורקי`)).toHaveCount(0);
 });
 
+test("quick add: name and Save, place follows the category, then a fresh form", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const milk = `חלב ${id}`;
+  const rice = `אורז ${id}`;
+  const soap = `סבון כלים ${id}`;
+  await page.goto("/inventory/new");
+  const places = page.getByRole("group", { name: "מקום" });
+  // Only the essentials show: the rest is under "more details".
+  await expect(page.getByLabel("כמות", { exact: true })).toBeHidden();
+  await expect(page.getByRole("radio", { name: "ק״ג" })).toBeHidden();
+
+  // Milk: type the name and save. Category and place are chosen for us.
+  await page.getByLabel("שם").fill(milk);
+  await expect(places.getByRole("radio", { name: "מקרר" })).toBeChecked();
+  await shot(page, "inventory-quick-add");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await expect(page.getByTestId("added")).toContainText(milk);
+  await expect(page.getByLabel("שם")).toHaveValue("");
+
+  // Rice goes to the pantry, and a place picked by hand sticks.
+  await page.getByLabel("שם").fill(rice);
+  await expect(places.getByRole("radio", { name: "מזווה" })).toBeChecked();
+  await page.getByLabel("שם").fill(soap);
+  await expect(places.getByRole("radio", { name: "ניקיון" })).toBeChecked();
+  await places.getByRole("radio", { name: "אחר" }).check();
+  await page.getByLabel("שם").fill(rice);
+  await expect(places.getByRole("radio", { name: "אחר" })).toBeChecked();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("added")).toContainText(rice);
+
+  // The next unknown item starts from the last place used.
+  await page.getByLabel("שם").fill(`דבר ${id}`);
+  await expect(places.getByRole("radio", { name: "אחר" })).toBeChecked();
+
+  await removeItem(page, milk);
+  await removeItem(page, rice);
+});
+
 test("shows an error for a bad amount and keeps the input", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill("מלח");
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "אחר" }).check();
   await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("1.234");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("מספר בין 0");
@@ -236,6 +280,7 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
 test("the form: counting follows the unit until you choose, and hides the amounts", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory/new");
+  await page.getByText("עוד פרטים").click();
   const counted = page.getByRole("group", { name: "לספור כמויות?" });
   await expect(counted.getByRole("radio", { name: "כן" })).toBeChecked();
   await expect(page.getByLabel("כמות", { exact: true })).toBeVisible();
@@ -360,6 +405,7 @@ test("categories: guess from the name, group both ways, grouped shopping list", 
 test("form: have and need boxes match and line up", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory/new");
+  await page.getByText("עוד פרטים").click();
   const have = page.getByLabel("כמות");
   const need = page.getByLabel("כמה צריך שיהיה בבית");
   const [a, b] = await Promise.all([have.boundingBox(), need.boundingBox()]);

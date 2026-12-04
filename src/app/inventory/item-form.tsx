@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BackLink } from "@/app/back-link";
 import { useActionState, useState } from "react";
 import { guessCategory } from "@/lib/inventory-category";
+import { suggestPlace } from "@/lib/inventory-add";
 import { saveItem, type ItemFormState } from "./actions";
 
 export type ItemValues = {
@@ -21,7 +22,7 @@ export type ItemValues = {
   note: string;
 };
 
-export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "" }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string }) {
+export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "", lastPlace = null }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string; /** Place of the last item added. */ lastPlace?: string | null }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
@@ -33,10 +34,18 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const [counted, setCounted] = useState(v.counted === "yes");
   // Adding: counting follows the unit until the user chooses.
   const [countedPicked, setCountedPicked] = useState(!!id);
+  const [place, setPlace] = useState(v.place);
+  // Adding: the place follows the category until the user picks one.
+  const [placePicked, setPlacePicked] = useState(!!id);
+  const follow = (c: string) => {
+    setCategory(c);
+    if (!placePicked) setPlace(suggestPlace(c, lastPlace));
+  };
   const guess = (name: string) => {
     const g = guessCategory(name);
-    if (!picked && g) setCategory(g);
+    if (!picked && g) follow(g);
   };
+  const moreErrors = (["unit", "counted", "amount", "want", "storeId", "price", "note"] as const).some((k) => e[k]);
 
   return (
     <form action={action} className="expense-form">
@@ -60,7 +69,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
                 value={c}
                 checked={category === c}
                 onChange={() => {
-                  setCategory(c);
+                  follow(c);
                   setPicked(true);
                 }}
                 required
@@ -77,13 +86,16 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         <div className="chips">
           {places.map((p) => (
             <label key={p} className="chip">
-              <input type="radio" name="place" value={p} defaultChecked={v.place === p} required />
+              <input type="radio" name="place" value={p} checked={place === p} onChange={() => { setPlace(p); setPlacePicked(true); }} required />
               <span>{p}</span>
             </label>
           ))}
         </div>
         {e.place && <small className="field-error" role="alert">{e.place}</small>}
       </fieldset>
+
+      <details className="more" open={!!id || moreErrors}>
+        <summary>עוד פרטים</summary>
 
       <fieldset className="field">
         <legend>יחידה</legend>
@@ -175,6 +187,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         <input name="price" inputMode="decimal" autoComplete="off" defaultValue={v.price} aria-invalid={!!e.price} />
         {e.price && <small className="field-error" role="alert">{e.price}</small>}
       </label>
+      </details>
 
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}

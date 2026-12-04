@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { afterSave } from "@/lib/nav";
+import { afterSave, safeFrom } from "@/lib/nav";
+import { addAnotherUrl, LAST_PLACE_COOKIE } from "@/lib/inventory-add";
 import {
   addItem,
   addToList,
@@ -50,7 +51,14 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   const result = id ? await updateItem(db, id, values) : await addItem(db, values, new Date(), await whoAmI());
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
-    redirect(afterSave(formData.get("from"), "/inventory"));
+    const from = safeFrom(formData.get("from"));
+    if (!id && result.ok) {
+      // Remember the place for the next new item.
+      (await cookies()).set(LAST_PLACE_COOKIE, values.place, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+      // Adding from the list's own button: stay on a fresh form to add another.
+      if (!from) redirect(addAnotherUrl(values.name, new Date()));
+    }
+    redirect(afterSave(from, "/inventory"));
   }
   return { errors: result.errors, values };
 }

@@ -14,12 +14,13 @@ async function addItem(page: Page, f: { name: string; store: string; want: strin
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("0");
   await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
   await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: f.store }).check();
   if (f.note) await page.getByLabel("הערה (מותג, אחוזים… לא חובה)").fill(f.note);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 }
 
 async function addProject(page: Page, name: string, buy: string, store: string) {

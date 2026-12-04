@@ -693,6 +693,10 @@ span.month-step { border-color: transparent; }
 .info-list dd { margin: 0; font-weight: 700; }
 .field-hint { color: var(--ink-soft); }
 
+/* "More details" on the item form: closed by default. */
+.more summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.more > :not(summary) { margin-top: 16px; }
+
 .todo-store { color: var(--ink-soft); }
 .proj-add select.proj-store {
   flex: 1 1 100%;
