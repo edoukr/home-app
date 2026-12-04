@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 async function addStore(page: Page, name: string) {
   await page.goto("/settings/stores/new");
@@ -123,6 +123,63 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await expect(chip(page, eggs)).toHaveClass(/inv-chip-low/);
   } finally {
     await cleanup(page, { items: [milk, eggs], project, store });
+  }
+});
+
+test("shopping: add a one-off with one field, tick it away, it never reaches the pantry", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const bulbs = `נורות ${id}`;
+  await page.goto("/inventory/shopping");
+  const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+  await box.fill(bulbs);
+  await box.press("Enter");
+  await expect(line(page, bulbs)).toBeVisible();
+  await expect(box).toHaveValue("");
+  await expect(page.getByRole("link", { name: "שמירה במלאי" }).first()).toBeVisible();
+  await shot(page, "shopping-one-off");
+
+  await page.goto("/inventory");
+  await expect(page.getByRole("link", { name: bulbs })).toHaveCount(0);
+
+  await page.goto("/inventory/shopping");
+  await line(page, bulbs).click();
+  await expect(line(page, bulbs)).toBeChecked();
+  await page.getByRole("button", { name: /סיימנו קניות · בלי חנות/ }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
+  await expect(line(page, bulbs)).toHaveCount(0);
+  await page.goto("/inventory");
+  await expect(page.getByRole("link", { name: bulbs })).toHaveCount(0);
+});
+
+test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the name", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const store = `ויקטורי ${id}`;
+  const rice = `אורז ${id}`;
+  const gift = `מתנה ${id}`;
+  try {
+    await addStore(page, store);
+    await addItem(page, { name: rice, store, want: "0" });
+    await page.goto("/inventory/shopping");
+    const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+    await box.fill(rice);
+    await box.press("Enter");
+    await expect(page.getByTestId(`store-${store}`)).toContainText(rice);
+    await expect(page.getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
+
+    await box.fill("א".repeat(81));
+    await box.press("Enter");
+    await expect(page.locator(".field-error")).toContainText("צריך שם");
+
+    await box.fill(gift);
+    await box.press("Enter");
+    await expect(line(page, gift)).toBeVisible();
+    await page.getByRole("link", { name: "שמירה במלאי" }).click();
+    await expect(page.getByLabel("שם")).toHaveValue(gift);
+  } finally {
+    await cleanup(page, { items: [rice], store });
   }
 });
 

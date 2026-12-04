@@ -1,6 +1,6 @@
 import type { Db } from "@/lib/db";
 import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expense } from "@/lib/expenses";
-import { CATEGORIES, COLLECTION as INVENTORY, listItems, needsBuying, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { CATEGORIES, COLLECTION as INVENTORY, listItems, MAX_NAME_LENGTH, needsBuying, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
 import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
@@ -11,8 +11,14 @@ export const HOME = "בית";
 /** How long the undo toast stays. */
 export const UNDO_SECONDS = 10;
 
+/** One-off lines (light bulbs, a gift): not pantry items, gone when bought. */
+export const ONE_OFFS = "shopping-oneoffs";
+export const ONE_OFF_GROUP = "עוד דברים";
+
+export type OneOff = { id: string; name: string; checked: boolean; addedBy: string; createdAt: string };
+
 export type Line = {
-  /** "i:<id>" for an inventory item, "p:<id>" for a project item. */
+  /** "i:<id>" for an inventory item, "p:<id>" for a project item, "o:<id>" for a one-off. */
   key: string;
   name: string;
   /** "×2", "2 ק״ג" or "". */
@@ -54,7 +60,12 @@ export type ShoppingProject = ProjectItem & { projectName: string };
  * The list: by store (by name, "בלי חנות" last), then inventory categories in supermarket order,
  * then one group per project. Project items go to their store, else the project default.
  */
-export function buildSections(items: readonly Item[], projectItems: readonly ShoppingProject[], stores: readonly Store[]): Section[] {
+export function buildSections(
+  items: readonly Item[],
+  projectItems: readonly ShoppingProject[],
+  stores: readonly Store[],
+  oneOffs: readonly OneOff[] = [],
+): Section[] {
   const storeIds = [...sortStores(stores).map((s) => s.id), ""];
   const title = (id: string) => stores.find((s) => s.id === id)?.name ?? NO_STORE_TITLE;
   const wanted = items.filter(needsBuying);
@@ -81,7 +92,18 @@ export function buildSections(items: readonly Item[], projectItems: readonly Sho
             .map((p) => ({ key: `p:${p.id}`, name: p.text, qty: "", note: "", addedBy: "", checked: p.checked })),
         ),
       }));
-      const groups = [...categories, ...projects].filter((g) => g.lines.length > 0);
+      // One-offs have no store: they sit under "בלי חנות".
+      const extras: Group[] =
+        storeId === ""
+          ? [
+              {
+                title: ONE_OFF_GROUP,
+                project: false,
+                lines: sortLines(oneOffs.map((o) => ({ key: `o:${o.id}`, name: o.name, qty: "", note: "", addedBy: o.addedBy, checked: o.checked }))),
+              },
+            ]
+          : [];
+      const groups = [...categories, ...extras, ...projects].filter((g) => g.lines.length > 0);
       return { storeId, title: title(storeId), groups };
     })
     .filter((s) => s.groups.length > 0);
@@ -129,11 +151,17 @@ export function shoppingText(sections: readonly Section[]): string {
 
 /** Everything the page needs. */
 export async function loadSections(db: Db): Promise<Section[]> {
-  const [items, projectItems, projects, stores] = await Promise.all([listItems(db), listOpenBuyItems(db), listProjects(db), listStores(db)]);
+  const [items, projectItems, projects, stores, oneOffs] = await Promise.all([
+    listItems(db),
+    listOpenBuyItems(db),
+    listProjects(db),
+    listStores(db),
+    db.repo<OneOff>(ONE_OFFS).list(),
+  ]);
   const names = new Map(projects.map((p) => [p.id, p.name]));
   // Items of a deleted project are not on the list.
   const shown = projectItems.filter((p) => names.has(p.projectId)).map((p) => ({ ...p, projectName: names.get(p.projectId)! }));
-  return buildSections(items, shown, stores);
+  return buildSections(items, shown, stores, oneOffs);
 }
 
 /** Tick or untick a line (shared by both phones). */
@@ -141,6 +169,36 @@ export async function setLineChecked(db: Db, key: string, checked: boolean): Pro
   const [kind, id] = [key.slice(0, 2), key.slice(2)];
   if (kind === "i:") await db.repo<Item>(INVENTORY).mutate(id, () => ({ checked }));
   else if (kind === "p:") await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ checked }));
+  else if (kind === "o:") await db.repo<OneOff>(ONE_OFFS).mutate(id, () => ({ checked }));
+}
+
+export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string } | { ok: false; error: string };
+
+const squash = (s: string) => s.trim().replace(/\s+/g, " ");
+const sameName = (a: string, b: string) => squash(a).toLowerCase() === squash(b).toLowerCase();
+
+/** The pantry item with this name (ignores case and extra spaces), if any. */
+export function findPantryItem(items: readonly Item[], name: string): Item | undefined {
+  return items.find((i) => sameName(i.name, name));
+}
+
+/**
+ * The add box on the list. A name that is in the pantry puts that item on the list;
+ * anything else becomes a one-off line (no store, no amount). Typing the same one-off twice adds it once.
+ */
+export async function addToShopping(db: Db, name: string, addedBy: string, now: Date = new Date()): Promise<AddResult> {
+  const clean = squash(name);
+  if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.name };
+  const match = findPantryItem(await listItems(db), clean);
+  if (match) {
+    await db.repo<Item>(INVENTORY).mutate(match.id, () => ({ needNow: true, addedBy, checked: false }));
+    return { ok: true, kind: "pantry", name: match.name };
+  }
+  const repo = db.repo<OneOff>(ONE_OFFS);
+  const existing = (await repo.list()).find((o) => sameName(o.name, clean));
+  if (existing) await repo.update(existing.id, { checked: false });
+  else await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
+  return { ok: true, kind: "oneoff", name: clean };
 }
 
 /** What we need to put things back. */
@@ -150,9 +208,12 @@ export type Undo = {
   items: { id: string; amount: number; state: StockState; needNow: boolean; checked: boolean }[];
   /** Project items that were ticked and are now bought. */
   projectIds: string[];
+  /** One-offs that were bought (they are gone now). Optional: older records do not have it. */
+  oneOffs?: { name: string; addedBy: string; createdAt: string }[];
 };
 
 export const ERRORS = {
+  name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
   nothing: "אין פריטים מסומנים",
   amount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
@@ -188,7 +249,7 @@ export async function finishShopping(
   if (!section || ticked.length === 0) return { ok: false, error: ERRORS.nothing };
 
   const inventory = db.repo<Item>(INVENTORY);
-  const undo: Undo = { expenseId: "", items: [], projectIds: [] };
+  const undo: Undo = { expenseId: "", items: [], projectIds: [], oneOffs: [] };
   const stock = await listItems(db);
 
   if (amountText !== "") {
@@ -210,6 +271,13 @@ export async function finishShopping(
       undo.projectIds.push(id);
       continue;
     }
+    if (line.key.startsWith("o:")) {
+      const repo = db.repo<OneOff>(ONE_OFFS);
+      const one = (await repo.get(id))!;
+      undo.oneOffs!.push({ name: one.name, addedBy: one.addedBy, createdAt: one.createdAt });
+      await repo.delete(id);
+      continue;
+    }
     const item = stock.find((i) => i.id === id)!;
     undo.items.push({ id, amount: item.amount, state: item.state, needNow: item.needNow, checked: item.checked });
     await inventory.mutate(id, () => (item.counted ? { amount: Math.max(item.amount, item.want), needNow: false, checked: false } : { state: "have", needNow: false, checked: false }));
@@ -223,6 +291,8 @@ const isUndo = (u: unknown): u is Undo => {
     typeof v === "object" &&
     v !== null &&
     typeof v.expenseId === "string" &&
+    (v.oneOffs === undefined ||
+      (Array.isArray(v.oneOffs) && v.oneOffs.every((o) => typeof o?.name === "string" && typeof o.addedBy === "string" && typeof o.createdAt === "string"))) &&
     Array.isArray(v.projectIds) &&
     v.projectIds.every((p) => typeof p === "string") &&
     Array.isArray(v.items) &&
@@ -249,6 +319,7 @@ export async function undoFinish(db: Db, undo: unknown): Promise<boolean> {
     await db.repo<Item>(INVENTORY).mutate(i.id, () => ({ amount: i.amount, state: i.state, needNow: i.needNow, checked: i.checked }));
   }
   for (const id of undo.projectIds) await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ done: false, checked: true }));
+  for (const o of undo.oneOffs ?? []) await db.repo<OneOff>(ONE_OFFS).create({ ...o, checked: true });
   return true;
 }
 

@@ -735,6 +735,7 @@ span.month-step { border-color: transparent; }
   cursor: pointer;
 }
 .shop-item { border-bottom: 1.5px solid var(--ink-soft); }
+.shop-save { display: block; padding: 0 12px 8px; padding-inline-start: 44px; font-size: 0.85rem; color: var(--ink-soft); text-decoration: underline; }
 .shop-box {
   display: grid;
   place-items: center;

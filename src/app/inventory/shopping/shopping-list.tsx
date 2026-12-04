@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import {
@@ -13,7 +14,7 @@ import {
   type Section,
   type Undo,
 } from "@/lib/shopping";
-import { checkLineAction, finishAction, undoAction } from "./actions";
+import { addLineAction, checkLineAction, finishAction, undoAction } from "./actions";
 
 function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
   const sub = lineSub(line);
@@ -26,6 +27,11 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
           {sub && <span className="inv-sub">{sub}</span>}
         </span>
       </button>
+      {line.key.startsWith("o:") && (
+        <Link className="shop-save" href={`/inventory/new?name=${encodeURIComponent(line.name)}&from=${encodeURIComponent("/inventory/shopping")}`}>
+          שמירה במלאי
+        </Link>
+      )}
     </li>
   );
 }
@@ -54,6 +60,39 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
         <button type="submit" className="button" disabled={pending}>{pending ? "שומר…" : "שמירה"}</button>
         <button type="button" className="button button-quiet" onClick={onCancel}>ביטול</button>
       </div>
+    </form>
+  );
+}
+
+/** One text field: type a name, Enter. No other setup. */
+function AddBox() {
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const text = name;
+    startTransition(async () => {
+      const result = await addLineAction(text);
+      if (result.ok) {
+        setName("");
+        setError("");
+      } else setError(result.error);
+    });
+  }
+  return (
+    <form onSubmit={submit} className="field" role="search" aria-label="הוספה לרשימה">
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="מה להוסיף לרשימה?"
+        aria-label="הוספה לרשימה"
+        aria-invalid={!!error}
+        autoComplete="off"
+        enterKeyHint="done"
+        disabled={pending}
+      />
+      {error && <small className="field-error" role="alert">{error}</small>}
     </form>
   );
 }
@@ -91,6 +130,7 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
 
   return (
     <>
+      <AddBox />
       {shown.length === 0 && (
         <div className="empty">
           <strong>אין מה לקנות</strong>

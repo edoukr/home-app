@@ -15,6 +15,9 @@ import {
   lineLabel,
   lineSub,
   loadSections,
+  addToShopping,
+  ONE_OFFS,
+  type OneOff,
   qtyText,
   sectionLines,
   setLineChecked,
@@ -269,5 +272,60 @@ describe("storage", () => {
     expect(await undoFinish(s.db, { expenseId: other.id, items: [{ id: "gone", amount: 1, state: "have", needNow: false, checked: false }], projectIds: ["gone"] })).toBe(true);
     expect(await s.db.repo("expenses").get(other.id)).toBeDefined();
     expect(await undoFinish(s.db, { expenseId: "missing", items: [], projectIds: [] })).toBe(true);
+  });
+});
+
+describe("one-offs", () => {
+  const oneOffs = () => getDb().repo<OneOff>(ONE_OFFS).list();
+
+  it("a new name becomes a one-off line under בלי חנות, not a pantry item", async () => {
+    const db = getDb();
+    expect(await addToShopping(db, "  נורות   לד ", "דנה", new Date("2026-12-04T10:00:00Z"))).toEqual({ ok: true, kind: "oneoff", name: "נורות לד" });
+    expect(await oneOffs()).toMatchObject([{ name: "נורות לד", checked: false, addedBy: "דנה", createdAt: "2026-12-04T10:00:00.000Z" }]);
+    expect(await db.repo("inventory").list()).toHaveLength(0);
+    const sections = await loadSections(db);
+    expect(sections).toMatchObject([{ storeId: "", title: "בלי חנות", groups: [{ title: "עוד דברים", lines: [{ name: "נורות לד", addedBy: "דנה", qty: "" }] }] }]);
+  });
+
+  it("typing it again adds it once and unticks it", async () => {
+    const db = getDb();
+    await addToShopping(db, "מתנה", "");
+    const [one] = await oneOffs();
+    await setLineChecked(db, `o:${one.id}`, true);
+    await addToShopping(db, "מתנה ", "");
+    expect(await oneOffs()).toMatchObject([{ id: one.id, checked: false }]);
+  });
+
+  it("a pantry name puts that item on the list instead", async () => {
+    const db = getDb();
+    const milk = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "3", want: "1" });
+    if (!milk.ok) throw new Error("setup");
+    expect(await addToShopping(db, " חלב ", "דנה")).toEqual({ ok: true, kind: "pantry", name: "חלב" });
+    expect(await getItem(db, milk.item.id)).toMatchObject({ needNow: true, addedBy: "דנה", checked: false });
+    expect(await oneOffs()).toHaveLength(0);
+  });
+
+  it("rejects an empty or too long name", async () => {
+    const db = getDb();
+    expect(await addToShopping(db, "   ", "")).toEqual({ ok: false, error: ERRORS.name });
+    expect(await addToShopping(db, "א".repeat(81), "")).toEqual({ ok: false, error: ERRORS.name });
+    expect(await oneOffs()).toHaveLength(0);
+  });
+
+  it("ticking and finishing removes the one-off; undo brings it back; expense is home", async () => {
+    const db = getDb();
+    await addToShopping(db, "מתנה", "דנה", new Date("2026-12-04T10:00:00Z"));
+    const [one] = await oneOffs();
+    await setLineChecked(db, `o:${one.id}`, true);
+    const r = await finishShopping(db, { storeId: "", amount: "50", paidBy: "a@x.com" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.undo.oneOffs).toEqual([{ name: "מתנה", addedBy: "דנה", createdAt: "2026-12-04T10:00:00.000Z" }]);
+    expect(await oneOffs()).toHaveLength(0);
+    expect(await db.repo("inventory").list()).toHaveLength(0);
+    expect(await db.repo<Expense>("expenses").list()).toMatchObject([{ category: "בית" }]);
+    expect(await undoFinish(db, r.undo)).toBe(true);
+    expect(await oneOffs()).toMatchObject([{ name: "מתנה", checked: true, addedBy: "דנה" }]);
+    expect(await undoFinish(db, { expenseId: "", items: [], projectIds: [], oneOffs: [{ name: 1 }] })).toBe(false);
+    expect(await undoFinish(db, { expenseId: "", items: [], projectIds: [], oneOffs: "x" })).toBe(false);
   });
 });

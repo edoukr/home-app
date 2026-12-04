@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { finishShopping, setLineChecked, undoFinish, type FinishResult, type Undo } from "@/lib/shopping";
+import { addToShopping, finishShopping, setLineChecked, undoFinish, type AddResult, type FinishResult, type Undo } from "@/lib/shopping";
+import { firstName } from "@/lib/users";
 
 async function email(): Promise<string> {
   const me = (await auth())?.user?.email;
@@ -17,6 +18,15 @@ export async function checkLineAction(key: string, checked: boolean) {
   await email();
   await setLineChecked(getDb(), key, checked);
   revalidatePath("/", "layout");
+}
+
+/** The add box: a pantry name bumps that item, anything else is a one-off line. */
+export async function addLineAction(name: string): Promise<AddResult> {
+  const user = (await auth())?.user;
+  if (!user?.email) redirect("/login");
+  const result = await addToShopping(getDb(), name, firstName(user.name, user.email));
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
 
 /** "סיימנו קניות" for one store. */
