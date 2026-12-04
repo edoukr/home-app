@@ -1,4 +1,4 @@
-# Chores morning notification at 07:30 Israel time: Cloud Scheduler calls the app with an OIDC token.
+# Chores morning notification at 07:00 Israel time: Cloud Scheduler calls the app with an OIDC token.
 # Scheduler free tier covers 3 jobs (we have 2: riseup-sync, chores-morning).
 
 resource "google_service_account" "chores_morning" {
@@ -8,9 +8,9 @@ resource "google_service_account" "chores_morning" {
 
 resource "google_cloud_scheduler_job" "chores_morning" {
   name        = "chores-morning"
-  description = "Chores morning notification at 07:30"
+  description = "Chores morning notification at 07:00"
   region      = var.region
-  schedule    = "30 7 * * *"
+  schedule    = "0 7 * * *"
   time_zone   = "Asia/Jerusalem"
 
   retry_config {
