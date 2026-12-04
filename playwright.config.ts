@@ -26,6 +26,7 @@ export default defineConfig({
       AUTH_E2E_LOGIN: "1",
       DATA_BACKEND: "memory",
       RISEUP_PAT: "e2e-token",
+      MAIL_INGEST_KEY: "e2e-ingest-key",
       RISEUP_API_BASE: "http://localhost:3101",
     },
   },
