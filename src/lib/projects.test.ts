@@ -16,6 +16,8 @@ import {
   itemLine,
   listOpenTasks,
   listProjectItems,
+  hasBuyPrice,
+  homeProjectsText,
   listProjects,
   loadProjectSummaries,
   nextTaskText,
@@ -272,5 +274,37 @@ describe("listOpenTasks", () => {
     if (!t.ok || !d.ok) throw new Error("expected ok");
     await setItemDone(db, a.project.id, d.item.id, true);
     expect((await listOpenTasks(db)).map((i) => i.text)).toEqual(["פתוח"]);
+  });
+});
+
+describe("hasBuyPrice", () => {
+  it("is true only when an open to-buy item has a price", () => {
+    expect(hasBuyPrice([item("1", { kind: "buy", price: null })])).toBe(false);
+    expect(hasBuyPrice([item("1", { kind: "buy", price: 500, done: true })])).toBe(false);
+    expect(hasBuyPrice([item("1", { kind: "task", price: 500 })])).toBe(false);
+    expect(hasBuyPrice([item("1", { kind: "buy", price: 500 })])).toBe(true);
+  });
+});
+
+describe("homeProjectsText", () => {
+  const t = (id: string, projectId: string, text: string) => item(id, { projectId, text });
+  it("prefers the next task of an active project", () => {
+    const ps = [project("a", { name: "א", status: "בעבודה" }), project("b", { name: "ב", status: "רעיון" })];
+    expect(homeProjectsText(ps, [t("1", "a", "x"), t("2", "b", "y")])).toBe("הבא: x · א");
+  });
+  it("counts active projects without open tasks", () => {
+    expect(homeProjectsText([project("a", { status: "בעבודה" })], [])).toBe("פרויקט אחד בעבודה");
+  });
+  it("falls back to the newest unfinished project with an open task", () => {
+    const ps = [
+      project("a", { name: "א", status: "רעיון", createdAt: "2026-01-01" }),
+      project("b", { name: "ב", status: "רעיון", createdAt: "2026-02-01" }),
+      project("c", { name: "ג", status: "רעיון", createdAt: "2026-03-01" }),
+      project("d", { name: "ד", status: "הושלם", createdAt: "2026-04-01" }),
+    ];
+    expect(homeProjectsText(ps, [t("1", "a", "x"), t("2", "b", "y"), t("3", "d", "z")])).toBe("הבא: y · ב");
+    expect(homeProjectsText(ps, [])).toBe("אין פרויקט פעיל");
+    const same = [project("x", { name: "איקס", status: "רעיון" }), project("y", { name: "וואי", status: "רעיון" })];
+    expect(homeProjectsText(same, [t("1", "x", "a"), t("2", "y", "b")])).toBe("הבא: a · איקס");
   });
 });

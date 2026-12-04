@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import {
   buyTotal,
+  hasBuyPrice,
   getProject,
   itemLine,
   listProjectItems,
@@ -98,7 +99,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         stores={stores}
         title="לקנות"
         items={items.filter((i) => i.kind === "buy")}
-        total={formatShekel(buyTotal(items))}
+        total={hasBuyPrice(items) ? formatShekel(buyTotal(items)) : undefined}
       />
 
       <details className="proj-edit">

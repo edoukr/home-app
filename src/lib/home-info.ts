@@ -2,7 +2,7 @@ import { budgetedSpent, loadBudgets, totalStatus, type Budgets } from "@/lib/bud
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { listItems, lowCountText, lowItems, type Item } from "@/lib/inventory";
-import { ACTIVE_STATUS, activeProjectsText, listOpenTasks, listProjects, nextTaskText } from "@/lib/projects";
+import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import type { Todo } from "@/lib/todos";
 import { firstName, loadFirstNames } from "@/lib/users";
@@ -77,7 +77,6 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     listProjects(db),
     listOpenTasks(db),
   ]);
-  const activeProjects = projects.filter((p) => p.status === ACTIVE_STATUS);
   const openIn = (section: string) => open.filter((t) => t.section === section).length;
 
   // The newest expense may be from an earlier month.
@@ -92,7 +91,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     rooms: {
       expenses: monthTotalText(monthExpenses, budgets),
       inventory: missingItemsText(lowItems(inventory)),
-      projects: nextTaskText(activeProjects, tasks) ?? activeProjectsText(activeProjects.length),
+      projects: homeProjectsText(projects, tasks),
       // Smart home is not built yet: say nothing until there is a task.
       "smart-home": openIn("smart-home") === 0 ? "" : openTodosText(openIn("smart-home")),
     },

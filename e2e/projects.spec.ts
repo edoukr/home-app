@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 test("create a project, add tasks and to-buy items, tick, check counts, total and home room", async ({ page }) => {
   await signIn(page);
@@ -7,7 +7,6 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
 
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
-  await page.getByRole("radio", { name: "בעבודה" }).check();
   await page.getByLabel("הערה (לא חובה)").fill("בחדר השינה");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
@@ -22,6 +21,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
     await tasks.getByRole("button", { name: "הוספה" }).click();
     await expect(tasks.getByText(t)).toBeVisible();
   }
+  await expect(page.getByTestId("buy-total")).toHaveCount(0);
   for (const [text, price] of [["לוח עץ", "120"], ["ברגים", "15.5"], ["שמן", ""]]) {
     await buy.getByLabel("פריט לקנייה").fill(text);
     await buy.getByLabel("מחיר (₪, לא חובה)").fill(price);
@@ -51,6 +51,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
 
   await page.goto("/");
   await expect(page.locator(".room-projects .room-live")).toHaveText(/הבא: .+|(פרויקט אחד|\d+ פרויקטים) בעבודה/);
+  await shot(page, "home-project-next-task");
 });
 
 test("delete a to-buy item and a project (each asks first), done projects are folded", async ({ page }) => {

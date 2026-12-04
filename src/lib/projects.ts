@@ -5,7 +5,7 @@ import { parseAmountToAgorot } from "@/lib/expenses";
 /** In display order: active first, done last. */
 export const STATUSES = ["בעבודה", "רעיון", "הושלם"] as const;
 export type Status = (typeof STATUSES)[number];
-export const DEFAULT_STATUS: Status = "רעיון";
+export const DEFAULT_STATUS: Status = "בעבודה";
 export const DONE_STATUS: Status = "הושלם";
 export const ACTIVE_STATUS: Status = "בעבודה";
 
@@ -152,6 +152,11 @@ export function buyTotal(items: readonly ProjectItem[]): number {
   return items.filter((i) => i.kind === "buy" && !i.done).reduce((sum, i) => sum + (i.price ?? 0), 0);
 }
 
+/** True when at least one open to-buy item has a price. Without one the total would read as a fact. */
+export function hasBuyPrice(items: readonly ProjectItem[]): boolean {
+  return items.some((i) => i.kind === "buy" && !i.done && i.price !== null);
+}
+
 /** "3 משימות פתוחות · 2 לקנות". */
 export function countsText(counts: Counts): string {
   return `${counts.openTasks} משימות פתוחות · ${counts.toBuy} לקנות`;
@@ -176,6 +181,25 @@ export function nextTaskText(projects: readonly Project[], tasks: readonly Proje
     if (task) return `הבא: ${task.text} · ${project.name}`;
   }
   return undefined;
+}
+
+/**
+ * Home tile line. Next task of an active project; when none is active, of the newest
+ * unfinished project that has an open task; else the active count.
+ */
+export function homeProjectsText(projects: readonly Project[], tasks: readonly ProjectItem[]): string {
+  const active = projects.filter((p) => p.status === ACTIVE_STATUS);
+  const next = nextTaskText(active, tasks);
+  if (next) return next;
+  if (active.length > 0) return activeProjectsText(active.length);
+  const recent = projects
+    .filter((p) => p.status !== DONE_STATUS)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  for (const p of recent) {
+    const text = nextTaskText([p], tasks);
+    if (text) return text;
+  }
+  return activeProjectsText(0);
 }
 
 function projects(db: Db) {
