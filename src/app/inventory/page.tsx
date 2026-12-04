@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { loadSettings } from "@/lib/settings";
 import { groupByCategory, groupByPlace, listItems, lowItems, needsBuying, parseViewMode, VIEW_COOKIE, type Item } from "@/lib/inventory";
 import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
 import { formatAmount } from "@/lib/units";
@@ -34,11 +35,12 @@ function Row({ item, rates }: { item: Item; rates: Rates }) {
 export default async function InventoryPage() {
   await connection();
   const db = getDb();
-  const [items, rates] = await Promise.all([listItems(db), loadRates(db)]);
-  const low = lowItems(items, rates);
+  const settings = await loadSettings(db);
+  const [items, rates] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays)]);
+  const low = lowItems(items, rates, settings.soonDays);
   // A low item is shown once, in the low section.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
-  const rest = items.filter((i) => !needsBuying(i, rates));
+  const rest = items.filter((i) => !needsBuying(i, rates, settings.soonDays));
   const groups =
     view === "category"
       ? groupByCategory(rest).map((g) => ({ key: g.category, items: g.items }))

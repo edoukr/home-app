@@ -2,7 +2,8 @@ import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
-import { deleteUses, loadRates, logUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
+import { DEFAULT_SOON_DAYS, deleteUses, loadRates, logUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
+import { loadSettings } from "@/lib/settings";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
 export type Place = (typeof PLACES)[number];
@@ -151,14 +152,14 @@ const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.
 const categoryOrder = (c: Category) => CATEGORIES.indexOf(c);
 
 /** Goes on the shopping list: below what we want, or runs out soon. */
-export function needsBuying(item: Item, rates: Rates = {}): boolean {
-  return isLow(item) || runsOutSoon(item, rates[item.id]);
+export function needsBuying(item: Item, rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): boolean {
+  return isLow(item) || runsOutSoon(item, rates[item.id], soonDays);
 }
 
 /** Items to buy, in supermarket order (category, then name). */
-export function lowItems(items: readonly Item[], rates: Rates = {}): Item[] {
+export function lowItems(items: readonly Item[], rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): Item[] {
   return items
-    .filter((i) => needsBuying(i, rates))
+    .filter((i) => needsBuying(i, rates, soonDays))
     .sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || byName(a, b));
 }
 
@@ -197,13 +198,13 @@ export function shoppingLine(item: Item): string {
 }
 
 /** Items to buy, grouped by category in supermarket order. */
-export function shoppingGroups(items: readonly Item[], rates: Rates = {}): CategoryGroup[] {
-  return groupByCategory(lowItems(items, rates));
+export function shoppingGroups(items: readonly Item[], rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): CategoryGroup[] {
+  return groupByCategory(lowItems(items, rates, soonDays));
 }
 
 /** Plain text for copying, with a header per category. Empty string when nothing is low. */
-export function shoppingListText(items: readonly Item[], rates: Rates = {}): string {
-  const groups = shoppingGroups(items, rates);
+export function shoppingListText(items: readonly Item[], rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): string {
+  const groups = shoppingGroups(items, rates, soonDays);
   if (groups.length === 0) return "";
   return ["רשימת קניות", ...groups.flatMap((g) => ["", g.category, ...g.items.map((i) => `- ${shoppingLine(i)}`)])].join("\n");
 }
@@ -281,6 +282,7 @@ export async function deleteItem(db: Db, id: string): Promise<void> {
 }
 
 export async function countLow(db: Db, now: Date = new Date()): Promise<number> {
-  const [items, rates] = await Promise.all([listItems(db), loadRates(db, now)]);
-  return lowItems(items, rates).length;
+  const settings = await loadSettings(db);
+  const [items, rates] = await Promise.all([listItems(db), loadRates(db, now, settings.windowDays)]);
+  return lowItems(items, rates, settings.soonDays).length;
 }

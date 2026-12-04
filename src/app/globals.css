@@ -573,3 +573,26 @@ span.month-step { border-color: transparent; }
 .expense-form textarea { width: 100%; }
 .confirm-inline .button { width: auto; }
 .inv-view { margin-top: 16px; }
+
+/* ---------- Settings ---------- */
+.home-footer { margin-top: 28px; display: flex; gap: 24px; align-items: center; justify-content: center; }
+.home-footer form { display: contents; }
+.learn-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.learn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper));
+  color: inherit;
+  text-decoration: none;
+}
+.learn-row strong { flex: 1 1 100%; overflow-wrap: anywhere; }
+.learn-row small { flex: 1 1 100%; color: var(--ink-soft); }
+.history-row { min-height: 44px; display: flex; align-items: center; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
+.info-list { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; }
+.info-list dt { color: var(--ink-soft); }
+.info-list dd { margin: 0; font-weight: 700; }
+.field-hint { color: var(--ink-soft); }

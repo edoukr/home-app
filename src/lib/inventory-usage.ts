@@ -2,15 +2,16 @@ import type { Db } from "@/lib/db";
 import type { Item } from "@/lib/inventory";
 import { DEFAULT_UNIT, stepFor, withUnit, type Unit } from "@/lib/units";
 
+/** Defaults for the settings page: see `src/lib/settings.ts`. */
 /** An item that runs out within this many days goes on the shopping list. */
-export const SOON_DAYS = 3;
+export const DEFAULT_SOON_DAYS = 3;
 /** Only uses from the last N days count towards the rate. */
 export const WINDOW_DAYS = 60;
 /** Fewer uses than this and we do not know the rate yet. */
 export const MIN_USES = 2;
 
 const COLLECTION = "inventory-uses";
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 /** One "−" tap on an item. */
 export type Use = { id: string; itemId: string; at: string };
@@ -30,8 +31,12 @@ export async function deleteUses(db: Db, itemId: string): Promise<void> {
 }
 
 /** Uses per day for each item with at least MIN_USES uses in the window. */
-export function ratesFor(uses: readonly Pick<Use, "itemId" | "at">[], now: Date): Rates {
-  const from = now.getTime() - WINDOW_DAYS * DAY_MS;
+export function ratesFor(
+  uses: readonly Pick<Use, "itemId" | "at">[],
+  now: Date,
+  windowDays: number = WINDOW_DAYS,
+): Rates {
+  const from = now.getTime() - windowDays * DAY_MS;
   const byItem = new Map<string, number[]>();
   for (const u of uses) {
     const t = Date.parse(u.at);
@@ -47,10 +52,16 @@ export function ratesFor(uses: readonly Pick<Use, "itemId" | "at">[], now: Date)
   return rates;
 }
 
-export async function loadRates(db: Db, now: Date = new Date()): Promise<Rates> {
-  const since = new Date(now.getTime() - WINDOW_DAYS * DAY_MS).toISOString();
+export async function loadRates(db: Db, now: Date = new Date(), windowDays: number = WINDOW_DAYS): Promise<Rates> {
+  const since = new Date(now.getTime() - windowDays * DAY_MS).toISOString();
   const uses = await db.repo<Use>(COLLECTION).list({ where: [{ field: "at", op: ">=", value: since }] });
-  return ratesFor(uses, now);
+  return ratesFor(uses, now, windowDays);
+}
+
+/** Every use of one item, newest first. */
+export async function listUses(db: Db, itemId: string): Promise<Use[]> {
+  const uses = await db.repo<Use>(COLLECTION).list({ where: [{ field: "itemId", op: "==", value: itemId }] });
+  return uses.sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
 }
 
 type Counted = Pick<Item, "amount"> & { unit?: Unit };
@@ -65,9 +76,9 @@ export function daysLeft(item: Counted, rate: number): number {
   return item.amount / unitsPerDay(item.unit, rate);
 }
 
-/** True only when we know the rate and it runs out within SOON_DAYS. */
-export function runsOutSoon(item: Counted, rate: number | undefined): boolean {
-  return rate !== undefined && daysLeft(item, rate) <= SOON_DAYS;
+/** True only when we know the rate and it runs out within `soonDays`. */
+export function runsOutSoon(item: Counted, rate: number | undefined, soonDays: number = DEFAULT_SOON_DAYS): boolean {
+  return rate !== undefined && daysLeft(item, rate) <= soonDays;
 }
 
 /** "נגמר היום", "ייגמר מחר", "ייגמר בעוד ~3 ימים". */
@@ -83,4 +94,9 @@ export function rateText(rate: number | undefined, unit: Unit = DEFAULT_UNIT): s
   if (rate === undefined) return "עוד לומדים כמה מהר זה נגמר";
   const perDay = unitsPerDay(unit, rate);
   return `קצב: ~${withUnit(number.format(perDay), unit)} ביום / ~${withUnit(number.format(perDay * 7), unit)} בשבוע`;
+}
+
+/** Settings table: "~1 ליטר בשבוע". */
+export function weeklyRateText(rate: number, unit: Unit = DEFAULT_UNIT): string {
+  return `~${withUnit(number.format(unitsPerDay(unit, rate) * 7), unit)} בשבוע`;
 }

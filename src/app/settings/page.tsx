@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { loadSettingsPage, type LearnedRow } from "@/lib/settings-info";
+import { SettingsForm } from "./settings-form";
+
+function Row({ row }: { row: LearnedRow }) {
+  return (
+    <li>
+      <Link href={`/settings/items/${row.id}`} className="learn-row">
+        <strong>{row.name}</strong>
+        <span>{row.rate}</span>
+        {row.daysLeft && <span>{row.daysLeft}</span>}
+        <small>
+          {row.lastUse ? `שימוש אחרון: ${row.lastUse} · ` : ""}
+          {row.uses} שימושים
+        </small>
+      </Link>
+    </li>
+  );
+}
+
+export default async function SettingsPage() {
+  await connection();
+  const { settings, learned, info } = await loadSettingsPage(getDb());
+  const c = info.counts;
+  return (
+    <main>
+      <Link href="/" className="back">→ כל החדרים</Link>
+      <header className="room-header" data-paint="sky">
+        <h1>ניהול</h1>
+        <p>מה האפליקציה למדה, והגדרות</p>
+      </header>
+
+      <h2 className="section-title">מה האפליקציה למדה (מלאי)</h2>
+      {learned.known.length + learned.learning.length === 0 ? (
+        <div className="empty">
+          <strong>עוד אין פריטים</strong>
+          הוסיפו פריטים במלאי.
+        </div>
+      ) : (
+        <>
+          <ul className="learn-list" data-testid="learned">
+            {learned.known.map((r) => <Row key={r.id} row={r} />)}
+          </ul>
+          {learned.learning.length > 0 && (
+            <ul className="learn-list" data-testid="learning">
+              {learned.learning.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/settings/items/${r.id}`} className="learn-row">
+                    <strong>{r.name}</strong>
+                    <span>{r.rate}</span>
+                    {r.lastUse && <small>שימוש אחרון: {r.lastUse}</small>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      <h2 className="section-title">הגדרות</h2>
+      <SettingsForm soonDays={settings.soonDays} windowDays={settings.windowDays} />
+      <p>
+        <Link href="/expenses/budgets" className="button button-quiet">תקציבים חודשיים</Link>
+      </p>
+
+      <h2 className="section-title">מידע</h2>
+      <dl className="info-list" data-testid="info">
+        <dt>הוצאות החודש</dt><dd>{c.monthExpenses}</dd>
+        <dt>הוצאות בסך הכול</dt><dd>{c.totalExpenses}</dd>
+        <dt>פריטים במלאי</dt><dd>{c.items}</dd>
+        <dt>פריטים לקנות</dt><dd>{c.toBuy}</dd>
+        <dt>פרויקטים</dt><dd>{c.projects}</dd>
+        <dt>גרסה</dt><dd dir="ltr">{info.version}</dd>
+      </dl>
+    </main>
+  );
+}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { loadSettings } from "@/lib/settings";
 import { listItems, shoppingGroups, shoppingLine, shoppingListText } from "@/lib/inventory";
 import { loadRates } from "@/lib/inventory-usage";
 import { CopyButton } from "../copy-button";
@@ -8,8 +9,9 @@ import { CopyButton } from "../copy-button";
 export default async function ShoppingPage() {
   await connection();
   const db = getDb();
-  const [items, rates] = await Promise.all([listItems(db), loadRates(db)]);
-  const groups = shoppingGroups(items, rates);
+  const settings = await loadSettings(db);
+  const [items, rates] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays)]);
+  const groups = shoppingGroups(items, rates, settings.soonDays);
   return (
     <main>
       <Link href="/inventory" className="back">→ מלאי</Link>
@@ -33,7 +35,7 @@ export default async function ShoppingPage() {
               </section>
             ))}
           </div>
-          <CopyButton text={shoppingListText(items, rates)} />
+          <CopyButton text={shoppingListText(items, rates, settings.soonDays)} />
         </>
       )}
     </main>

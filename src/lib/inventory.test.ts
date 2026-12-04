@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
+import { logUse } from "@/lib/inventory-usage";
+import { saveSettings } from "@/lib/settings";
 import {
   addItem,
   adjustAmount,
@@ -340,5 +342,28 @@ describe("items saved before \"want\"", () => {
     expect((await getItem(db, old.id))?.category).toBe("אחר");
     expect(await getItem(db, "nope")).toBeUndefined();
     expect((await listItems(db)).filter(isLow)).toEqual([]);
+  });
+});
+
+describe("soon days setting", () => {
+  it("uses the given number of days", () => {
+    const m = item("1", { amount: 5, unit: "יח׳" });
+    expect(needsBuying(m, { "1": 1 })).toBe(false);
+    expect(needsBuying(m, { "1": 1 }, 5)).toBe(true);
+    expect(lowItems([m], { "1": 1 }, 5)).toEqual([m]);
+    expect(shoppingGroups([m], { "1": 1 }, 5)).toHaveLength(1);
+    expect(shoppingListText([m], { "1": 1 }, 5)).toContain("חלב");
+  });
+  it("countLow reads the settings", async () => {
+    process.env.DATA_BACKEND = "memory";
+    resetDb();
+    const db = getDb();
+    const added = await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "5", want: "1" });
+    if (!added.ok) throw new Error("add failed");
+    const at = new Date("2026-12-04T08:00:00Z");
+    for (const d of [4, 3, 2, 1]) await logUse(db, added.item.id, new Date(at.getTime() - d * 86_400_000));
+    expect(await countLow(db, at)).toBe(0);
+    await saveSettings(db, { soonDays: "14", windowDays: "60" });
+    expect(await countLow(db, at)).toBe(1);
   });
 });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { loadSettings } from "@/lib/settings";
 import { CATEGORIES, getItem, PLACES, priceInputText } from "@/lib/inventory";
 import { loadRates, rateText } from "@/lib/inventory-usage";
 import { UNITS } from "@/lib/units";
@@ -13,7 +14,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
   const db = getDb();
   const item = await getItem(db, (await props.params).id);
   if (!item) notFound();
-  const rates = await loadRates(db);
+  const rates = await loadRates(db, new Date(), (await loadSettings(db)).windowDays);
   return (
     <main>
       <Link href="/inventory" className="back">→ מלאי</Link>

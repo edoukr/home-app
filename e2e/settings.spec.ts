@@ -1,0 +1,95 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers";
+
+test("settings: days ahead moves an item on and off the shopping list, item history", async ({ page }) => {
+  await signIn(page);
+  const name = `אורז ${Date.now()}`;
+
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(name);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByLabel("כמות").fill("30");
+  await page.getByLabel("כמה צריך שיהיה בבית").fill("1");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+
+  // Three uses in one day: about 3 a day, so 27 left lasts about 9 days.
+  for (const n of [29, 28, 27]) {
+    await page.getByRole("button", { name: `פחות: ${name}` }).click();
+    await expect(page.getByLabel(`כמות: ${name}`)).toHaveText(String(n));
+  }
+  await expect(page.getByTestId("low-list")).toHaveCount(0);
+
+  try {
+    // Home links to the settings page.
+    await page.goto("/");
+    await page.getByRole("link", { name: "ניהול" }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole("heading", { name: "ניהול", level: 1 })).toBeVisible();
+
+    const row = page.getByTestId("learned").getByRole("link", { name });
+    await expect(row).toContainText("בשבוע");
+    await expect(row).toContainText("ייגמר בעוד ~9 ימים");
+    await expect(row).toContainText("שימוש אחרון: היום");
+    await expect(row).toContainText("3 שימושים");
+    await expect(page.getByTestId("info")).toContainText("פריטים במלאי");
+    await expect(page.getByRole("link", { name: "תקציבים חודשיים" })).toHaveAttribute("href", "/expenses/budgets");
+
+    // Bad value shows an error.
+    await page.getByLabel("כמה ימים מראש").fill("20");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.locator(".field-error")).toContainText("בין 1 ל-14");
+
+    // 10 days ahead: 9 days left now goes on the list.
+    await page.getByLabel("כמה ימים מראש").fill("10");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByRole("status")).toHaveText("נשמר");
+    await page.goto("/inventory/shopping");
+    await expect(page.getByTestId("shopping-list")).toContainText(name);
+
+    // Back to the default: it leaves the list.
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await expect(page.getByLabel("כמה ימים מראש")).toHaveValue("3");
+    await page.goto("/inventory/shopping");
+    await expect(page.getByText(name)).toHaveCount(0);
+
+    // History: newest first, 24h time.
+    await page.goto("/settings");
+    await page.getByTestId("learned").getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    const uses = page.getByTestId("history").getByRole("listitem");
+    await expect(uses).toHaveCount(3);
+    await expect(uses.first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · ([01]\d|2[0-3]):[0-5]\d$/);
+  } finally {
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await page.goto("/inventory");
+    await page.getByRole("link", { name }).click();
+    await page.getByRole("button", { name: "מחיקת פריט" }).click();
+    await page.getByRole("button", { name: "כן, למחוק" }).click();
+    await expect(page).toHaveURL(/\/inventory$/);
+  }
+});
+
+test("settings: items without a rate say they are still learning", async ({ page }) => {
+  await signIn(page);
+  const name = `מלח ${Date.now()}`;
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(name);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByLabel("כמות").fill("5");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+
+  await page.goto("/settings");
+  await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לומדים (0 שימושים)");
+
+  await page.goto("/inventory");
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+});

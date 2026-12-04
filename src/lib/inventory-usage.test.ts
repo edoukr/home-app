@@ -10,7 +10,9 @@ import {
   rateText,
   unitsPerDay,
   runsOutSoon,
-  SOON_DAYS,
+  DEFAULT_SOON_DAYS,
+  listUses,
+  weeklyRateText,
   type Use,
 } from "./inventory-usage";
 
@@ -60,7 +62,9 @@ describe("daysLeft / runsOutSoon", () => {
     expect(unitsPerDay(undefined, 2)).toBe(2);
   });
   it("needs a rate", () => {
-    expect(SOON_DAYS).toBe(3);
+    expect(DEFAULT_SOON_DAYS).toBe(3);
+    expect(runsOutSoon({ amount: 7 }, 2, 4)).toBe(true);
+    expect(runsOutSoon({ amount: 6 }, 2, 1)).toBe(false);
     expect(runsOutSoon({ amount: 0 }, undefined)).toBe(false);
     expect(runsOutSoon({ amount: 6 }, 2)).toBe(true);
     expect(runsOutSoon({ amount: 7 }, 2)).toBe(false);
@@ -99,5 +103,35 @@ describe("storage", () => {
   it("logUse defaults to now", async () => {
     await logUse(getDb(), "a");
     expect(await getDb().repo<Use>("inventory-uses").list()).toHaveLength(1);
+  });
+});
+
+describe("settings helpers", () => {
+  it("ratesFor and loadRates take a window", async () => {
+    const uses = [20, 10].map((d) => ({ itemId: "a", at: ago(d) }));
+    expect(ratesFor(uses, now, 14)).toEqual({});
+    expect(ratesFor(uses, now, 30)).toEqual({ a: 0.1 });
+    const db = getDb();
+    for (const d of [20, 10]) await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(d) });
+    expect(await loadRates(db, now, 14)).toEqual({});
+    expect(await loadRates(db, now, 30)).toEqual({ a: 0.1 });
+  });
+  it("listUses is newest first and per item", async () => {
+    const db = getDb();
+    await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(5) });
+    await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(1) });
+    await db.repo<Use>("inventory-uses").create({ itemId: "b", at: ago(2) });
+    expect((await listUses(db, "a")).map((u) => u.at)).toEqual([ago(1), ago(5)]);
+  });
+  it("listUses breaks ties by id", async () => {
+    const db = getDb();
+    await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(1) });
+    await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(1) });
+    const ids = (await listUses(db, "a")).map((u) => u.id);
+    expect(ids).toEqual([...ids].sort().reverse());
+  });
+  it("weeklyRateText", () => {
+    expect(weeklyRateText(1 / 7, "ליטר")).toBe("~1 ליטר בשבוע");
+    expect(weeklyRateText(0.4)).toBe("~2.8 בשבוע");
   });
 });

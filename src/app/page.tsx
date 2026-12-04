@@ -17,15 +17,17 @@ export default async function Home() {
       <FloorPlan info={info.rooms} />
       <Link href="/expenses/new" className="button home-add">+ הוספת הוצאה</Link>
       {info.lastExpense && <p className="home-last" data-testid="last-expense">{info.lastExpense}</p>}
-      <form
-        style={{ marginTop: 28 }}
-        action={async () => {
-          "use server";
-          await signOut({ redirectTo: "/login" });
-        }}
-      >
-        <button className="text-button" type="submit">התנתקות</button>
-      </form>
+      <div className="home-footer">
+        <Link href="/settings" className="text-button">ניהול</Link>
+        <form
+          action={async () => {
+            "use server";
+            await signOut({ redirectTo: "/login" });
+          }}
+        >
+          <button className="text-button" type="submit">התנתקות</button>
+        </form>
+      </div>
     </main>
   );
 }

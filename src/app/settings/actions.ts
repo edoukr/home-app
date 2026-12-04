@@ -1,0 +1,33 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { getDb } from "@/lib/db";
+import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings";
+
+export type SettingsFormState = {
+  errors?: SettingsErrors;
+  saved?: boolean;
+  /** Echoed back so a failed submit keeps what was typed. */
+  values?: { soonDays: string; windowDays: string };
+};
+
+export async function saveSettingsAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  if (!(await auth())?.user?.email) redirect("/login");
+  const values = {
+    soonDays: String(formData.get("soonDays") ?? ""),
+    windowDays: String(formData.get("windowDays") ?? ""),
+  };
+  const result = await saveSettings(getDb(), values);
+  if (!result.ok) return { errors: result.errors, values };
+  revalidatePath("/", "layout");
+  return { saved: true, values };
+}
+
+export async function resetSettingsAction() {
+  if (!(await auth())?.user?.email) redirect("/login");
+  await resetSettings(getDb());
+  revalidatePath("/", "layout");
+  redirect("/settings");
+}
