@@ -76,3 +76,12 @@ test("home: the front door swing does not cover room text", async ({ page }) => 
   });
   expect(overlap).toBe(false);
 });
+
+for (const path of ["/expenses", "/inventory", "/projects", "/expenses/new", "/expenses/budgets", "/inventory/shopping"]) {
+  test(`back link is at least 44px tall on ${path}`, async ({ page }) => {
+    await signIn(page);
+    await page.goto(path);
+    const box = await page.locator("a.back").first().boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  });
+}

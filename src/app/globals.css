@@ -186,6 +186,9 @@ a { color: inherit; }
 }
 
 .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   background: none;
   border: 0;
   padding: 8px 0;
@@ -197,7 +200,9 @@ a { color: inherit; }
 }
 
 .back {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 8px 0;
   color: var(--ink-soft);
   text-decoration: none;
