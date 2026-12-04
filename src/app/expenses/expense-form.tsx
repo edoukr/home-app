@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { useRef, useState } from "react";
 import { useActionState } from "react";
 import { dateText, shiftDay } from "@/lib/dates";
@@ -166,7 +166,7 @@ export function ExpenseForm({
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>
-      <Link href="/expenses" className="text-button">ביטול</Link>
+      <BackLink href="/expenses" from={from} label="ביטול" className="text-button" />
     </form>
   );
 }

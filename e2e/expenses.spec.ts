@@ -116,6 +116,18 @@ test("cancel returns to the month screen", async ({ page }) => {
   await expect(page).toHaveURL(/\/expenses$/);
 });
 
+test("cancel returns to where the form was opened from", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
+  await page.getByRole("link", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/expenses?from=%2F");
+  await page.getByRole("link", { name: /הוספת הוצאה|\+/ }).first().click();
+  await page.getByRole("link", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(/\/expenses/);
+});
+
 test("monthly budgets: bars, texts and the remaining line", async ({ page }, testInfo) => {
   await signIn(page);
   const y = 2020 + testInfo.retry;

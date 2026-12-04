@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { useActionState, useState } from "react";
 import { guessCategory } from "@/lib/inventory-category";
 import { saveItem, type ItemFormState } from "./actions";
@@ -178,7 +179,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>
-      <Link href="/inventory" className="text-button">ביטול</Link>
+      <BackLink href="/inventory" from={from} label="ביטול" className="text-button" />
     </form>
   );
 }

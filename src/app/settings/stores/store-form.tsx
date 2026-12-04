@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { useActionState } from "react";
 import { saveStore, type StoreFormState } from "./actions";
 import type { StoreInput } from "@/lib/stores";
@@ -98,7 +98,7 @@ export function StoreForm({
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>
-      <Link href="/settings/stores" className="text-button">ביטול</Link>
+      <BackLink href="/settings/stores" from={from} label="ביטול" className="text-button" />
     </form>
   );
 }
