@@ -30,7 +30,7 @@ export async function resetSettingsAction() {
   if (!(await auth())?.user?.email) redirect("/login");
   await resetSettings(getDb());
   revalidatePath("/", "layout");
-  redirect("/settings");
+  redirect("/settings/shopping");
 }
 
 export type AccountFormState = { error?: string; saved?: boolean; value?: string };
@@ -40,7 +40,7 @@ export async function saveRiseupAccountAction(_prev: AccountFormState, formData:
   const value = String(formData.get("account") ?? "");
   const result = await saveRiseupAccount(getDb(), value);
   if (!result.ok) return { error: result.error, value };
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { saved: true, value: result.name };
 }
 

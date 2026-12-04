@@ -1,0 +1,62 @@
+import { BackLink } from "@/app/back-link";
+import Link from "next/link";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { withFrom } from "@/lib/nav";
+import { loadSettingsPage, type LearnedRow } from "@/lib/settings-info";
+
+function Row({ row }: { row: LearnedRow }) {
+  return (
+    <li>
+      <Link href={withFrom(`/settings/items/${row.id}`, "/settings/learned")} className="learn-row">
+        <strong>{row.name}</strong>
+        <span>{row.rate}</span>
+        {row.daysLeft && <span>{row.daysLeft}</span>}
+        <small>
+          {row.lastUse ? `שימוש אחרון: ${row.lastUse} · ` : ""}
+          {row.uses} שימושים
+        </small>
+      </Link>
+    </li>
+  );
+}
+
+export default async function LearnedPage() {
+  await connection();
+  const { learned } = await loadSettingsPage(getDb());
+  return (
+    <main>
+      <BackLink href="/settings" />
+      <header className="room-header" data-paint="sky">
+        <h1>מה האפליקציה למדה</h1>
+        <p>כמה מהר נגמרים הפריטים במלאי</p>
+      </header>
+
+      {learned.known.length + learned.learning.length === 0 ? (
+        <div className="empty">
+          <strong>עוד אין פריטים</strong>
+          הוסיפו פריטים במלאי.
+        </div>
+      ) : (
+        <>
+          {learned.known.length > 0 && (
+            <details className="learn-group">
+              <summary>יודעים כמה מהר נגמר ({learned.known.length})</summary>
+              <ul className="learn-list" data-testid="learned">
+                {learned.known.map((r) => <Row key={r.id} row={r} />)}
+              </ul>
+            </details>
+          )}
+          {learned.learning.length > 0 && (
+            <details className="learn-group">
+              <summary>עוד לומדים ({learned.learning.length})</summary>
+              <ul className="learn-list" data-testid="learning">
+                {learned.learning.map((r) => <Row key={r.id} row={r} />)}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

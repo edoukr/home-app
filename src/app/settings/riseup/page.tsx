@@ -1,0 +1,39 @@
+import { BackLink } from "@/app/back-link";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { loadRiseupView } from "@/lib/riseup-run";
+import { RiseupAccountForm } from "../riseup-account-form";
+import { SyncButton } from "../sync-button";
+
+export default async function RiseupPage() {
+  await connection();
+  const riseup = await loadRiseupView(getDb());
+  return (
+    <main>
+      <BackLink href="/settings" />
+      <header className="room-header" data-paint="sky">
+        <h1>ריסאפ</h1>
+        <p>תנועות מהבנק, כל שעה</p>
+      </header>
+
+      {riseup.configured ? (
+        <>
+          <p className="sync-status" data-testid="riseup-status" data-expired={riseup.expired}>
+            {riseup.statusText}
+            {riseup.lastSync && ` · עודכן ${riseup.lastSync}`}
+          </p>
+          <SyncButton />
+          <RiseupAccountForm account={riseup.account} />
+          {riseup.expired && (
+            <p><small>הטוקן פג. מחליפים אותו בהגדרות של השרת, ואז לוחצים &quot;עדכן עכשיו&quot;.</small></p>
+          )}
+        </>
+      ) : (
+        <div className="empty">
+          <strong>ריסאפ לא מוגדר</strong>
+          עוד אין טוקן לחיבור.
+        </div>
+      )}
+    </main>
+  );
+}

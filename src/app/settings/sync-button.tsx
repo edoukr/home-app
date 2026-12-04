@@ -21,7 +21,7 @@ export function SyncButton() {
           })
         }
       >
-        סנכרן עכשיו
+        עדכן עכשיו
       </button>
       {message && <p className="copy-status" role="status">{message}</p>}
     </>

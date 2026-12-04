@@ -30,7 +30,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
 
   // Management links to the page. Not connected yet.
   await page.goto("/settings");
-  await page.getByRole("link", { name: "חיבור Gmail" }).click();
+  await page.getByTestId("connections").getByRole("link", { name: /^מייל/ }).first().click();
   await expect(page).toHaveURL(/\/settings\/gmail$/);
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
 
@@ -59,7 +59,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
 
   // Open the run: the mail (store, subject), the parsed order, and that it has no bank match yet.
   const mailRun = page.getByTestId("sync-list").getByRole("listitem").filter({ hasText: "חדשה אחת" }).first();
-  await mailRun.getByText(/מה נמצא \(1\)/).click();
+  await mailRun.locator("summary").click();
   const line = mailRun.getByTestId("run-details").getByRole("listitem");
   await expect(line).toContainText(`סופר שכונתי ${stamp} · ההזמנה שלך`);
   await expect(line).toContainText("סה״כ ₪77.77 · פריט אחד");
@@ -72,8 +72,13 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await page.goto("/settings/gmail");
   await expect(page.getByTestId("gmail-status")).toHaveText("צריך לחבר מחדש");
   await page.goto("/settings/syncs?source=gmail");
-  await expect(page.getByTestId("card-gmail-Test")).toContainText("הטוקן פג");
-  await expect(page.getByTestId("sync-list").getByRole("listitem").first()).toHaveAttribute("data-kind", "failed");
+  await expect(page.getByTestId("card-gmail-Test")).toContainText(/מנותק מ-\d\d:\d\d/);
+  const failed = page.getByTestId("sync-list").getByRole("listitem").first();
+  await expect(failed).toHaveAttribute("data-kind", "failed");
+  await expect(failed).toContainText("צריך לחבר מחדש את המייל של Test");
+  // ניהול says it too.
+  await page.goto("/settings");
+  await expect(page.getByTestId("attention")).toContainText("מנותק");
 
   await page.request.post(`${FAKE}/__grant?bad=0`);
   await page.goto("/settings/gmail");
@@ -130,7 +135,7 @@ test("Gmail: the 60-day backfill reads 3 pages over 3 runs, then stops", async (
   expect(four.gmail).toMatchObject({ ok: true, fetched: 0 });
 
   await page.goto("/settings/syncs?source=gmail");
-  await expect(page.getByTestId("sync-list")).toContainText("השלמה (6 עד עכשיו)");
+  await expect(page.getByTestId("sync-list")).toContainText("קריאת 60 ימים אחורה · 6 מיילים");
   await page.goto("/settings/gmail");
   await page.getByRole("button", { name: "נתק" }).click();
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
@@ -154,7 +159,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   await expect(list).toContainText("מייל · Test");
   await expect(list).toContainText("מייל · Partner");
 
-  const chips = page.getByTestId("person-chips");
+  const chips = page.getByTestId("filters");
   await chips.getByRole("link", { name: "Partner" }).click();
   await expect(page).toHaveURL(/person=Partner/);
   await expect(page).toHaveURL(/source=gmail/);

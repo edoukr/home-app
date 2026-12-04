@@ -4,14 +4,14 @@ import { shot, signIn } from "./helpers";
 test("budgets opened from ניהול: back and save return to ניהול", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings");
-  await page.getByRole("link", { name: "תקציבים חודשיים" }).click();
+  await page.getByRole("link", { name: /^תקציב חודשי/ }).click();
   await expect(page).toHaveURL(/\/expenses\/budgets\?from=%2Fsettings$/);
   await expect(page.getByRole("link", { name: "→ ניהול" })).toBeVisible();
   await shot(page, "budgets-back-to-settings");
   await page.getByRole("link", { name: "→ ניהול" }).click();
   await expect(page).toHaveURL(/\/settings$/);
 
-  await page.getByRole("link", { name: "תקציבים חודשיים" }).click();
+  await page.getByRole("link", { name: /^תקציב חודשי/ }).click();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings$/);
 });

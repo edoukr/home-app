@@ -1,115 +1,59 @@
 import { BackLink } from "@/app/back-link";
-import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { loadSettingsPage, type LearnedRow } from "@/lib/settings-info";
-import { loadRiseupView } from "@/lib/riseup-run";
-import { RiseupAccountForm } from "./riseup-account-form";
-import { SettingsForm } from "./settings-form";
-import { SyncButton } from "./sync-button";
-
-function Row({ row }: { row: LearnedRow }) {
-  return (
-    <li>
-      <Link href={withFrom(`/settings/items/${row.id}`, "/settings")} className="learn-row">
-        <strong>{row.name}</strong>
-        <span>{row.rate}</span>
-        {row.daysLeft && <span>{row.daysLeft}</span>}
-        <small>
-          {row.lastUse ? `שימוש אחרון: ${row.lastUse} · ` : ""}
-          {row.uses} שימושים
-        </small>
-      </Link>
-    </li>
-  );
-}
+import { loadManageView } from "@/lib/manage";
+import { riseupConfigured } from "@/lib/riseup";
+import { loadFirstNames } from "@/lib/users";
+import { ManageRow } from "./manage-row";
 
 export default async function SettingsPage() {
   await connection();
-  const { settings, learned, info } = await loadSettingsPage(getDb());
-  const c = info.counts;
-  const riseup = await loadRiseupView(getDb());
+  const email = (await auth())?.user?.email;
+  if (!email) redirect("/login");
+  const db = getDb();
+  const me = (await loadFirstNames(db, [email]))[email];
+  const view = await loadManageView(db, me, riseupConfigured(process.env));
   return (
     <main>
       <BackLink href="/" />
       <header className="room-header" data-paint="sky">
         <h1>ניהול</h1>
-        <p>מה האפליקציה למדה, והגדרות</p>
       </header>
 
-      <h2 className="section-title">מה האפליקציה למדה (מלאי)</h2>
-      {learned.known.length + learned.learning.length === 0 ? (
-        <div className="empty">
-          <strong>עוד אין פריטים</strong>
-          הוסיפו פריטים במלאי.
-        </div>
-      ) : (
-        <>
-          {learned.known.length > 0 && (
-            <details className="learn-group">
-              <summary>יודעים כמה מהר נגמר ({learned.known.length})</summary>
-              <ul className="learn-list" data-testid="learned">
-                {learned.known.map((r) => <Row key={r.id} row={r} />)}
-              </ul>
-            </details>
-          )}
-          {learned.learning.length > 0 && (
-            <details className="learn-group">
-              <summary>עוד לומדים ({learned.learning.length})</summary>
-            <ul className="learn-list" data-testid="learning">
-              {learned.learning.map((r) => (
-                <li key={r.id}>
-                  <Link href={withFrom(`/settings/items/${r.id}`, "/settings")} className="learn-row">
-                    <strong>{r.name}</strong>
-                    <span>{r.rate}</span>
-                    {r.lastUse && <small>שימוש אחרון: {r.lastUse}</small>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            </details>
-          )}
-        </>
+      {view.attention.length > 0 && (
+        <section className="manage-need" aria-labelledby="need-title" data-testid="attention">
+          <h2 id="need-title" className="section-title">צריך טיפול</h2>
+          <ul className="manage-list">
+            {view.attention.map((l) => <ManageRow key={l.key} line={l} />)}
+          </ul>
+        </section>
       )}
 
-      <h2 className="section-title">הגדרות</h2>
-      <SettingsForm soonDays={settings.soonDays} windowDays={settings.windowDays} />
-      <p>
-        <Link href={withFrom("/settings/stores", "/settings")} className="button button-quiet">מקומות קנייה</Link>
-      </p>
-      <p>
-        <Link href={withFrom("/expenses/budgets", "/settings")} className="button button-quiet">תקציבים חודשיים</Link>
-      </p>
+      <h2 className="section-title">חיבורים</h2>
+      <ul className="manage-list" data-testid="connections">
+        {view.connections.map((l) => <ManageRow key={l.key} line={l} testId={`conn-${l.key}`} />)}
+        <li>
+          <Link href="/settings/syncs" className="manage-row">
+            <strong>היסטוריית עדכונים</strong>
+            <span className="manage-go" aria-hidden="true">←</span>
+          </Link>
+        </li>
+      </ul>
 
-      <p>
-        <Link href="/settings/syncs" className="button button-quiet">סנכרונים</Link>
-      </p>
-      <p>
-        <Link href="/settings/gmail" className="button button-quiet">חיבור Gmail</Link>
-      </p>
+      <h2 className="section-title">הגדרות הבית</h2>
+      <ul className="manage-list" data-testid="home-settings">
+        {view.home.map((l) => <ManageRow key={l.key} line={l} />)}
+      </ul>
 
-      {riseup.configured && (
-        <>
-          <h2 className="section-title">ריסאפ</h2>
-          <p className="sync-status" data-testid="riseup-status" data-expired={riseup.expired}>
-            {riseup.statusText}
-            {riseup.lastSync && ` · סנכרון אחרון: ${riseup.lastSync}`}
-          </p>
-          <SyncButton />
-          <RiseupAccountForm account={riseup.account} />
-        </>
-      )}
+      <h2 className="section-title">מה האפליקציה למדה</h2>
+      <ul className="manage-list">
+        <ManageRow line={view.learned} />
+      </ul>
 
-      <h2 className="section-title">מידע</h2>
-      <dl className="info-list" data-testid="info">
-        <dt>הוצאות החודש</dt><dd>{c.monthExpenses}</dd>
-        <dt>הוצאות בסך הכול</dt><dd>{c.totalExpenses}</dd>
-        <dt>פריטים במלאי</dt><dd>{c.items}</dd>
-        <dt>פריטים לקנות</dt><dd>{c.toBuy}</dd>
-        <dt>פרויקטים</dt><dd>{c.projects}</dd>
-        <dt>גרסה</dt><dd dir="ltr">{info.version}</dd>
-      </dl>
+      <p className="manage-version"><small dir="ltr">{view.version}</small></p>
     </main>
   );
 }

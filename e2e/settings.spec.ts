@@ -28,7 +28,13 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole("heading", { name: "ניהול", level: 1 })).toBeVisible();
 
-    // Closed by default, open on tap.
+    // The first screen links to each part; the home settings are rows, not fields.
+    await expect(page.getByRole("link", { name: /^תקציב חודשי/ })).toHaveAttribute("href", "/expenses/budgets?from=%2Fsettings");
+    await expect(page.getByLabel("כמה ימים מראש")).toHaveCount(0);
+
+    // The learned items are on their own page. Closed by default, open on tap.
+    await page.getByRole("link", { name: /^פריטים במלאי/ }).click();
+    await expect(page).toHaveURL(/\/settings\/learned$/);
     await expect(page.getByTestId("learned")).toBeHidden();
     await page.getByText(/^יודעים כמה מהר נגמר \(\d+\)$/).click();
     const row = page.getByTestId("learned").getByRole("link", { name });
@@ -36,10 +42,11 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(row).toContainText("ייגמר בעוד ~9 ימים");
     await expect(row).toContainText("שימוש אחרון: היום");
     await expect(row).toContainText("3 שימושים");
-    await expect(page.getByTestId("info")).toContainText("פריטים במלאי");
-    await expect(page.getByRole("link", { name: "תקציבים חודשיים" })).toHaveAttribute("href", "/expenses/budgets?from=%2Fsettings");
 
     // Bad value shows an error.
+    await page.goto("/settings");
+    await page.getByRole("link", { name: /^רשימת קניות/ }).click();
+    await expect(page).toHaveURL(/\/settings\/shopping$/);
     await page.getByLabel("כמה ימים מראש").fill("20");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("בין 1 ל-14");
@@ -52,14 +59,15 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page.getByTestId("maybe-list")).toContainText(name);
 
     // Back to the default: the suggestion goes away.
-    await page.goto("/settings");
+    await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await expect(page).toHaveURL(/\/settings\/shopping$/);
     await expect(page.getByLabel("כמה ימים מראש")).toHaveValue("3");
     await page.goto("/inventory");
     await expect(page.getByTestId("maybe-list")).toHaveCount(0);
 
     // History: newest first, 24h time.
-    await page.goto("/settings");
+    await page.goto("/settings/learned");
     await page.getByText(/^יודעים כמה מהר נגמר/).click();
     await page.getByTestId("learned").getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -67,7 +75,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(uses).toHaveCount(3);
     await expect(uses.first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · ([01]\d|2[0-3]):[0-5]\d$/);
   } finally {
-    await page.goto("/settings");
+    await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
     await page.goto("/inventory");
     await page.getByRole("link", { name, exact: true }).click();
@@ -88,7 +96,7 @@ test("settings: items without a rate say they are still learning", async ({ page
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory$/);
 
-  await page.goto("/settings");
+  await page.goto("/settings/learned");
   await expect(page.getByTestId("learning")).toBeHidden();
   await page.getByText(/^עוד לומדים \(\d+\)$/).click();
   await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לומדים (0 שימושים)");

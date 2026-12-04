@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { createMemoryDb } from "@/lib/db/memory";
+import { attentionLine, connectionRows, loadManageView, pendingLine, MAX_ATTENTION } from "./manage";
+import { buildConnections } from "./sync-history";
+import type { SyncRun } from "./sync-log";
+
+const NOW = new Date("2026-12-04T19:40:00Z");
+const run = (over: Partial<SyncRun>): SyncRun => ({
+  id: String(Math.random()),
+  source: "riseup",
+  startedAt: "2026-12-04T19:20:00Z",
+  finishedAt: "2026-12-04T19:20:00Z",
+  result: "ok",
+  counts: {},
+  note: "",
+  manual: false,
+  account: "עדו",
+  ...over,
+});
+const lines = (runs: SyncRun[]) => buildConnections(runs, NOW);
+
+describe("attentionLine", () => {
+  it("nothing for a working connection", () => {
+    expect(attentionLine(lines([run({})])[0], "עדו", NOW)).toBeUndefined();
+  });
+  it("RiseUp token", () => {
+    const [c] = lines([run({ result: "expired" })]);
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "ריסאפ", text: "צריך טוקן חדש", href: "/settings/riseup", failed: true });
+  });
+  it("my Gmail links to the connect page, someone else's does not", () => {
+    const [c] = lines([run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]);
+    expect(attentionLine(c, "דפנה", NOW)).toMatchObject({ title: "המייל של דפנה", text: "מנותק מ-13:34", href: "/settings/gmail" });
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ text: "מנותק מ-13:34 · רק דפנה יכול לחבר", href: "" });
+  });
+  it("other failures link to the history", () => {
+    const [c] = lines([run({ result: "error" })]);
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "ריסאפ · עדו", text: "תקלה מ-21:20", href: "/settings/syncs" });
+  });
+});
+
+describe("connectionRows", () => {
+  it("fresh and failing", () => {
+    const rows = connectionRows(
+      lines([run({}), run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]),
+      true,
+      NOW,
+    );
+    expect(rows.map((r) => [r.title, r.text, r.href, r.failed])).toEqual([
+      ["מייל · דפנה", "מנותק מ-13:34", "/settings/gmail", true],
+      ["ריסאפ · עדו", "עודכן לפני 20 דק׳", "/settings/riseup", false],
+    ]);
+  });
+  it("shows RiseUp (when set up) and Gmail even if they never ran", () => {
+    expect(connectionRows([], true, NOW).map((r) => [r.title, r.text])).toEqual([
+      ["ריסאפ", "עוד לא עודכן"],
+      ["מייל", "לא מחובר"],
+    ]);
+    expect(connectionRows([], false, NOW).map((r) => r.title)).toEqual(["מייל"]);
+  });
+});
+
+describe("loadManageView", () => {
+  it("empty house: no attention, a way into every part", async () => {
+    const view = await loadManageView(createMemoryDb(), "עדו", false, NOW);
+    expect(view.attention).toEqual([]);
+    expect(view.connections.map((r) => r.title)).toEqual(["מייל"]);
+    expect(view.home.map((r) => [r.title, r.text, r.href])).toEqual([
+      ["מקומות קנייה", "0", "/settings/stores?from=%2Fsettings"],
+      ["תקציב חודשי", "", "/expenses/budgets?from=%2Fsettings"],
+      ["רשימת קניות", "", "/settings/shopping"],
+    ]);
+    expect(view.learned).toMatchObject({ text: "0 ידועים, 0 עוד לומדים", href: "/settings/learned" });
+    expect(view.version).toBe("מקומי");
+  });
+  it("needs attention: bank items first, then broken connections, at most three", async () => {
+    const db = createMemoryDb();
+    for (const id of ["a", "b"]) {
+      await db.repo("bank-transactions").set(id, { status: "pending", date: "2026-12-01" } as never);
+    }
+    await db.repo("stores").set("s1", { name: "x" } as never);
+    const runs = db.repo<SyncRun>("sync-runs");
+    for (const [source, account] of [["riseup", "עדו"], ["gmail", "דפנה"], ["gmail", "עדו"]] as const) {
+      await runs.create({ ...run({ source, account, result: "expired" }), id: undefined } as never);
+    }
+    const view = await loadManageView(db, "עדו", true, NOW);
+    expect(view.attention).toHaveLength(MAX_ATTENTION);
+    expect(view.attention[0]).toMatchObject({ title: "2 תנועות מהבנק לאישור", href: "/expenses/inbox?from=%2Fsettings" });
+    expect(view.home[0].text).toBe("1");
+  });
+  it("a working connection is a row but not an attention line", async () => {
+    const db = createMemoryDb();
+    await db.repo<SyncRun>("sync-runs").create({ ...run({}), id: undefined } as never);
+    const view = await loadManageView(db, "עדו", true, NOW);
+    expect(view.attention).toEqual([]);
+    expect(view.connections[0]).toMatchObject({ title: "ריסאפ · עדו", text: "עודכן לפני 20 דק׳" });
+  });
+  it("pendingLine", () => {
+    expect(pendingLine(1)).toBe("תנועה אחת מהבנק לאישור");
+    expect(pendingLine(3)).toBe("3 תנועות מהבנק לאישור");
+  });
+});

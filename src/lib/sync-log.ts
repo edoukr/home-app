@@ -9,7 +9,6 @@ import type { Store } from "@/lib/stores";
 export const COLLECTION = "sync-runs";
 export const KEEP_DAYS = 14;
 export const PRUNE_BATCH = 20;
-export const PAGE_SIZE = 50;
 /** Most runs read per page view (about 3 days of RiseUp runs). */
 export const MAX_READ = 500;
 
@@ -155,25 +154,9 @@ export async function logRun(db: Db, input: RunInput): Promise<void> {
 
 export const SOURCE_NAMES: Record<Source, string> = { riseup: "ריסאפ", gmail: "מייל" };
 
-export const RESULT_TEXT: Record<RunResult, string> = {
-  ok: "תקין",
-  expired: "הטוקן פג",
-  "rate-limited": "נחסם זמנית",
-  error: "שגיאה",
-  off: "כבוי",
-};
-
 const timeFormat = new Intl.DateTimeFormat("he-IL", {
   hour: "2-digit",
   minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Asia/Jerusalem",
-});
-const hourKeyFormat = new Intl.DateTimeFormat("en-CA", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
   hourCycle: "h23",
   timeZone: "Asia/Jerusalem",
 });
@@ -187,8 +170,6 @@ export function clockText(iso: string): string {
 export function runTimeText(iso: string, now: Date): string {
   return `${dateText(todayIso(new Date(iso)), todayIso(now))} ${clockText(iso)}`;
 }
-
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
 /** "2 חדשות · 1 עודכנה". Empty when nothing came in. */
 export function countsText(counts: Counts): string {
@@ -216,26 +197,6 @@ export type Detail = {
   linkText: string;
 };
 
-export type RunRow = {
-  kind: "run";
-  id: string;
-  time: string;
-  source: string;
-  result: string;
-  failed: boolean;
-  counts: string;
-  note: string;
-  manual: boolean;
-  details: Detail[];
-};
-export type QuietRow = { kind: "quiet"; id: string; time: string; source: string; text: string };
-export type ListRow = RunRow | QuietRow;
-
-/** "ריצה אחת בלי שינוי", "6 ריצות בלי שינוי". */
-export function quietText(n: number): string {
-  return `${plural(n, "ריצה אחת", "ריצות")} בלי שינוי`;
-}
-
 /** Shown for runs without an account (old runs). */
 export const NO_ACCOUNT = "—";
 
@@ -247,157 +208,6 @@ export function accountLabel(account: string | undefined): string {
 /** "מייל · דפנה", "ריסאפ · —". */
 export function sourceText(source: Source, account: string | undefined): string {
   return `${SOURCE_NAMES[source]} · ${accountLabel(account)}`;
-}
-
-/** Newest first. Quiet runs of one source inside one hour become one line. */
-export function buildRows(runs: readonly SyncRun[]): ListRow[] {
-  const rows: ListRow[] = [];
-  const counts = new Map<string, number>();
-  const groups = new Map<string, QuietRow>();
-  for (const run of runs) {
-    if (isQuiet(run)) {
-      const hour = hourKeyFormat.format(new Date(run.finishedAt));
-      const key = `${run.source}|${run.account}|${hour}`;
-      const group = groups.get(key);
-      const n = (counts.get(key) ?? 0) + 1;
-      counts.set(key, n);
-      if (group) {
-        group.text = quietText(n);
-        continue;
-      }
-      const row: QuietRow = {
-        kind: "quiet",
-        id: run.id,
-        time: clockText(run.finishedAt),
-        source: sourceText(run.source, run.account),
-        text: quietText(1),
-      };
-      groups.set(key, row);
-      rows.push(row);
-      continue;
-    }
-    rows.push({
-      kind: "run",
-      id: run.id,
-      time: clockText(run.finishedAt),
-      source: sourceText(run.source, run.account),
-      result: RESULT_TEXT[run.result],
-      failed: run.result !== "ok" && run.result !== "off",
-      counts: countsText(run.counts),
-      note: run.note,
-      manual: run.manual,
-      details: [],
-    });
-  }
-  return rows;
-}
-
-export type SourceCard = {
-  source: Source;
-  /** Source name, e.g. "מייל". */
-  name: string;
-  /** Account label ("דפנה", "—"), or "" for a source that never ran. */
-  account: string;
-  /** "מייל · דפנה", or just the name when there is no account. */
-  title: string;
-  /** "היום 14:30", or "" when it never ran. */
-  last: string;
-  result: string;
-  failed: boolean;
-  /** "היום: 2 חדשות · 1 עודכנה" or "היום: אין חדש". */
-  today: string;
-  /** "היום 14:30", or "" when never. */
-  lastOk: string;
-};
-
-/** One card. Without `account`, all runs of the source (used when it never ran). */
-export function buildCard(source: Source, runs: readonly SyncRun[], now: Date, account?: string): SourceCard {
-  const mine = runs.filter((r) => r.source === source && (account === undefined || r.account === account));
-  const last = mine[0];
-  const today = todayIso(now);
-  const added = { added: 0, updated: 0 };
-  for (const r of mine) {
-    if (todayIso(new Date(r.finishedAt)) !== today) continue;
-    added.added += r.counts.added ?? 0;
-    added.updated += r.counts.updated ?? 0;
-  }
-  const lastOk = mine.find((r) => r.result === "ok");
-  return {
-    source,
-    name: SOURCE_NAMES[source],
-    account: account === undefined ? "" : accountLabel(account),
-    title: account === undefined ? SOURCE_NAMES[source] : sourceText(source, account),
-    last: last ? runTimeText(last.finishedAt, now) : "",
-    result: last ? RESULT_TEXT[last.result] : "עוד לא רץ",
-    failed: !!last && last.result !== "ok" && last.result !== "off",
-    today: `היום: ${countsText(added) || "אין חדש"}`,
-    lastOk: lastOk ? runTimeText(lastOk.finishedAt, now) : "",
-  };
-}
-
-/** One card per source and account (newest run first). A source that never ran gets one empty card. */
-export function buildCards(runs: readonly SyncRun[], now: Date): SourceCard[] {
-  return SOURCES.flatMap((source) => {
-    const accounts = [...new Set(runs.filter((r) => r.source === source).map((r) => r.account))];
-    return accounts.length === 0 ? [buildCard(source, runs, now)] : accounts.map((a) => buildCard(source, runs, now, a));
-  });
-}
-
-export type SyncsView = {
-  cards: SourceCard[];
-  rows: ListRow[];
-  filter: Source | "";
-  /** Person chips: every account label seen. */
-  people: string[];
-  /** Selected person label, or "" (all). */
-  person: string;
-  page: number;
-  hasNext: boolean;
-};
-
-/** Valid source from the query string, else "" (all). */
-export function parseFilter(raw: string | undefined): Source | "" {
-  return SOURCES.find((s) => s === raw) ?? "";
-}
-
-/** Person from the query string if some run has it, else "" (all). */
-export function parsePerson(raw: string | undefined, people: readonly string[]): string {
-  return people.find((p) => p === raw) ?? "";
-}
-
-/** Page number from the query string, at least 1. */
-export function parsePage(raw: string | undefined): number {
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 ? n : 1;
-}
-
-/** What /settings/syncs shows. Reads the newest MAX_READ runs only (no composite index needed). */
-export async function loadSyncsView(
-  db: Db,
-  query: { source?: string; person?: string; page?: string } = {},
-  now: Date = new Date(),
-): Promise<SyncsView> {
-  const all = await db.repo<SyncRun>(COLLECTION).list({ orderBy: { field: "finishedAt", direction: "desc" }, limit: MAX_READ });
-  const filter = parseFilter(query.source);
-  const page = parsePage(query.page);
-  const people = [...new Set(all.map((r) => accountLabel(r.account)))].sort((a, b) => a.localeCompare(b, "he"));
-  const person = parsePerson(query.person, people);
-  const shown = all.filter((r) => (!filter || r.source === filter) && (!person || accountLabel(r.account) === person));
-  const rows = buildRows(shown);
-  const start = (page - 1) * PAGE_SIZE;
-  const pageRows = rows.slice(start, start + PAGE_SIZE);
-  const onPage = new Set(pageRows.map((r) => r.id));
-  const details = await loadDetails(db, shown.filter((r) => onPage.has(r.id) && r.items?.length), now);
-  for (const r of pageRows) if (r.kind === "run") r.details = details.get(r.id) ?? [];
-  return {
-    cards: buildCards(all, now),
-    rows: pageRows,
-    filter,
-    people,
-    person,
-    page,
-    hasNext: rows.length > start + PAGE_SIZE,
-  };
 }
 
 const NO_NAME = "ללא שם";

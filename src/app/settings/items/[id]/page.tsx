@@ -12,7 +12,7 @@ export default async function ItemHistoryPage(props: PageProps<"/settings/items/
   if (!history) notFound();
   return (
     <main>
-      <BackLink href="/settings" from={from} />
+      <BackLink href="/settings/learned" from={from} />
       <header className="room-header" data-paint="sky">
         <h1>{history.name}</h1>
         <p>היסטוריית שימושים</p>

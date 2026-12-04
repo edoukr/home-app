@@ -1,0 +1,110 @@
+import type { Db } from "@/lib/db";
+import { countPending } from "@/lib/bank-inbox";
+import { withFrom } from "@/lib/nav";
+import { loadSettingsPage } from "@/lib/settings-info";
+import type { Store } from "@/lib/stores";
+import { ageText, buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
+import { SOURCE_NAMES, accountLabel, type Source } from "@/lib/sync-log";
+
+/** At most this many lines in "צריך טיפול". */
+export const MAX_ATTENTION = 3;
+
+export type Line = {
+  key: string;
+  /** Bold. */
+  title: string;
+  /** Short state. */
+  text: string;
+  /** "" when nobody here can act on it. */
+  href: string;
+  failed: boolean;
+};
+
+export type ManageView = {
+  attention: Line[];
+  connections: Line[];
+  home: Line[];
+  learned: Line;
+  version: string;
+};
+
+export function pendingLine(count: number): string {
+  return count === 1 ? "תנועה אחת מהבנק לאישור" : `${count} תנועות מהבנק לאישור`;
+}
+
+const CONNECTION_HREF: Record<Source, string> = { riseup: "/settings/riseup", gmail: "/settings/gmail" };
+
+/** A failing connection as an attention line, or undefined when it works. */
+export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | undefined {
+  if (!c.streak) return undefined;
+  const since = fromText(c.streak.startIso, now);
+  const base = { key: c.key, failed: true };
+  if (c.source === "riseup" && c.streak.result === "expired") {
+    return { ...base, title: "ריסאפ", text: "צריך טוקן חדש", href: CONNECTION_HREF.riseup };
+  }
+  if (c.source === "gmail" && c.streak.result === "expired") {
+    const mine = c.account === me;
+    return {
+      ...base,
+      title: `המייל של ${accountLabel(c.account)}`,
+      text: mine ? `מנותק ${since}` : `מנותק ${since} · רק ${accountLabel(c.account)} יכול לחבר`,
+      href: mine ? CONNECTION_HREF.gmail : "",
+    };
+  }
+  return { ...base, title: c.title, text: `${failText(c.source, c.streak.result)} ${since}`, href: "/settings/syncs" };
+}
+
+/** One row per connection: how fresh it is, or what is wrong. */
+export function connectionRows(lines: readonly ConnectionLine[], riseupOn: boolean, now: Date): Line[] {
+  const rows = lines.map((c): Line => ({
+    key: c.key,
+    title: c.title,
+    text: c.streak ? `${failText(c.source, c.streak.result)} ${fromText(c.streak.startIso, now)}` : `עודכן ${ageText(c.lastAt, now)}`,
+    href: CONNECTION_HREF[c.source],
+    failed: c.failed,
+  }));
+  if (riseupOn && !lines.some((c) => c.source === "riseup")) {
+    rows.push({ key: "riseup", title: SOURCE_NAMES.riseup, text: "עוד לא עודכן", href: CONNECTION_HREF.riseup, failed: false });
+  }
+  if (!lines.some((c) => c.source === "gmail")) {
+    rows.push({ key: "gmail", title: SOURCE_NAMES.gmail, text: "לא מחובר", href: CONNECTION_HREF.gmail, failed: false });
+  }
+  return rows;
+}
+
+/** Everything ניהול shows, in the order it shows it. `me` is the viewer's first name. */
+export async function loadManageView(db: Db, me: string, riseupOn: boolean, now: Date = new Date()): Promise<ManageView> {
+  const [runs, pending, stores, page] = await Promise.all([
+    loadRuns(db),
+    countPending(db),
+    db.repo<Store>("stores").list(),
+    loadSettingsPage(db, now),
+  ]);
+  const lines = buildConnections(runs, now);
+  const attention: Line[] = [];
+  if (pending > 0) {
+    attention.push({ key: "inbox", title: pendingLine(pending), text: "", href: withFrom("/expenses/inbox", "/settings"), failed: false });
+  }
+  for (const c of lines) {
+    const line = attentionLine(c, me, now);
+    if (line) attention.push(line);
+  }
+  const { known, learning } = page.learned;
+  return {
+    attention: attention.slice(0, MAX_ATTENTION),
+    connections: connectionRows(lines, riseupOn, now),
+    home: [
+      { key: "stores", title: "מקומות קנייה", text: String(stores.length), href: withFrom("/settings/stores", "/settings"), failed: false },
+      { key: "budgets", title: "תקציב חודשי", text: "", href: withFrom("/expenses/budgets", "/settings"), failed: false },
+      { key: "shopping", title: "רשימת קניות", text: "", href: "/settings/shopping", failed: false },
+    ],
+    learned: {
+      key: "learned",
+      title: "פריטים במלאי",
+      text: `${known.length} ידועים, ${learning.length} עוד לומדים`,
+      href: "/settings/learned",
+      failed: false,
+    },
+    version: page.info.version,
+  };
+}
