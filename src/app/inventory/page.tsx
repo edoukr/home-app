@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { groupByPlace, isLow, listItems, lowItems, type Item } from "@/lib/inventory";
+import { groupByPlace, listItems, lowItems, needsBuying, type Item } from "@/lib/inventory";
+import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
 import { adjustAmountAction } from "./actions";
 
-function Row({ item }: { item: Item }) {
+function Row({ item, rates }: { item: Item; rates: Rates }) {
+  const rate = rates[item.id];
   const step = (delta: number, label: string, sign: string) => (
     <form action={adjustAmountAction}>
       <input type="hidden" name="id" value={item.id} />
@@ -14,7 +16,10 @@ function Row({ item }: { item: Item }) {
   );
   return (
     <li className="inv-row">
-      <Link href={`/inventory/${item.id}`} className="inv-name">{item.name}</Link>
+      <div className="inv-info">
+        <Link href={`/inventory/${item.id}`} className="inv-name">{item.name}</Link>
+        {rate !== undefined && <span className="inv-sub">{daysLeftText(daysLeft(item, rate))}</span>}
+      </div>
       <div className="inv-amount">
         {step(-1, "פחות", "−")}
         <span className="inv-count" aria-label={`כמות: ${item.name}`}>{item.amount}</span>
@@ -26,10 +31,11 @@ function Row({ item }: { item: Item }) {
 
 export default async function InventoryPage() {
   await connection();
-  const items = await listItems(getDb());
-  const low = lowItems(items);
+  const db = getDb();
+  const [items, rates] = await Promise.all([listItems(db), loadRates(db)]);
+  const low = lowItems(items, rates);
   // A low item is shown once, in the low section.
-  const groups = groupByPlace(items.filter((i) => !isLow(i)));
+  const groups = groupByPlace(items.filter((i) => !needsBuying(i, rates)));
 
   return (
     <main>
@@ -55,7 +61,7 @@ export default async function InventoryPage() {
             <section aria-labelledby="inv-low" className="inv-low">
               <h2 id="inv-low" className="section-title">צריך לקנות</h2>
               <ul className="inv-list" data-testid="low-list">
-                {low.map((i) => <Row key={i.id} item={i} />)}
+                {low.map((i) => <Row key={i.id} item={i} rates={rates} />)}
               </ul>
             </section>
           )}
@@ -63,7 +69,7 @@ export default async function InventoryPage() {
             <section key={g.place} aria-labelledby={`place-${g.place}`}>
               <h2 id={`place-${g.place}`} className="section-title">{g.place}</h2>
               <ul className="inv-list">
-                {g.items.map((i) => <Row key={i.id} item={i} />)}
+                {g.items.map((i) => <Row key={i.id} item={i} rates={rates} />)}
               </ul>
             </section>
           ))}

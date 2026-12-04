@@ -1,0 +1,77 @@
+import type { Db } from "@/lib/db";
+import type { Item } from "@/lib/inventory";
+
+/** An item that runs out within this many days goes on the shopping list. */
+export const SOON_DAYS = 3;
+/** Only uses from the last N days count towards the rate. */
+export const WINDOW_DAYS = 60;
+/** Fewer uses than this and we do not know the rate yet. */
+export const MIN_USES = 2;
+
+const COLLECTION = "inventory-uses";
+const DAY_MS = 86_400_000;
+
+/** One "−" tap on an item. */
+export type Use = { id: string; itemId: string; at: string };
+/** Uses per day, by item id. Items without a rate are missing. */
+export type Rates = Record<string, number>;
+
+const number = new Intl.NumberFormat("he-IL", { maximumSignificantDigits: 2 });
+
+export async function logUse(db: Db, itemId: string, now: Date = new Date()): Promise<void> {
+  await db.repo<Use>(COLLECTION).create({ itemId, at: now.toISOString() });
+}
+
+export async function deleteUses(db: Db, itemId: string): Promise<void> {
+  const repo = db.repo<Use>(COLLECTION);
+  const uses = await repo.list({ where: [{ field: "itemId", op: "==", value: itemId }] });
+  await Promise.all(uses.map((u) => repo.delete(u.id)));
+}
+
+/** Uses per day for each item with at least MIN_USES uses in the window. */
+export function ratesFor(uses: readonly Pick<Use, "itemId" | "at">[], now: Date): Rates {
+  const from = now.getTime() - WINDOW_DAYS * DAY_MS;
+  const byItem = new Map<string, number[]>();
+  for (const u of uses) {
+    const t = Date.parse(u.at);
+    if (t < from || t > now.getTime()) continue;
+    byItem.set(u.itemId, [...(byItem.get(u.itemId) ?? []), t]);
+  }
+  const rates: Rates = {};
+  for (const [id, times] of byItem) {
+    if (times.length < MIN_USES) continue;
+    const days = Math.max(1, (now.getTime() - Math.min(...times)) / DAY_MS);
+    rates[id] = times.length / days;
+  }
+  return rates;
+}
+
+export async function loadRates(db: Db, now: Date = new Date()): Promise<Rates> {
+  const since = new Date(now.getTime() - WINDOW_DAYS * DAY_MS).toISOString();
+  const uses = await db.repo<Use>(COLLECTION).list({ where: [{ field: "at", op: ">=", value: since }] });
+  return ratesFor(uses, now);
+}
+
+/** Days until it runs out at this rate (uses per day). */
+export function daysLeft(item: Pick<Item, "amount">, rate: number): number {
+  return item.amount / rate;
+}
+
+/** True only when we know the rate and it runs out within SOON_DAYS. */
+export function runsOutSoon(item: Pick<Item, "amount">, rate: number | undefined): boolean {
+  return rate !== undefined && daysLeft(item, rate) <= SOON_DAYS;
+}
+
+/** "נגמר היום", "ייגמר מחר", "ייגמר בעוד ~3 ימים". */
+export function daysLeftText(days: number): string {
+  const n = Math.round(days);
+  if (n <= 0) return "נגמר היום";
+  if (n === 1) return "ייגמר מחר";
+  return `ייגמר בעוד ~${n} ימים`;
+}
+
+/** Edit page line: "קצב: ~0.43 ביום / ~3 בשבוע", or a note while we still learn. */
+export function rateText(rate: number | undefined): string {
+  if (rate === undefined) return "עוד לומדים כמה מהר זה נגמר";
+  return `קצב: ~${number.format(rate)} ביום / ~${number.format(rate * 7)} בשבוע`;
+}

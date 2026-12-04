@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb, resetDb } from "@/lib/db";
+import {
+  daysLeft,
+  daysLeftText,
+  deleteUses,
+  loadRates,
+  logUse,
+  ratesFor,
+  rateText,
+  runsOutSoon,
+  SOON_DAYS,
+  type Use,
+} from "./inventory-usage";
+
+beforeEach(() => {
+  process.env.DATA_BACKEND = "memory";
+  resetDb();
+});
+
+const now = new Date("2026-12-04T08:00:00Z");
+const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+
+describe("ratesFor", () => {
+  it("has no rate without uses or with one use", () => {
+    expect(ratesFor([], now)).toEqual({});
+    expect(ratesFor([{ itemId: "a", at: ago(5) }], now)).toEqual({});
+  });
+  it("is uses divided by days since the first use", () => {
+    const uses = [10, 6, 2, 0].map((d) => ({ itemId: "a", at: ago(d) }));
+    expect(ratesFor(uses, now)).toEqual({ a: 0.4 });
+  });
+  it("counts at least one day", () => {
+    const uses = [0.1, 0.05].map((d) => ({ itemId: "a", at: ago(d) }));
+    expect(ratesFor(uses, now)).toEqual({ a: 2 });
+  });
+  it("ignores uses older than 60 days and from the future", () => {
+    const uses = [
+      { itemId: "a", at: ago(90) },
+      { itemId: "a", at: ago(61) },
+      { itemId: "a", at: ago(2) },
+      { itemId: "a", at: ago(-1) },
+      { itemId: "b", at: ago(4) },
+      { itemId: "b", at: ago(0) },
+    ];
+    expect(ratesFor(uses, now)).toEqual({ b: 0.5 });
+  });
+});
+
+describe("daysLeft / runsOutSoon", () => {
+  it("divides amount by rate", () => {
+    expect(daysLeft({ amount: 6 }, 2)).toBe(3);
+    expect(daysLeft({ amount: 0 }, 2)).toBe(0);
+  });
+  it("needs a rate", () => {
+    expect(SOON_DAYS).toBe(3);
+    expect(runsOutSoon({ amount: 0 }, undefined)).toBe(false);
+    expect(runsOutSoon({ amount: 6 }, 2)).toBe(true);
+    expect(runsOutSoon({ amount: 7 }, 2)).toBe(false);
+    expect(runsOutSoon({ amount: 0 }, 2)).toBe(true);
+  });
+});
+
+describe("texts", () => {
+  it("daysLeftText", () => {
+    expect(daysLeftText(0)).toBe("נגמר היום");
+    expect(daysLeftText(0.4)).toBe("נגמר היום");
+    expect(daysLeftText(1)).toBe("ייגמר מחר");
+    expect(daysLeftText(2.4)).toBe("ייגמר בעוד ~2 ימים");
+  });
+  it("rateText", () => {
+    expect(rateText(undefined)).toBe("עוד לומדים כמה מהר זה נגמר");
+    expect(rateText(0.4)).toBe("קצב: ~0.4 ביום / ~2.8 בשבוע");
+    expect(rateText(3)).toBe("קצב: ~3 ביום / ~21 בשבוע");
+  });
+});
+
+describe("storage", () => {
+  it("logs uses, loads rates and deletes per item", async () => {
+    const db = getDb();
+    await logUse(db, "a", new Date(ago(4)));
+    await logUse(db, "a", now);
+    await logUse(db, "b", now);
+    await logUse(db, "a", new Date(ago(80)));
+    expect(await loadRates(db, now)).toEqual({ a: 0.5 });
+    await deleteUses(db, "a");
+    expect(await loadRates(db, now)).toEqual({});
+    expect(await db.repo<Use>("inventory-uses").list()).toHaveLength(1);
+  });
+  it("logUse defaults to now", async () => {
+    await logUse(getDb(), "a");
+    expect(await getDb().repo<Use>("inventory-uses").list()).toHaveLength(1);
+  });
+});

@@ -12,6 +12,7 @@ import {
   listItems,
   lowCountText,
   lowItems,
+  needsBuying,
   parseQuantity,
   priceInputText,
   shoppingLine,
@@ -196,6 +197,31 @@ describe("storage", () => {
     await adjustAmount(db, id, 1);
     expect((await getItem(db, id))?.amount).toBe(1);
     await adjustAmount(db, "nope", 1);
+  });
+  it("logs a use only for −", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "5" });
+    const id = a.ok ? a.item.id : "";
+    const at = new Date("2026-12-04T08:00:00Z");
+    await adjustAmount(db, id, 1, at);
+    await adjustAmount(db, "nope", -1, at);
+    expect(await db.repo("inventory-uses").list()).toHaveLength(0);
+    await adjustAmount(db, id, -1, at);
+    await adjustAmount(db, id, -1, new Date(at.getTime() + 86_400_000));
+    expect(await db.repo("inventory-uses").list()).toHaveLength(2);
+    // 3 amount, 1 use/day (2 uses over 1 day = 2/day): runs out soon.
+    expect(await countLow(db, new Date(at.getTime() + 86_400_000))).toBe(1);
+    await deleteItem(db, id);
+    expect(await db.repo("inventory-uses").list()).toHaveLength(0);
+  });
+  it("items that run out soon need buying, at least 1", () => {
+    const m = item("1", { amount: 2, want: 1 });
+    expect(needsBuying(m)).toBe(false);
+    expect(needsBuying(m, { "1": 1 })).toBe(true);
+    expect(needsBuying(m, { "1": 0.1 })).toBe(false);
+    expect(lowItems([m], { "1": 1 })).toEqual([m]);
+    expect(shoppingLine(m)).toBe("חלב");
+    expect(shoppingListText([m], { "1": 1 })).toBe("רשימת קניות\n- חלב");
   });
   it("deletes", async () => {
     const db = getDb();

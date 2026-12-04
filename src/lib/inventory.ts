@@ -1,6 +1,7 @@
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { parseAmountToAgorot } from "@/lib/expenses";
+import { deleteUses, loadRates, logUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
 export type Place = (typeof PLACES)[number];
@@ -104,10 +105,15 @@ export function toBuy(item: Pick<Item, "amount" | "want">): number {
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id);
 const placeOrder = (p: Place) => PLACES.indexOf(p);
 
-/** Items that are running low or out, grouped order (place, then name). */
-export function lowItems(items: readonly Item[]): Item[] {
+/** Goes on the shopping list: below what we want, or runs out soon. */
+export function needsBuying(item: Item, rates: Rates = {}): boolean {
+  return isLow(item) || runsOutSoon(item, rates[item.id]);
+}
+
+/** Items to buy, in order (place, then name). */
+export function lowItems(items: readonly Item[], rates: Rates = {}): Item[] {
   return items
-    .filter(isLow)
+    .filter((i) => needsBuying(i, rates))
     .sort((a, b) => placeOrder(a.place) - placeOrder(b.place) || byName(a, b));
 }
 
@@ -129,13 +135,13 @@ export function lowCountText(count: number): string {
 
 /** One shopping line: "חלב ×2 · שופרסל · ₪7.90" (no "×1"). */
 export function shoppingLine(item: Item): string {
-  const n = toBuy(item);
+  const n = Math.max(1, toBuy(item));
   return [n > 1 ? `${item.name} ×${n}` : item.name, item.store, item.price === null ? "" : formatShekel(item.price)].filter(Boolean).join(" · ");
 }
 
 /** Plain text for copying. Empty string when nothing is low. */
-export function shoppingListText(items: readonly Item[]): string {
-  const low = lowItems(items);
+export function shoppingListText(items: readonly Item[], rates: Rates = {}): string {
+  const low = lowItems(items, rates);
   if (low.length === 0) return "";
   return ["רשימת קניות", ...low.map((i) => `- ${shoppingLine(i)}`)].join("\n");
 }
@@ -191,15 +197,19 @@ export async function updateItem(db: Db, id: string, input: ItemInput): Promise<
 }
 
 /** The − / + buttons. Does nothing for an unknown item. */
-export async function adjustAmount(db: Db, id: string, delta: number): Promise<void> {
+export async function adjustAmount(db: Db, id: string, delta: number, now: Date = new Date()): Promise<void> {
   const item = await repo(db).get(id);
-  if (item) await repo(db).update(id, { amount: stepAmount(item.amount, delta) });
+  if (!item) return;
+  await repo(db).update(id, { amount: stepAmount(item.amount, delta) });
+  if (delta < 0) await logUse(db, id, now);
 }
 
 export async function deleteItem(db: Db, id: string): Promise<void> {
   await repo(db).delete(id);
+  await deleteUses(db, id);
 }
 
-export async function countLow(db: Db): Promise<number> {
-  return (await listItems(db)).filter(isLow).length;
+export async function countLow(db: Db, now: Date = new Date()): Promise<number> {
+  const [items, rates] = await Promise.all([listItems(db), loadRates(db, now)]);
+  return lowItems(items, rates).length;
 }

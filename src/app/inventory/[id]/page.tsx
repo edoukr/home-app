@@ -3,13 +3,16 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { getItem, PLACES, priceInputText } from "@/lib/inventory";
+import { loadRates, rateText } from "@/lib/inventory-usage";
 import { DeleteButton } from "../delete-button";
 import { ItemForm } from "../item-form";
 
 export default async function EditItemPage(props: PageProps<"/inventory/[id]">) {
   await connection();
-  const item = await getItem(getDb(), (await props.params).id);
+  const db = getDb();
+  const item = await getItem(db, (await props.params).id);
   if (!item) notFound();
+  const rates = await loadRates(db);
   return (
     <main>
       <Link href="/inventory" className="back">→ מלאי</Link>
@@ -28,6 +31,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
           price: priceInputText(item.price),
         }}
       />
+      <p className="inv-rate" data-testid="rate">{rateText(rates[item.id])}</p>
       <div className="danger-zone">
         <DeleteButton id={item.id} />
       </div>

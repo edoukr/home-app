@@ -70,3 +70,31 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await expect(page.locator(".field-error")).toContainText("מספר שלם");
   await expect(page.getByLabel("שם")).toHaveValue("מלח");
 });
+
+test("learns how fast an item runs out and puts it on the shopping list", async ({ page }) => {
+  await signIn(page);
+  const name = `קפה ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה", amount: "5", want: "1" });
+  await expect(page.getByTestId("low-list")).toHaveCount(0);
+
+  for (const n of [4, 3, 2]) {
+    await page.getByRole("button", { name: `פחות: ${name}` }).click();
+    await expect(page.getByLabel(`כמות: ${name}`)).toHaveText(String(n));
+  }
+
+  const low = page.getByTestId("low-list");
+  await expect(low).toContainText(name);
+  await expect(low).toContainText(/ייגמר|נגמר/);
+
+  await page.getByRole("link", { name: "רשימת קניות" }).click();
+  await expect(page.getByTestId("shopping-list")).toContainText(name);
+
+  await page.goto("/inventory");
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByTestId("rate")).toContainText("קצב: ~");
+
+  // Clean up so the home count stays stable for other tests.
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+});
