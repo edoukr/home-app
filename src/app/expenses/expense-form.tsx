@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useActionState } from "react";
 import { dateText, shiftDay } from "@/lib/dates";
+import type { CategoryHints } from "@/lib/category-hints";
+import { categoryForNote } from "@/lib/category-hints";
 import type { Payer } from "@/lib/users";
 import { saveExpense, type FormState } from "./actions";
 
@@ -16,6 +18,7 @@ export function ExpenseForm({
   me,
   others = [],
   id,
+  hints,
 }: {
   categories: readonly string[];
   initial: ExpenseValues;
@@ -27,11 +30,15 @@ export function ExpenseForm({
   others?: Payer[];
   /** Set when editing. */
   id?: string;
+  /** New expense only: common categories first, pre-select, pick from the note. */
+  hints?: CategoryHints;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveExpense, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [date, setDate] = useState(v.date);
+  const [category, setCategory] = useState(v.category || hints?.preselect || "");
+  const picked = useRef(!!v.category); // true once the user chose a category by hand
   const picker = useRef<HTMLInputElement>(null);
   const yesterday = shiftDay(today, -1);
   const other = date !== today && date !== yesterday;
@@ -62,9 +69,19 @@ export function ExpenseForm({
       <fieldset className="field">
         <legend>קטגוריה</legend>
         <div className="chips">
-          {categories.map((c) => (
+          {(hints?.ordered ?? categories).map((c) => (
             <label key={c} className="chip">
-              <input type="radio" name="category" value={c} defaultChecked={v.category === c} required />
+              <input
+                type="radio"
+                name="category"
+                value={c}
+                checked={category === c}
+                onChange={() => {
+                  picked.current = true;
+                  setCategory(c);
+                }}
+                required
+              />
               <span>{c}</span>
             </label>
           ))}
@@ -128,7 +145,17 @@ export function ExpenseForm({
 
       <label className="field">
         <span>הערה (לא חובה)</span>
-        <input name="note" maxLength={200} defaultValue={v.note} autoComplete="off" />
+        <input
+          name="note"
+          maxLength={200}
+          defaultValue={v.note}
+          autoComplete="off"
+          onChange={(ev) => {
+            if (!hints || picked.current) return;
+            const match = categoryForNote(ev.target.value, hints.notes);
+            if (match) setCategory(match);
+          }}
+        />
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 

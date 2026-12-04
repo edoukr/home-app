@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 async function addExpense(page: Page, f: { amount: string; category: string; note?: string; date?: string }) {
   await page.goto("/expenses/new");
@@ -163,4 +163,32 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await expect(page).toHaveURL(/\/expenses$/);
   await page.goto(`/expenses?month=${y}-07`);
   await expect(page.getByTestId("budget-line")).toHaveCount(0);
+});
+
+test("repeat expense: common category first and pre-selected, note picks the category", async ({ page }) => {
+  await signIn(page);
+  // "בילויים" is used by no other test, so 4 of them today make it the most common.
+  for (let i = 0; i < 4; i++) await addExpense(page, { amount: "30", category: "בילויים", note: "קולנוע" });
+  await addExpense(page, { amount: "12", category: "רכב", note: "חניון פנגו" });
+
+  await page.goto("/expenses/new");
+  await expect(page.locator(".chip").first()).toHaveText("בילויים");
+  await expect(page.getByRole("radio", { name: "בילויים" })).toBeChecked();
+
+  // A note seen before picks its category (until the user picks by hand).
+  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו");
+  await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
+  await shot(page, "expense-category-auto");
+  await page.getByRole("radio", { name: "בית" }).check();
+  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו 2");
+  await expect(page.getByRole("radio", { name: "בית" })).toBeChecked();
+
+  // The common flow: only the amount, then save.
+  await page.goto("/expenses/new");
+  await expect(page.getByLabel("סכום (₪)")).toBeFocused();
+  await page.getByLabel("סכום (₪)").fill("55");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.locator(".expense-row").first()).toContainText("בילויים");
+  await expect(page.locator(".expense-row").first()).toContainText("₪55");
 });
