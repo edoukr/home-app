@@ -48,6 +48,13 @@ resource "google_project_iam_member" "runtime_vertex" {
   member  = google_service_account.runtime.member
 }
 
+# Read Cloud Monitoring metrics for the admin monitoring page.
+resource "google_project_iam_member" "runtime_monitoring" {
+  project = var.project_id
+  role    = "roles/monitoring.viewer"
+  member  = google_service_account.runtime.member
+}
+
 resource "random_password" "auth_secret" {
   length  = 48
   special = false
