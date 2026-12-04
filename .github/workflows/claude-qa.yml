@@ -1,4 +1,4 @@
-# QA agent. Twice a week (or on demand): builds the app, runs it with test data,
+# QA + UX agents. Twice a week (or on demand): build the app, run it with test data,
 # uses it like a person on a phone and files `qa` issues. Never touches real data.
 name: claude-qa
 
@@ -32,5 +32,33 @@ jobs:
           prompt: Test the app like a real user. Follow your QA instructions.
           claude_args: >-
             --agent qa
+            --max-turns 80
+            --allowedTools "Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(gh issue:*),Bash(gh label:*)"
+
+  # Product/usability review: same setup, different questions. Files `ux` issues.
+  ux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: Review the app as a product person. Follow your ux instructions.
+          claude_args: >-
+            --agent ux
             --max-turns 80
             --allowedTools "Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(gh issue:*),Bash(gh label:*)"
