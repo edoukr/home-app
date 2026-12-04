@@ -32,8 +32,7 @@ export default async function ProjectsPage() {
     <main>
       <BackLink href="/" />
       <header className="room-header" data-paint="sky">
-        <h1>פרויקטים</h1>
-        <p>סטודיו</p>
+        <h1>סדנה</h1>
       </header>
 
       <div className="inv-actions">

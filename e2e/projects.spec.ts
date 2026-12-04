@@ -63,7 +63,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await shot(page, "projects-cards");
 
   await page.goto("/");
-  await expect(page.locator(".room-projects .room-live")).toHaveText(/הבא: .+|(פרויקט אחד|\d+ פרויקטים) בעבודה/);
+  await expect(page.locator(".room-workshop .room-live")).toHaveText(/הבא: .+|(פרויקט אחד|\d+ פרויקטים) בעבודה/);
   await shot(page, "home-project-next-task");
 });
 

@@ -7,7 +7,7 @@ export default async function NewChorePage({ searchParams }: PageProps<"/chores/
   return (
     <main>
       <BackLink href="/chores/all" from={from} />
-      <header className="room-header" data-paint="sage">
+      <header className="room-header" data-paint="rose">
         <h1>מטלה חדשה</h1>
       </header>
       <ChoreForm initial={{ name: "", intervalDays: "7", effort: "small", minutes: "" }} from={from} backHref="/chores/all" />

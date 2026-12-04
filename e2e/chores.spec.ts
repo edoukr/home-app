@@ -45,12 +45,13 @@ async function remove(page: Page, path: string, link: string, button: string) {
 test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async ({ page }) => {
   await signIn(page);
 
-  // The home card shows the next chore and links to מטלות.
+  // The שירות room on the floor plan shows today's progress and links to the chores.
   await page.goto("/");
-  await expect(page.getByTestId("chore-home")).toContainText("כלים");
+  await expect(page.locator(".room-service .room-live")).toHaveText("0 מתוך 3 היום");
+  await expect(page.locator(".room-service")).toHaveAttribute("href", "/chores");
 
   await page.goto("/chores");
-  await expect(page.getByRole("heading", { name: "היום", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "שירות", level: 1 })).toBeVisible();
   await expect(page.getByTestId("chores-date")).toHaveText("יום רביעי, 2 בדצמבר");
   const cards = page.getByTestId("chore-card");
   await expect(cards).toHaveCount(3);
@@ -101,9 +102,9 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
   await expect(page.getByTestId("chore-clear")).toBeVisible();
 
-  // The home card has nothing worn left among today's cards.
+  // All of today's cards are done: the room says so.
   await page.goto("/");
-  await expect(page.getByTestId("chore-home")).toContainText("הכול נקי להיום");
+  await expect(page.locator(".room-service .room-live")).toHaveText("3 מתוך 3 היום");
 
   // All chores: grouped, add one.
   await page.goto("/chores");
