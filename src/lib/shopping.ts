@@ -26,12 +26,12 @@ export type Group = { title: string; project: boolean; lines: Line[] };
 /** One store (storeId "" is "בלי חנות"). Finishing shopping works on one section. */
 export type Section = { storeId: string; title: string; groups: Group[] };
 
-/** How many to buy: "×2", "2 ק״ג". Empty for one unit and for items we do not count. */
+/** How many to buy: "×2", "2 ק״ג". Always shown for counted items ("×1" too). Empty for items we do not count. */
 export function qtyText(item: Item): string {
   if (!item.counted) return "";
   const n = Math.max(stepFor(item.unit), toBuy(item));
   if (item.unit !== DEFAULT_UNIT) return formatAmount(n, item.unit);
-  return n > 1 ? `×${formatQuantity(n)}` : "";
+  return `×${formatQuantity(n)}`;
 }
 
 /** The small line under the name: "3% · הוסיף: דנה". */

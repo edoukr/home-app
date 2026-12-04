@@ -170,7 +170,7 @@ test("shopping: the toast goes away after 10 seconds and 'העתק' text groups 
     await page.goto("/inventory/shopping");
     await page.getByRole("button", { name: "העתקה כטקסט" }).click();
     await expect(page.getByText("הועתק")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${store}\nאחר\n- ${tea}`);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${store}\nאחר\n- ${tea} ×1`);
 
     await line(page, tea).click();
     await page.getByTestId(`store-${store}`).getByRole("button", { name: /סיימנו קניות/ }).click();
