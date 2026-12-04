@@ -14,6 +14,7 @@ const TOKEN = "e2e-token";
 let generation = 0;
 let year = 2019;
 let expired = false;
+let monitoring = true;
 let badGrant = false;
 let mail = { n: "0", sender: "orders@shop-e2e.com", pages: 0 };
 const seen = { authQuery: {}, revoked: 0, issues: [] };
@@ -139,6 +140,28 @@ const server = http.createServer((req, res) => {
   if (req.method === "POST" && url.pathname.endsWith(":generateContent")) {
     const order = { store: "סופר שכונתי", date: "2016-02-10", total: 7777, items: [{ name: "חלב", quantity: 2, unit: "", price: 7777 }] };
     return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(order) }] } }] });
+  }
+  // Fake Cloud Monitoring. /__monitoring?on=0 makes it answer 403.
+  if (url.pathname === "/__monitoring") {
+    monitoring = url.searchParams.get("on") !== "0";
+    return send(200, { monitoring });
+  }
+  if (url.pathname.startsWith("/v3/projects/") && url.pathname.endsWith("/timeSeries")) {
+    if (!monitoring) return send(403, { error: "denied" });
+    const q = url.searchParams;
+    const size = Number(q.get("aggregation.alignmentPeriod").replace("s", "")) * 1000;
+    const start = Date.parse(q.get("interval.startTime"));
+    const n = Math.round((Date.parse(q.get("interval.endTime")) - start) / size);
+    const filter = q.get("filter");
+    const reducer = q.get("aggregation.crossSeriesReducer");
+    const points = Array.from({ length: n }, (_, i) => {
+      const interval = { endTime: new Date(start + (i + 1) * size).toISOString() };
+      if (reducer === "REDUCE_PERCENTILE_50") return { interval, value: { doubleValue: 85 } };
+      if (reducer === "REDUCE_PERCENTILE_95") return { interval, value: { doubleValue: 1200 } };
+      if (filter.includes("startup_latencies")) return { interval, value: { distributionValue: { count: i === 1 ? "2" : "0" } } };
+      return { interval, value: { int64Value: filter.includes("5xx") ? (i === 0 ? "1" : "0") : "100" } };
+    });
+    return send(200, { timeSeries: [{ points: points.reverse() }] });
   }
   if (url.pathname === "/api/external/transactions") {
     if (expired || req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { error: "unauthorized" });

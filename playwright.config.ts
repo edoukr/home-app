@@ -36,6 +36,7 @@ export default defineConfig({
       GMAIL_API_BASE: "http://localhost:3101",
       GEMINI_API_BASE: "http://localhost:3101",
       // Feedback goes to the same fake server, posing as GitHub.
+      MONITORING_API_BASE: "http://localhost:3101",
       GITHUB_FEEDBACK_TOKEN: "e2e-token",
       GITHUB_API_BASE: "http://localhost:3101",
     },

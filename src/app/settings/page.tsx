@@ -41,6 +41,12 @@ export default async function SettingsPage() {
             <span className="manage-go" aria-hidden="true">←</span>
           </Link>
         </li>
+        <li>
+          <Link href="/settings/monitoring" className="manage-row">
+            <strong>ניטור</strong>
+            <span className="manage-go" aria-hidden="true">←</span>
+          </Link>
+        </li>
       </ul>
 
       <h2 className="section-title">הגדרות הבית</h2>

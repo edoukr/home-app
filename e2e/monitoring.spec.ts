@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+const FAKE = "http://localhost:3101";
+
+test.afterEach(async ({ request }) => {
+  await request.post(`${FAKE}/__monitoring?on=1`);
+});
+
+test("ניהול → ניטור shows server numbers and switches period", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "ניטור" }).click();
+  await expect(page.getByRole("heading", { name: "ניטור" })).toBeVisible();
+
+  await expect(page.getByTestId("tile-requests")).toContainText("2,400");
+  await expect(page.getByTestId("tile-errors")).toContainText("0%");
+  await expect(page.getByTestId("tile-p50")).toContainText("85 ms");
+  await expect(page.getByTestId("tile-p95")).toContainText("1.2 שנ׳");
+  await expect(page.getByTestId("tile-starts")).toContainText("2");
+  await expect(page.getByTestId("server-tiles").locator("svg polyline")).toHaveCount(5);
+  await expect(page.getByTestId("cost-empty")).toContainText("אין נתוני עלות");
+  await shot(page, "monitoring");
+
+  await page.getByRole("link", { name: "7 ימים" }).click();
+  await expect(page).toHaveURL(/period=7d/);
+  await expect(page.getByTestId("tile-requests")).toContainText("2,800");
+  await page.getByRole("link", { name: "30 יום" }).click();
+  await expect(page.getByTestId("tile-requests")).toContainText("3,000");
+});
+
+test("monitoring without access says so", async ({ page, request }) => {
+  await request.post(`${FAKE}/__monitoring?on=0`);
+  await signIn(page);
+  await page.goto("/settings/monitoring");
+  await expect(page.getByTestId("server-empty")).toContainText("אין גישה למדדים עדיין");
+});
+
+test("partner cannot open monitoring", async ({ page }) => {
+  await signIn(page, "partner@example.com");
+  await page.goto("/settings/monitoring");
+  await expect(page).toHaveURL(/\/settings$/);
+});

@@ -1020,3 +1020,16 @@ span.month-step { border-color: transparent; }
 .photo-add-button input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 .photo-add-button:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .photo-add-button[aria-disabled="true"] { opacity: 0.6; }
+
+/* ---------- Monitoring ---------- */
+.mon-tiles { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.mon-tile { display: grid; gap: 4px; padding: 10px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); }
+.mon-tile span { color: var(--ink-soft); }
+.mon-tile strong { font-size: 1.3rem; }
+.mon-tile[data-failed="true"] { border-color: var(--rose); background: color-mix(in srgb, var(--rose) 24%, var(--paper)); }
+.mon-spark { inline-size: 100%; block-size: 32px; color: var(--ink); }
+.mon-cost { display: grid; gap: 8px; padding: 10px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); }
+.mon-cost strong { font-size: 1.3rem; }
+.mon-cost[data-failed="true"] { border-color: var(--rose); }
+.mon-bar { block-size: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
+.mon-bar span { display: block; block-size: 100%; background: var(--ochre); }
