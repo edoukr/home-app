@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/lib/db";
 import { formatDate } from "@/lib/dates";
+import { formatShekel } from "@/lib/expense-month";
 import { isValidDate, todayIso } from "@/lib/expenses";
 import { listItems, MAX_NAME_LENGTH, type Item } from "@/lib/inventory";
+import type { MealTask } from "@/lib/meal-tasks";
 import { ONE_OFFS, type OneOff } from "@/lib/shopping";
 
 export const COLLECTION = "meals";
@@ -23,6 +25,12 @@ export type Meal = {
   dishes: Dish[];
   /** Taps on the shopping part: ingredient key -> forced state. */
   overrides: Record<string, "have" | "buy">;
+  /** Prep and house tasks. Missing on meals from before tasks. */
+  tasks?: MealTask[];
+  /** What the meal cost, in agorot, once it was saved after the meal. */
+  cost?: number;
+  /** The expense that the cost made. */
+  expenseId?: string;
   createdAt: string;
 };
 
@@ -284,14 +292,14 @@ export async function copyDishes(db: Db, mealId: string, fromId: string): Promis
   return copied;
 }
 
-export type MealRow = { id: string; name: string; line: string; chip: string; ready: boolean };
+export type MealRow = { id: string; name: string; line: string; chip: string; ready: boolean; cost: string };
 
 /** The ארוחות tab: upcoming then past. */
 export async function loadMealList(db: Db, now: Date = new Date()): Promise<{ upcoming: MealRow[]; past: MealRow[] }> {
   const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
   const row = (m: Meal): MealRow => {
     const c = chipText(m, items);
-    return { id: m.id, name: m.name, line: rowLine(m), chip: c.text, ready: c.ready };
+    return { id: m.id, name: m.name, line: rowLine(m), chip: c.text, ready: c.ready, cost: m.cost ? formatShekel(m.cost) : "" };
   };
   const { upcoming, past } = splitMeals(meals, now);
   return { upcoming: upcoming.map(row), past: past.map(row) };

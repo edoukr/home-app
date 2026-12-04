@@ -1,13 +1,14 @@
 import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
-import { loadChores, rowOf } from "@/lib/chores";
+import { rowOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
+import { loadToday } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
 import { TodayView } from "./today-view";
 
 export default async function ChoresTodayPage() {
   await connection();
-  const data = await loadChores(getDb());
+  const data = await loadToday(getDb());
   const { today, now } = data;
   const order = today.cards.some((c) => c.chore.kind === "order") ? await loadOrder(getDb()) : undefined;
 

@@ -12,7 +12,7 @@ function Row({ meal }: { meal: MealRow }) {
       <Link href={withFrom(`/meals/${meal.id}`, "/meals")} className="meal-row">
         <span className="meal-info">
           <span className="meal-name">{meal.name}</span>
-          <span className="meal-sub">{meal.line}</span>
+          <span className="meal-sub">{meal.cost ? `${meal.line} · ${meal.cost}` : meal.line}</span>
         </span>
         <span className="meal-chip" data-ready={meal.ready}>{meal.chip}</span>
         <span aria-hidden="true">←</span>

@@ -316,8 +316,8 @@ describe("pages", () => {
     await newMeal({ name: "ישנה", date: "01/11/2026" });
     const r = await loadMealList(db, new Date("2026-12-04T10:00:00Z"));
     expect(r.upcoming).toEqual([
-      { id: soon.id, name: "ארוחת שישי", line: "11/12/2026 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true },
-      { id: later.id, name: "אחרי", line: "18/12/2026 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false },
+      { id: soon.id, name: "ארוחת שישי", line: "11/12/2026 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true, cost: "" },
+      { id: later.id, name: "אחרי", line: "18/12/2026 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false, cost: "" },
     ]);
     expect(r.past).toMatchObject([{ name: "ישנה", chip: "אין מנות" }]);
   });

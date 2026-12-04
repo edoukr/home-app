@@ -6,8 +6,84 @@ import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { getDb } from "@/lib/db";
 import { loadMealPage, onListText } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
-import { copyDishesAction, deleteMealAction, removeDishAction, toggleIngredientAction } from "../actions";
+import { costText, costValue, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
+import {
+  addDishPrepAction,
+  addHouseDefaultsAction,
+  addTaskAction,
+  copyDishesAction,
+  deleteMealAction,
+  removeDishAction,
+  removeTaskAction,
+  toggleIngredientAction,
+  toggleTaskAction,
+} from "../actions";
+import { CostForm } from "../cost-form";
 import { DishForm } from "../dish-form";
+
+/** Prep or house tasks: ticks, a small add form, and what the section needs on top. */
+function TaskSection({
+  id,
+  group,
+  title,
+  tasks,
+  whenDefault,
+  children,
+}: {
+  id: string;
+  group: Group;
+  title: string;
+  tasks: TaskView[];
+  whenDefault: When;
+  children?: React.ReactNode;
+}) {
+  return (
+    <section aria-label={title}>
+      <h2 className="section-title">{title}</h2>
+      {tasks.length > 0 && (
+        <ul className="inv-list" data-testid={`tasks-${group}`}>
+          {tasks.map((t) => (
+            <li key={t.id} className="meal-ing-row">
+              <form action={toggleTaskAction}>
+                <input type="hidden" name="mealId" value={id} />
+                <input type="hidden" name="taskId" value={t.id} />
+                <input type="hidden" name="done" value={t.done ? "1" : "0"} />
+                <button type="submit" className="chore-done" aria-pressed={t.done} aria-label={`סימון כבוצע: ${t.name}`}>
+                  {t.done ? "✓" : ""}
+                </button>
+              </form>
+              <span className="meal-info">
+                <span className="meal-name">{t.name}</span>
+                <span className="meal-sub">{t.line}</span>
+              </span>
+              <form action={removeTaskAction}>
+                <input type="hidden" name="mealId" value={id} />
+                <input type="hidden" name="taskId" value={t.id} />
+                <button type="submit" className="text-button text-button-danger" aria-label={`הסרת ${t.name}`}>הסרה</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+      {children}
+      <form action={addTaskAction} className="expense-form" aria-label={`${title}: משימה חדשה`}>
+        <input type="hidden" name="mealId" value={id} />
+        <input type="hidden" name="group" value={group} />
+        <label className="field">
+          <span>משימה</span>
+          <input name="name" autoComplete="off" required maxLength={80} />
+        </label>
+        <label className="field">
+          <span>מתי</span>
+          <select name="when" defaultValue={whenDefault}>
+            {WHENS.map((w) => <option key={w} value={w}>{WHEN_LABELS[w]}</option>)}
+          </select>
+        </label>
+        <button type="submit" className="button button-quiet">{`+ ${title === "הבית" ? "משימה בבית" : "הכנה"}`}</button>
+      </form>
+    </section>
+  );
+}
 
 export default async function MealPage(props: PageProps<"/meals/[id]">) {
   await connection();
@@ -17,6 +93,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
   if (!page) notFound();
   const { meal, rows, onList, copyFrom } = page;
   const here = `/meals/${id}`;
+  const over = isOver(meal, new Date());
 
   return (
     <main>
@@ -90,6 +167,35 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
               {onListText(onList)} ←
             </Link>
           )}
+        </section>
+      )}
+
+      <TaskSection id={id} group="prep" title="הכנות" tasks={taskViews(meal, "prep")} whenDefault="dayBefore">
+        {meal.dishes.length > 0 && (
+          <div className="meal-dish-preps">
+            {meal.dishes.map((d) => (
+              <form key={d.id} action={addDishPrepAction}>
+                <input type="hidden" name="mealId" value={id} />
+                <input type="hidden" name="dishId" value={d.id} />
+                <button type="submit" className="inv-chip" aria-label={`הכנה למנה ${d.name}`}>{d.name}</button>
+              </form>
+            ))}
+          </div>
+        )}
+      </TaskSection>
+
+      <TaskSection id={id} group="house" title="הבית" tasks={taskViews(meal, "house")} whenDefault="dayBefore">
+        <form action={addHouseDefaultsAction}>
+          <input type="hidden" name="mealId" value={id} />
+          <button type="submit" className="button button-quiet">הוספת הרגילות (שירותים, שואב אבק, שולחן, מגבות)</button>
+        </form>
+      </TaskSection>
+
+      {over && (
+        <section aria-labelledby="meal-after">
+          <h2 id="meal-after" className="section-title">אחרי</h2>
+          {meal.cost ? <p data-testid="meal-cost">{costText(meal)}</p> : null}
+          <CostForm mealId={id} value={costValue(meal)} />
         </section>
       )}
 
