@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
-import { backLabel, parseStack, previousPath, pushPath } from "@/lib/nav";
+import { backLabel, backTarget, parseStack, previousPath, pushPath } from "@/lib/nav";
 
 export const NAV_KEY = "nav-stack";
 
@@ -25,6 +25,7 @@ function usePrevious(pathname: string): string | null {
  * With `from` (a validated same-origin path) it links there.
  * Otherwise, if the previous page in this tab is in the app, it goes back in history.
  * Otherwise it goes to `href`, the screen's default parent.
+ * See `backTarget` for when history is used.
  */
 export function BackLink({
   href,
@@ -41,18 +42,18 @@ export function BackLink({
   const router = useRouter();
   const pathname = usePathname();
   const prev = usePrevious(pathname);
-  const target = from ?? prev ?? href;
+  const target = backTarget(pathname, from, prev, href);
   return (
     <Link
       href={from ?? href}
       className={className}
       onClick={(e) => {
-        if (from || !prev || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        if (!target.useHistory || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         router.back();
       }}
     >
-      {label ?? backLabel(target)}
+      {label ?? backLabel(target.href)}
     </Link>
   );
 }

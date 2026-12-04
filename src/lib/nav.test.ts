@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSave, backLabel, parseStack, previousPath, pushPath, safeFrom, screenLabel, withFrom } from "./nav";
+import { afterSave, backLabel, backTarget, parseStack, previousPath, pushPath, safeFrom, screenLabel, withFrom } from "./nav";
 
 describe("safeFrom", () => {
   it("accepts same-origin paths", () => {
@@ -93,5 +93,27 @@ describe("stack", () => {
     expect(parseStack("5")).toEqual([]);
     expect(parseStack(JSON.stringify(["/a", "//x", 3, "/b"]))).toEqual(["/a", "/b"]);
     expect(parseStack(JSON.stringify(Array.from({ length: 40 }, (_, i) => `/p${i}`)))).toHaveLength(30);
+  });
+});
+
+describe("backTarget", () => {
+  it("uses history when from is the previous page", () => {
+    expect(backTarget("/inventory/shopping", "/inventory", "/inventory", "/inventory")).toEqual({ href: "/inventory", useHistory: true });
+    expect(backTarget("/x", "/a?tab=1", "/a", "/")).toEqual({ href: "/a?tab=1", useHistory: true });
+  });
+  it("links to from when it is not the previous page", () => {
+    expect(backTarget("/inventory/shopping", "/", "/inventory", "/inventory")).toEqual({ href: "/", useHistory: false });
+    expect(backTarget("/inventory/shopping", "/", null, "/inventory")).toEqual({ href: "/", useHistory: false });
+  });
+  it("goes back to the previous page without from", () => {
+    expect(backTarget("/settings/stores", null, "/settings", "/settings")).toEqual({ href: "/settings", useHistory: true });
+  });
+  it("never goes back into its own subtree", () => {
+    expect(backTarget("/inventory", null, "/inventory/shopping", "/")).toEqual({ href: "/", useHistory: false });
+    expect(backTarget("/inventory", "/", "/inventory/shopping", "/")).toEqual({ href: "/", useHistory: false });
+    expect(backTarget("/", null, "/inventory", "/")).toEqual({ href: "/", useHistory: false });
+  });
+  it("falls back to the default", () => {
+    expect(backTarget("/expenses/budgets", undefined, null, "/expenses")).toEqual({ href: "/expenses", useHistory: false });
   });
 });

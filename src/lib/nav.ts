@@ -82,3 +82,23 @@ export function parseStack(raw: string | null): string[] {
     return [];
   }
 }
+
+/**
+ * Decide what "back" does on `pathname`.
+ * - `href`: where the link points (and where to go when not using history).
+ * - `useHistory`: go back in browser history instead, so history and the nav stack stay in step.
+ * Back uses history when the target is exactly the previous page in this tab.
+ * Back never goes deeper into the current page's own subtree (e.g. /inventory → /inventory/shopping).
+ */
+export function backTarget(
+  pathname: string,
+  from: string | null | undefined,
+  prev: string | null,
+  fallback: string,
+): { href: string; useHistory: boolean } {
+  const path = (p: string) => p.split(/[?#]/)[0];
+  const usablePrev = prev && !path(prev).startsWith(`${pathname.replace(/\/$/, "")}/`) ? prev : null;
+  if (from) return { href: from, useHistory: usablePrev !== null && path(from) === path(usablePrev) };
+  if (usablePrev) return { href: usablePrev, useHistory: true };
+  return { href: fallback, useHistory: false };
+}
