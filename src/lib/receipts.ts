@@ -41,7 +41,7 @@ export type Receipt = {
   /** RFC Message-ID without <>, lowercase. "" when the email had none. */
   messageId: string;
   gmailId: string;
-  /** Gmail account that sent it to us, free text from the script. */
+  /** Whose mailbox it came from (first name). */
   account: string;
   from: string;
   storeId: string;

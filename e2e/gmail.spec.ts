@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers";
+
+const FAKE = "http://localhost:3101";
+
+test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect", async ({ page }) => {
+  await signIn(page);
+  const stamp = Date.now();
+  const sender = `orders${stamp}@shop-e2e.com`;
+  await page.request.post(`${FAKE}/__grant?bad=0`);
+  await page.request.post(`${FAKE}/__gmail?n=${stamp}&sender=${sender}`);
+
+  // A store with a sender, so the mail counts.
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם", { exact: true }).fill(`סופר שכונתי ${stamp}`);
+  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(sender);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+
+  // Management links to the page. Not connected yet.
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "חיבור Gmail" }).click();
+  await expect(page).toHaveURL(/\/settings\/gmail$/);
+  await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+
+  // Connect: Google gets the right request, and we come back connected.
+  await page.getByRole("button", { name: "חבר Gmail" }).click();
+  await expect(page).toHaveURL(/\/settings\/gmail\?msg=connected$/);
+  await expect(page.getByRole("status")).toHaveText("Gmail חובר");
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  const state = await (await page.request.get(`${FAKE}/__state`)).json();
+  expect(state.authQuery).toMatchObject({
+    scope: "https://www.googleapis.com/auth/gmail.readonly",
+    access_type: "offline",
+    prompt: "consent",
+    login_hint: "e2e@example.com",
+  });
+  await expect(page.getByRole("button", { name: "חבר Gmail" })).toHaveCount(0);
+
+  // Sync: the mail is saved once, and not again.
+  const first = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(first.gmail).toMatchObject({ accounts: 1, ok: true, fetched: 1, added: 1 });
+  const second = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(second.gmail).toMatchObject({ ok: true, fetched: 0, added: 0 });
+  await page.goto("/settings/syncs?source=gmail");
+  await expect(page.getByTestId("sync-list")).toContainText("מייל · Test");
+  await expect(page.getByTestId("sync-list")).toContainText("חדשה אחת");
+
+  // invalid_grant: needs a reconnect, on both pages.
+  await page.request.post(`${FAKE}/__grant?bad=1`);
+  await page.request.post("/api/sync?source=gmail");
+  await page.goto("/settings/gmail");
+  await expect(page.getByTestId("gmail-status")).toHaveText("צריך לחבר מחדש");
+  await page.goto("/settings/syncs?source=gmail");
+  await expect(page.getByTestId("card-gmail")).toContainText("הטוקן פג");
+  await expect(page.getByTestId("sync-list").getByRole("listitem").first()).toHaveAttribute("data-kind", "failed");
+
+  await page.request.post(`${FAKE}/__grant?bad=0`);
+  await page.goto("/settings/gmail");
+  await page.getByRole("button", { name: "חבר מחדש" }).click();
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+
+  // Disconnect: revoked at Google and gone.
+  const before = (await (await page.request.get(`${FAKE}/__state`)).json()).revoked;
+  await page.getByRole("button", { name: "נתק" }).click();
+  await expect(page.getByRole("status")).toHaveText("Gmail נותק");
+  await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+  expect((await (await page.request.get(`${FAKE}/__state`)).json()).revoked).toBe(before + 1);
+  const after = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(after.gmail.accounts).toBe(0);
+});
+
+test("Gmail: the callback refuses a missing or forged state", async ({ page, request }) => {
+  expect((await request.get("/api/gmail/connect", { maxRedirects: 0 })).status()).toBe(307);
+  await signIn(page);
+  await page.goto("/api/gmail/callback?code=fake-code&state=forged");
+  await expect(page).toHaveURL(/\/settings\/gmail\?msg=failed$/);
+  await expect(page.getByRole("status")).toHaveText("החיבור נכשל, נסו שוב");
+  await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+});
+
+test("Gmail: the old ingest routes are gone", async ({ request }) => {
+  expect((await request.post("/api/mail/ingest", { data: {}, maxRedirects: 0 })).status()).not.toBe(200);
+  expect((await request.get("/api/mail/senders", { maxRedirects: 0 })).status()).not.toBe(200);
+});

@@ -82,6 +82,9 @@ export default async function SettingsPage() {
       <p>
         <Link href="/settings/syncs" className="button button-quiet">סנכרונים</Link>
       </p>
+      <p>
+        <Link href="/settings/gmail" className="button button-quiet">חיבור Gmail</Link>
+      </p>
 
       {riseup.configured && (
         <>

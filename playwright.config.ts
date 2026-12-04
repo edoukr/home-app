@@ -26,8 +26,12 @@ export default defineConfig({
       AUTH_E2E_LOGIN: "1",
       DATA_BACKEND: "memory",
       RISEUP_PAT: "e2e-token",
-      MAIL_INGEST_KEY: "e2e-ingest-key",
       RISEUP_API_BASE: "http://localhost:3101",
+      // Fake Google (OAuth, Gmail) and Gemini, served by e2e/fake-riseup.mjs.
+      GOOGLE_AUTH_BASE: "http://localhost:3101",
+      GOOGLE_TOKEN_BASE: "http://localhost:3101",
+      GMAIL_API_BASE: "http://localhost:3101",
+      GEMINI_API_BASE: "http://localhost:3101",
     },
   },
   ],

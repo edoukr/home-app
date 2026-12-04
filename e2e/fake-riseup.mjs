@@ -2,12 +2,21 @@
 //   GET  /api/external/transactions?cashflowMonth=YYYY-MM   (needs the e2e token)
 //   POST /__reset?year=2019   new transaction ids and dates in that year
 //   POST /__expired?on=1|0    make the token look expired (401)
+// It also fakes Google (OAuth, Gmail) and Gemini for the Gmail tests:
+//   GET  /o/oauth2/v2/auth    -> redirects back with a code
+//   POST /token, /revoke      OAuth token endpoint (refresh fails with invalid_grant after /__grant?bad=1)
+//   GET  /gmail/v1/users/me/{profile,messages,messages/:id}
+//   POST /v1/projects/...:generateContent   Gemini
+//   POST /__gmail?n=1&sender=a@b.com   which mail Gmail has; GET /__state for what was seen
 import http from "node:http";
 
 const TOKEN = "e2e-token";
 let generation = 0;
 let year = 2019;
 let expired = false;
+let badGrant = false;
+let mail = { n: "0", sender: "orders@shop-e2e.com" };
+const seen = { authQuery: {}, revoked: 0 };
 
 function transactions() {
   const base = (n, extra) => ({
@@ -27,6 +36,14 @@ function transactions() {
   ];
 }
 
+function readForm(req) {
+  return new Promise((resolve) => {
+    let data = "";
+    req.on("data", (c) => (data += c));
+    req.on("end", () => resolve(new URLSearchParams(data)));
+  });
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   const send = (status, body) => {
@@ -42,6 +59,65 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/__expired") {
     expired = url.searchParams.get("on") === "1";
     return send(200, { expired });
+  }
+  if (url.pathname === "/__grant") {
+    badGrant = url.searchParams.get("bad") === "1";
+    return send(200, { badGrant });
+  }
+  if (url.pathname === "/__gmail") {
+    mail = { n: url.searchParams.get("n") ?? "0", sender: url.searchParams.get("sender") ?? mail.sender };
+    return send(200, mail);
+  }
+  if (url.pathname === "/__state") return send(200, seen);
+  if (url.pathname === "/o/oauth2/v2/auth") {
+    seen.authQuery = Object.fromEntries(url.searchParams);
+    const back = new URL(url.searchParams.get("redirect_uri"));
+    back.searchParams.set("code", "fake-code");
+    back.searchParams.set("state", url.searchParams.get("state"));
+    res.writeHead(302, { location: back.toString() });
+    return res.end();
+  }
+  if (url.pathname === "/token") {
+    return readForm(req).then((form) => {
+      if (form.get("grant_type") === "authorization_code") {
+        return form.get("code") === "fake-code"
+          ? send(200, { access_token: "fake-access", refresh_token: "fake-refresh", expires_in: 3600 })
+          : send(400, { error: "invalid_grant" });
+      }
+      if (badGrant || form.get("refresh_token") !== "fake-refresh") return send(400, { error: "invalid_grant" });
+      return send(200, { access_token: "fake-access", expires_in: 3600 });
+    });
+  }
+  if (url.pathname === "/revoke") {
+    seen.revoked += 1;
+    return send(200, {});
+  }
+  if (url.pathname.startsWith("/gmail/v1/users/me/")) {
+    if (req.headers.authorization !== "Bearer fake-access") return send(401, {});
+    const what = url.pathname.slice("/gmail/v1/users/me/".length);
+    if (what === "profile") return send(200, { emailAddress: "e2e.person@gmail.example" });
+    if (what === "messages") return send(200, { messages: [{ id: `msg-${mail.n}` }] });
+    if (what.startsWith("messages/")) {
+      const id = what.slice("messages/".length);
+      const text = "הזמנה מחנות\nחלב x2 ₪77.77\nסה״כ ₪77.77";
+      return send(200, {
+        id,
+        internalDate: String(Date.now()),
+        payload: {
+          mimeType: "multipart/alternative",
+          headers: [
+            { name: "From", value: `Shop <${mail.sender}>` },
+            { name: "Subject", value: "ההזמנה שלך" },
+            { name: "Message-ID", value: `<${id}@shop-e2e.example>` },
+          ],
+          parts: [{ mimeType: "text/plain", body: { data: Buffer.from(text).toString("base64url") } }],
+        },
+      });
+    }
+  }
+  if (req.method === "POST" && url.pathname.endsWith(":generateContent")) {
+    const order = { store: "סופר שכונתי", date: "2016-02-10", total: 7777, items: [{ name: "חלב", quantity: 2, unit: "", price: 7777 }] };
+    return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(order) }] } }] });
   }
   if (url.pathname === "/api/external/transactions") {
     if (expired || req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { error: "unauthorized" });

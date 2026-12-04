@@ -1,0 +1,81 @@
+import type { Db } from "@/lib/db";
+import { decryptToken, encryptToken } from "@/lib/gmail-crypto";
+import { exchangeCode, gmailAddress, revokeToken, type FetchFn } from "@/lib/gmail-oauth";
+
+type Env = Record<string, string | undefined>;
+
+export const COLLECTION = "gmail-accounts";
+/** Seen Gmail ids kept per account. */
+export const MAX_SEEN = 300;
+
+export type GmailAccount = {
+  id: string;
+  /** Refresh token, AES-256-GCM. Never plain text. */
+  token: string;
+  /** The Gmail address that was connected. */
+  gmail: string;
+  status: "ok" | "reauth";
+  /** Gmail ids already handled. */
+  seen: string[];
+  connectedAt: string;
+};
+
+const repoOf = (db: Db) => db.repo<GmailAccount>(COLLECTION);
+
+export const listAccounts = (db: Db) => repoOf(db).list();
+
+export async function saveAccount(db: Db, email: string, refreshToken: string, gmail: string, env: Env = process.env, now: Date = new Date()): Promise<void> {
+  await repoOf(db).set(email.toLowerCase(), {
+    token: encryptToken(refreshToken, env),
+    gmail,
+    status: "ok",
+    seen: [],
+    connectedAt: now.toISOString(),
+  });
+}
+
+export type ConnectResult = "connected" | "failed";
+
+/** Finish the OAuth flow: code -> tokens -> address -> encrypted doc. */
+export async function connectAccount(
+  db: Db,
+  email: string,
+  code: string,
+  origin: string,
+  env: Env = process.env,
+  fetchFn: FetchFn = fetch,
+  now: Date = new Date(),
+): Promise<ConnectResult> {
+  const tokens = await exchangeCode(code, origin, env, fetchFn);
+  if (!tokens) return "failed";
+  const gmail = await gmailAddress(tokens.accessToken, env, fetchFn);
+  if (!gmail) return "failed";
+  await saveAccount(db, email, tokens.refreshToken, gmail, env, now);
+  return "connected";
+}
+
+/** Revoke at Google (best effort), then delete the doc. */
+export async function disconnectAccount(db: Db, email: string, env: Env = process.env, fetchFn: FetchFn = fetch): Promise<void> {
+  const account = await repoOf(db).get(email.toLowerCase());
+  if (!account) return;
+  const token = decryptToken(account.token, env);
+  if (token) await revokeToken(token, env, fetchFn);
+  await repoOf(db).delete(account.id);
+}
+
+export type GmailView = { state: "connected" | "reauth" | "none"; text: string; gmail: string };
+
+/** What /settings/gmail shows for one user. */
+export async function loadGmailView(db: Db, email: string): Promise<GmailView> {
+  const account = await repoOf(db).get(email.toLowerCase());
+  if (!account) return { state: "none", text: "לא מחובר", gmail: "" };
+  if (account.status === "reauth") return { state: "reauth", text: "צריך לחבר מחדש", gmail: account.gmail };
+  return { state: "connected", text: `מחובר כ-${account.gmail}`, gmail: account.gmail };
+}
+
+export const CONNECT_MESSAGES: Record<string, string> = {
+  connected: "Gmail חובר",
+  failed: "החיבור נכשל, נסו שוב",
+  denied: "החיבור בוטל",
+  disconnected: "Gmail נותק",
+};

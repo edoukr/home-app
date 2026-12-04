@@ -1,23 +1,10 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { Db } from "@/lib/db";
-import { logRun } from "@/lib/sync-log";
 import { COLLECTION, type Receipt } from "@/lib/receipts";
 import { listStores, storeForSender } from "@/lib/stores";
 
 export const MAX_BODY_CHARS = 50_000;
 export const MAX_FIELD_CHARS = 300;
-export const KEY_HEADER = "x-ingest-key";
-
-type Env = Record<string, string | undefined>;
-
-const digest = (s: string) => createHash("sha256").update(s).digest();
-
-/** Constant-time check of the X-Ingest-Key header. Off when the key is missing or still the "unset" placeholder. */
-export function keyMatches(header: string | null | undefined, env: Env = process.env): boolean {
-  const key = env.MAIL_INGEST_KEY?.trim();
-  if (!key || key === "unset" || !header) return false;
-  return timingSafeEqual(digest(header.trim()), digest(key));
-}
 
 export type MailPayload = {
   messageId: string;
@@ -32,7 +19,7 @@ export type MailPayload = {
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
 
-/** Strict check of what the script sent. undefined when it is not a usable email. */
+/** Strict check of a mail from Gmail. undefined when it is not a usable email. */
 export function parsePayload(raw: unknown): MailPayload | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const r = raw as Record<string, unknown>;
@@ -90,22 +77,4 @@ export async function ingestMail(db: Db, raw: unknown, now: Date = new Date()): 
   };
   await repo.set(id, receipt);
   return "saved";
-}
-
-/** All sender addresses and domains of all stores, for the script's search. */
-export async function allSenders(db: Db): Promise<string[]> {
-  return [...new Set((await listStores(db)).flatMap((s) => s.senders))].sort();
-}
-
-/** One sync-log run per ingest request. Counts and the account name only, never the email. */
-export async function logIngest(db: Db, raw: unknown, result: IngestResult, startedAt: Date): Promise<void> {
-  await logRun(db, {
-    source: "gmail",
-    startedAt,
-    finishedAt: new Date(),
-    result: result === "invalid" ? "error" : "ok",
-    counts: result === "saved" ? { fetched: 1, added: 1 } : { fetched: 1, skipped: 1 },
-    note: result === "invalid" ? "מייל לא תקין" : "",
-    account: parsePayload(raw)?.account,
-  });
 }
