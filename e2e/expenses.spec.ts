@@ -134,6 +134,9 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await page.getByLabel("בית").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+  // The running month says how the budget is going and compares with the same point last month.
+  await expect(page.getByTestId("budget-line")).toHaveText(/^בתקציב: .* מתוך ₪200 · נשארו .*(ימים|יום אחד|היום האחרון)/);
+  await shot(page, "expenses-budget-line");
 
   await page.goto(`/expenses?month=${y}-07`);
   const groceries = page.locator(".cat-bars li", { hasText: "מכולת" });

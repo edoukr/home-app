@@ -1,4 +1,4 @@
-import { budgetedSpent, categoryStatus, totalStatus, type Budgets } from "@/lib/budgets";
+import { budgetedSpent, categoryStatus, totalBudget, totalStatus, type Budgets } from "@/lib/budgets";
 import { CATEGORIES, type Expense } from "@/lib/expenses";
 import { firstName } from "@/lib/users";
 
@@ -82,13 +82,43 @@ export type MonthView = {
 
 const sum = (list: Expense[]) => list.reduce((t, e) => t + e.amount, 0);
 
-function summaryLine(count: number, total: number, prev: Expense[], month: string): string {
+/**
+ * The compare part of the summary. For the running month it compares with the same
+ * dates last month; for a past month it compares with the whole previous month.
+ */
+function summaryLine(count: number, total: number, prev: Expense[], month: string, today: string): string {
   const countText = count === 0 ? "אין הוצאות החודש" : count === 1 ? "הוצאה אחת החודש" : `${count} הוצאות החודש`;
   if (count === 0 || prev.length === 0) return countText;
-  const prevName = monthName(shiftMonth(month, -1));
-  const diff = total - sum(prev);
-  if (diff === 0) return `${countText} · בדיוק כמו ב${prevName}`;
-  return `${countText} · ${formatShekel(Math.abs(diff))} ${diff < 0 ? "פחות" : "יותר"} מ${prevName}`;
+  const prevMonth = shiftMonth(month, -1);
+  const running = monthOf(today) === month;
+  const prevName = monthName(prevMonth);
+  const upTo = running ? `${prevMonth}-${today.slice(8)}` : undefined;
+  const compared = upTo ? prev.filter((e) => e.date <= upTo) : prev;
+  const diff = total - sum(compared);
+  const label = running ? `${countText.replace(" החודש", "")} עד ${dayFormat.format(utc(today))}` : countText;
+  const point = running ? `אותה נקודה ב${prevName}` : prevName;
+  if (diff === 0) return `${label} · בדיוק כמו ${running ? "" : "ב"}${point}`;
+  return `${label} · ${formatShekel(Math.abs(diff))} ${diff < 0 ? "פחות" : "יותר"} מ${point}`;
+}
+
+function daysInMonth(month: string): number {
+  return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+}
+
+function daysLeftText(n: number): string {
+  if (n === 0) return "(היום האחרון)";
+  return n === 1 ? "ליום אחד" : `ל-${n} ימים`;
+}
+
+/** The budget line. In the running month it also says how many days are left. */
+function budgetLine(expenses: Expense[], budgets: Budgets, month: string, today: string): MonthView["budgetLine"] {
+  const spent = budgetedSpent(expenses, budgets);
+  const status = totalStatus(spent, budgets);
+  if (!status || status.over || monthOf(today) !== month) return status;
+  const total = totalBudget(budgets);
+  const left = daysInMonth(month) - Number(today.slice(8));
+  const rest = `נשארו ${formatShekel(total - spent)} ${daysLeftText(left)}`;
+  return { text: `בתקציב: ${formatShekel(spent)} מתוך ${formatShekel(total)} · ${rest}`, over: false };
 }
 
 function categoryBars(expenses: Expense[], budgets: Budgets): MonthView["categories"] {
@@ -165,10 +195,10 @@ export function buildMonthView(
     title: monthTitle(month),
     total: formatShekel(total),
     count: expenses.length,
-    summary: summaryLine(expenses.length, total, previous, month),
+    summary: summaryLine(expenses.length, total, previous, month, today),
     payers: expenses.length ? payerSplit(expenses, total, names) : [],
     categories: expenses.length ? categoryBars(expenses, budgets) : [],
-    budgetLine: totalStatus(budgetedSpent(expenses, budgets), budgets),
+    budgetLine: budgetLine(expenses, budgets, month, today),
     days: dayGroups(expenses, today, names),
   };
 }

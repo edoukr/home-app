@@ -87,7 +87,7 @@ describe("buildMonthView", () => {
     const feb = [exp({ amount: 20000, date: "2026-02-10" })];
     const v = buildMonthView("2026-03", march, feb, names, "2026-03-10");
     expect(v.total).toBe("₪95.50");
-    expect(v.summary).toBe("4 הוצאות החודש · ₪104.50 פחות מפברואר");
+    expect(v.summary).toBe("4 הוצאות עד 10 במרץ · ₪104.50 פחות מאותה נקודה בפברואר");
     expect(v.payers.map((p) => [p.name, p.amount])).toEqual([
       ["דנה", "₪70"],
       ["bob", "₪25.50"],
@@ -138,13 +138,49 @@ describe("buildMonthView", () => {
       { name: "בית", amount: "₪7", ratio: 7 / 120, over: false },
       { name: "בריאות", amount: "₪0 מתוך ₪20", ratio: 0, over: false },
     ]);
+    expect(v.budgetLine).toEqual({ text: "בתקציב: ₪170 מתוך ₪220 · נשארו ₪50 ל-21 ימים", over: false });
+  });
+
+  it("budget line on a past month has no days left", () => {
+    const v = buildMonthView("2026-02", [exp({ category: "מכולת", amount: 5000 })], [], {}, "2026-03-10", { מכולת: 10000 });
     expect(v.budgetLine).toEqual({ text: "נשאר ₪50 מהתקציב", over: false });
+  });
+
+  it("budget line days left: one day, last day", () => {
+    const b = { מכולת: 10000 };
+    const line = (today: string) => buildMonthView("2026-03", [], [], {}, today, b).budgetLine?.text;
+    expect(line("2026-03-30")).toBe("בתקציב: ₪0 מתוך ₪100 · נשארו ₪100 ליום אחד");
+    expect(line("2026-03-31")).toBe("בתקציב: ₪0 מתוך ₪100 · נשארו ₪100 (היום האחרון)");
+  });
+
+  it("compares with the same dates last month, and the whole month for a past month", () => {
+    const cur = [exp({ amount: 10000, date: "2026-12-03" })];
+    const nov = [
+      exp({ amount: 5000, date: "2026-11-04" }),
+      exp({ amount: 90000, date: "2026-11-05" }),
+    ];
+    expect(buildMonthView("2026-12", cur, nov, {}, "2026-12-04").summary).toBe(
+      "הוצאה אחת עד 4 בדצמבר · ₪50 יותר מאותה נקודה בנובמבר",
+    );
+    expect(buildMonthView("2026-12", cur, [exp({ amount: 10000, date: "2026-11-02" })], {}, "2026-12-04").summary).toBe(
+      "הוצאה אחת עד 4 בדצמבר · בדיוק כמו אותה נקודה בנובמבר",
+    );
+    // March 31 vs February: every February date counts.
+    expect(buildMonthView("2026-03", [exp({ amount: 100 })], [exp({ amount: 300, date: "2026-02-28" })], {}, "2026-03-31").summary).toBe(
+      "הוצאה אחת עד 31 במרץ · ₪2 פחות מאותה נקודה בפברואר",
+    );
+    expect(buildMonthView("2026-11", [exp({ amount: 300 })], [exp({ amount: 300, date: "2026-10-28" })], {}, "2026-12-04").summary).toBe(
+      "הוצאה אחת החודש · בדיוק כמו באוקטובר",
+    );
+    expect(buildMonthView("2026-11", [exp({ amount: 100 })], [exp({ amount: 300, date: "2026-10-28" })], {}, "2026-12-04").summary).toBe(
+      "הוצאה אחת החודש · ₪2 פחות מאוקטובר",
+    );
   });
 
   it("does not count spending in unbudgeted categories as an overrun", () => {
     const list = [exp({ category: "בית", amount: 25000 }), exp({ category: "בית", amount: 25000 })];
     const v = buildMonthView("2026-03", list, [], {}, "2026-03-10", { מכולת: 10000 });
-    expect(v.budgetLine).toEqual({ text: "נשאר ₪100 מהתקציב", over: false });
+    expect(v.budgetLine).toEqual({ text: "בתקציב: ₪0 מתוך ₪100 · נשארו ₪100 ל-21 ימים", over: false });
   });
 
   it("budgeted categories are not folded, and a budget on אחר stops folding", () => {
@@ -188,8 +224,8 @@ describe("buildMonthView", () => {
     const prev = (amount: number) => [exp({ amount, date: "2026-02-01" })];
     const s = (cur: Expense[], p: Expense[]) => buildMonthView("2026-03", cur, p, {}, "2026-03-10").summary;
     expect(s(one, [])).toBe("הוצאה אחת החודש");
-    expect(s(one, prev(1000))).toBe("הוצאה אחת החודש · בדיוק כמו בפברואר");
-    expect(s(one, prev(500))).toBe("הוצאה אחת החודש · ₪5 יותר מפברואר");
+    expect(s(one, prev(1000))).toBe("הוצאה אחת עד 10 במרץ · בדיוק כמו אותה נקודה בפברואר");
+    expect(s(one, prev(500))).toBe("הוצאה אחת עד 10 במרץ · ₪5 יותר מאותה נקודה בפברואר");
     expect(s([], prev(500))).toBe("אין הוצאות החודש");
   });
 });
