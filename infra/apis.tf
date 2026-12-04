@@ -11,6 +11,7 @@ locals {
     "cloudbuild.googleapis.com",
     "eventarc.googleapis.com",
     "cloudscheduler.googleapis.com",
+    "gmail.googleapis.com",
     "aiplatform.googleapis.com",
   ]
 }
