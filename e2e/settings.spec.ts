@@ -29,6 +29,9 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole("heading", { name: "ניהול", level: 1 })).toBeVisible();
 
+    // Closed by default, open on tap.
+    await expect(page.getByTestId("learned")).toBeHidden();
+    await page.getByText(/^יודעים כמה מהר נגמר \(\d+\)$/).click();
     const row = page.getByTestId("learned").getByRole("link", { name });
     await expect(row).toContainText("בשבוע");
     await expect(row).toContainText("ייגמר בעוד ~9 ימים");
@@ -58,6 +61,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
 
     // History: newest first, 24h time.
     await page.goto("/settings");
+    await page.getByText(/^יודעים כמה מהר נגמר/).click();
     await page.getByTestId("learned").getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     const uses = page.getByTestId("history").getByRole("listitem");
@@ -86,6 +90,8 @@ test("settings: items without a rate say they are still learning", async ({ page
   await expect(page).toHaveURL(/\/inventory$/);
 
   await page.goto("/settings");
+  await expect(page.getByTestId("learning")).toBeHidden();
+  await page.getByText(/^עוד לומדים \(\d+\)$/).click();
   await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לומדים (0 שימושים)");
 
   await page.goto("/inventory");

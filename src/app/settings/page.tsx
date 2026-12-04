@@ -40,10 +40,17 @@ export default async function SettingsPage() {
         </div>
       ) : (
         <>
-          <ul className="learn-list" data-testid="learned">
-            {learned.known.map((r) => <Row key={r.id} row={r} />)}
-          </ul>
+          {learned.known.length > 0 && (
+            <details className="learn-group">
+              <summary>יודעים כמה מהר נגמר ({learned.known.length})</summary>
+              <ul className="learn-list" data-testid="learned">
+                {learned.known.map((r) => <Row key={r.id} row={r} />)}
+              </ul>
+            </details>
+          )}
           {learned.learning.length > 0 && (
+            <details className="learn-group">
+              <summary>עוד לומדים ({learned.learning.length})</summary>
             <ul className="learn-list" data-testid="learning">
               {learned.learning.map((r) => (
                 <li key={r.id}>
@@ -55,6 +62,7 @@ export default async function SettingsPage() {
                 </li>
               ))}
             </ul>
+            </details>
           )}
         </>
       )}
