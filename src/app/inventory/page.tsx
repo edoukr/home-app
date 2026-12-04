@@ -68,6 +68,7 @@ export default async function InventoryPage() {
       <div className="inv-actions">
         <Link href="/inventory/new" className="button">+ פריט</Link>
         <Link href={withFrom("/inventory/shopping", "/inventory")} className="button button-quiet">רשימת קניות</Link>
+        <Link href={withFrom("/meals", "/inventory")} className="button button-quiet">ארוחות</Link>
       </div>
 
       {items.length === 0 ? (

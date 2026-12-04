@@ -1,0 +1,319 @@
+import { randomUUID } from "node:crypto";
+import type { Db } from "@/lib/db";
+import { formatDate } from "@/lib/dates";
+import { isValidDate, todayIso } from "@/lib/expenses";
+import { listItems, MAX_NAME_LENGTH, type Item } from "@/lib/inventory";
+import { ONE_OFFS, type OneOff } from "@/lib/shopping";
+
+export const COLLECTION = "meals";
+export const MAX_GUESTS = 99;
+export const DEFAULT_GUESTS = 4;
+export const MAX_DISHES = 30;
+export const MAX_INGREDIENTS = 60;
+
+export type Dish = { id: string; name: string; ingredients: string[] };
+export type Meal = {
+  id: string;
+  name: string;
+  /** YYYY-MM-DD, Jerusalem. */
+  date: string;
+  /** HH:MM, 24h. */
+  time: string;
+  guests: number;
+  dishes: Dish[];
+  /** Taps on the shopping part: ingredient key -> forced state. */
+  overrides: Record<string, "have" | "buy">;
+  createdAt: string;
+};
+
+export type MealInput = { name: string; date: string; time: string; guests: string };
+export type MealField = keyof MealInput;
+export type MealErrors = Partial<Record<MealField, string>>;
+export type ValidMeal = { name: string; date: string; time: string; guests: number };
+
+export const ERRORS = {
+  name: `צריך שם לארוחה (עד ${MAX_NAME_LENGTH} תווים)`,
+  date: "תאריך כזה: 11/12/2026",
+  time: "שעה כזו: 20:00",
+  guests: `מספר אורחים בין 1 ל-${MAX_GUESTS}`,
+  dish: `צריך שם למנה (עד ${MAX_NAME_LENGTH} תווים)`,
+  dishes: `אפשר עד ${MAX_DISHES} מנות`,
+  ingredients: `אפשר עד ${MAX_INGREDIENTS} מרכיבים במנה`,
+} as const;
+
+const squash = (s: string) => s.trim().replace(/\s+/g, " ");
+
+/** The name used to match an ingredient to the pantry: no niqqud, quotes or extra spaces, lower case. */
+export function normalizeName(name: string): string {
+  return squash(
+    name
+      .normalize("NFKD")
+      .replace(/[֑-ׇ̀-ͯ]/g, "")
+      .replace(/["'`׳״.,;:!?()]/g, "")
+      .toLowerCase(),
+  );
+}
+
+/** "11/12/2026" (or "11.12.26", "11-12-2026") to YYYY-MM-DD. "" when it is not a real date. */
+export function parseDateInput(text: string): string {
+  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(text);
+  if (!m) return "";
+  const year = m[3].length === 2 ? `20${m[3]}` : m[3];
+  const iso = `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return isValidDate(iso) ? iso : "";
+}
+
+/** "20:00", "8:30" or "2000" to HH:MM. "" when it is not a time. */
+export function parseTimeInput(text: string): string {
+  const m = /^\s*(\d{1,2}):?(\d{2})\s*$/.exec(text);
+  if (!m) return "";
+  const [h, min] = [Number(m[1]), Number(m[2])];
+  if (h > 23 || min > 59) return "";
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
+export function validateMeal(input: MealInput): { ok: true; value: ValidMeal } | { ok: false; errors: MealErrors } {
+  const errors: MealErrors = {};
+  const name = squash(input.name);
+  if (!name || name.length > MAX_NAME_LENGTH) errors.name = ERRORS.name;
+  const date = parseDateInput(input.date);
+  if (!date) errors.date = ERRORS.date;
+  const time = parseTimeInput(input.time);
+  if (!time) errors.time = ERRORS.time;
+  const guests = /^\d{1,3}$/.test(input.guests.trim()) ? Number(input.guests) : 0;
+  if (guests < 1 || guests > MAX_GUESTS) errors.guests = ERRORS.guests;
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value: { name, date, time, guests } };
+}
+
+/** Jerusalem clock time (HH:MM, 24h) of a moment. */
+export function timeOf(now: Date): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+}
+
+const stamp = (m: Pick<Meal, "date" | "time">) => `${m.date} ${m.time}`;
+const byTime = (a: Meal, b: Meal) => stamp(a).localeCompare(stamp(b)) || a.id.localeCompare(b.id);
+
+/** Upcoming (soonest first) and past (latest first). A meal is past once its time has passed. */
+export function splitMeals(meals: readonly Meal[], now: Date): { upcoming: Meal[]; past: Meal[] } {
+  const current = `${todayIso(now)} ${timeOf(now)}`;
+  return {
+    upcoming: meals.filter((m) => stamp(m) >= current).sort(byTime),
+    past: meals.filter((m) => stamp(m) < current).sort((a, b) => byTime(b, a)),
+  };
+}
+
+/** "אדם אחד", "8 אנשים". */
+export function guestsText(n: number): string {
+  return n === 1 ? "אדם אחד" : `${n} אנשים`;
+}
+
+const weekdayFmt = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
+
+/** "שישי" for a YYYY-MM-DD date. */
+export function weekdayName(date: string): string {
+  return weekdayFmt.format(new Date(`${date}T00:00:00Z`)).replace(/^יום /, "");
+}
+
+/** The band line: "שישי, 11/12 · 20:00 · 8 אנשים". */
+export function mealLine(meal: Pick<Meal, "date" | "time" | "guests">): string {
+  const [, m, d] = meal.date.split("-");
+  return `${weekdayName(meal.date)}, ${d}/${m} · ${meal.time} · ${guestsText(meal.guests)}`;
+}
+
+/** The row line: "11/12/2026 · 20:00 · 8 אנשים". */
+export function rowLine(meal: Pick<Meal, "date" | "time" | "guests">): string {
+  return `${formatDate(meal.date)} · ${meal.time} · ${guestsText(meal.guests)}`;
+}
+
+/** Ingredients typed one per line or comma separated. Empty lines and repeats are dropped. */
+export function parseIngredients(text: string): string[] {
+  const seen = new Set<string>();
+  return text
+    .split(/[\n,،]/)
+    .map(squash)
+    .filter((s) => {
+      const key = normalizeName(s);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+/** In stock: counted items with some left, others not marked "נגמר". */
+export function inStock(item: Item): boolean {
+  return item.counted ? item.amount > 0 : item.state !== "out";
+}
+
+export type IngredientRow = { key: string; name: string; status: "have" | "buy"; inPantry: boolean };
+
+/** Every ingredient of the meal once (by normalized name): "have" when the pantry has it, else "buy". A tap overrides. */
+export function ingredientRows(meal: Pick<Meal, "dishes" | "overrides">, items: readonly Item[]): IngredientRow[] {
+  const stocked = new Set(items.filter(inStock).map((i) => normalizeName(i.name)));
+  const rows = new Map<string, IngredientRow>();
+  for (const dish of meal.dishes) {
+    for (const name of dish.ingredients) {
+      const key = normalizeName(name);
+      if (rows.has(key)) continue;
+      const inPantry = stocked.has(key);
+      rows.set(key, { key, name, inPantry, status: meal.overrides[key] ?? (inPantry ? "have" : "buy") });
+    }
+  }
+  return [...rows.values()];
+}
+
+/** The chip on a row: "3 לקנות", "הכול מוכן", or "אין מנות" before any dish. */
+export function chipText(meal: Pick<Meal, "dishes" | "overrides">, items: readonly Item[]): { text: string; ready: boolean } {
+  if (meal.dishes.length === 0) return { text: "אין מנות", ready: false };
+  const buy = ingredientRows(meal, items).filter((r) => r.status === "buy").length;
+  return buy === 0 ? { text: "הכול מוכן", ready: true } : { text: `${buy} לקנות`, ready: false };
+}
+
+/** "אחד נכנס לרשימת הקניות", "3 נכנסו לרשימת הקניות". */
+export function onListText(n: number): string {
+  return n === 1 ? "אחד נכנס לרשימת הקניות" : `${n} נכנסו לרשימת הקניות`;
+}
+
+export const mealGroup = (name: string) => `ארוחה: ${name}`;
+
+const repo = (db: Db) => db.repo<Meal>(COLLECTION);
+
+export async function listMeals(db: Db): Promise<Meal[]> {
+  return repo(db).list();
+}
+
+export async function getMeal(db: Db, id: string): Promise<Meal | undefined> {
+  return repo(db).get(id);
+}
+
+/** Put the meal's "buy" ingredients on the shopping list as one-offs grouped "ארוחה: <name>", and take off the rest. */
+export async function syncShopping(db: Db, mealId: string, now: Date = new Date()): Promise<void> {
+  const oneOffs = db.repo<OneOff>(ONE_OFFS);
+  const mine = (await oneOffs.list()).filter((o) => o.mealId === mealId);
+  const meal = await getMeal(db, mealId);
+  const wanted = meal ? ingredientRows(meal, await listItems(db)).filter((r) => r.status === "buy") : [];
+  const keys = new Set(wanted.map((r) => r.key));
+  for (const o of mine) if (!keys.has(o.mealKey ?? "")) await oneOffs.delete(o.id);
+  if (!meal) return;
+  const group = mealGroup(meal.name);
+  for (const r of wanted) {
+    const have = mine.find((o) => o.mealKey === r.key);
+    if (!have) {
+      await oneOffs.create({ name: r.name, checked: false, addedBy: "", createdAt: now.toISOString(), mealId, mealKey: r.key, group });
+    } else if (have.group !== group || have.name !== r.name) {
+      await oneOffs.update(have.id, { group, name: r.name });
+    }
+  }
+}
+
+/** How many of the meal's ingredients are on the shopping list now. */
+export async function onListCount(db: Db, mealId: string): Promise<number> {
+  return (await db.repo<OneOff>(ONE_OFFS).list()).filter((o) => o.mealId === mealId).length;
+}
+
+export type SaveMealResult = { ok: true; meal: Meal } | { ok: false; errors: MealErrors };
+
+export async function addMeal(db: Db, input: MealInput, now: Date = new Date()): Promise<SaveMealResult> {
+  const v = validateMeal(input);
+  if (!v.ok) return v;
+  const meal = await repo(db).create({ ...v.value, dishes: [], overrides: {}, createdAt: now.toISOString() });
+  return { ok: true, meal };
+}
+
+export type UpdateMealResult = { ok: true } | { ok: false; errors: MealErrors } | { ok: false; notFound: true };
+
+export async function updateMeal(db: Db, id: string, input: MealInput): Promise<UpdateMealResult> {
+  const v = validateMeal(input);
+  if (!v.ok) return v;
+  if (!(await repo(db).mutate(id, () => v.value))) return { ok: false, notFound: true };
+  await syncShopping(db, id);
+  return { ok: true };
+}
+
+/** Delete the meal and what it put on the shopping list. */
+export async function deleteMeal(db: Db, id: string): Promise<void> {
+  await repo(db).delete(id);
+  await syncShopping(db, id);
+}
+
+export type DishResult = { ok: true } | { ok: false; error: string };
+
+/** Add a dish. `ingredients` is free text: one per line or comma separated. */
+export async function addDish(db: Db, mealId: string, name: string, ingredients: string): Promise<DishResult> {
+  const clean = squash(name);
+  if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.dish };
+  const list = parseIngredients(ingredients);
+  if (list.length > MAX_INGREDIENTS) return { ok: false, error: ERRORS.ingredients };
+  let tooMany = false;
+  await repo(db).mutate(mealId, (m) => {
+    tooMany = m.dishes.length >= MAX_DISHES;
+    return tooMany ? undefined : { dishes: [...m.dishes, { id: randomUUID(), name: clean, ingredients: list }] };
+  });
+  if (tooMany) return { ok: false, error: ERRORS.dishes };
+  await syncShopping(db, mealId);
+  return { ok: true };
+}
+
+export async function removeDish(db: Db, mealId: string, dishId: string): Promise<void> {
+  await repo(db).mutate(mealId, (m) => ({ dishes: m.dishes.filter((d) => d.id !== dishId) }));
+  await syncShopping(db, mealId);
+}
+
+/** Flip an ingredient between "יש" and "לקנות" (by its key). */
+export async function toggleIngredient(db: Db, mealId: string, key: string): Promise<void> {
+  const meal = await getMeal(db, mealId);
+  if (!meal) return;
+  const row = ingredientRows(meal, await listItems(db)).find((r) => r.key === key);
+  if (!row) return;
+  const status = row.status === "buy" ? "have" : "buy";
+  await repo(db).mutate(mealId, (m) => ({ overrides: { ...m.overrides, [key]: status } }));
+  await syncShopping(db, mealId);
+}
+
+/** Copy the dishes and ingredients of another meal (added after the ones here). Returns how many were copied. */
+export async function copyDishes(db: Db, mealId: string, fromId: string): Promise<number> {
+  const from = await getMeal(db, fromId);
+  if (!from || fromId === mealId) return 0;
+  let copied = 0;
+  await repo(db).mutate(mealId, (m) => {
+    const room = Math.max(0, MAX_DISHES - m.dishes.length);
+    const dishes = from.dishes.slice(0, room).map((d) => ({ ...d, id: randomUUID(), ingredients: [...d.ingredients] }));
+    copied = dishes.length;
+    return { dishes: [...m.dishes, ...dishes] };
+  });
+  await syncShopping(db, mealId);
+  return copied;
+}
+
+export type MealRow = { id: string; name: string; line: string; chip: string; ready: boolean };
+
+/** The ארוחות tab: upcoming then past. */
+export async function loadMealList(db: Db, now: Date = new Date()): Promise<{ upcoming: MealRow[]; past: MealRow[] }> {
+  const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
+  const row = (m: Meal): MealRow => {
+    const c = chipText(m, items);
+    return { id: m.id, name: m.name, line: rowLine(m), chip: c.text, ready: c.ready };
+  };
+  const { upcoming, past } = splitMeals(meals, now);
+  return { upcoming: upcoming.map(row), past: past.map(row) };
+}
+
+export type MealPage = {
+  meal: Meal;
+  line: string;
+  rows: IngredientRow[];
+  onList: number;
+  /** Other meals with dishes, latest first, to copy from. */
+  copyFrom: { id: string; label: string }[];
+};
+
+/** Everything the meal page needs, or undefined for an unknown id. */
+export async function loadMealPage(db: Db, id: string): Promise<MealPage | undefined> {
+  const meal = await getMeal(db, id);
+  if (!meal) return undefined;
+  const [items, all, onList] = await Promise.all([listItems(db), listMeals(db), onListCount(db, id)]);
+  const copyFrom = all
+    .filter((m) => m.id !== id && m.dishes.length > 0)
+    .sort((a, b) => byTime(b, a))
+    .map((m) => ({ id: m.id, label: `${m.name} · ${formatDate(m.date)}` }));
+  return { meal, line: mealLine(meal), rows: ingredientRows(meal, items), onList, copyFrom };
+}

@@ -41,6 +41,7 @@ const LABELS: Record<string, string> = {
   "/expenses": "הוצאות",
   "/expenses/budgets": "תקציב חודשי",
   "/expenses/inbox": "הוצאות לאישור",
+  "/meals": "ארוחות",
   "/projects": "פרויקטים",
   "/chores": "היום",
   "/chores/all": "כל המטלות",
@@ -51,6 +52,7 @@ export function screenLabel(path: string): string | null {
   const pathname = path.split(/[?#]/)[0];
   if (LABELS[pathname]) return LABELS[pathname];
   if (/^\/projects\/[^/]+$/.test(pathname)) return "פרויקט";
+  if (/^\/meals\/[^/]+$/.test(pathname)) return "ארוחה";
   return null;
 }
 

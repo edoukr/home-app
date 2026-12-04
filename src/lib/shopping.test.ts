@@ -328,4 +328,23 @@ describe("one-offs", () => {
     expect(await undoFinish(db, { expenseId: "", items: [], projectIds: [], oneOffs: [{ name: 1 }] })).toBe(false);
     expect(await undoFinish(db, { expenseId: "", items: [], projectIds: [], oneOffs: "x" })).toBe(false);
   });
+
+  it("a meal's lines get their own group, are not merged with typed ones, and keep the group on undo", async () => {
+    const db = getDb();
+    const repo = db.repo<OneOff>(ONE_OFFS);
+    await repo.create({ name: "בצל", checked: false, addedBy: "", createdAt: "x", mealId: "m1", mealKey: "בצל", group: "ארוחה: שישי" });
+    await repo.create({ name: "אבטיח", checked: false, addedBy: "", createdAt: "x", mealId: "m2", mealKey: "אבטיח", group: "ארוחה: אביב" });
+    await addToShopping(db, "בצל", "דנה");
+    const all = await oneOffs();
+    expect(all).toHaveLength(3);
+    const [section] = await loadSections(db);
+    expect(section.groups.map((g) => g.title)).toEqual(["עוד דברים", "ארוחה: אביב", "ארוחה: שישי"]);
+    const meal = all.find((o) => o.mealId === "m1")!;
+    await setLineChecked(db, `o:${meal.id}`, true);
+    const r = await finishShopping(db, { storeId: "", amount: "", paidBy: "a@x.com" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.undo.oneOffs).toEqual([{ name: "בצל", addedBy: "", createdAt: "x", mealId: "m1", mealKey: "בצל", group: "ארוחה: שישי" }]);
+    await undoFinish(db, r.undo);
+    expect((await oneOffs()).filter((o) => o.mealId === "m1")).toMatchObject([{ group: "ארוחה: שישי", checked: true }]);
+  });
 });

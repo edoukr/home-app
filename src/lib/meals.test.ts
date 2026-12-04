@@ -1,0 +1,348 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb, resetDb } from "@/lib/db";
+import { addItem, type Item } from "@/lib/inventory";
+import { loadSections, ONE_OFFS, type OneOff } from "@/lib/shopping";
+import {
+  addDish,
+  addMeal,
+  chipText,
+  copyDishes,
+  deleteMeal,
+  ERRORS,
+  getMeal,
+  guestsText,
+  ingredientRows,
+  inStock,
+  loadMealList,
+  loadMealPage,
+  MAX_DISHES,
+  MAX_INGREDIENTS,
+  mealLine,
+  normalizeName,
+  onListCount,
+  onListText,
+  parseDateInput,
+  parseIngredients,
+  parseTimeInput,
+  removeDish,
+  rowLine,
+  splitMeals,
+  syncShopping,
+  timeOf,
+  toggleIngredient,
+  updateMeal,
+  validateMeal,
+  weekdayName,
+  type Meal,
+} from "./meals";
+
+beforeEach(() => {
+  process.env.DATA_BACKEND = "memory";
+  resetDb();
+});
+
+const input = { name: "ארוחת שישי", date: "11/12/2026", time: "20:00", guests: "8" };
+const oneOffs = () => getDb().repo<OneOff>(ONE_OFFS).list();
+const pantry = (name: string) => addItem(getDb(), { name, place: "מזווה", category: "אחר", amount: "2", want: "1" });
+
+async function newMeal(o: Partial<typeof input> = {}) {
+  const r = await addMeal(getDb(), { ...input, ...o }, new Date("2026-12-04T10:00:00Z"));
+  if (!r.ok) throw new Error("setup");
+  return r.meal;
+}
+
+describe("parsing", () => {
+  it("normalizes names", () => {
+    expect(normalizeName("  Tomato  ")).toBe("tomato");
+    expect(normalizeName("שֶׁמֶן זית")).toBe("שמן זית");
+    expect(normalizeName('חלב 3%, "טרי"')).toBe("חלב 3% טרי");
+    expect(normalizeName("...")).toBe("");
+  });
+  it("parses dates", () => {
+    expect(parseDateInput("11/12/2026")).toBe("2026-12-11");
+    expect(parseDateInput(" 1.2.26 ")).toBe("2026-02-01");
+    expect(parseDateInput("5-3-2027")).toBe("2027-03-05");
+    expect(parseDateInput("31/02/2026")).toBe("");
+    expect(parseDateInput("2026-12-11")).toBe("");
+    expect(parseDateInput("")).toBe("");
+  });
+  it("parses times", () => {
+    expect(parseTimeInput("20:00")).toBe("20:00");
+    expect(parseTimeInput("8:30")).toBe("08:30");
+    expect(parseTimeInput("2000")).toBe("20:00");
+    expect(parseTimeInput("24:00")).toBe("");
+    expect(parseTimeInput("12:60")).toBe("");
+    expect(parseTimeInput("8")).toBe("");
+    expect(parseTimeInput("")).toBe("");
+  });
+  it("splits ingredients by line or comma, drops empty and repeated", () => {
+    expect(parseIngredients("עגבניות, בצל\nשום  \n\n בצל ,,")).toEqual(["עגבניות", "בצל", "שום"]);
+    expect(parseIngredients("")).toEqual([]);
+  });
+});
+
+describe("validateMeal", () => {
+  it("accepts a good meal", () => {
+    expect(validateMeal({ ...input, name: "  ארוחת   שישי " })).toEqual({
+      ok: true,
+      value: { name: "ארוחת שישי", date: "2026-12-11", time: "20:00", guests: 8 },
+    });
+  });
+  it("names every wrong field", () => {
+    expect(validateMeal({ name: " ", date: "x", time: "y", guests: "0" })).toEqual({
+      ok: false,
+      errors: { name: ERRORS.name, date: ERRORS.date, time: ERRORS.time, guests: ERRORS.guests },
+    });
+    expect(validateMeal({ ...input, name: "א".repeat(81), guests: "100" })).toMatchObject({ ok: false, errors: { name: ERRORS.name, guests: ERRORS.guests } });
+    expect(validateMeal({ ...input, guests: "abc" })).toMatchObject({ ok: false, errors: { guests: ERRORS.guests } });
+  });
+});
+
+describe("texts", () => {
+  it("formats", () => {
+    expect(guestsText(1)).toBe("אדם אחד");
+    expect(guestsText(8)).toBe("8 אנשים");
+    expect(weekdayName("2026-12-11")).toBe("שישי");
+    expect(mealLine({ date: "2026-12-11", time: "20:00", guests: 8 })).toBe("שישי, 11/12 · 20:00 · 8 אנשים");
+    expect(rowLine({ date: "2026-12-11", time: "20:00", guests: 1 })).toBe("11/12/2026 · 20:00 · אדם אחד");
+    expect(onListText(1)).toBe("אחד נכנס לרשימת הקניות");
+    expect(onListText(3)).toBe("3 נכנסו לרשימת הקניות");
+  });
+  it("timeOf is 24h in Jerusalem", () => {
+    expect(timeOf(new Date("2026-12-04T18:05:00Z"))).toBe("20:05");
+    expect(timeOf(new Date("2026-12-04T22:30:00Z"))).toBe("00:30");
+  });
+});
+
+const meal = (id: string, date: string, time: string, o: Partial<Meal> = {}): Meal => ({
+  id, name: id, date, time, guests: 2, dishes: [], overrides: {}, createdAt: "x", ...o,
+});
+
+describe("splitMeals", () => {
+  it("upcoming soonest first, past latest first, by Jerusalem time", () => {
+    const now = new Date("2026-12-04T18:00:00Z"); // 20:00 on 04/12
+    const all = [
+      meal("late", "2026-12-20", "19:00"),
+      meal("soon", "2026-12-05", "10:00"),
+      meal("now", "2026-12-04", "20:00"),
+      meal("earlier", "2026-12-04", "19:59"),
+      meal("old", "2026-11-01", "20:00"),
+      meal("old2", "2026-11-01", "20:00"),
+    ];
+    const r = splitMeals(all, now);
+    expect(r.upcoming.map((m) => m.id)).toEqual(["now", "soon", "late"]);
+    expect(r.past.map((m) => m.id)).toEqual(["earlier", "old2", "old"]);
+  });
+});
+
+describe("pantry matching", () => {
+  const item = (name: string, o: Partial<Item> = {}) => ({ name, counted: true, amount: 1, state: "have", ...o }) as Item;
+  it("inStock", () => {
+    expect(inStock(item("a"))).toBe(true);
+    expect(inStock(item("a", { amount: 0 }))).toBe(false);
+    expect(inStock(item("a", { counted: false, state: "soon", amount: 0 }))).toBe(true);
+    expect(inStock(item("a", { counted: false, state: "out" }))).toBe(false);
+  });
+  it("matches by normalized name, one row per ingredient, override wins", () => {
+    const m = meal("m", "2026-12-11", "20:00", {
+      dishes: [
+        { id: "1", name: "סלט", ingredients: ["עגבניות", "שמן  זית", "בצל"] },
+        { id: "2", name: "מרק", ingredients: ["בצל", "מלח"] },
+      ],
+      overrides: { מלח: "have", עגבניות: "buy" },
+    });
+    const items = [item("עגבניות"), item("שמן זית"), item("בצל", { amount: 0 }), item("מלח", { amount: 0 })];
+    expect(ingredientRows(m, items)).toEqual([
+      { key: "עגבניות", name: "עגבניות", inPantry: true, status: "buy" },
+      { key: "שמן זית", name: "שמן  זית", inPantry: true, status: "have" },
+      { key: "בצל", name: "בצל", inPantry: false, status: "buy" },
+      { key: "מלח", name: "מלח", inPantry: false, status: "have" },
+    ]);
+  });
+  it("chip", () => {
+    expect(chipText(meal("m", "d", "t"), [])).toEqual({ text: "אין מנות", ready: false });
+    const m = meal("m", "d", "t", { dishes: [{ id: "1", name: "x", ingredients: ["בצל", "שום"] }] });
+    expect(chipText(m, [])).toEqual({ text: "2 לקנות", ready: false });
+    expect(chipText(m, [item("בצל"), item("שום")])).toEqual({ text: "הכול מוכן", ready: true });
+  });
+});
+
+describe("meals", () => {
+  it("add, validate, update, delete", async () => {
+    const db = getDb();
+    expect(await addMeal(db, { ...input, name: "" })).toMatchObject({ ok: false, errors: { name: ERRORS.name } });
+    const m = await newMeal();
+    expect(await getMeal(db, m.id)).toMatchObject({ name: "ארוחת שישי", date: "2026-12-11", time: "20:00", guests: 8, dishes: [] });
+    expect(await updateMeal(db, m.id, { ...input, guests: "0" })).toMatchObject({ ok: false, errors: { guests: ERRORS.guests } });
+    expect(await updateMeal(db, "nope", input)).toEqual({ ok: false, notFound: true });
+    expect(await updateMeal(db, m.id, { ...input, name: "חג", guests: "5" })).toEqual({ ok: true });
+    expect(await getMeal(db, m.id)).toMatchObject({ name: "חג", guests: 5 });
+    await deleteMeal(db, m.id);
+    expect(await getMeal(db, m.id)).toBeUndefined();
+  });
+});
+
+describe("dishes and the shopping list", () => {
+  it("buy ingredients go on the list under the meal group; pantry ones do not", async () => {
+    const db = getDb();
+    await pantry("שמן זית");
+    const m = await newMeal();
+    expect(await addDish(db, m.id, "  סלט ", "עגבניות, שמן זית\nבצל")).toEqual({ ok: true });
+    expect(await getMeal(db, m.id)).toMatchObject({ dishes: [{ name: "סלט", ingredients: ["עגבניות", "שמן זית", "בצל"] }] });
+    expect((await oneOffs()).map((o) => [o.name, o.group, o.mealId]).sort()).toEqual([
+      ["בצל", "ארוחה: ארוחת שישי", m.id],
+      ["עגבניות", "ארוחה: ארוחת שישי", m.id],
+    ]);
+    expect(await onListCount(db, m.id)).toBe(2);
+    const [section] = await loadSections(db);
+    expect(section.groups).toMatchObject([{ title: "ארוחה: ארוחת שישי", lines: [{ name: "בצל" }, { name: "עגבניות" }] }]);
+  });
+
+  it("rejects bad dishes", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    expect(await addDish(db, m.id, " ", "בצל")).toEqual({ ok: false, error: ERRORS.dish });
+    expect(await addDish(db, m.id, "א".repeat(81), "")).toEqual({ ok: false, error: ERRORS.dish });
+    const many = Array.from({ length: MAX_INGREDIENTS + 1 }, (_, i) => `מרכיב ${i}`).join(",");
+    expect(await addDish(db, m.id, "מנה", many)).toEqual({ ok: false, error: ERRORS.ingredients });
+    for (let i = 0; i < MAX_DISHES; i++) await addDish(db, m.id, `מנה ${i}`, "");
+    expect(await addDish(db, m.id, "עוד", "")).toEqual({ ok: false, error: ERRORS.dishes });
+  });
+
+  it("the same ingredient in two dishes is listed once; removing one dish keeps it, removing both clears it", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    await addDish(db, m.id, "א", "בצל");
+    await addDish(db, m.id, "ב", "בצל, שום");
+    expect(await oneOffs()).toHaveLength(2);
+    const [a] = (await getMeal(db, m.id))!.dishes;
+    await removeDish(db, m.id, a.id);
+    expect((await oneOffs()).map((o) => o.name).sort()).toEqual(["בצל", "שום"]);
+    const [b] = (await getMeal(db, m.id))!.dishes;
+    await removeDish(db, m.id, b.id);
+    expect(await oneOffs()).toHaveLength(0);
+  });
+
+  it("a tap flips יש and לקנות and the list follows", async () => {
+    const db = getDb();
+    await pantry("מלח");
+    const m = await newMeal();
+    await addDish(db, m.id, "א", "מלח, בצל");
+    expect((await oneOffs()).map((o) => o.name)).toEqual(["בצל"]);
+    await toggleIngredient(db, m.id, "מלח");
+    expect((await oneOffs()).map((o) => o.name).sort()).toEqual(["בצל", "מלח"]);
+    await toggleIngredient(db, m.id, "בצל");
+    expect((await oneOffs()).map((o) => o.name)).toEqual(["מלח"]);
+    await toggleIngredient(db, m.id, "מלח");
+    expect(await oneOffs()).toHaveLength(0);
+    await toggleIngredient(db, m.id, "unknown");
+    await toggleIngredient(db, "nope", "מלח");
+    expect(await oneOffs()).toHaveLength(0);
+  });
+
+  it("syncing again changes nothing; renaming the meal renames the group; ticks stay", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    await addDish(db, m.id, "א", "בצל");
+    const [before] = await oneOffs();
+    await db.repo<OneOff>(ONE_OFFS).update(before.id, { checked: true });
+    await syncShopping(db, m.id);
+    expect(await oneOffs()).toEqual([{ ...before, checked: true }]);
+    await updateMeal(db, m.id, { ...input, name: "חג" });
+    expect(await oneOffs()).toMatchObject([{ id: before.id, group: "ארוחה: חג", checked: true }]);
+  });
+
+  it("a line with an old spelling gets the current one", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    await addDish(db, m.id, "א", "בצל");
+    const [one] = await oneOffs();
+    await db.repo<OneOff>(ONE_OFFS).update(one.id, { name: "old" });
+    await syncShopping(db, m.id);
+    expect(await oneOffs()).toMatchObject([{ id: one.id, name: "בצל" }]);
+  });
+
+  it("a line without a key is removed", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    await db.repo<OneOff>(ONE_OFFS).create({ name: "x", checked: false, addedBy: "", createdAt: "x", mealId: m.id });
+    await syncShopping(db, m.id);
+    expect(await oneOffs()).toHaveLength(0);
+  });
+
+  it("deleting the meal takes its lines off the list, and leaves other lines", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    const other = await newMeal({ name: "אחרת" });
+    await addDish(db, m.id, "א", "בצל");
+    await addDish(db, other.id, "א", "שום");
+    await deleteMeal(db, m.id);
+    expect((await oneOffs()).map((o) => o.name)).toEqual(["שום"]);
+  });
+
+  it("copies dishes from another meal", async () => {
+    const db = getDb();
+    const past = await newMeal({ name: "קודמת", date: "01/11/2026" });
+    const now = await newMeal();
+    await addDish(db, past.id, "סלט", "בצל, שום");
+    expect(await copyDishes(db, now.id, past.id)).toBe(1);
+    const copy = (await getMeal(db, now.id))!.dishes;
+    expect(copy).toMatchObject([{ name: "סלט", ingredients: ["בצל", "שום"] }]);
+    expect(copy[0].id).not.toBe((await getMeal(db, past.id))!.dishes[0].id);
+    expect((await oneOffs()).filter((o) => o.mealId === now.id)).toHaveLength(2);
+    expect(await copyDishes(db, now.id, now.id)).toBe(0);
+    expect(await copyDishes(db, now.id, "nope")).toBe(0);
+  });
+
+  it("copy stops at the dish limit", async () => {
+    const db = getDb();
+    const past = await newMeal({ name: "קודמת" });
+    const now = await newMeal();
+    for (let i = 0; i < MAX_DISHES; i++) await addDish(db, past.id, `מנה ${i}`, "");
+    await addDish(db, now.id, "אחת", "");
+    expect(await copyDishes(db, now.id, past.id)).toBe(MAX_DISHES - 1);
+    expect(await copyDishes(db, now.id, past.id)).toBe(0);
+  });
+});
+
+describe("pages", () => {
+  it("list: upcoming and past rows with chips", async () => {
+    const db = getDb();
+    await pantry("בצל");
+    const soon = await newMeal({ date: "11/12/2026" });
+    await addDish(db, soon.id, "א", "בצל");
+    const later = await newMeal({ name: "אחרי", date: "18/12/2026" });
+    await addDish(db, later.id, "א", "בצל, שום");
+    await newMeal({ name: "ישנה", date: "01/11/2026" });
+    const r = await loadMealList(db, new Date("2026-12-04T10:00:00Z"));
+    expect(r.upcoming).toEqual([
+      { id: soon.id, name: "ארוחת שישי", line: "11/12/2026 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true },
+      { id: later.id, name: "אחרי", line: "18/12/2026 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false },
+    ]);
+    expect(r.past).toMatchObject([{ name: "ישנה", chip: "אין מנות" }]);
+  });
+
+  it("list works with defaults for now", async () => {
+    expect(await loadMealList(getDb())).toEqual({ upcoming: [], past: [] });
+  });
+
+  it("meal page", async () => {
+    const db = getDb();
+    expect(await loadMealPage(db, "nope")).toBeUndefined();
+    const past = await newMeal({ name: "קודמת", date: "01/11/2026" });
+    await newMeal({ name: "ריקה" });
+    await addDish(db, past.id, "סלט", "בצל");
+    const older = await newMeal({ name: "ישנה", date: "01/10/2026" });
+    await addDish(db, older.id, "מרק", "גזר");
+    const m = await newMeal();
+    await addDish(db, m.id, "מרק", "שום");
+    const page = (await loadMealPage(db, m.id))!;
+    expect(page.line).toBe("שישי, 11/12 · 20:00 · 8 אנשים");
+    expect(page.rows).toMatchObject([{ name: "שום", status: "buy" }]);
+    expect(page.onList).toBe(1);
+    expect(page.copyFrom).toEqual([
+      { id: past.id, label: "קודמת · 01/11/2026" },
+      { id: older.id, label: "ישנה · 01/10/2026" },
+    ]);
+  });
+});

@@ -15,7 +15,17 @@ export const UNDO_SECONDS = 10;
 export const ONE_OFFS = "shopping-oneoffs";
 export const ONE_OFF_GROUP = "עוד דברים";
 
-export type OneOff = { id: string; name: string; checked: boolean; addedBy: string; createdAt: string };
+export type OneOff = {
+  id: string;
+  name: string;
+  checked: boolean;
+  addedBy: string;
+  createdAt: string;
+  /** Set when a meal put it here (see meals.ts): the meal, the ingredient key, and the group title "ארוחה: <name>". */
+  mealId?: string;
+  mealKey?: string;
+  group?: string;
+};
 
 export type Line = {
   /** "i:<id>" for an inventory item, "p:<id>" for a project item, "o:<id>" for a one-off. */
@@ -92,15 +102,23 @@ export function buildSections(
             .map((p) => ({ key: `p:${p.id}`, name: p.text, qty: "", note: "", addedBy: "", checked: p.checked })),
         ),
       }));
-      // One-offs have no store: they sit under "בלי חנות".
+      // One-offs have no store: they sit under "בלי חנות". A meal's ingredients get a group per meal.
+      const oneOffGroup = (title: string, list: readonly OneOff[]): Group => ({
+        title,
+        project: false,
+        lines: sortLines(list.map((o) => ({ key: `o:${o.id}`, name: o.name, qty: "", note: "", addedBy: o.addedBy, checked: o.checked }))),
+      });
+      const mealTitles = [...new Set(oneOffs.flatMap((o) => (o.group ? [o.group] : [])))].sort((a, b) => a.localeCompare(b, "he"));
       const extras: Group[] =
         storeId === ""
           ? [
-              {
-                title: ONE_OFF_GROUP,
-                project: false,
-                lines: sortLines(oneOffs.map((o) => ({ key: `o:${o.id}`, name: o.name, qty: "", note: "", addedBy: o.addedBy, checked: o.checked }))),
-              },
+              oneOffGroup(ONE_OFF_GROUP, oneOffs.filter((o) => !o.group)),
+              ...mealTitles.map((t) =>
+                oneOffGroup(
+                  t,
+                  oneOffs.filter((o) => o.group === t),
+                ),
+              ),
             ]
           : [];
       const groups = [...categories, ...extras, ...projects].filter((g) => g.lines.length > 0);
@@ -195,7 +213,7 @@ export async function addToShopping(db: Db, name: string, addedBy: string, now: 
     return { ok: true, kind: "pantry", name: match.name };
   }
   const repo = db.repo<OneOff>(ONE_OFFS);
-  const existing = (await repo.list()).find((o) => sameName(o.name, clean));
+  const existing = (await repo.list()).find((o) => !o.mealId && sameName(o.name, clean));
   if (existing) await repo.update(existing.id, { checked: false });
   else await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
   return { ok: true, kind: "oneoff", name: clean };
@@ -209,7 +227,7 @@ export type Undo = {
   /** Project items that were ticked and are now bought. */
   projectIds: string[];
   /** One-offs that were bought (they are gone now). Optional: older records do not have it. */
-  oneOffs?: { name: string; addedBy: string; createdAt: string }[];
+  oneOffs?: { name: string; addedBy: string; createdAt: string; mealId?: string; mealKey?: string; group?: string }[];
 };
 
 export const ERRORS = {
@@ -274,7 +292,12 @@ export async function finishShopping(
     if (line.key.startsWith("o:")) {
       const repo = db.repo<OneOff>(ONE_OFFS);
       const one = (await repo.get(id))!;
-      undo.oneOffs!.push({ name: one.name, addedBy: one.addedBy, createdAt: one.createdAt });
+      undo.oneOffs!.push({
+        name: one.name,
+        addedBy: one.addedBy,
+        createdAt: one.createdAt,
+        ...(one.mealId ? { mealId: one.mealId, mealKey: one.mealKey, group: one.group } : {}),
+      });
       await repo.delete(id);
       continue;
     }

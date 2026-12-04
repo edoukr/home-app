@@ -54,6 +54,8 @@ describe("labels", () => {
     expect(screenLabel("/settings")).toBe("ניהול");
     expect(screenLabel("/inventory?x=1")).toBe("מלאי");
     expect(screenLabel("/projects/p1")).toBe("פרויקט");
+    expect(screenLabel("/meals")).toBe("ארוחות");
+    expect(screenLabel("/meals/m1")).toBe("ארוחה");
     expect(screenLabel("/nope")).toBeNull();
   });
   it("builds the back text", () => {
