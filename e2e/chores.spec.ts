@@ -262,7 +262,10 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(page.getByTestId("tasks-house").getByRole("button", { name: "סימון כבוצע: שירותים" })).toHaveAttribute("aria-pressed", "true");
 
   // Tick from the meal page: the card follows. Untick works the same way.
-  await page.getByTestId("tasks-house").getByRole("button", { name: "סימון כבוצע: שואב אבק" }).click();
+  const vacuum = page.getByTestId("tasks-house").getByRole("button", { name: "סימון כבוצע: שואב אבק" });
+  await vacuum.click();
+  // Wait for the server action to save before leaving the page.
+  await expect(vacuum).toHaveAttribute("aria-pressed", "true");
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").nth(1)).toHaveAttribute("data-done", "true");
   await page.getByRole("button", { name: "סימון כבוצע: שואב אבק" }).click();
