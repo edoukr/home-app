@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "./db/memory";
-import { RECONNECT_LINE, connectAccount, disconnectAccount, listAccounts, loadGmailView, loadReconnectLine, saveAccount } from "./gmail-accounts";
+import { CONNECT_LINE, HOME_MESSAGES, RECONNECT_LINE, dismissConnectLine, loadConnectLine,connectAccount, disconnectAccount, listAccounts, loadGmailView, loadReconnectLine, saveAccount } from "./gmail-accounts";
 import { decryptToken } from "./gmail-crypto";
 
 const env = { AUTH_SECRET: "s", AUTH_GOOGLE_ID: "cid", AUTH_GOOGLE_SECRET: "csec" };
@@ -81,6 +81,34 @@ describe("loadGmailView", () => {
     expect((await loadGmailView(db, "me@x.com")).backfill).toBe("");
     await db.repo("gmail-accounts").update("me@x.com", { status: "reauth" });
     expect(await loadGmailView(db, "me@x.com")).toMatchObject({ state: "reauth", text: "צריך לחבר מחדש" });
+  });
+});
+
+describe("loadConnectLine", () => {
+  const store = (db: ReturnType<typeof createMemoryDb>, senders: string[]) =>
+    db.repo("stores").create({ name: "ש", kind: "חנות", website: "", note: "", categories: [], isProjectDefault: false, senders, createdAt: now.toISOString() });
+  it("shows only for a person with no Gmail, not dismissed, while a store has senders", async () => {
+    const db = createMemoryDb();
+    expect(await loadConnectLine(db, undefined, env)).toBeUndefined();
+    expect(await loadConnectLine(db, "me@x.com", env)).toBeUndefined();
+    await store(db, []);
+    expect(await loadConnectLine(db, "me@x.com", env)).toBeUndefined();
+    await store(db, ["a@shop.com"]);
+    expect(await loadConnectLine(db, "ME@x.com", env)).toEqual(CONNECT_LINE);
+    expect(await loadConnectLine(db, "me@x.com", {})).toBeUndefined();
+    await dismissConnectLine(db, "ME@x.com", now);
+    expect(await loadConnectLine(db, "me@x.com", env)).toBeUndefined();
+    expect(await loadConnectLine(db, "you@x.com", env)).toEqual(CONNECT_LINE);
+    await saveAccount(db, "you@x.com", "R", "y@gmail.com", env, now);
+    expect(await loadConnectLine(db, "you@x.com", env)).toBeUndefined();
+  });
+  it("dismiss uses the real clock by default", async () => {
+    const db = createMemoryDb();
+    await dismissConnectLine(db, "me@x.com");
+    expect(await db.repo("gmail-prompts").get("me@x.com")).toBeTruthy();
+  });
+  it("has home messages", () => {
+    expect(HOME_MESSAGES.connected).toBe("המייל חובר");
   });
 });
 

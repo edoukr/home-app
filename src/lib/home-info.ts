@@ -4,7 +4,7 @@ import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { listItems, lowCountText, lowItems, type Item } from "@/lib/inventory";
 import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
-import type { Todo } from "@/lib/todos";
+import { choresText, loadChores } from "@/lib/chores";
 import { firstName, loadFirstNames } from "@/lib/users";
 
 const dateFormat = new Intl.DateTimeFormat("he-IL", {
@@ -17,13 +17,6 @@ const dateFormat = new Intl.DateTimeFormat("he-IL", {
 /** "יום רביעי, 3 בדצמבר" (Asia/Jerusalem). */
 export function dateLine(now: Date): string {
   return dateFormat.format(now);
-}
-
-/** "3 משימות פתוחות", "משימה פתוחה אחת", "אין משימות פתוחות". */
-export function openTodosText(count: number): string {
-  if (count === 0) return "אין משימות פתוחות";
-  if (count === 1) return "משימה פתוחה אחת";
-  return `${count} משימות פתוחות`;
 }
 
 /** "₪1,234 החודש", plus a second line with the budget state when a budget is set. */
@@ -69,15 +62,14 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, budgets, open, inventory, projects, tasks] = await Promise.all([
+  const [monthExpenses, budgets, inventory, projects, tasks, chores] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
-    db.repo<Todo>("todos").list({ where: [{ field: "done", op: "==", value: false }] }),
     listItems(db),
     listProjects(db),
     listOpenTasks(db),
+    loadChores(db),
   ]);
-  const openIn = (section: string) => open.filter((t) => t.section === section).length;
 
   // The newest expense may be from an earlier month.
   let recent = monthExpenses;
@@ -89,11 +81,10 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
   return {
     date: dateLine(now),
     rooms: {
-      expenses: monthTotalText(monthExpenses, budgets),
-      inventory: missingItemsText(lowItems(inventory)),
-      projects: homeProjectsText(projects, tasks),
-      // Smart home is not built yet: say nothing until there is a task.
-      "smart-home": openIn("smart-home") === 0 ? "" : openTodosText(openIn("smart-home")),
+      work: monthTotalText(monthExpenses, budgets),
+      kitchen: missingItemsText(lowItems(inventory)),
+      workshop: homeProjectsText(projects, tasks),
+      service: choresText(chores.today),
     },
     lastExpense: lastExpenseText(recent, names, today),
   };

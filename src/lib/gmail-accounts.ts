@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db";
 import { decryptToken, encryptToken } from "@/lib/gmail-crypto";
+import { listStores, watchedStores } from "@/lib/stores";
 import { exchangeCode, gmailAddress, oauthConfigured, revokeToken, type FetchFn } from "@/lib/gmail-oauth";
 
 type Env = Record<string, string | undefined>;
@@ -97,4 +98,33 @@ export const CONNECT_MESSAGES: Record<string, string> = {
   failed: "החיבור נכשל, נסו שוב",
   denied: "החיבור בוטל",
   disconnected: "Gmail נותק",
+};
+
+export const CONNECT_LINE = { text: "חיבור המייל שלך, לקבלות מהחנויות", href: "/api/gmail/connect?from=%2F", dismissText: "לא עכשיו" };
+
+const PROMPTS = "gmail-prompts";
+type Prompt = { id: string; dismissedAt: string };
+
+/**
+ * The quiet "connect your Gmail" line on the person's own home.
+ * Only when they have no connection, did not dismiss it, and some store has sender emails to read.
+ */
+export async function loadConnectLine(db: Db, email: string | null | undefined, env: Env = process.env) {
+  if (!email || !oauthConfigured(env)) return undefined;
+  const id = email.toLowerCase();
+  if (await repoOf(db).get(id)) return undefined;
+  if (await db.repo<Prompt>(PROMPTS).get(id)) return undefined;
+  return watchedStores(await listStores(db)).length > 0 ? CONNECT_LINE : undefined;
+}
+
+/** "לא עכשיו": hide the connect line for this person for good. */
+export async function dismissConnectLine(db: Db, email: string, now: Date = new Date()): Promise<void> {
+  await db.repo<Prompt>(PROMPTS).set(email.toLowerCase(), { dismissedAt: now.toISOString() });
+}
+
+/** One-time notes on home after coming back from Google. */
+export const HOME_MESSAGES: Record<string, string> = {
+  connected: "המייל חובר",
+  failed: CONNECT_MESSAGES.failed,
+  denied: CONNECT_MESSAGES.denied,
 };

@@ -33,11 +33,17 @@ test("shopping list: back goes to home or מלאי, wherever it was opened from"
   await page.getByRole("link", { name: "→ כל החדרים" }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto("/inventory");
-  await page.getByRole("link", { name: "רשימת קניות" }).first().click();
-  await expect(page).toHaveURL(/\/inventory\/shopping\?from=%2Finventory$/);
-  await page.getByRole("link", { name: "→ מלאי" }).click();
+  await page.goto("/inventory/shopping?from=%2Finventory");
+  await page.getByRole("link", { name: "→ מטבח" }).click();
   await expect(page).toHaveURL(/\/inventory$/);
+
+  // The קניות tab is a sibling of מלאי: back goes home.
+  await page.goto("/");
+  await page.getByRole("link", { name: /מלאי/ }).first().click();
+  await page.getByRole("button", { name: "קניות", exact: true }).click();
+  await expect(page).toHaveURL(/\/inventory\/shopping\?from=%2F$/);
+  await page.getByRole("link", { name: "→ כל החדרים" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("without from, back goes to the page before in this tab, else the default", async ({ page }) => {
@@ -51,14 +57,14 @@ test("without from, back goes to the page before in this tab, else the default",
   // Opened directly (no earlier page in the tab): the default parent.
   const fresh = await page.context().newPage();
   await fresh.goto("/expenses/budgets");
-  await expect(fresh.getByRole("link", { name: "→ הוצאות" })).toHaveAttribute("href", "/expenses");
+  await expect(fresh.getByRole("link", { name: "→ חדר עבודה" })).toHaveAttribute("href", "/expenses");
 });
 
 test("an outside from falls back to the default", async ({ page }) => {
   await signIn(page);
   for (const bad of ["//evil.com", "https://x"]) {
     await page.goto(`/expenses/budgets?from=${encodeURIComponent(bad)}`);
-    await expect(page.getByRole("link", { name: "→ הוצאות" })).toHaveAttribute("href", "/expenses");
+    await expect(page.getByRole("link", { name: "→ חדר עבודה" })).toHaveAttribute("href", "/expenses");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/expenses$/);
   }
@@ -69,15 +75,15 @@ test("round trip: מלאי → רשימת קניות → מלאי → back lands
   await page.goto("/");
   await page.getByRole("link", { name: /מלאי/ }).first().click();
   await expect(page).toHaveURL(/\/inventory$/);
-  await page.getByRole("link", { name: "רשימת קניות" }).first().click();
+  await page.getByRole("button", { name: "קניות", exact: true }).click();
   await expect(page).toHaveURL(/\/inventory\/shopping/);
-  await page.getByRole("link", { name: "→ מלאי" }).click();
+  await page.getByRole("button", { name: "מלאי", exact: true }).click();
   await expect(page).toHaveURL(/\/inventory$/);
   await page.getByRole("link", { name: "→ כל החדרים" }).click();
   await expect(page).toHaveURL(/\/$/);
   // And the browser's own back button doesn't loop either.
   await page.goto("/inventory/shopping?from=%2Finventory");
-  await page.getByRole("link", { name: "→ מלאי" }).click();
+  await page.getByRole("link", { name: "→ מטבח" }).click();
   await expect(page).toHaveURL(/\/inventory$/);
   await expect(page.getByRole("link", { name: "→ כל החדרים" })).toHaveAttribute("href", "/");
 });

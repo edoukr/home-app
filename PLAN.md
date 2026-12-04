@@ -17,6 +17,15 @@ Rule: every stage ends with something live you can use on your phone.
 - CD: merge to main → build → deploy
 - Done when: "hello" page live on Cloud Run, behind Google login
 
+## The house: 4 rooms
+The home screen is a floor plan of 4 rooms. Everything lives in one of them.
+- **חדר עבודה** (ochre): הוצאות, תקציב, מגמות
+- **מטבח** (sage): מלאי, קניות, ארוחות (next)
+- **סדנה** (sky): פרויקטים (smart home later)
+- **שירות** (rose): מטלות and maintenance
+
+(The stage list below uses the early section names.)
+
 ## Stage 1 — First value (goal: 3–5 days)
 - App shell: nav for Expenses, Inventory, Projects, Smart Home
 - Expenses: quick-add (mobile first), list, edit/delete, categories, monthly total
