@@ -1,0 +1,182 @@
+import type { Db } from "@/lib/db";
+import { formatShekel, monthOf, shiftMonth } from "@/lib/expense-month";
+import { CATEGORIES, type Expense } from "@/lib/expenses";
+
+export const PERIODS = ["3", "6", "12", "year"] as const;
+export type Period = (typeof PERIODS)[number];
+export const DEFAULT_PERIOD: Period = "6";
+export const PERIOD_LABELS: Record<Period, string> = {
+  "3": "3 חודשים",
+  "6": "6 חודשים",
+  "12": "12 חודשים",
+  year: "השנה",
+};
+
+/** The chip shows only when the month is at least this far (in percent) from the average. */
+const CHIP_MIN_PERCENT = 10;
+const SPARK_WIDTH = 60;
+const SPARK_HEIGHT = 20;
+
+export function parsePeriod(raw: string | undefined): Period {
+  return PERIODS.find((p) => p === raw) ?? DEFAULT_PERIOD;
+}
+
+/** The months of a period, oldest first, ending with `thisMonth`. "year" starts in January. */
+export function periodMonths(period: Period, thisMonth: string): string[] {
+  const count = period === "year" ? Number(thisMonth.slice(5)) : Number(period);
+  return Array.from({ length: count }, (_, i) => shiftMonth(thisMonth, i - count + 1));
+}
+
+/** The months to compare with, same length ("year" compares with the same months last year). */
+export function previousMonths(period: Period, months: string[]): string[] {
+  return months.map((m) => shiftMonth(m, period === "year" ? -12 : -months.length));
+}
+
+/** All expenses from the first to the last month (YYYY-MM), unsorted. */
+export async function listRangeExpenses(db: Db, first: string, last: string): Promise<Expense[]> {
+  return db.repo<Expense>("expenses").list({
+    where: [
+      { field: "date", op: ">=", value: `${first}-01` },
+      { field: "date", op: "<=", value: `${last}-31` },
+    ],
+  });
+}
+
+const shortMonth = new Intl.DateTimeFormat("he-IL", { month: "short", timeZone: "UTC" });
+
+export type TrendsView = {
+  period: Period;
+  bars: {
+    month: string;
+    label: string;
+    amount: string;
+    /** Height, 0 to 1 of the tallest bar. */
+    ratio: number;
+    /** The running month: not finished yet. */
+    partial: boolean;
+    selected: boolean;
+    top: { name: string; amount: string }[];
+  }[];
+  /** Where the dashed average line sits, 0 to 1. */
+  averageRatio: number;
+  total: string;
+  average: string;
+  /** "12% יותר מהתקופה הקודמת". Undefined when there is nothing to compare with. */
+  versus?: { text: string; up: boolean };
+  insight?: string;
+  categories: {
+    name: string;
+    total: string;
+    sparkPoints: string;
+    chip?: { text: string; up: boolean };
+  }[];
+};
+
+const add = (list: number[]) => list.reduce((t, v) => t + v, 0);
+const sum = (list: Expense[]) => add(list.map((e) => e.amount));
+const percent = (part: number, whole: number) => Math.round((part / whole) * 100);
+const order = (c: string) => CATEGORIES.indexOf(c as (typeof CATEGORIES)[number]);
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+function byCategory(list: Expense[]): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const e of list) totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
+  return totals;
+}
+
+function ranked(totals: Map<string, number>): [string, number][] {
+  return [...totals].sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]));
+}
+
+/** The category whose monthly average moved the most against the previous period. */
+function insightLine(current: Map<string, number>, previous: Map<string, number>, count: number): string | undefined {
+  let best: { name: string; diff: number } | undefined;
+  for (const name of new Set([...current.keys(), ...previous.keys()])) {
+    const diff = Math.round(((current.get(name) ?? 0) - (previous.get(name) ?? 0)) / count);
+    if (!best || Math.abs(diff) > Math.abs(best.diff)) best = { name, diff };
+  }
+  // The caller passes a non-empty `previous`, so there is always a candidate.
+  const { name, diff } = best!;
+  if (diff === 0) return undefined;
+  const word = diff > 0 ? "עלתה" : "ירדה";
+  return `${name} ${word} ב-${formatShekel(Math.abs(diff))} בחודש לעומת התקופה הקודמת`;
+}
+
+/** Last finished month against the average of the other finished months. */
+function chipFor(series: number[], full: boolean[], last: number): { text: string; up: boolean } | undefined {
+  const others = series.filter((_, i) => full[i] && i !== last);
+  if (last < 0 || others.length === 0) return undefined;
+  const avg = add(others) / others.length;
+  if (avg === 0) return undefined;
+  const pct = percent(series[last] - avg, avg);
+  if (Math.abs(pct) < CHIP_MIN_PERCENT) return undefined;
+  return { text: `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`, up: pct > 0 };
+}
+
+function sparkline(series: number[]): string {
+  const top = Math.max(...series);
+  const step = SPARK_WIDTH / Math.max(1, series.length - 1);
+  return series.map((v, i) => `${round1(i * step)},${round1(SPARK_HEIGHT - (v / top) * SPARK_HEIGHT)}`).join(" ");
+}
+
+/**
+ * Everything the trends screen shows.
+ * `months` is oldest first. `expenses` are the period's, `previous` the ones to compare with.
+ */
+export function buildTrendsView(
+  period: Period,
+  months: string[],
+  expenses: Expense[],
+  previous: Expense[],
+  today: string,
+  selected: string | undefined,
+): TrendsView {
+  const running = monthOf(today);
+  const perMonth = months.map((m) => expenses.filter((e) => monthOf(e.date) === m));
+  const totals = perMonth.map(sum);
+  const full = months.map((m) => m !== running);
+  // Average over finished months. A period with only the running month uses it.
+  const finished = totals.filter((_, i) => full[i]);
+  const basis = finished.length > 0 ? finished : totals;
+  const average = add(basis) / basis.length;
+  const max = Math.max(...totals, 1);
+  const pick = selected !== undefined && months.includes(selected) ? selected : months.at(-1);
+
+  const bars = months.map((month, i) => ({
+    month,
+    label: shortMonth.format(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1)),
+    amount: formatShekel(totals[i]),
+    ratio: totals[i] / max,
+    partial: !full[i],
+    selected: month === pick,
+    top: ranked(byCategory(perMonth[i]))
+      .slice(0, 3)
+      .map(([name, v]) => ({ name, amount: formatShekel(v) })),
+  }));
+
+  const hasPrev = previous.length > 0;
+  const diff = hasPrev ? percent(average - sum(previous) / months.length, sum(previous) / months.length) : 0;
+  const versus = !hasPrev
+    ? undefined
+    : diff === 0
+      ? { text: "בלי שינוי מהתקופה הקודמת", up: false }
+      : { text: `${Math.abs(diff)}% ${diff > 0 ? "יותר" : "פחות"} מהתקופה הקודמת`, up: diff > 0 };
+
+  const current = byCategory(expenses);
+  const lastFull = full.lastIndexOf(true);
+  const categories = ranked(current).map(([name, total]) => {
+    const series = perMonth.map((list) => byCategory(list).get(name) ?? 0);
+    return { name, total: formatShekel(total), sparkPoints: sparkline(series), chip: chipFor(series, full, lastFull) };
+  });
+
+  return {
+    period,
+    bars,
+    averageRatio: average / max,
+    total: formatShekel(sum(expenses)),
+    average: formatShekel(Math.round(average)),
+    versus,
+    insight: hasPrev ? insightLine(current, byCategory(previous), months.length) : undefined,
+    categories,
+  };
+}
