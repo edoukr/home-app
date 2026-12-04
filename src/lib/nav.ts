@@ -38,6 +38,8 @@ const LABELS: Record<string, string> = {
   "/expenses/budgets": "תקציב חודשי",
   "/expenses/inbox": "הוצאות לאישור",
   "/projects": "פרויקטים",
+  "/chores": "היום",
+  "/chores/all": "כל המטלות",
 };
 
 /** Hebrew name of a screen, or null when we have no name for it. */

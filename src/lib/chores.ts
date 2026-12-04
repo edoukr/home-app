@@ -1,0 +1,409 @@
+import type { Db, Doc } from "@/lib/db";
+import { shiftDay } from "@/lib/dates";
+import { todayIso } from "@/lib/expenses";
+
+export const EFFORTS = ["tiny", "small", "heavy"] as const;
+export type Effort = (typeof EFFORTS)[number];
+export const EFFORT_LABELS: Record<Effort, string> = { tiny: "קטנה", small: "בינונית", heavy: "גדולה" };
+
+export type Chore = {
+  id: string;
+  name: string;
+  intervalDays: number;
+  /** ms since epoch; null when it was never done. */
+  lastDoneAt: number | null;
+  effort: Effort;
+  minutes: number | null;
+  /** Optional fixed weekday (0 = Sunday). Stored for the grocery day; not used for picking. */
+  weekday: number | null;
+  createdAt: number;
+};
+
+/** One tap on "done". Kept for history and the week row. Never shown as a score. */
+export type ChoreLog = {
+  id: string;
+  choreId: string;
+  doneAt: number;
+  by: string;
+  /** It was one of today's cards when it was done (otherwise a bonus, or done from the list). */
+  card: boolean;
+};
+
+export const DAY_MS = 86_400_000;
+export const MAX_CARDS = 3;
+export const UNDO_SECONDS = 5;
+/** Logs older than this are never needed (the week row is 7 days). */
+const LOG_WINDOW_MS = 8 * DAY_MS;
+
+/** How often, as the three presets in the form. */
+export const PRESETS = [
+  { label: "לעיתים קרובות", days: 2 },
+  { label: "רגיל", days: 7 },
+  { label: "לפעמים", days: 30 },
+] as const;
+
+export const MAX_NAME_LENGTH = 60;
+export const INTERVAL_RANGE = { min: 1, max: 365 } as const;
+export const MINUTES_RANGE = { min: 1, max: 240 } as const;
+
+// ---------- Freshness ----------
+
+/** Time since last done / interval. A chore that was never done counts as exactly due. */
+export function wear(chore: Pick<Chore, "lastDoneAt" | "intervalDays">, now: number): number {
+  if (chore.lastDoneAt === null) return 1;
+  return Math.max(0, now - chore.lastDoneAt) / (chore.intervalDays * DAY_MS);
+}
+
+export function isDue(chore: Pick<Chore, "lastDoneAt" | "intervalDays">, now: number): boolean {
+  return wear(chore, now) >= 1;
+}
+
+export type Tone = "fresh" | "time" | "past";
+
+/** Sage while fresh, ochre when it is time, rose when well past. Never red. */
+export function toneOf(ratio: number): Tone {
+  if (ratio < 1) return "fresh";
+  return ratio < 2 ? "time" : "past";
+}
+
+/** Bar fill in percent (0-100) for a wear ratio. */
+export function fillOf(ratio: number): number {
+  return Math.round(Math.min(1, ratio) * 100);
+}
+
+// ---------- Words ----------
+
+/** "כל יום", "כל יומיים", "כל שבוע", "כל 3 שבועות", "כל 10 ימים". */
+export function intervalText(days: number): string {
+  if (days === 1) return "כל יום";
+  if (days === 2) return "כל יומיים";
+  if (days === 7) return "כל שבוע";
+  if (days === 14) return "כל שבועיים";
+  if (days === 30) return "כל חודש";
+  if (days % 7 === 0 && days < 30) return `כל ${days / 7} שבועות`;
+  return `כל ${days} ימים`;
+}
+
+/** "10 דק׳" or empty. */
+export function minutesText(minutes: number | null): string {
+  return minutes ? `${minutes} דק׳` : "";
+}
+
+/** The small line on a card: how often, and minutes when set. */
+export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes">): string {
+  return [intervalText(chore.intervalDays), minutesText(chore.minutes)].filter(Boolean).join(" · ");
+}
+
+/** What a card or a row needs to draw: plain data the client can take as props. */
+export type ChoreRow = { id: string; name: string; sub: string; tone: Tone; fill: number };
+
+export function rowOf(chore: Chore, now: number): ChoreRow {
+  const ratio = wear(chore, now);
+  return { id: chore.id, name: chore.name, sub: choreSub(chore), tone: toneOf(ratio), fill: fillOf(ratio) };
+}
+
+export type Group = { title: string; chores: Chore[] };
+
+const GROUP_TITLES = ["כל יום-יומיים", "כל שבוע", "פעם בכמה זמן"] as const;
+
+function groupIndex(days: number): number {
+  if (days <= 2) return 0;
+  return days <= 10 ? 1 : 2;
+}
+
+function byWear(chores: readonly Chore[], now: number): Chore[] {
+  return [...chores].sort(
+    (a, b) => wear(b, now) - wear(a, now) || a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id),
+  );
+}
+
+/** Chores grouped by how often, most worn first inside a group. Empty groups are left out. */
+export function groupChores(chores: readonly Chore[], now: number): Group[] {
+  const groups = GROUP_TITLES.map((title): Group => ({ title, chores: [] }));
+  for (const c of byWear(chores, now)) groups[groupIndex(c.intervalDays)].chores.push(c);
+  return groups.filter((g) => g.chores.length > 0);
+}
+
+// ---------- Days and the week ----------
+
+/** Jerusalem calendar day (YYYY-MM-DD) of a moment. */
+export function dayOf(ms: number): string {
+  return todayIso(new Date(ms));
+}
+
+/** 0 = Sunday, for a YYYY-MM-DD date. */
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+/** No suggestions on Shabbat (Saturday in Asia/Jerusalem). */
+export function isShabbat(now: number): boolean {
+  return weekdayOf(dayOf(now)) === 6;
+}
+
+const DOT_LABELS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;
+
+export type Dot = { date: string; label: string; filled: boolean; today: boolean };
+
+/** Seven dots, Sunday first. Filled when anything was done that day. Not a streak. */
+export function weekDots(logs: readonly Pick<ChoreLog, "doneAt">[], now: number): Dot[] {
+  const today = dayOf(now);
+  const sunday = shiftDay(today, -weekdayOf(today));
+  const done = new Set(logs.map((l) => dayOf(l.doneAt)));
+  return DOT_LABELS.map((label, i) => {
+    const date = shiftDay(sunday, i);
+    return { date, label, filled: done.has(date), today: date === today };
+  });
+}
+
+/** How many things were done this week (Sunday to Saturday). */
+export function weekCount(logs: readonly Pick<ChoreLog, "doneAt">[], now: number): number {
+  const dates = new Set(weekDots(logs, now).map((d) => d.date));
+  return logs.filter((l) => dates.has(dayOf(l.doneAt))).length;
+}
+
+/** "השבוע עשיתם 5 דברים ביחד"; empty when nothing was done yet. */
+export function weekText(count: number): string {
+  if (count === 0) return "";
+  if (count === 1) return "השבוע עשיתם דבר אחד ביחד";
+  return `השבוע עשיתם ${count} דברים ביחד`;
+}
+
+// ---------- Today ----------
+
+export type Card = { chore: Chore; done: boolean };
+export type Today = {
+  cards: Card[];
+  /** Due chores that are not on a card. */
+  more: number;
+  /** One optional extra, offered once every card is done. */
+  bonus?: Chore;
+  /** Nothing left to do today. */
+  allClear: boolean;
+};
+
+/**
+ * Up to 3 cards: the most worn due chores, at most one heavy. Chores done today
+ * as a card stay on screen (checked), so finishing one does not pull in another.
+ * Nothing is suggested on Shabbat, and the list is never padded.
+ */
+export function pickToday(chores: readonly Chore[], logs: readonly ChoreLog[], now: number): Today {
+  if (isShabbat(now)) return { cards: [], more: 0, allClear: true };
+  const today = dayOf(now);
+  const todayLogs = logs.filter((l) => dayOf(l.doneAt) === today);
+  const doneIds = new Set(todayLogs.map((l) => l.choreId));
+  const pickedIds = new Set(todayLogs.filter((l) => l.card).map((l) => l.choreId));
+
+  const doneCards = chores.filter((c) => pickedIds.has(c.id)).slice(0, MAX_CARDS);
+  const cards: Card[] = doneCards.map((chore) => ({ chore, done: true }));
+  let heavy = doneCards.some((c) => c.effort === "heavy");
+
+  let more = 0;
+  for (const chore of byWear(chores.filter((c) => !doneIds.has(c.id) && isDue(c, now)), now)) {
+    if (cards.length >= MAX_CARDS || (chore.effort === "heavy" && heavy)) {
+      more += 1;
+      continue;
+    }
+    heavy ||= chore.effort === "heavy";
+    cards.push({ chore, done: false });
+  }
+
+  const allClear = cards.every((c) => c.done);
+  const bonusTaken = todayLogs.some((l) => !l.card);
+  const bonus =
+    allClear && cards.length > 0 && !bonusTaken
+      ? byWear(chores.filter((c) => !doneIds.has(c.id) && c.effort !== "heavy"), now)[0]
+      : undefined;
+  return { cards, more, bonus, allClear };
+}
+
+/** The next chore to do, for the home card. */
+export function nextChore(today: Today): Chore | undefined {
+  return today.cards.find((c) => !c.done)?.chore;
+}
+
+// ---------- Validation ----------
+
+export type ChoreField = "name" | "intervalDays" | "effort" | "minutes";
+export type ChoreInput = { name?: string; intervalDays?: string; effort?: string; minutes?: string };
+export type ChoreValues = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes">;
+export type ChoreErrors = Partial<Record<ChoreField, string>>;
+export type ChoreResult = { ok: true; value: ChoreValues } | { ok: false; errors: ChoreErrors };
+
+export const CHORE_ERRORS: Record<ChoreField, string> = {
+  name: `כותבים שם (עד ${MAX_NAME_LENGTH} תווים)`,
+  intervalDays: `מספר ימים שלם בין ${INTERVAL_RANGE.min} ל-${INTERVAL_RANGE.max}`,
+  effort: "בוחרים גודל",
+  minutes: `מספר דקות שלם בין ${MINUTES_RANGE.min} ל-${MINUTES_RANGE.max}, או ריק`,
+};
+
+function wholeNumber(raw: string, range: { min: number; max: number }): number | undefined {
+  if (!/^\d{1,4}$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= range.min && n <= range.max ? n : undefined;
+}
+
+export function isEffort(value: string): value is Effort {
+  return (EFFORTS as readonly string[]).includes(value);
+}
+
+export function validateChore(input: ChoreInput): ChoreResult {
+  const errors: ChoreErrors = {};
+  const name = (input.name ?? "").trim();
+  if (!name || name.length > MAX_NAME_LENGTH) errors.name = CHORE_ERRORS.name;
+  const intervalDays = wholeNumber((input.intervalDays ?? "").trim(), INTERVAL_RANGE);
+  if (intervalDays === undefined) errors.intervalDays = CHORE_ERRORS.intervalDays;
+  const effort = (input.effort ?? "").trim();
+  if (!isEffort(effort)) errors.effort = CHORE_ERRORS.effort;
+  const rawMinutes = (input.minutes ?? "").trim();
+  const minutes = rawMinutes === "" ? null : wholeNumber(rawMinutes, MINUTES_RANGE);
+  if (minutes === undefined) errors.minutes = CHORE_ERRORS.minutes;
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { name, intervalDays: intervalDays!, effort: effort as Effort, minutes: minutes! } };
+}
+
+// ---------- Starter chores ----------
+
+type Starter = [name: string, days: number, effort: Effort, minutes?: number];
+
+export const STARTERS: readonly Starter[] = [
+  ["כלים", 1, "tiny"],
+  ["ניגוב משטחים", 2, "tiny"],
+  ["כביסה", 3, "small"],
+  ["לקפל כביסה", 4, "tiny"],
+  ["זבל ומחזור", 3, "tiny"],
+  ["שואב אבק", 7, "heavy"],
+  ["שטיפת רצפה", 10, "heavy"],
+  ["שירותים", 7, "small"],
+  ["כיור ומראה", 7, "small"],
+  ["החלפת מצעים", 14, "heavy"],
+  ["קרצוף מקלחת", 21, "heavy", 20],
+  ["ניקוי מקרר", 30, "heavy", 15],
+  ["סידור מזווה", 45, "heavy", 15],
+  ["אבק גבוה", 30, "small"],
+];
+
+/** How worn each starter is on the first day, so a few are due and the rest are not. */
+const SEED_WEAR = [1.6, 1.3, 1.1, 0.5, 0.4, 1.2, 0.3, 0.6, 0.8, 0.2, 0.5, 0.3, 0.4, 0.6] as const;
+
+const META = "chore-meta";
+const SEEDED = "seeded";
+
+/** First open: add the starter chores, once. Deleting them later never brings them back. */
+export async function seedChores(db: Db, now: number): Promise<void> {
+  const meta = db.repo<Doc>(META);
+  if (await meta.get(SEEDED)) return;
+  const repo = db.repo<Chore>("chores");
+  await Promise.all(
+    STARTERS.map(([name, intervalDays, effort, minutes], i) =>
+      repo.set(`starter-${i}`, {
+        name,
+        intervalDays,
+        effort,
+        minutes: minutes ?? null,
+        weekday: null,
+        lastDoneAt: Math.round(now - SEED_WEAR[i] * intervalDays * DAY_MS),
+        createdAt: now,
+      }),
+    ),
+  );
+  await meta.set(SEEDED, {});
+}
+
+// ---------- Storage ----------
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * "Now" for chores. Only the in-memory test backend can pin it (CHORES_TEST_NOW, in ms),
+ * so e2e runs the same on any day, Shabbat included.
+ */
+export function clock(env: Env = process.env): number {
+  const pinned = env.DATA_BACKEND === "memory" ? Number(env.CHORES_TEST_NOW) : NaN;
+  return Number.isFinite(pinned) && pinned > 0 ? pinned : Date.now();
+}
+
+const choreRepo = (db: Db) => db.repo<Chore>("chores");
+const logRepo = (db: Db) => db.repo<ChoreLog>("chore-log");
+
+export type ChoresData = { now: number; chores: Chore[]; today: Today; dots: Dot[]; weekLine: string; dateText: string };
+
+const dateFormat = new Intl.DateTimeFormat("he-IL", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Asia/Jerusalem",
+});
+
+/** Everything the "היום" screen shows (seeds the starter chores on first open). */
+export async function loadChores(db: Db, now: number = clock()): Promise<ChoresData> {
+  await seedChores(db, now);
+  const [all, recent] = await Promise.all([
+    choreRepo(db).list(),
+    logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - LOG_WINDOW_MS }] }),
+  ]);
+  return {
+    now,
+    chores: all,
+    today: pickToday(all, recent, now),
+    dots: weekDots(recent, now),
+    weekLine: weekText(weekCount(recent, now)),
+    dateText: dateFormat.format(new Date(now)),
+  };
+}
+
+export type DoneResult = { logId: string; previous: number | null };
+
+/** Done = last done is now. Returns what is needed to undo. */
+export async function markDone(db: Db, id: string, by: string, now: number = clock()): Promise<DoneResult | undefined> {
+  let previous = null as number | null;
+  const card = (await loadChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
+  const updated = await choreRepo(db).mutate(id, (c) => {
+    previous = c.lastDoneAt;
+    return { lastDoneAt: now };
+  });
+  if (!updated) return undefined;
+  const log = await logRepo(db).create({ choreId: id, doneAt: now, by, card });
+  return { logId: log.id, previous };
+}
+
+/** Put the chore back as it was. Leaves it alone when it was done again since. */
+export async function undoDone(db: Db, id: string, logId: string, previous: number | null): Promise<void> {
+  const log = await logRepo(db).get(logId);
+  if (!log || log.choreId !== id) return;
+  await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
+  await logRepo(db).delete(logId);
+}
+
+export type SaveResult =
+  | { ok: true; chore: Chore }
+  | { ok: false; errors: ChoreErrors }
+  | { ok: false; notFound: true };
+
+/** A new chore starts fresh: the count starts now. */
+export async function addChore(db: Db, input: ChoreInput, now: number = clock()): Promise<SaveResult> {
+  const result = validateChore(input);
+  if (!result.ok) return result;
+  const chore = await choreRepo(db).create({ ...result.value, weekday: null, lastDoneAt: now, createdAt: now });
+  return { ok: true, chore };
+}
+
+export async function updateChore(db: Db, id: string, input: ChoreInput): Promise<SaveResult> {
+  const result = validateChore(input);
+  if (!result.ok) return result;
+  const chore = await choreRepo(db).mutate(id, () => result.value);
+  return chore ? { ok: true, chore } : { ok: false, notFound: true };
+}
+
+export async function deleteChore(db: Db, id: string): Promise<void> {
+  await choreRepo(db).delete(id);
+}
+
+export async function getChore(db: Db, id: string): Promise<Chore | undefined> {
+  return choreRepo(db).get(id);
+}
+
+/** The chore for the home card, or undefined when nothing is worn. */
+export async function homeChore(db: Db, now: number = clock()): Promise<Chore | undefined> {
+  return nextChore((await loadChores(db, now)).today);
+}
