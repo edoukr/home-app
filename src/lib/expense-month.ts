@@ -1,3 +1,4 @@
+import { categoryStatus, totalStatus, type Budgets } from "@/lib/budgets";
 import { CATEGORIES, type Expense } from "@/lib/expenses";
 import { firstName } from "@/lib/users";
 
@@ -69,7 +70,9 @@ export type MonthView = {
   count: number;
   summary: string;
   payers: { key: string; name: string; amount: string; share: number }[];
-  categories: { name: string; amount: string; ratio: number }[];
+  categories: { name: string; amount: string; ratio: number; over: boolean }[];
+  /** "נשאר ₪N מהתקציב" or "חריגה של ₪N". Only when budgets are set. */
+  budgetLine?: { text: string; over: boolean };
   days: {
     date: string;
     label: string;
@@ -88,16 +91,30 @@ function summaryLine(count: number, total: number, prev: Expense[], month: strin
   return `${countText} · ${formatShekel(Math.abs(diff))} ${diff < 0 ? "פחות" : "יותר"} מ${prevName}`;
 }
 
-function categoryBars(expenses: Expense[]): MonthView["categories"] {
+function categoryBars(expenses: Expense[], budgets: Budgets): MonthView["categories"] {
   const totals = new Map<string, number>();
   for (const e of expenses) totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
+  // A budgeted category always has its own row, even with no spending yet.
+  for (const c of Object.keys(budgets)) if (!totals.has(c)) totals.set(c, 0);
   const order = (c: string) => CATEGORIES.indexOf(c as (typeof CATEGORIES)[number]);
-  const named = [...totals].filter(([c]) => c !== OTHER).sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]));
-  const rows = named.slice(0, TOP_CATEGORIES);
-  const other = named.slice(TOP_CATEGORIES).reduce((t, [, v]) => t + v, 0) + (totals.get(OTHER) ?? 0);
-  if (other > 0) rows.push([OTHER, other]);
+  const sorted = [...totals].sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]));
+  // Without a budget on "אחר", small categories fold into it.
+  const fold = budgets[OTHER] === undefined;
+  const keep = (c: string) => budgets[c] !== undefined;
+  const named = sorted.filter(([c]) => c !== OTHER);
+  const shown = fold ? named.filter(([c], i) => i < TOP_CATEGORIES || keep(c)) : named;
+  const rows = [...shown];
+  const other = fold
+    ? named.filter((r) => !shown.includes(r)).reduce((t, [, v]) => t + v, 0) + (totals.get(OTHER) ?? 0)
+    : totals.get(OTHER)!; // a budgeted category is always in `totals`
+  if (other > 0 || !fold) rows.push([OTHER, other]);
   const max = Math.max(...rows.map(([, v]) => v));
-  return rows.map(([name, v]) => ({ name, amount: formatShekel(v), ratio: v / max }));
+  return rows.map(([name, v]) => {
+    const budget = budgets[name];
+    if (budget === undefined) return { name, amount: formatShekel(v), ratio: v / max, over: false };
+    const status = categoryStatus(v, budget);
+    return { name, amount: status.text, ratio: status.ratio, over: status.over };
+  });
 }
 
 function payerSplit(expenses: Expense[], total: number, names: Record<string, string>): MonthView["payers"] {
@@ -140,6 +157,7 @@ export function buildMonthView(
   previous: Expense[],
   names: Record<string, string>,
   today: string,
+  budgets: Budgets = {},
 ): MonthView {
   const total = sum(expenses);
   return {
@@ -149,7 +167,8 @@ export function buildMonthView(
     count: expenses.length,
     summary: summaryLine(expenses.length, total, previous, month),
     payers: expenses.length ? payerSplit(expenses, total, names) : [],
-    categories: expenses.length ? categoryBars(expenses) : [],
+    categories: expenses.length ? categoryBars(expenses, budgets) : [],
+    budgetLine: totalStatus(total, budgets),
     days: dayGroups(expenses, today, names),
   };
 }

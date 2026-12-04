@@ -110,3 +110,50 @@ test("cancel returns to the month screen", async ({ page }) => {
   await page.getByRole("link", { name: "ביטול" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 });
+
+test("monthly budgets: bars, texts and the remaining line", async ({ page }) => {
+  await signIn(page);
+  // Past month so other tests do not change the numbers; budgets are the same every month.
+  await addExpense(page, { amount: "40", category: "מכולת", date: "2020-07-05" });
+  await addExpense(page, { amount: "150", category: "רכב", date: "2020-07-06" });
+
+  await page.goto("/expenses");
+  await page.getByRole("link", { name: "תקציב" }).click();
+  await expect(page).toHaveURL(/\/expenses\/budgets$/);
+  await page.getByLabel("מכולת").fill("100");
+  await page.getByLabel("רכב").fill("100");
+  await page.getByLabel("בית").fill("abc");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("עד שתי ספרות");
+  await page.getByLabel("בית").fill("");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+
+  await page.goto("/expenses?month=2020-07");
+  const groceries = page.locator(".cat-bars li", { hasText: "מכולת" });
+  const car = page.locator(".cat-bars li", { hasText: "רכב" });
+  await expect(groceries).toContainText("₪40 מתוך ₪100");
+  await expect(groceries).toHaveAttribute("data-over", "false");
+  await expect(car).toContainText("חריגה של ₪50");
+  await expect(car).toHaveAttribute("data-over", "true");
+  await expect(car.locator(".cat-fill")).toHaveAttribute("style", /width:\s*100%/);
+  await expect(groceries.locator(".cat-fill")).toHaveAttribute("style", /width:\s*40%/);
+  // ₪190 spent of ₪200
+  await expect(page.getByTestId("budget-line")).toHaveText("נשאר ₪10 מהתקציב");
+
+  await addExpense(page, { amount: "20", category: "מכולת", date: "2020-07-07" });
+  await page.goto("/expenses?month=2020-07");
+  await expect(page.getByTestId("budget-line")).toHaveText("חריגה של ₪10");
+
+  // The form shows what was saved.
+  await page.goto("/expenses/budgets");
+  await expect(page.getByLabel("מכולת")).toHaveValue("100");
+  await expect(page.getByLabel("בית")).toHaveValue("");
+
+  // Clear the budgets so other tests see none.
+  await page.getByLabel("מכולת").fill("");
+  await page.getByLabel("רכב").fill("");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await page.goto("/expenses?month=2020-07");
+  await expect(page.getByTestId("budget-line")).toHaveCount(0);
+});

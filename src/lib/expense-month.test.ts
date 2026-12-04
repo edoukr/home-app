@@ -94,10 +94,10 @@ describe("buildMonthView", () => {
     ]);
     expect(v.payers[0].share).toBeCloseTo(7000 / 9550);
     expect(v.categories).toEqual([
-      { name: "מכולת", amount: "₪50", ratio: 1 },
-      { name: "רכב", amount: "₪25.50", ratio: 0.51 },
-      { name: "בית", amount: "₪10", ratio: 0.2 },
-      { name: "אחר", amount: "₪10", ratio: 0.2 },
+      { name: "מכולת", amount: "₪50", ratio: 1, over: false },
+      { name: "רכב", amount: "₪25.50", ratio: 0.51, over: false },
+      { name: "בית", amount: "₪10", ratio: 0.2, over: false },
+      { name: "אחר", amount: "₪10", ratio: 0.2, over: false },
     ]);
     expect(v.days.map((d) => [d.label, d.items.length])).toEqual([
       ["היום", 2],
@@ -123,6 +123,42 @@ describe("buildMonthView", () => {
     const cats = buildMonthView("2026-03", list, [], {}, "2026-03-10").categories;
     expect(cats.map((c) => c.name)).toEqual(["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "אחר"]);
     expect(cats.at(-1)?.amount).toBe("₪3.50");
+  });
+
+  it("shows budget status per category and for the month", () => {
+    const list = [
+      exp({ category: "מכולת", amount: 5000 }),
+      exp({ category: "רכב", amount: 12000 }),
+      exp({ category: "בית", amount: 700 }),
+    ];
+    const v = buildMonthView("2026-03", list, [], {}, "2026-03-10", { מכולת: 10000, רכב: 10000, בריאות: 2000 });
+    expect(v.categories).toEqual([
+      { name: "רכב", amount: "חריגה של ₪20", ratio: 1, over: true },
+      { name: "מכולת", amount: "₪50 מתוך ₪100", ratio: 0.5, over: false },
+      { name: "בית", amount: "₪7", ratio: 7 / 120, over: false },
+      { name: "בריאות", amount: "₪0 מתוך ₪20", ratio: 0, over: false },
+    ]);
+    expect(v.budgetLine).toEqual({ text: "נשאר ₪43 מהתקציב", over: false });
+  });
+
+  it("budgeted categories are not folded, and a budget on אחר stops folding", () => {
+    const list = [
+      exp({ category: "מכולת", amount: 700 }),
+      exp({ category: "חשבונות", amount: 600 }),
+      exp({ category: "בית", amount: 500 }),
+      exp({ category: "רכב", amount: 400 }),
+      exp({ category: "אוכל בחוץ", amount: 300 }),
+      exp({ category: "בריאות", amount: 200 }),
+      exp({ category: "בילויים", amount: 100 }),
+    ];
+    const kept = buildMonthView("2026-03", list, [], {}, "2026-03-10", { בילויים: 1000 }).categories;
+    expect(kept.map((c) => c.name)).toEqual(["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בילויים", "אחר"]);
+    expect(kept.at(-1)?.amount).toBe("₪2");
+    const all = buildMonthView("2026-03", list, [], {}, "2026-03-10", { אחר: 1000 }).categories;
+    expect(all.map((c) => c.name)).toEqual([
+      "מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בריאות", "בילויים", "אחר",
+    ]);
+    expect(all.at(-1)?.amount).toBe("₪0 מתוך ₪10");
   });
 
   it("breaks category ties by the fixed category order", () => {

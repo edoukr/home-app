@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
 import { buildMonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
 import { listMonthExpenses, todayIso } from "@/lib/expenses";
@@ -13,9 +14,13 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   const next = shiftMonth(month, 1);
 
   const db = getDb();
-  const [expenses, previous] = await Promise.all([listMonthExpenses(db, month), listMonthExpenses(db, prev)]);
+  const [expenses, previous, budgets] = await Promise.all([
+    listMonthExpenses(db, month),
+    listMonthExpenses(db, prev),
+    loadBudgets(db),
+  ]);
   const names = await loadFirstNames(db, expenses.map((e) => e.paidBy));
-  const view = buildMonthView(month, expenses, previous, names, today);
+  const view = buildMonthView(month, expenses, previous, names, today, budgets);
   const href = (m: string) => (m === thisMonth ? "/expenses" : `/expenses?month=${m}`);
 
   return (
@@ -23,6 +28,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       <Link href="/" className="back">→ כל החדרים</Link>
       <header className="room-header" data-paint="ochre">
         <h1>הוצאות</h1>
+        <Link href="/expenses/budgets" className="header-link">תקציב</Link>
         <div className="month-nav">
           <Link href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</Link>
           <h2 className="month-title">{view.title}</h2>
@@ -34,6 +40,11 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
         </div>
         <p className="month-total" data-testid="month-total">{view.total}</p>
         <p className="month-summary" data-testid="month-summary">{view.summary}</p>
+        {view.budgetLine && (
+          <p className="budget-line" data-over={view.budgetLine.over} data-testid="budget-line">
+            {view.budgetLine.text}
+          </p>
+        )}
       </header>
 
       {view.count === 0 ? (
@@ -64,7 +75,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
             <h2 id="by-category" className="section-title">לפי קטגוריה</h2>
             <ul className="cat-bars">
               {view.categories.map((c) => (
-                <li key={c.name}>
+                <li key={c.name} data-over={c.over}>
                   <span className="cat-name">{c.name}</span>
                   <span className="cat-amount">{c.amount}</span>
                   <span className="cat-track" aria-hidden="true">

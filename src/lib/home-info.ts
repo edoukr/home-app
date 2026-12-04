@@ -1,3 +1,4 @@
+import { loadBudgets, totalStatus, type Budgets } from "@/lib/budgets";
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
@@ -23,9 +24,11 @@ export function openTodosText(count: number): string {
   return `${count} משימות פתוחות`;
 }
 
-/** "₪1,234 החודש" */
-export function monthTotalText(expenses: Expense[]): string {
-  return `${formatShekel(expenses.reduce((t, e) => t + e.amount, 0))} החודש`;
+/** "₪1,234 החודש", or "חריגה מהתקציב" when the month is over the total budget. */
+export function monthTotalText(expenses: Expense[], budgets: Budgets = {}): string {
+  const total = expenses.reduce((t, e) => t + e.amount, 0);
+  if (totalStatus(total, budgets)?.over) return "חריגה מהתקציב";
+  return `${formatShekel(total)} החודש`;
 }
 
 /** "אחרונה: מכולת ₪45.90 · חלב ולחם · היום", or undefined when there are no expenses. */
@@ -53,8 +56,9 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, open] = await Promise.all([
+  const [monthExpenses, budgets, open] = await Promise.all([
     listMonthExpenses(db, month),
+    loadBudgets(db),
     db.repo<Todo>("todos").list({ where: [{ field: "done", op: "==", value: false }] }),
   ]);
   const openIn = (section: string) => open.filter((t) => t.section === section).length;
@@ -69,7 +73,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
   return {
     date: dateLine(now),
     rooms: {
-      expenses: monthTotalText(monthExpenses),
+      expenses: monthTotalText(monthExpenses, budgets),
       inventory: openTodosText(openIn("inventory")),
       projects: openTodosText(openIn("projects")),
       "smart-home": openTodosText(openIn("smart-home")),

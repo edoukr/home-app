@@ -39,6 +39,10 @@ describe("monthTotalText", () => {
     expect(monthTotalText([])).toBe("₪0 החודש");
     expect(monthTotalText([e("1"), e("2", { amount: 10000 })])).toBe("₪145.90 החודש");
   });
+  it("says over budget only when over the total budget", () => {
+    expect(monthTotalText([e("1")], { מכולת: 5000 })).toBe("₪45.90 החודש");
+    expect(monthTotalText([e("1")], { מכולת: 4000 })).toBe("חריגה מהתקציב");
+  });
 });
 
 describe("lastExpenseText", () => {
@@ -96,6 +100,13 @@ describe("loadHomeInfo", () => {
       projects: "2 משימות פתוחות",
     });
     expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);
+  });
+
+  it("says over budget on the expenses room", async () => {
+    const db = getDb();
+    await db.repo("expenses").create({ ...e("x"), id: undefined } as never);
+    await db.repo("budgets").set("household", { מכולת: 1000 });
+    expect((await loadHomeInfo(db, now)).rooms.expenses).toBe("חריגה מהתקציב");
   });
 
   it("shows the last expense from an earlier month", async () => {
