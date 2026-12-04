@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Miriam_Libre } from "next/font/google";
 import "./globals.css";
+import { auth } from "@/auth";
+import { feedbackEnabled } from "@/lib/feedback";
+import { FeedbackButton } from "./feedback/feedback-button";
 import { NavTracker } from "./nav-tracker";
 
 // One family for now. To swap in a custom font later, replace this with
@@ -21,12 +24,18 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const showFeedback = feedbackEnabled() && !!(await auth())?.user?.email;
   return (
     <html lang="he" dir="rtl" className={miriam.variable}>
       <body>
         <NavTracker />
         {children}
+        {showFeedback && (
+          <footer className="feedback-footer">
+            <FeedbackButton />
+          </footer>
+        )}
       </body>
     </html>
   );

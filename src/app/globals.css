@@ -620,6 +620,8 @@ span.month-step { border-color: transparent; }
 .inv-view { margin-top: 16px; }
 
 /* ---------- Settings ---------- */
+.feedback-footer { display: flex; justify-content: center; padding: 8px 16px 24px; }
+.feedback-sheet { width: 100%; max-width: 32rem; }
 .home-footer { margin-top: 28px; display: flex; gap: 24px; align-items: center; justify-content: center; }
 .home-footer form { display: contents; }
 .learn-list { list-style: none; margin: 0 0 16px; padding: 0; }

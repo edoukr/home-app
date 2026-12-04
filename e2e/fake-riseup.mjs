@@ -16,7 +16,7 @@ let year = 2019;
 let expired = false;
 let badGrant = false;
 let mail = { n: "0", sender: "orders@shop-e2e.com", pages: 0 };
-const seen = { authQuery: {}, revoked: 0 };
+const seen = { authQuery: {}, revoked: 0, issues: [] };
 
 function transactions() {
   const base = (n, extra) => ({
@@ -71,6 +71,16 @@ const server = http.createServer((req, res) => {
       pages: Number(url.searchParams.get("pages") ?? 0),
     };
     return send(200, mail);
+  }
+  // Fake GitHub: feedback issues are kept in /__state .issues
+  if (req.method === "POST" && url.pathname === "/repos/edoukr/home-app/issues") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      seen.issues.push(JSON.parse(raw));
+      send(201, { html_url: "https://github.com/edoukr/home-app/issues/1" });
+    });
+    return;
   }
   if (url.pathname === "/__state") return send(200, seen);
   if (url.pathname === "/o/oauth2/v2/auth") {

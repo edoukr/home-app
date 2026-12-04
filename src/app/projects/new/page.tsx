@@ -2,6 +2,9 @@ import { BackLink } from "@/app/back-link";
 import { CREATE_STATUSES, DEFAULT_STATUS } from "@/lib/projects";
 import { ProjectForm } from "../project-form";
 
+// The layout reads the session (for the feedback button), so this page can't be prerendered.
+export const dynamic = "force-dynamic";
+
 export default function NewProjectPage() {
   return (
     <main>

@@ -1,6 +1,8 @@
 import { BackLink } from "@/app/back-link";
 
 export const metadata = { title: "פרטיות · בית" };
+// The layout reads the session (for the feedback button), so this page can't be prerendered.
+export const dynamic = "force-dynamic";
 
 /** Public privacy page. Google needs it to publish the OAuth app (Gmail connect). */
 export default function PrivacyPage() {
