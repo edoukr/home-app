@@ -42,6 +42,9 @@ Asia/Jerusalem). Fill realistic data first: a month of expenses for both, a full
 - Does the screen answer the question the user opened it for, at the top?
 - What is missing that they would expect on day one? What is there that nobody needs?
 - Are the sections connected where they should be (e.g. shopping list ↔ expenses)?
+- Navigation: a screen you can reach from several places (budgets, shopping list, a store,
+  an item, a project) must take you back, and after save, to where you came from, not to a
+  fixed screen. Walk each entry point, tap back and save, and say where you land.
 - Read `PLAN.md`: is the next stage still the most valuable thing?
 
 ## Report

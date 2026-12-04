@@ -26,6 +26,9 @@ Take screenshots of what you check and look at them.
 4. Check the rules in `CLAUDE.md`: Hebrew only, RTL, dates DD/MM/YYYY or Hebrew words,
    ₪ format, 44px tap targets, no sideways scroll, light and dark mode both readable.
 5. Check that data shows the same everywhere (home rooms vs. section pages vs. lists).
+6. Navigation: open every shared screen from each place that links to it. "Back", the
+   phone back gesture and save/delete must return to where you came from. File a bug for
+   any that jumps to a fixed screen.
 
 ## Report
 - One GitHub issue per real problem: `gh issue create --label qa`.
