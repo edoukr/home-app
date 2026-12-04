@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import {
   addChore,
@@ -115,6 +115,9 @@ describe("words", () => {
 });
 
 describe("clock", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("is the real time unless the memory test backend pins it", () => {
     expect(Math.abs(clock({}) - Date.now())).toBeLessThan(1000);
     expect(clock({ DATA_BACKEND: "memory", CHORES_TEST_NOW: String(NOW) })).toBe(NOW);
@@ -123,6 +126,8 @@ describe("clock", () => {
     expect(Math.abs(clock({ DATA_BACKEND: "memory" }) - Date.now())).toBeLessThan(1000);
   });
   it("is used when no time is given", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     const db = getDb();
     await loadChores(db);
     const first = (await homeChore(db))!;
@@ -130,6 +135,7 @@ describe("clock", () => {
     expect(done.previous).not.toBeNull();
     const added = (await addChore(db, { name: "x", intervalDays: "2", effort: "tiny" })) as { ok: true; chore: Chore };
     expect(Math.abs(added.chore.createdAt - Date.now())).toBeLessThan(5000);
+    expect(added.chore.createdAt).toBe(NOW);
   });
 });
 
@@ -463,6 +469,13 @@ describe("storage", () => {
     expect(chore1).toBeDefined();
     for (const card of (await loadChores(db, NOW)).today.cards) await markDone(db, card.chore.id, "a@x.com", NOW);
     expect(await homeChore(db, NOW + 1000)).toBeUndefined();
-    expect(await homeChore(db)).toBeDefined();
+    // Do not depend on the real day: pin the clock to a Wednesday, 10 weeks later.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW + 70 * DAY_MS);
+    try {
+      expect(await homeChore(db)).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
