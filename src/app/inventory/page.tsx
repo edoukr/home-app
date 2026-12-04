@@ -21,6 +21,7 @@ import {
 import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
 import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount } from "@/lib/units";
+import { KitchenTabs } from "@/app/kitchen-tabs";
 import { setViewAction } from "./actions";
 import { ItemRow, SheetProvider, SuggestionRow } from "./item-row";
 
@@ -61,14 +62,12 @@ export default async function InventoryPage() {
     <main>
       <BackLink href="/" />
       <header className="room-header" data-paint="sage">
-        <h1>מלאי</h1>
-        <p>מזווה</p>
+        <h1>מטבח</h1>
       </header>
+      <KitchenTabs current="inventory" />
 
       <div className="inv-actions">
         <Link href="/inventory/new" className="button">+ פריט</Link>
-        <Link href={withFrom("/inventory/shopping", "/inventory")} className="button button-quiet">רשימת קניות</Link>
-        <Link href={withFrom("/meals", "/inventory")} className="button button-quiet">ארוחות</Link>
       </div>
 
       {items.length === 0 ? (

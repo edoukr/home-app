@@ -14,7 +14,7 @@ export default async function AllChoresPage() {
   return (
     <main>
       <BackLink href="/chores" />
-      <header className="room-header" data-paint="sage">
+      <header className="room-header" data-paint="rose">
         <h1>כל המטלות</h1>
       </header>
       <div className="chore-add">

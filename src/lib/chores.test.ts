@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import {
   addChore,
@@ -9,14 +9,13 @@ import {
   fillOf,
   getChore,
   groupChores,
-  homeChore,
   intervalText,
   isDue,
   isShabbat,
   loadChores,
   markDone,
   minutesText,
-  nextChore,
+  choresText,
   pickToday,
   rowOf,
   seedChores,
@@ -115,6 +114,9 @@ describe("words", () => {
 });
 
 describe("clock", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("is the real time unless the memory test backend pins it", () => {
     expect(Math.abs(clock({}) - Date.now())).toBeLessThan(1000);
     expect(clock({ DATA_BACKEND: "memory", CHORES_TEST_NOW: String(NOW) })).toBe(NOW);
@@ -123,13 +125,16 @@ describe("clock", () => {
     expect(Math.abs(clock({ DATA_BACKEND: "memory" }) - Date.now())).toBeLessThan(1000);
   });
   it("is used when no time is given", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     const db = getDb();
     await loadChores(db);
-    const first = (await homeChore(db))!;
+    const first = (await loadChores(db)).today.cards[0].chore;
     const done = (await markDone(db, first.id, "a@x.com"))!;
     expect(done.previous).not.toBeNull();
     const added = (await addChore(db, { name: "x", intervalDays: "2", effort: "tiny" })) as { ok: true; chore: Chore };
     expect(Math.abs(added.chore.createdAt - Date.now())).toBeLessThan(5000);
+    expect(added.chore.createdAt).toBe(NOW);
   });
 });
 
@@ -279,11 +284,10 @@ describe("pickToday", () => {
     const t = pickToday([chore("a", { lastDoneAt: shabbat - 30 * DAY_MS })], [], shabbat);
     expect(t).toEqual({ cards: [], more: 0, allClear: true });
   });
-  it("nextChore is the first card not done", () => {
-    const t = pickToday([due("a", 8), due("b", 9)], [], NOW);
-    expect(nextChore(t)?.id).toBe("b");
-    expect(nextChore({ cards: [], more: 0, allClear: true })).toBeUndefined();
-    expect(nextChore({ cards: [{ chore: chore("x"), done: true }], more: 0, allClear: true })).toBeUndefined();
+  it("choresText shows progress, or all clear without cards", () => {
+    expect(choresText({ cards: [], more: 0, allClear: true })).toBe("הכול נקי להיום");
+    const cards = [{ chore: chore("x"), done: true }, { chore: chore("y"), done: false }, { chore: chore("z"), done: false }];
+    expect(choresText({ cards, more: 0, allClear: false })).toBe("1 מתוך 3 היום");
   });
 });
 
@@ -457,12 +461,12 @@ describe("storage", () => {
     expect(await getChore(db, added.chore.id)).toBeUndefined();
   });
 
-  it("home chore is the next card, or nothing", async () => {
+  it("room line counts the cards done today", async () => {
     const db = getDb();
-    const chore1 = (await homeChore(db, NOW))!;
-    expect(chore1).toBeDefined();
-    for (const card of (await loadChores(db, NOW)).today.cards) await markDone(db, card.chore.id, "a@x.com", NOW);
-    expect(await homeChore(db, NOW + 1000)).toBeUndefined();
-    expect(await homeChore(db)).toBeDefined();
+    const before = (await loadChores(db, NOW)).today;
+    expect(choresText(before)).toBe(`0 מתוך ${before.cards.length} היום`);
+    for (const card of before.cards) await markDone(db, card.chore.id, "a@x.com", NOW);
+    const after = (await loadChores(db, NOW + 1000)).today;
+    expect(choresText(after)).toBe(`${before.cards.length} מתוך ${before.cards.length} היום`);
   });
 });

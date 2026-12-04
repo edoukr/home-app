@@ -52,9 +52,13 @@ describe("withFrom", () => {
 describe("labels", () => {
   it("names known screens", () => {
     expect(screenLabel("/settings")).toBe("ניהול");
-    expect(screenLabel("/inventory?x=1")).toBe("מלאי");
+    expect(screenLabel("/inventory?x=1")).toBe("מטבח");
+    expect(screenLabel("/inventory/shopping")).toBe("מטבח · קניות");
+    expect(screenLabel("/expenses")).toBe("חדר עבודה");
+    expect(screenLabel("/projects")).toBe("סדנה");
+    expect(screenLabel("/chores")).toBe("שירות");
     expect(screenLabel("/projects/p1")).toBe("פרויקט");
-    expect(screenLabel("/meals")).toBe("ארוחות");
+    expect(screenLabel("/meals")).toBe("מטבח · ארוחות");
     expect(screenLabel("/meals/m1")).toBe("ארוחה");
     expect(screenLabel("/nope")).toBeNull();
   });

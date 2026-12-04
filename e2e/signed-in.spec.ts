@@ -5,15 +5,49 @@ test("signed-in user sees the floor plan", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "היי Test" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /הוצאות/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /חדר עבודה/ })).toBeVisible();
+});
+
+test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  const rooms = [
+    ["חדר עבודה", "/expenses", "הוצאות · תקציב · מגמות"],
+    ["מטבח", "/inventory", "מלאי · קניות"],
+    ["סדנה", "/projects", "פרויקטים"],
+    ["שירות", "/chores", "מטלות · תחזוקה"],
+  ] as const;
+  await expect(page.locator(".plan a.room")).toHaveCount(4);
+  for (const [title, href, holds] of rooms) {
+    const room = page.locator(".plan a.room", { has: page.locator(".room-title", { hasText: title }) });
+    await expect(room).toHaveAttribute("href", href);
+    await expect(room.locator(".room-holds")).toHaveText(holds);
+    await expect(room.locator(".room-live")).not.toBeEmpty();
+  }
+  await expect(page.getByText("בית חכם")).toHaveCount(0);
+  await expect(page.getByTestId("chore-home")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "+ הוספת הוצאה" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "רשימת קניות" })).toBeVisible();
+  await shot(page, "floor-plan");
+
+  // Each door opens a room with the room name as h1; the kitchen has its tabs.
+  for (const [title, href] of rooms) {
+    await page.goto(href);
+    await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  }
+  await page.goto("/inventory");
+  await expect(page.getByRole("button", { name: "מלאי", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "קניות", exact: true })).toHaveAttribute("aria-pressed", "false");
+  const tab = await page.getByRole("button", { name: "קניות", exact: true }).boundingBox();
+  expect(tab!.height).toBeGreaterThanOrEqual(48);
 });
 
 test("signed-in user can open a room", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  await page.getByRole("link", { name: /הוצאות/ }).click();
+  await page.getByRole("link", { name: /חדר עבודה/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByRole("heading", { name: "הוצאות" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "חדר עבודה", level: 1 })).toBeVisible();
 });
 
 test("unknown email cannot use the test sign-in", async ({ page }) => {
@@ -55,8 +89,8 @@ test("home shows the date, live room lines and the last expense", async ({ page 
 
   await page.goto("/");
   await expect(page.getByTestId("home-date")).toHaveText(/^יום .+, \d{1,2} ב/);
-  await expect(page.locator(".room-expenses .room-live")).toContainText("החודש");
-  await expect(page.locator(".room-inventory .room-live")).toHaveText(/במלאי|להיגמר/);
+  await expect(page.locator(".room-work .room-live")).toContainText("החודש");
+  await expect(page.locator(".room-kitchen .room-live")).toHaveText(/במלאי|להיגמר|חסר/);
   await expect(page.getByTestId("last-expense")).toContainText("אחרונה: רכב ₪12 · חניה בבית · היום");
   await expect(page.locator(".room-name")).toHaveCount(0);
   await shot(page, "home-tiles");
@@ -74,7 +108,7 @@ test("home: the front door swing does not cover room text", async ({ page }) => 
     const door = document.querySelector(".front-door")!.getBoundingClientRect();
     // The arc is the 44px square right above the door opening.
     const arc = { left: door.left, right: door.left + 44, top: door.top - 44, bottom: door.top };
-    return [...document.querySelectorAll(".room-smart-home > span:not(.door)")].some((el) => {
+    return [...document.querySelectorAll(".room-service> span:not(.door)")].some((el) => {
       const r = el.getBoundingClientRect();
       return r.left < arc.right && r.right > arc.left && r.top < arc.bottom && r.bottom > arc.top;
     });

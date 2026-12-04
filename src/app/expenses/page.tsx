@@ -34,7 +34,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
     <main className="month-screen">
       <BackLink href="/" />
       <header className="room-header" data-paint="ochre">
-        <h1>הוצאות</h1>
+        <h1>חדר עבודה</h1>
         <div className="header-links">
           <Link href="/expenses/trends" className="header-link">מגמות</Link>
           <Link href={withFrom("/expenses/budgets", "/expenses")} className="header-link">תקציב</Link>
