@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers";
 
-async function addItem(page: Page, f: { name: string; place: string; amount: string; want?: string; store?: string; price?: string }) {
+async function addItem(page: Page, f: { name: string; place: string; amount: string; unit?: string; want?: string; store?: string; price?: string }) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("radio", { name: f.place }).check();
+  if (f.unit) await page.getByRole("radio", { name: f.unit }).check();
   await page.getByLabel("כמות").fill(f.amount);
   if (f.want) await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
   if (f.store) await page.getByLabel("איפה קונים (לא חובה)").fill(f.store);
@@ -65,9 +66,9 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill("מלח");
   await page.getByRole("radio", { name: "אחר" }).check();
-  await page.getByLabel("כמות").fill("1.5");
+  await page.getByLabel("כמות").fill("1.234");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.locator(".field-error")).toContainText("מספר שלם");
+  await expect(page.locator(".field-error")).toContainText("מספר בין 0");
   await expect(page.getByLabel("שם")).toHaveValue("מלח");
 });
 
@@ -97,4 +98,35 @@ test("learns how fast an item runs out and puts it on the shopping list", async 
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page).toHaveURL(/\/inventory$/);
+});
+
+test("units: flour in kg goes on the shopping list with its unit", async ({ page }) => {
+  await signIn(page);
+  const name = `קמח ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה", unit: "ק״ג", amount: "2", want: "1" });
+  await expect(page.getByLabel(`כמות: ${name}`)).toHaveText("2 ק״ג");
+
+  await page.getByRole("button", { name: `פחות: ${name}` }).click();
+  await expect(page.getByLabel(`כמות: ${name}`)).toHaveText("1 ק״ג");
+  await page.getByRole("button", { name: `פחות: ${name}` }).click();
+  await expect(page.getByTestId("low-list").getByLabel(`כמות: ${name}`)).toHaveText("0 ק״ג");
+
+  await page.getByRole("link", { name: "רשימת קניות" }).click();
+  await expect(page.getByTestId("shopping-list")).toContainText(`${name} 1 ק״ג`);
+
+  // Clean up: other tests share the data and expect nothing to buy.
+  await page.goto("/inventory");
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+});
+
+test("units: decimals and grams step by 100", async ({ page }) => {
+  await signIn(page);
+  const name = `סוכר ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה", unit: "גרם", amount: "250", want: "0,5" });
+  await expect(page.getByLabel(`כמות: ${name}`)).toHaveText("250 גרם");
+  await page.getByRole("button", { name: `פחות: ${name}` }).click();
+  await expect(page.getByLabel(`כמות: ${name}`)).toHaveText("150 גרם");
 });

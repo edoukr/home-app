@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db";
 import type { Item } from "@/lib/inventory";
+import { DEFAULT_UNIT, stepFor, withUnit, type Unit } from "@/lib/units";
 
 /** An item that runs out within this many days goes on the shopping list. */
 export const SOON_DAYS = 3;
@@ -52,13 +53,20 @@ export async function loadRates(db: Db, now: Date = new Date()): Promise<Rates> 
   return ratesFor(uses, now);
 }
 
+type Counted = Pick<Item, "amount"> & { unit?: Unit };
+
+/** Units per day: one use is one step of the unit. */
+export function unitsPerDay(unit: Unit | undefined, rate: number): number {
+  return rate * stepFor(unit ?? DEFAULT_UNIT);
+}
+
 /** Days until it runs out at this rate (uses per day). */
-export function daysLeft(item: Pick<Item, "amount">, rate: number): number {
-  return item.amount / rate;
+export function daysLeft(item: Counted, rate: number): number {
+  return item.amount / unitsPerDay(item.unit, rate);
 }
 
 /** True only when we know the rate and it runs out within SOON_DAYS. */
-export function runsOutSoon(item: Pick<Item, "amount">, rate: number | undefined): boolean {
+export function runsOutSoon(item: Counted, rate: number | undefined): boolean {
   return rate !== undefined && daysLeft(item, rate) <= SOON_DAYS;
 }
 
@@ -71,7 +79,8 @@ export function daysLeftText(days: number): string {
 }
 
 /** Edit page line: "קצב: ~0.43 ביום / ~3 בשבוע", or a note while we still learn. */
-export function rateText(rate: number | undefined): string {
+export function rateText(rate: number | undefined, unit: Unit = DEFAULT_UNIT): string {
   if (rate === undefined) return "עוד לומדים כמה מהר זה נגמר";
-  return `קצב: ~${number.format(rate)} ביום / ~${number.format(rate * 7)} בשבוע`;
+  const perDay = unitsPerDay(unit, rate);
+  return `קצב: ~${withUnit(number.format(perDay), unit)} ביום / ~${withUnit(number.format(perDay * 7), unit)} בשבוע`;
 }

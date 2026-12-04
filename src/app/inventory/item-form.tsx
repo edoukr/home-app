@@ -8,12 +8,13 @@ export type ItemValues = {
   name: string;
   place: string;
   amount: string;
+  unit: string;
   want: string;
   store: string;
   price: string;
 };
 
-export function ItemForm({ places, initial, id }: { places: readonly string[]; initial: ItemValues; id?: string }) {
+export function ItemForm({ places, units, initial, id }: { places: readonly string[]; units: readonly string[]; initial: ItemValues; id?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
@@ -41,15 +42,28 @@ export function ItemForm({ places, initial, id }: { places: readonly string[]; i
         {e.place && <small className="field-error" role="alert">{e.place}</small>}
       </fieldset>
 
+      <fieldset className="field">
+        <legend>יחידה</legend>
+        <div className="chips">
+          {units.map((u) => (
+            <label key={u} className="chip">
+              <input type="radio" name="unit" value={u} defaultChecked={v.unit === u} required />
+              <span>{u}</span>
+            </label>
+          ))}
+        </div>
+        {e.unit && <small className="field-error" role="alert">{e.unit}</small>}
+      </fieldset>
+
       <div className="field-row">
         <label className="field">
           <span>כמות</span>
-          <input name="amount" inputMode="numeric" autoComplete="off" defaultValue={v.amount} required aria-invalid={!!e.amount} />
+          <input name="amount" inputMode="decimal" autoComplete="off" defaultValue={v.amount} required aria-invalid={!!e.amount} />
           {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
         </label>
         <label className="field">
           <span>כמה צריך שיהיה בבית</span>
-          <input name="want" inputMode="numeric" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
+          <input name="want" inputMode="decimal" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
           {e.want && <small className="field-error" role="alert">{e.want}</small>}
         </label>
       </div>

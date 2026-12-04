@@ -8,6 +8,7 @@ import {
   logUse,
   ratesFor,
   rateText,
+  unitsPerDay,
   runsOutSoon,
   SOON_DAYS,
   type Use,
@@ -52,6 +53,12 @@ describe("daysLeft / runsOutSoon", () => {
     expect(daysLeft({ amount: 6 }, 2)).toBe(3);
     expect(daysLeft({ amount: 0 }, 2)).toBe(0);
   });
+  it("one use is one step of the unit", () => {
+    expect(daysLeft({ amount: 600, unit: "גרם" }, 2)).toBe(3);
+    expect(daysLeft({ amount: 6, unit: "ק״ג" }, 2)).toBe(3);
+    expect(runsOutSoon({ amount: 700, unit: "מ״ל" }, 2)).toBe(false);
+    expect(unitsPerDay(undefined, 2)).toBe(2);
+  });
   it("needs a rate", () => {
     expect(SOON_DAYS).toBe(3);
     expect(runsOutSoon({ amount: 0 }, undefined)).toBe(false);
@@ -72,6 +79,8 @@ describe("texts", () => {
     expect(rateText(undefined)).toBe("עוד לומדים כמה מהר זה נגמר");
     expect(rateText(0.4)).toBe("קצב: ~0.4 ביום / ~2.8 בשבוע");
     expect(rateText(3)).toBe("קצב: ~3 ביום / ~21 בשבוע");
+    expect(rateText(0.5, "ק״ג")).toBe("קצב: ~0.5 ק״ג ביום / ~3.5 ק״ג בשבוע");
+    expect(rateText(0.5, "גרם")).toBe("קצב: ~50 גרם ביום / ~350 גרם בשבוע");
   });
 });
 

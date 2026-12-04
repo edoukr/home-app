@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { groupByPlace, listItems, lowItems, needsBuying, type Item } from "@/lib/inventory";
 import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
+import { formatAmount } from "@/lib/units";
 import { adjustAmountAction } from "./actions";
 
 function Row({ item, rates }: { item: Item; rates: Rates }) {
@@ -22,7 +23,7 @@ function Row({ item, rates }: { item: Item; rates: Rates }) {
       </div>
       <div className="inv-amount">
         {step(-1, "פחות", "−")}
-        <span className="inv-count" aria-label={`כמות: ${item.name}`}>{item.amount}</span>
+        <span className="inv-count" aria-label={`כמות: ${item.name}`}>{formatAmount(item.amount, item.unit)}</span>
         {step(1, "עוד", "+")}
       </div>
     </li>

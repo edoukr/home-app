@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DEFAULT_WANT, PLACES } from "@/lib/inventory";
+import { DEFAULT_UNIT, UNITS } from "@/lib/units";
 import { ItemForm } from "../item-form";
 
 export default function NewItemPage() {
@@ -11,7 +12,8 @@ export default function NewItemPage() {
       </header>
       <ItemForm
         places={PLACES}
-        initial={{ name: "", place: "", amount: "1", want: String(DEFAULT_WANT), store: "", price: "" }}
+        units={UNITS}
+        initial={{ name: "", place: "", amount: "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), store: "", price: "" }}
       />
     </main>
   );

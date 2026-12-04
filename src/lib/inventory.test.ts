@@ -35,6 +35,7 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   name: "חלב",
   place: "מקרר",
   amount: 3,
+  unit: "יח׳",
   want: 1,
   store: "",
   price: null,
@@ -50,8 +51,14 @@ describe("parseQuantity", () => {
     expect(parseQuantity(" 12 ")).toBe(12);
     expect(parseQuantity("9999")).toBe(9999);
   });
+  it("accepts up to 2 decimals, with . or ,", () => {
+    expect(parseQuantity("1.5")).toBe(1.5);
+    expect(parseQuantity("0,5")).toBe(0.5);
+    expect(parseQuantity("2.25")).toBe(2.25);
+    expect(parseQuantity("9999.00")).toBe(9999);
+  });
   it("rejects the rest", () => {
-    for (const bad of ["", "-1", "1.5", "abc", "10000", "12345"]) expect(parseQuantity(bad)).toBeUndefined();
+    for (const bad of ["", "-1", "1.", ".5", "1.234", "abc", "10000", "12345", "9999.5"]) expect(parseQuantity(bad)).toBeUndefined();
   });
 });
 
@@ -66,20 +73,29 @@ describe("validateItem", () => {
   it("accepts the minimum and applies defaults", () => {
     expect(validateItem(good)).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", amount: 2, want: 1, store: "", price: null },
+      value: { name: "אורז", place: "מזווה", amount: 2, unit: "יח׳", want: 1, store: "", price: null },
     });
   });
   it("accepts every field", () => {
     expect(validateItem({ ...good, want: "0", store: " שופרסל ", price: "7,9" })).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", amount: 2, want: 0, store: "שופרסל", price: 790 },
+      value: { name: "אורז", place: "מזווה", amount: 2, unit: "יח׳", want: 0, store: "שופרסל", price: 790 },
     });
   });
+  it("takes a unit and decimals", () => {
+    expect(validateItem({ ...good, unit: "ק״ג", amount: "1,5", want: "0.25" })).toMatchObject({
+      ok: true,
+      value: { unit: "ק״ג", amount: 1.5, want: 0.25 },
+    });
+  });
+  it("rejects an unknown unit", () => {
+    expect(validateItem({ ...good, unit: "מטר" })).toMatchObject({ ok: false, errors: { unit: expect.any(String) } });
+  });
   it("reports every bad field", () => {
-    const r = validateItem({ name: " ", place: "x", amount: "-1", want: "q", store: "a".repeat(81), price: "0" });
+    const r = validateItem({ name: " ", place: "x", unit: "x", amount: "-1", want: "q", store: "a".repeat(81), price: "0" });
     expect(r).toMatchObject({ ok: false });
     expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(
-      ["amount", "name", "place", "price", "store", "want"],
+      ["amount", "name", "place", "price", "store", "unit", "want"],
     );
   });
   it("treats missing input as empty", () => {
@@ -100,6 +116,7 @@ describe("isLow / lowItems", () => {
   it("toBuy is what is missing, never negative", () => {
     expect(toBuy({ amount: 1, want: 4 })).toBe(3);
     expect(toBuy({ amount: 5, want: 2 })).toBe(0);
+    expect(toBuy({ amount: 0.1, want: 0.3 })).toBe(0.2);
   });
   it("orders low items by place, then name", () => {
     const list = [
@@ -143,6 +160,14 @@ describe("texts", () => {
     expect(shoppingLine(item("1", { price: 1000 }))).toBe("חלב · ₪10");
     expect(shoppingLine(item("1", { amount: 1, want: 4, store: "שופרסל" }))).toBe("חלב ×3 · שופרסל");
   });
+  it("shoppingLine uses the unit", () => {
+    expect(shoppingLine(item("1", { name: "קמח", unit: "ק״ג", amount: 0, want: 2 }))).toBe("קמח 2 ק״ג");
+    expect(shoppingLine(item("1", { name: "קמח", unit: "ק״ג", amount: 0.5, want: 2, store: "שופרסל" }))).toBe("קמח 1.5 ק״ג · שופרסל");
+    expect(shoppingLine(item("1", { name: "שמן", unit: "מ״ל", amount: 300, want: 1000 }))).toBe("שמן 700 מ״ל");
+    // runs out soon but not below want: buy one step
+    expect(shoppingLine(item("1", { name: "אורז", unit: "גרם", amount: 500, want: 100 }))).toBe("אורז 100 גרם");
+    expect(shoppingLine(item("1", { amount: 0, want: 1.5 }))).toBe("חלב ×1.5");
+  });
   it("shoppingListText", () => {
     expect(shoppingListText([item("1")])).toBe("");
     expect(shoppingListText([item("1", { amount: 0, store: "שופרסל" }), item("2", { name: "סבון", place: "אמבטיה", amount: 1, want: 3 })])).toBe(
@@ -160,6 +185,7 @@ describe("stepAmount", () => {
     expect(stepAmount(3, 1)).toBe(4);
     expect(stepAmount(0, -1)).toBe(0);
     expect(stepAmount(9999, 1)).toBe(9999);
+    expect(stepAmount(0.1, 0.2)).toBe(0.3);
   });
 });
 
@@ -197,6 +223,23 @@ describe("storage", () => {
     await adjustAmount(db, id, 1);
     expect((await getItem(db, id))?.amount).toBe(1);
     await adjustAmount(db, "nope", 1);
+  });
+  it("steps by the unit: 1 for ק״ג, 100 for גרם, never below 0", async () => {
+    const db = getDb();
+    const kg = await addItem(db, { ...good, unit: "ק״ג", amount: "1.5" });
+    const g = await addItem(db, { ...good, name: "סוכר", unit: "גרם", amount: "150" });
+    const kgId = kg.ok ? kg.item.id : "";
+    const gId = g.ok ? g.item.id : "";
+    await adjustAmount(db, kgId, -1);
+    await adjustAmount(db, gId, -1);
+    expect((await getItem(db, kgId))?.amount).toBe(0.5);
+    expect((await getItem(db, gId))?.amount).toBe(50);
+    await adjustAmount(db, kgId, -1);
+    await adjustAmount(db, gId, -1);
+    expect((await getItem(db, kgId))?.amount).toBe(0);
+    expect((await getItem(db, gId))?.amount).toBe(0);
+    await adjustAmount(db, gId, 1);
+    expect((await getItem(db, gId))?.amount).toBe(100);
   });
   it("logs a use only for −", async () => {
     const db = getDb();
@@ -236,7 +279,8 @@ describe("items saved before \"want\"", () => {
     const base = { id: "1", name: "חלב", place: "מקרר" as const, amount: 1, store: "", price: null, createdAt: "x" };
     expect(fromStored({ ...base, want: 2 }).want).toBe(2);
     expect(fromStored({ ...base, lowAt: 3 }).want).toBe(3);
-    expect(fromStored(base)).toEqual({ ...base, want: 1 });
+    expect(fromStored(base)).toEqual({ ...base, unit: "יח׳", want: 1 });
+    expect(fromStored({ ...base, unit: "ק״ג" }).unit).toBe("ק״ג");
   });
   it("getItem and listItems read old items", async () => {
     const db = getDb();

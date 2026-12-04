@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { getItem, PLACES, priceInputText } from "@/lib/inventory";
 import { loadRates, rateText } from "@/lib/inventory-usage";
+import { UNITS } from "@/lib/units";
 import { DeleteButton } from "../delete-button";
 import { ItemForm } from "../item-form";
 
@@ -22,16 +23,18 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
       <ItemForm
         id={item.id}
         places={PLACES}
+        units={UNITS}
         initial={{
           name: item.name,
           place: item.place,
           amount: String(item.amount),
+          unit: item.unit,
           want: String(item.want),
           store: item.store,
           price: priceInputText(item.price),
         }}
       />
-      <p className="inv-rate" data-testid="rate">{rateText(rates[item.id])}</p>
+      <p className="inv-rate" data-testid="rate">{rateText(rates[item.id], item.unit)}</p>
       <div className="danger-zone">
         <DeleteButton id={item.id} />
       </div>
