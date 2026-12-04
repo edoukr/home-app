@@ -558,22 +558,38 @@ span.month-step { border-color: transparent; }
 .copy-status { min-height: 1.5em; margin: 8px 0 0; text-align: center; color: var(--ink-soft); }
 
 /* ---------- Projects ---------- */
-.proj-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.proj-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; }
 .proj-card {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 2px 12px;
-  min-height: 56px;
-  padding: 8px 0;
-  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 14px 16px;
+  color: var(--on-paint);
   text-decoration: none;
-  border-bottom: 1.5px solid var(--ink-soft);
+  background: var(--ochre);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 0 rgb(15 46 74 / 0.25);
 }
-.proj-card small { grid-column: 1 / -1; color: var(--ink-soft); font-size: 0.9rem; }
-.proj-status { font-size: 0.85rem; font-weight: 700; padding: 2px 10px; border: 1.5px solid var(--ink); border-radius: var(--radius); }
-.proj-status[data-status="בעבודה"] { background: var(--sky); color: var(--on-paint); border-color: var(--sky); }
-.proj-status[data-status="רעיון"] { background: var(--ochre); color: var(--on-paint); border-color: var(--ochre); }
+.proj-card[data-status="בעבודה"] { background: var(--sky); }
+.proj-card[data-status="הושלם"] { background: var(--sage); }
+.proj-name { font-size: 1.25rem; line-height: 1.2; overflow-wrap: anywhere; }
+.proj-next { font-size: 1rem; overflow-wrap: anywhere; }
+.proj-progress { display: flex; align-items: center; gap: 10px; }
+.proj-bar { flex: 1; block-size: 8px; background: rgb(255 255 255 / 0.55); border-radius: 4px; overflow: hidden; }
+.proj-bar > span { display: block; block-size: 100%; background: var(--on-paint); }
+.proj-progress small { font-size: 0.9rem; font-weight: 700; }
+.proj-status {
+  align-self: flex-start;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  color: #0f2e4a;
+  background: #fff8ec;
+  border-radius: var(--radius);
+}
+.proj-list-done .proj-card { min-height: 64px; padding: 10px 14px; }
+.proj-list-done .proj-name { font-size: 1.05rem; }
 .proj-done { margin-top: 16px; }
 .proj-done summary, .proj-edit summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .proj-edit { margin-top: 28px; }

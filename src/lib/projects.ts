@@ -111,9 +111,11 @@ export function validateItem(kind: Kind, input: ItemInput): ItemValidation {
   return { ok: true, value: { text, price, storeId } };
 }
 
-const statusOrder = (s: Status) => STATUSES.indexOf(s);
+/** List order: in progress first, then ideas, then done. */
+export const LIST_ORDER: readonly Status[] = ["בעבודה", "רעיון", "הושלם"];
+const statusOrder = (s: Status) => LIST_ORDER.indexOf(s);
 
-/** "רעיון", then "בעבודה", then "הושלם"; by name inside a status. */
+/** "בעבודה", then "רעיון", then "הושלם"; by name inside a status. */
 export function sortProjects(projects: readonly Project[]): Project[] {
   return [...projects].sort(
     (a, b) =>
@@ -159,6 +161,24 @@ export function hasBuyPrice(items: readonly ProjectItem[]): boolean {
   return items.some((i) => i.kind === "buy" && !i.done && i.price !== null);
 }
 
+export type Progress = { done: number; total: number };
+
+/** Tasks only (to-buy items are not progress). */
+export function taskProgress(items: readonly ProjectItem[]): Progress {
+  const tasks = items.filter((i) => i.kind === "task");
+  return { done: tasks.filter((i) => i.done).length, total: tasks.length };
+}
+
+/** "2 מתוך 5", or "" when there are no tasks. */
+export function progressText(p: Progress): string {
+  return p.total === 0 ? "" : `${p.done} מתוך ${p.total}`;
+}
+
+/** Oldest open task text, or undefined. */
+export function nextTask(items: readonly ProjectItem[]): string | undefined {
+  return sortItems(items.filter((i) => i.kind === "task" && !i.done))[0]?.text;
+}
+
 /** "3 משימות פתוחות · 2 לקנות". */
 export function countsText(counts: Counts): string {
   return `${counts.openTasks} משימות פתוחות · ${counts.toBuy} לקנות`;
@@ -178,13 +198,7 @@ export function activeProjectsText(count: number): string {
 
 /** "הבא: לצבוע את הקיר · מדף": the oldest open task of the first project that has one. */
 export function nextTaskText(projects: readonly Project[], tasks: readonly ProjectItem[]): string | undefined {
-  // In-progress projects come first here, even though ideas are listed before them.
-  const sorted = sortProjects(projects);
-  const ordered = [
-    ...sorted.filter((p) => p.status === ACTIVE_STATUS),
-    ...sorted.filter((p) => p.status !== ACTIVE_STATUS),
-  ];
-  for (const project of ordered) {
+  for (const project of sortProjects(projects)) {
     const task = sortItems(tasks.filter((t) => t.projectId === project.id && !t.done))[0];
     if (task) return `הבא: ${task.text} · ${project.name}`;
   }
@@ -248,15 +262,15 @@ export async function listOpenTasks(db: Db): Promise<ProjectItem[]> {
   return all.map(withStore).filter((i) => !i.done);
 }
 
-export type ProjectSummary = { project: Project; counts: Counts };
+export type ProjectSummary = { project: Project; counts: Counts; progress: Progress; next: string | undefined };
 
 /** All projects, split active/done, each with its open counts. */
 export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSummary[]; done: ProjectSummary[] }> {
   const [all, allItems] = await Promise.all([listProjects(db), items(db).list()]);
-  const summary = (project: Project): ProjectSummary => ({
-    project,
-    counts: countItems(allItems.map(withStore).filter((i) => i.projectId === project.id)),
-  });
+  const summary = (project: Project): ProjectSummary => {
+    const own = allItems.map(withStore).filter((i) => i.projectId === project.id);
+    return { project, counts: countItems(own), progress: taskProgress(own), next: nextTask(own) };
+  };
   const { active, done } = splitProjects(all);
   return { active: active.map(summary), done: done.map(summary) };
 }

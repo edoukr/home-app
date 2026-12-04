@@ -2,15 +2,23 @@ import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { countsText, loadProjectSummaries, type ProjectSummary } from "@/lib/projects";
+import { loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
 
 function Card({ s }: { s: ProjectSummary }) {
+  const { project, progress, next } = s;
+  const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
   return (
     <li>
-      <Link href={`/projects/${s.project.id}`} className="proj-card">
-        <strong>{s.project.name}</strong>
-        <span className="proj-status" data-status={s.project.status}>{s.project.status}</span>
-        <small>{countsText(s.counts)}</small>
+      <Link href={`/projects/${project.id}`} className="proj-card" data-status={project.status}>
+        <strong className="proj-name">{project.name}</strong>
+        {next && <span className="proj-next">{next}</span>}
+        {progress.total > 0 && (
+          <span className="proj-progress">
+            <span className="proj-bar" aria-hidden="true"><span style={{ inlineSize: `${pct}%` }} /></span>
+            <small>{progressText(progress)}</small>
+          </span>
+        )}
+        <span className="proj-status">{project.status}</span>
       </Link>
     </li>
   );
@@ -47,7 +55,7 @@ export default async function ProjectsPage() {
           {done.length > 0 && (
             <details className="proj-done">
               <summary>הושלמו ({done.length})</summary>
-              <ul className="proj-list" data-testid="done-projects">
+              <ul className="proj-list proj-list-done" data-testid="done-projects">
                 {done.map((s) => <Card key={s.project.id} s={s} />)}
               </ul>
             </details>

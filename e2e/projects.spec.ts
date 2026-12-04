@@ -58,7 +58,9 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await page.goto("/projects");
   const card = page.getByRole("link", { name }).first();
   await expect(card).toContainText("בעבודה");
-  await expect(card).toContainText("1 משימות פתוחות · 2 לקנות");
+  await expect(card).toContainText("לקדוח");
+  await expect(card).toContainText("1 מתוך 2");
+  await shot(page, "projects-cards");
 
   await page.goto("/");
   await expect(page.locator(".room-projects .room-live")).toHaveText(/הבא: .+|(פרויקט אחד|\d+ פרויקטים) בעבודה/);

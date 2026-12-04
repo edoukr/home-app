@@ -24,7 +24,10 @@ import {
   homeProjectsText,
   listProjects,
   loadProjectSummaries,
+  nextTask,
   nextTaskText,
+  progressText,
+  taskProgress,
   setItemDone,
   sortItems,
   sortProjects,
@@ -145,7 +148,7 @@ describe("sorting", () => {
       project("4", { name: "א", status: "רעיון" }),
       project("5", { name: "א", status: "רעיון" }),
     ]);
-    expect(sorted.map((p) => p.id)).toEqual(["4", "5", "2", "3", "1"]);
+    expect(sorted.map((p) => p.id)).toEqual(["3", "4", "5", "2", "1"]);
   });
   it("splits active and done", () => {
     const { active, done } = splitProjects([
@@ -153,7 +156,7 @@ describe("sorting", () => {
       project("2", { status: "רעיון" }),
       project("3", { status: "בעבודה" }),
     ]);
-    expect(active.map((p) => p.id)).toEqual(["2", "3"]);
+    expect(active.map((p) => p.id)).toEqual(["3", "2"]);
     expect(done.map((p) => p.id)).toEqual(["1"]);
   });
   it("puts ticked items last, oldest first", () => {
@@ -190,6 +193,27 @@ describe("counts and totals", () => {
     expect(activeProjectsText(0)).toBe("אין פרויקט פעיל");
     expect(activeProjectsText(1)).toBe("פרויקט אחד בעבודה");
     expect(activeProjectsText(3)).toBe("3 פרויקטים בעבודה");
+  });
+});
+
+describe("progress", () => {
+  const all = [
+    item("1", { text: "ב", createdAt: "2" }),
+    item("2", { done: true }),
+    item("3", { text: "א", createdAt: "1" }),
+    item("4", { kind: "buy" }),
+  ];
+  it("counts tasks only", () => {
+    expect(taskProgress(all)).toEqual({ done: 1, total: 3 });
+    expect(taskProgress([])).toEqual({ done: 0, total: 0 });
+  });
+  it("writes the text", () => {
+    expect(progressText({ done: 1, total: 3 })).toBe("1 מתוך 3");
+    expect(progressText({ done: 0, total: 0 })).toBe("");
+  });
+  it("finds the oldest open task", () => {
+    expect(nextTask(all)).toBe("א");
+    expect(nextTask([item("1", { done: true }), item("2", { kind: "buy" })])).toBeUndefined();
   });
 });
 
@@ -257,7 +281,9 @@ describe("storage", () => {
     await addProjectItem(db, b.project.id, "task", { text: "z" });
 
     const s = await loadProjectSummaries(db);
-    expect(s.active.map((x) => [x.project.name, x.counts])).toEqual([["א", { openTasks: 1, toBuy: 1 }]]);
+    expect(s.active.map((x) => [x.project.name, x.counts, x.progress, x.next])).toEqual([
+      ["א", { openTasks: 1, toBuy: 1 }, { done: 0, total: 1 }, "x"],
+    ]);
     expect(s.done.map((x) => x.project.name)).toEqual(["ב"]);
 
     await deleteProject(db, a.project.id);
