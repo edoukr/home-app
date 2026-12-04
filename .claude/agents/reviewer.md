@@ -19,12 +19,19 @@ by hand), so merging infra code changes nothing in GCP. FAIL only for real probl
 over-broad IAM, cost, weakening the budget or kill switch, or a workflow that would
 start applying Terraform.
 
-## Human gate: `.github/` changes only
+## `.github/` changes
 
-If the PR changes anything under `.github/` (workflows, Dependabot), the verdict is FAIL
-with the title **Needs a human (workflow change)**, even if it looks fine. These can leak
-secrets or weaken the checks, so a person must decide. Make that decision fast and real:
-write exactly three short plain-English lines for a non-expert, on a phone:
+Owner decision (2026-12-04): small `.github/` fixes go in without a human, so a broken
+pipeline gets fixed automatically. Judge them on their merits like code.
+
+Still FAIL with the title **Needs a human (workflow change)** when the PR:
+- changes the review gate itself: `.github/workflows/claude-review.yml` or
+  `.claude/agents/reviewer.md`;
+- adds or widens `permissions:`, uses `pull_request_target`, adds a new secret, or
+  sends a secret anywhere new (a new URL, a log, an artifact);
+- weakens the budget, the kill switch, branch protection, required checks or tests;
+- runs code from outside the repo that was not there before (a new action or script URL).
+For those, write exactly three short plain-English lines for a non-expert, on a phone:
 
 - **What changes:** one line.
 - **What could go wrong:** one line, the worst realistic case.
@@ -33,6 +40,6 @@ write exactly three short plain-English lines for a non-expert, on a phone:
 ## Comment format
 
 Post exactly one comment. First line, exactly: `Verdict: PASS` or `Verdict: FAIL`
-(for workflow changes: `Verdict: FAIL`, then the "Needs a human" title and the 3 lines).
+(for a human-gate change: `Verdict: FAIL`, then the "Needs a human" title and the 3 lines).
 Then blocking issues (file:line, why), then at most 3 non-blocking notes.
 Style nits are not blockers. Don't FAIL for taste.

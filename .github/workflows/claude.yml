@@ -43,6 +43,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: agent:build
+          # The SRE agent (claude[bot]) labels its fix issues agent:build (owner decision 2026-12-04).
+          allowed_bots: "claude[bot]"
           track_progress: true
           claude_args: >-
             --agent dev

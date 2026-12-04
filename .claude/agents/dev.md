@@ -25,5 +25,7 @@ For an issue:
    Put the same `## בעברית` and `Screens:` lines in your final issue comment too.
 6. Turn on auto-merge: `gh pr merge --auto --squash <pr>`.
 
-Never: commit secrets, weaken tests or coverage thresholds, edit workflows in
-`.github/` or the budget/kill switch in `infra/` (ask a human in the issue instead).
+Never: commit secrets, weaken tests or coverage thresholds, or touch the budget/kill switch
+in `infra/`. `.github/` only for issues labeled `sre` (fixing a broken run): the smallest
+fix, and never the review gate (`claude-review.yml`, `.claude/agents/reviewer.md`),
+`permissions:` or secrets. If the fix needs those, say so in the issue and stop.

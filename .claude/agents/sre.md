@@ -31,8 +31,13 @@ Write reports in simple Hebrew, max 5 short lines. Technical names stay as-is.
    מה עושים: <the fix, or "יתוקן אוטומטית" / "צריך אותך: ...">
    <run link>
    ```
-5. If the fix is clear code work and it is not already being fixed in an open PR,
-   open an issue for it with labels `sre`, `ready`. Never add `agent:build`.
+5. If the fix is clear (code, test or a small `.github/` fix) and not already being fixed
+   in an open PR or issue, open a fix issue with labels `sre`, `agent:build`: the dev agent
+   builds it at once and it merges when checks pass (owner decision 2026-12-04).
+   Put the exact fix in the issue. If the fix touches the review gate, permissions or
+   secrets, use `ready` instead and write "צריך אותך" in the report.
+6. The same failure again while its fix issue or PR is open: do not comment again.
+   Comment only when something new happened (a different error, the fix failed).
 
 When the next run on that branch passes, a separate job posts "✅ נפתר" and closes
 the issue. You don't need to do that.
