@@ -14,6 +14,9 @@ Design language (tokens live in `src/app/globals.css`):
 - Hebrew, RTL. Font: Miriam Libre for now (a custom font comes later; swap it in `layout.tsx`).
   Bold for names of things. No negative letter-spacing on Hebrew.
 - Logical CSS only (inline-start/end). Back arrows point right (→).
+- Hebrew first, not English mirrored. Forward links and actions ("לרשימה ←", "עוד 4 ←") sit at the
+  inline-end of their row or card (left in RTL), on the same line as the title when they fit. Never under
+  the text at the start like a default English layout.
 - Israeli formats: DD/MM/YYYY dates, ₪ amounts, Sunday-first weeks, 24h time.
   Never render a native date input value (it shows the phone locale).
 - Room pages open with a band in the room's paint color.
@@ -23,7 +26,7 @@ Design language (tokens live in `src/app/globals.css`):
   icons only where a word won't fit (cart, back arrow), drawn in ink, never colored emoji.
 - Cards are straight. No tilted or "sticky note" effects.
 - Show, don't tell. The design carries the feeling (light, calm, kind); the copy never
-  narrates it. No "בקטן", "בלי לחץ", "שיהיה יום קל", no pep talk. Copy names things and
+  narrates it. No "בקטן", "בלי לחץ", "שיהיה יום קל", no pep talk, no wishes ("בוקר טוב", "שיהיה יום קל"). Copy names things and
   says what a button does.
 - Never pad a list to look full: show 3 only if there are really 3.
 - Motion only as feedback to a tap.
