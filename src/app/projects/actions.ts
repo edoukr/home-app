@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
+import { deleteAllProjectPhotos, deleteProjectPhoto } from "@/lib/project-photos";
+import { getPhotoStore } from "@/lib/photo-store-server";
 import {
   addProject,
   addProjectCost,
@@ -70,7 +72,9 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
 
 export async function deleteProjectAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteProject(getDb(), text(formData, "id"));
+  const id = text(formData, "id");
+  await deleteAllProjectPhotos(getDb(), getPhotoStore(), id);
+  await deleteProject(getDb(), id);
   revalidatePath("/", "layout");
   redirect("/projects");
 }
@@ -114,5 +118,11 @@ export async function addCostAction(_prev: CostFormState, formData: FormData): P
 export async function deleteCostAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"));
+  revalidatePath("/", "layout");
+}
+
+export async function deletePhotoAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  await deleteProjectPhoto(getDb(), getPhotoStore(), text(formData, "projectId"), text(formData, "id"));
   revalidatePath("/", "layout");
 }

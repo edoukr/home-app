@@ -24,7 +24,9 @@ import {
 } from "@/lib/projects";
 import { listStores, projectDefaultStore, projectItemStore, type Store } from "@/lib/stores";
 import { formatDate } from "@/lib/dates";
-import { deleteCostAction, deleteItemAction, deleteProjectAction, toggleItemAction } from "../actions";
+import { listProjectPhotos, photosForStage, photoStages, photoUrl, type ProjectPhoto } from "@/lib/project-photos";
+import { PhotoAdd } from "../photo-add";
+import { deletePhotoAction, deleteCostAction, deleteItemAction, deleteProjectAction, toggleItemAction } from "../actions";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
 import { ItemAdd } from "../item-add";
@@ -113,6 +115,42 @@ function Timeline({ project }: { project: { status: (typeof STATUSES)[number]; s
   );
 }
 
+function Photos({ projectId, status, photos }: { projectId: string; status: (typeof STATUSES)[number]; photos: ProjectPhoto[] }) {
+  return (
+    <section aria-labelledby="photos-title" data-testid="photos">
+      <h2 id="photos-title" className="section-title">תמונות</h2>
+      {photoStages(status).map((stage) => {
+        const list = photosForStage(photos, stage);
+        return (
+          <div key={stage} className="photo-stage" data-testid={`photos-${stage}`}>
+            <h3>{stage}</h3>
+            {list.length > 0 && (
+              <ul className="photo-strip">
+                {list.map((p, i) => (
+                  <li key={p.id}>
+                    <a href={photoUrl(p.id)} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photoUrl(p.id)} alt={`${stage}: תמונה ${i + 1}`} loading="lazy" />
+                    </a>
+                    <ConfirmDelete
+                      compact
+                      action={deletePhotoAction}
+                      fields={{ projectId, id: p.id }}
+                      label={`מחיקת תמונה ${i + 1}: ${stage}`}
+                      question="למחוק?"
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <PhotoAdd projectId={projectId} stage={stage} />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Budget({ projectId, budget, costs }: { projectId: string; budget: number | null; costs: ProjectCost[] }) {
   const spent = costTotal(costs);
   const text = budgetText(budget, spent);
@@ -157,7 +195,12 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const justAdded = (await props.searchParams).added === "1";
   const project = await getProject(db, id);
   if (!project) notFound();
-  const [items, stores, costs] = await Promise.all([listProjectItems(db, id), listStores(db), listProjectCosts(db, id)]);
+  const [items, stores, costs, photos] = await Promise.all([
+    listProjectItems(db, id),
+    listStores(db),
+    listProjectCosts(db, id),
+    listProjectPhotos(db, id),
+  ]);
 
   return (
     <main>
@@ -174,6 +217,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       </header>
       {project.note && <p className="proj-note">{project.note}</p>}
       <Timeline project={project} />
+      <Photos projectId={id} status={project.status} photos={photos} />
 
       <List projectId={id} kind="task" title="משימות" stores={stores} items={items.filter((i) => i.kind === "task")} />
       <List
