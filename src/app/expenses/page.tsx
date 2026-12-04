@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { connection } from "next/server";
+import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
 import { buildMonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
 import { listMonthExpenses, todayIso } from "@/lib/expenses";
+import { riseupConfigured } from "@/lib/riseup";
 import { loadFirstNames } from "@/lib/users";
 
 export default async function ExpensesPage(props: PageProps<"/expenses">) {
+  await connection();
   const today = todayIso(new Date());
   const thisMonth = monthOf(today);
   const raw = (await props.searchParams).month;
@@ -19,6 +23,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
     listMonthExpenses(db, prev),
     loadBudgets(db),
   ]);
+  const pending = riseupConfigured() ? await countPending(db) : 0;
   const names = await loadFirstNames(db, expenses.map((e) => e.paidBy));
   const view = buildMonthView(month, expenses, previous, names, today, budgets);
   const href = (m: string) => (m === thisMonth ? "/expenses" : `/expenses?month=${m}`);
@@ -46,6 +51,13 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           </p>
         )}
       </header>
+
+      {pending > 0 && (
+        <Link href="/expenses/inbox" className="inbox-strip" data-testid="inbox-strip">
+          <span>{pendingText(pending)}</span>
+          <span aria-hidden="true">←</span>
+        </Link>
+      )}
 
       {view.count === 0 ? (
         <div className="empty">

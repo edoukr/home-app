@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
+import { runSync, syncMessage } from "@/lib/riseup-run";
 import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings";
 
 export type SettingsFormState = {
@@ -30,4 +31,11 @@ export async function resetSettingsAction() {
   await resetSettings(getDb());
   revalidatePath("/", "layout");
   redirect("/settings");
+}
+
+export async function syncNowAction(): Promise<string> {
+  if (!(await auth())?.user?.email) redirect("/login");
+  const text = syncMessage(await runSync(getDb()));
+  revalidatePath("/", "layout");
+  return text;
 }

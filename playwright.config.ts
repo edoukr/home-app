@@ -7,7 +7,13 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
   projects: [{ name: "mobile", use: { ...devices["Pixel 7"] } }],
-  webServer: {
+  webServer: [
+    {
+      command: "node e2e/fake-riseup.mjs",
+      url: "http://localhost:3101/health",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
     command: `npm run start -- -p ${PORT}`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
@@ -19,6 +25,9 @@ export default defineConfig({
       ALLOWED_EMAILS: "e2e@example.com,partner@example.com",
       AUTH_E2E_LOGIN: "1",
       DATA_BACKEND: "memory",
+      RISEUP_PAT: "e2e-token",
+      RISEUP_API_BASE: "http://localhost:3101",
     },
   },
+  ],
 });

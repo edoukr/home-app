@@ -1,4 +1,4 @@
-const PUBLIC_PREFIXES = ["/login", "/api/auth", "/api/health"];
+const PUBLIC_PREFIXES = ["/login", "/api/auth", "/api/health", "/api/riseup/sync"];
 
 /** Paths reachable without a session. Everything else needs login. */
 export function isPublicPath(pathname: string): boolean {

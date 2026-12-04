@@ -2,7 +2,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { loadSettingsPage, type LearnedRow } from "@/lib/settings-info";
+import { loadRiseupView } from "@/lib/riseup-run";
 import { SettingsForm } from "./settings-form";
+import { SyncButton } from "./sync-button";
 
 function Row({ row }: { row: LearnedRow }) {
   return (
@@ -24,6 +26,7 @@ export default async function SettingsPage() {
   await connection();
   const { settings, learned, info } = await loadSettingsPage(getDb());
   const c = info.counts;
+  const riseup = await loadRiseupView(getDb());
   return (
     <main>
       <Link href="/" className="back">→ כל החדרים</Link>
@@ -67,6 +70,17 @@ export default async function SettingsPage() {
       <p>
         <Link href="/expenses/budgets" className="button button-quiet">תקציבים חודשיים</Link>
       </p>
+
+      {riseup.configured && (
+        <>
+          <h2 className="section-title">ריסאפ</h2>
+          <p className="sync-status" data-testid="riseup-status" data-expired={riseup.expired}>
+            {riseup.statusText}
+            {riseup.lastSync && ` · סנכרון אחרון: ${riseup.lastSync}`}
+          </p>
+          <SyncButton />
+        </>
+      )}
 
       <h2 className="section-title">מידע</h2>
       <dl className="info-list" data-testid="info">

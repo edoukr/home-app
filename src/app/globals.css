@@ -707,3 +707,30 @@ span.month-step { border-color: transparent; }
   border-radius: var(--radius);
 }
 .toast-btn { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--paper); border-radius: var(--radius); background: transparent; color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
+
+/* ---------- Bank inbox ---------- */
+.inbox-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 8px 12px;
+  margin-block: 12px;
+  border: 2px solid var(--ochre);
+  border-radius: var(--radius);
+  font-weight: 700;
+  text-decoration: none;
+}
+.inbox-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.inbox-row {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper));
+}
+.inbox-head { display: flex; justify-content: space-between; gap: 12px; }
+.inbox-business { overflow-wrap: anywhere; }
+.inbox-meta { color: var(--ink-soft); }
+.inbox-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inbox-actions select { min-height: 44px; flex: 1 1 120px; }
+.sync-status { margin: 0 0 8px; }
