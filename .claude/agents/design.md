@@ -17,7 +17,15 @@ Design language (tokens live in `src/app/globals.css`):
 - Israeli formats: DD/MM/YYYY dates, ₪ amounts, Sunday-first weeks, 24h time.
   Never render a native date input value (it shows the phone locale).
 - Room pages open with a band in the room's paint color.
-- Quiet everywhere else: no shadows, no gradients, small radius (3px).
+- Quiet everywhere else: no shadows, small radius (3px).
+- **No gradients anywhere**, ever (owner rule). Flat paint only.
+- **No emoji and no decorative icons** (owner rule). Use paint, type and walls. Functional
+  icons only where a word won't fit (cart, back arrow), drawn in ink, never colored emoji.
+- Cards are straight. No tilted or "sticky note" effects.
+- Show, don't tell. The design carries the feeling (light, calm, kind); the copy never
+  narrates it. No "בקטן", "בלי לחץ", "שיהיה יום קל", no pep talk. Copy names things and
+  says what a button does.
+- Never pad a list to look full: show 3 only if there are really 3.
 - Motion only as feedback to a tap.
 
 Inventory:
