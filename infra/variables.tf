@@ -29,3 +29,9 @@ variable "monthly_budget_ils" {
   type        = number
   default     = 75
 }
+
+variable "telegram_chat_id" {
+  description = "Owner's Telegram chat id for alerts (set in terraform.tfvars)"
+  type        = string
+  default     = ""
+}

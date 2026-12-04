@@ -21,6 +21,7 @@ resource "google_billing_budget" "monthly" {
     }
   }
 
+  threshold_rules { threshold_percent = 0.25 }
   threshold_rules { threshold_percent = 0.5 }
   threshold_rules { threshold_percent = 0.9 }
   threshold_rules { threshold_percent = 1.0 }
@@ -39,6 +40,7 @@ resource "google_service_account" "killswitch" {
 resource "google_project_iam_member" "killswitch" {
   for_each = toset([
     "roles/billing.projectManager",  # unlink billing
+    "roles/datastore.user",          # keep latest spend in ops/budget
     "roles/logging.logWriter",       # build + runtime logs
     "roles/artifactregistry.writer", # function build output
     "roles/storage.objectViewer",    # read function source
@@ -90,6 +92,15 @@ resource "google_cloudfunctions2_function" "killswitch" {
     max_instance_count    = 1
     available_memory      = "256Mi"
     service_account_email = google_service_account.killswitch.email
+    environment_variables = {
+      TELEGRAM_CHAT_ID = var.telegram_chat_id
+    }
+    secret_environment_variables {
+      key        = "TELEGRAM_BOT_TOKEN"
+      project_id = var.project_id
+      secret     = google_secret_manager_secret.telegram.secret_id
+      version    = "latest"
+    }
   }
 
   event_trigger {
@@ -100,5 +111,5 @@ resource "google_cloudfunctions2_function" "killswitch" {
     service_account_email = google_service_account.killswitch.email
   }
 
-  depends_on = [google_project_iam_member.killswitch]
+  depends_on = [google_project_iam_member.killswitch, google_secret_manager_secret_iam_member.telegram_killswitch]
 }

@@ -4,6 +4,7 @@
   "main": "index.js",
   "dependencies": {
     "@google-cloud/functions-framework": "^4.0.0",
-    "google-auth-library": "^10.0.0"
+    "google-auth-library": "^10.0.0",
+    "@google-cloud/firestore": "^9.4.1"
   }
 }

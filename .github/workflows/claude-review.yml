@@ -46,7 +46,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           SINCE: ${{ steps.start.outputs.at }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
         run: |
           first=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?since=$SINCE&per_page=100" --jq '[.[] | select(.user.login == "claude[bot]")] | last | .body // ""' | head -n1 | tr -d '*\r')
           echo "Reviewer said: $first"
-          [ "$first" = "Verdict: PASS" ]
+          [ "$first" = "Verdict: PASS" ] && exit 0
+          # A workflow change waits for the owner: tell them once per PR.
+          body=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?since=$SINCE&per_page=100"             --jq '[.[] | select(.user.login == "claude[bot]")] | last | .body // ""')
+          if grep -q "Needs a human" <<<"$body" && [ "${{ github.event.action }}" = "opened" ]; then
+            .github/scripts/telegram.sh "$(printf '🙋 PR מחכה לאישור שלך: %s\n%s' "$PR_TITLE" "$PR_URL")"
+          fi
+          exit 1

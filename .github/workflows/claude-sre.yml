@@ -1,5 +1,5 @@
-# SRE agent. Read-only. Reports to the owner (@edoukr) through GitHub, which
-# emails and pushes those mentions.
+# SRE agent. Read-only. Writes its findings on GitHub (no @mentions: the owner
+# gets only the important alerts, on Telegram, from notify.yml).
 #  - a ci / claude-dev run fails: Claude explains why (PR comment, or an issue for main)
 #  - the next run on the same branch passes: "fixed" note + close the issue (no Claude)
 #  - daily: Claude checks Cloud Run errors and failed runs on main
@@ -17,8 +17,6 @@ concurrency:
   group: claude-sre-${{ github.event.workflow_run.id || github.run_id }}
   cancel-in-progress: false
 
-env:
-  OWNER: edoukr
 
 jobs:
   # Cheap, no Claude: when a run passes right after a failure, say it's fixed.
@@ -43,7 +41,7 @@ jobs:
           prev=$(gh run list --workflow "$WF" --branch "$BR" --limit 10 \
             --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][1].conclusion // ""')
           [ "$prev" = "failure" ] || { echo "Previous run was '$prev', nothing to report"; exit 0; }
-          msg="@$OWNER ✅ נפתר: $WF על $BR עבר עכשיו. $RUN_URL"
+          msg="✅ נפתר: $WF על $BR עבר עכשיו. $RUN_URL"
           if [ -n "$PR" ]; then gh pr comment "$PR" --body "$msg"; fi
           for n in $(gh issue list --label sre --state open --search "in:title \"$WF על $BR\"" --json number --jq '.[].number'); do
             gh issue comment "$n" --body "$msg" && gh issue close "$n" --reason completed

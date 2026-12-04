@@ -1,0 +1,44 @@
+# One-time Telegram setup. Copy the bot token from BotFather, send your bot any
+# message, then run:  powershell -ExecutionPolicy Bypass -File scripts\setup-telegram.ps1
+# Reads the token from the clipboard; never prints it.
+$ErrorActionPreference = "Stop"
+$repo = "edoukr/home-app"
+$project = "home-management-516617"
+
+$token = ((Get-Clipboard -Raw) -replace '\s', '')
+if ($token -notmatch '^\d{6,}:[A-Za-z0-9_-]{30,}$') {
+  Write-Host "The clipboard doesn't look like a BotFather token. Copy it and try again." -ForegroundColor Red
+  exit 1
+}
+
+$updates = Invoke-RestMethod "https://api.telegram.org/bot$token/getUpdates"
+$chat = $updates.result | ForEach-Object { $_.message.chat } | Where-Object { $_.type -eq "private" } | Select-Object -Last 1
+if (-not $chat) {
+  Write-Host "No message found. Send your bot any message in Telegram, then run this again." -ForegroundColor Red
+  exit 1
+}
+$chatId = [string]$chat.id
+
+# GitHub: token as a secret, chat id as a variable.
+$token | gh secret set TELEGRAM_BOT_TOKEN --repo $repo
+gh variable set TELEGRAM_CHAT_ID --repo $repo --body $chatId
+
+# GCP: token for the billing kill switch (budget alerts).
+$tmp = New-TemporaryFile
+try {
+  [IO.File]::WriteAllText($tmp, $token)
+  gcloud secrets versions add TELEGRAM_BOT_TOKEN "--data-file=$tmp" --project $project | Out-Null
+} finally { Remove-Item $tmp }
+
+# Terraform reads the chat id from the (git-ignored) tfvars file.
+$tfvars = Join-Path $PSScriptRoot "..\infra\terraform.tfvars"
+if (-not (Select-String -Path $tfvars -Pattern '^telegram_chat_id' -Quiet)) {
+  Add-Content -Encoding ascii $tfvars "telegram_chat_id = `"$chatId`""
+}
+
+$body = @{ chat_id = $chatId; text = "✅ הבוט מחובר. מעכשיו תקבל כאן רק עדכונים חשובים." } | ConvertTo-Json
+Invoke-RestMethod -Method Post -ContentType "application/json; charset=utf-8" `
+  -Uri "https://api.telegram.org/bot$token/sendMessage" -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
+
+Set-Clipboard -Value " "
+Write-Host "Done. Check Telegram for a test message. Clipboard cleared." -ForegroundColor Green

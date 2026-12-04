@@ -1,0 +1,85 @@
+# Owner alerts on Telegram. Only what matters:
+#  - daily summary (20:00 Israel)
+#  - an issue labelled `question` (an agent needs a decision)
+#  - hourly: site down, or an SRE incident still open after an hour
+# "Feature is live", "deploy failed" and "PR needs you" are sent from ci.yml
+# and claude-review.yml. Budget alerts come from the billing kill switch.
+name: notify
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # daily summary, 20:00 Israel (winter)
+    - cron: "17 * * * *" # hourly health
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  id-token: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+  TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+  GCP_PROJECT: home-management-516617
+  APP_URL: https://home-app-619581499934.me-west1.run.app
+
+jobs:
+  question:
+    if: github.event_name == 'issues' && github.event.label.name == 'question'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      # Title goes through env, never inline: it is user-controlled text.
+      - env:
+          TITLE: ${{ github.event.issue.title }}
+          URL: ${{ github.event.issue.html_url }}
+        run: |
+          .github/scripts/telegram.sh "$(printf '🙋 צריך החלטה שלך: %s\n%s' "$TITLE" "$URL")"
+
+  summary:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 18 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SRE_READER }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: .github/scripts/telegram.sh "$(.github/scripts/daily-summary.sh)"
+
+  health:
+    if: github.event.schedule == '17 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Site up?
+        run: |
+          title="🔴 האתר לא עונה"
+          open=$(gh issue list --label sre --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if curl -fsS --retry 2 --retry-delay 20 --max-time 30 "$APP_URL/api/health" >/dev/null; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "✅ חזר לעבוד"
+              .github/scripts/telegram.sh "✅ האתר חזר לעבוד"
+            fi
+          elif [ -z "$open" ]; then
+            gh issue create --label sre --title "$title" --body "Health check failed: $APP_URL/api/health"
+            .github/scripts/telegram.sh "$(printf '%s\n%s' "$title" "$APP_URL")"
+          fi
+      - name: Incidents open over an hour
+        run: |
+          cutoff=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh issue list --label sre --state open --search "created:<$cutoff -label:notified" \
+            --json number,title,url --jq '.[] | "\(.number)\t\(.title)\t\(.url)"' |
+          while IFS=$'\t' read -r n t u; do
+            .github/scripts/telegram.sh "$(printf '🔴 תקלה שלא נפתרה כבר שעה: %s\n%s' "$t" "$u")"
+            gh issue edit "$n" --add-label notified
+          done

@@ -1,0 +1,23 @@
+# Telegram bot token for owner alerts. The value is added by hand
+# (scripts/setup-telegram.ps1), never through Terraform.
+
+resource "google_secret_manager_secret" "telegram" {
+  secret_id = "TELEGRAM_BOT_TOKEN"
+  replication {
+    auto {}
+  }
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_secret_manager_secret_iam_member" "telegram_killswitch" {
+  secret_id = google_secret_manager_secret.telegram.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.killswitch.member
+}
+
+# The daily summary reads ops/budget (latest spend) as the SRE reader.
+resource "google_project_iam_member" "sre_reader_datastore" {
+  project = var.project_id
+  role    = "roles/datastore.viewer"
+  member  = google_service_account.sre_reader.member
+}
