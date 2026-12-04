@@ -31,3 +31,10 @@ test("app opens full screen from the home screen: manifest and icons are public"
   await page.goto("/login");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
 });
+
+test("privacy page is public (Google needs it for the Gmail connect)", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { name: "פרטיות", level: 1 })).toBeVisible();
+  await expect(page.getByText("Gmail", { exact: true })).toBeVisible();
+});
