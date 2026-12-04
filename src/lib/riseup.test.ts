@@ -39,6 +39,7 @@ describe("riseupConfigured", () => {
   it("needs a non-empty token", () => {
     expect(riseupConfigured({})).toBe(false);
     expect(riseupConfigured({ RISEUP_PAT: "  " })).toBe(false);
+    expect(riseupConfigured({ RISEUP_PAT: "unset" })).toBe(false);
     expect(riseupConfigured({ RISEUP_PAT: "x" })).toBe(true);
     process.env.RISEUP_PAT = "y";
     expect(riseupConfigured()).toBe(true);

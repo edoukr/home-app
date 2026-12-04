@@ -41,7 +41,9 @@ export type FetchFn = (url: string, init: { headers: Record<string, string> }) =
 
 /** The feature is on only when a token is set. */
 export function riseupConfigured(env: Env = process.env): boolean {
-  return !!env.RISEUP_PAT?.trim();
+  // Terraform puts "unset" in the secret until the owner adds the real token.
+  const token = env.RISEUP_PAT?.trim();
+  return !!token && token !== "unset";
 }
 
 /** Keep letters and digits-like text only: no control or invisible characters, trimmed, shortened. */
