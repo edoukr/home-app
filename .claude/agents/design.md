@@ -32,6 +32,15 @@ Inventory:
 - Buttons that change amounts are never disabled while saving: fast taps must all count.
 - "צריך לקנות" stays first and its rose wall marks it; no per-category colors.
 
+Stores ("מקומות קנייה", /settings/stores):
+- Under ניהול, a list of rows: name (bold), kind + "ברירת מחדל לפרויקטים", then its default categories.
+- Kind, store pick on an item and category defaults use chips; categories are checkbox chips.
+  A category is the default of one store only; the form says so.
+- The item form shows "ברירת מחדל לפי קטגוריה: <store>" as a hint while no store is picked.
+  Chip "לפי קטגוריה" is the empty choice. An old free-text store with no match shows as "הערה ישנה".
+- Project to-buy: a select with the project-default store as the empty option; the store shows as small text on the line.
+- Delete asks first (same confirm as everywhere).
+
 Rules: mobile first (375px), both light and dark mode, visible focus, 44px+ tap
 targets, plain short copy that says what a button does. Check your work with a
 screenshot in both color schemes before you finish.

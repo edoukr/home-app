@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signIn } from "./helpers";
+
+async function addStore(page: Page, f: { name: string; kind?: string; website?: string; categories?: string[]; projectDefault?: boolean }) {
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם", { exact: true }).fill(f.name);
+  if (f.kind) await page.getByRole("radio", { name: f.kind }).check();
+  if (f.website) await page.getByLabel("אתר (לא חובה)").fill(f.website);
+  for (const c of f.categories ?? []) await page.getByRole("checkbox", { name: c }).check();
+  if (f.projectDefault) await page.getByRole("checkbox", { name: "ברירת מחדל לקניות של פרויקטים" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+}
+
+async function deleteStore(page: Page, name: string) {
+  await page.goto("/settings/stores");
+  const link = page.getByRole("link", { name }).first();
+  if ((await link.count()) === 0) return;
+  await link.click();
+  await page.getByRole("button", { name: "מחיקת מקום קנייה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+}
+
+const row = (page: Page, name: string) => page.getByRole("link", { name }).first();
+
+test("stores: add, validate, a category belongs to one store, edit", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const a = `אונליין ${id}`;
+  const b = `מכולת ${id}`;
+  try {
+    await page.goto("/settings");
+    await page.getByRole("link", { name: "מקומות קנייה" }).click();
+    await expect(page).toHaveURL(/\/settings\/stores$/);
+
+    await addStore(page, { name: a, kind: "אונליין", website: "example.com", categories: ["אלכוהול"] });
+    await expect(row(page, a)).toContainText("אונליין");
+    await expect(row(page, a)).toContainText("אלכוהול");
+
+    // Same name again is refused, a bad website too.
+    await page.goto("/settings/stores/new");
+    await page.getByLabel("שם", { exact: true }).fill(a);
+    await page.getByRole("radio", { name: "חנות" }).check();
+    await page.getByLabel("אתר (לא חובה)").fill("nope");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.locator(".field-error").first()).toBeVisible();
+    await expect(page.getByText("כבר יש מקום קנייה בשם הזה")).toBeVisible();
+    await expect(page.getByText("כתובת האתר לא תקינה")).toBeVisible();
+
+    await addStore(page, { name: b, kind: "חנות", categories: ["קפה ותה"], projectDefault: true });
+    await expect(row(page, b)).toContainText("ברירת מחדל לפרויקטים");
+
+    // Taking a category moves it from the other store.
+    await row(page, b).click();
+    await page.getByRole("checkbox", { name: "אלכוהול" }).check();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/settings\/stores$/);
+    await expect(row(page, b)).toContainText("אלכוהול");
+    await expect(row(page, a)).toContainText("אין קטגוריות");
+  } finally {
+    await deleteStore(page, a);
+    await deleteStore(page, b);
+  }
+});
+
+test("stores: item gets the category default, can override it, falls back when the store is deleted", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const a = `ספק ${id}`;
+  const b = `חנות יין ${id}`;
+  const item = `יין ${id}`;
+  const project = `בית ${id}`;
+  try {
+    await addStore(page, { name: a, kind: "אונליין" });
+    await addStore(page, { name: b, kind: "חנות", categories: ["אלכוהול"], projectDefault: true });
+
+    // New item: the category default shows while no store is picked.
+    await page.goto("/inventory/new");
+    await page.getByLabel("שם").fill(item);
+    await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+    // The name already guessed the category; pick it anyway.
+    await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אלכוהול" }).check();
+    await expect(page.getByText(`ברירת מחדל לפי קטגוריה: ${b}`)).toBeVisible();
+    await page.getByLabel("כמות", { exact: true }).fill("0");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/inventory$/);
+
+    // It is out, so the shopping list shows the default store.
+    await page.goto("/inventory/shopping");
+    await expect(page.getByTestId("shopping-list")).toContainText(`${item} · ${b}`);
+
+    // Override with the other store.
+    await page.goto("/inventory");
+    await page.getByRole("link", { name: item, exact: true }).first().click();
+    await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: a }).check();
+    await expect(page.getByText("ברירת מחדל לפי קטגוריה")).toHaveCount(0);
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/inventory$/);
+    await page.goto("/inventory/shopping");
+    await expect(page.getByTestId("shopping-list")).toContainText(`${item} · ${a}`);
+
+    // Delete the store it was set to: back to the category default.
+    await deleteStore(page, a);
+    await page.goto("/inventory/shopping");
+    await expect(page.getByTestId("shopping-list")).toContainText(`${item} · ${b}`);
+    await page.goto("/inventory");
+    await page.getByRole("link", { name: item, exact: true }).first().click();
+    await expect(page.getByRole("radio", { name: "לפי קטגוריה" })).toBeChecked();
+    await expect(page.getByText(`ברירת מחדל לפי קטגוריה: ${b}`)).toBeVisible();
+
+    // Project to-buy items use the project-default store.
+    await page.goto("/projects/new");
+    await page.getByLabel("שם הפרויקט").fill(project);
+    await page.getByRole("radio", { name: "בעבודה" }).check();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+    const buy = page.getByTestId("list-buy");
+    await expect(buy.getByLabel("איפה קונים (לא חובה)")).toContainText(`ברירת מחדל: ${b}`);
+    await buy.getByLabel("פריט לקנייה").fill("ברגים");
+    await buy.getByRole("button", { name: "הוספה" }).click();
+    await expect(buy.getByText("ברגים")).toBeVisible();
+    await expect(buy.locator(".todo-store")).toHaveText(b);
+  } finally {
+    await page.goto("/projects");
+    const p = page.getByRole("link", { name: project }).first();
+    if ((await p.count()) > 0) {
+      await p.click();
+      await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
+      await page.getByRole("button", { name: "כן, למחוק" }).click();
+    }
+    await page.goto("/inventory");
+    const i = page.getByRole("link", { name: item, exact: true }).first();
+    if ((await i.count()) > 0) {
+      await i.click();
+      await page.getByRole("button", { name: "מחיקת פריט" }).click();
+      await page.getByRole("button", { name: "כן, למחוק" }).click();
+    }
+    await deleteStore(page, a);
+    await deleteStore(page, b);
+  }
+});

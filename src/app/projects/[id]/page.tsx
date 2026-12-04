@@ -12,12 +12,13 @@ import {
   type Kind,
   type ProjectItem,
 } from "@/lib/projects";
+import { listStores, projectDefaultStore, projectItemStore, type Store } from "@/lib/stores";
 import { deleteItemAction, deleteProjectAction, toggleItemAction } from "../actions";
 import { ConfirmDelete } from "../confirm-delete";
 import { ItemAdd } from "../item-add";
 import { ProjectForm } from "../project-form";
 
-function ItemRow({ item }: { item: ProjectItem }) {
+function ItemRow({ item, store }: { item: ProjectItem; store: string }) {
   const line = itemLine(item);
   return (
     <li data-done={item.done}>
@@ -30,6 +31,7 @@ function ItemRow({ item }: { item: ProjectItem }) {
         </button>
       </form>
       <span className="todo-text">{line}</span>
+      {store && <small className="todo-store">{store}</small>}
       <ConfirmDelete
         compact
         action={deleteItemAction}
@@ -47,23 +49,25 @@ function List({
   title,
   items,
   total,
+  stores,
 }: {
   projectId: string;
   kind: Kind;
   title: string;
   items: ProjectItem[];
   total?: string;
+  stores: Store[];
 }) {
   return (
     <section aria-labelledby={`list-${kind}`} data-testid={`list-${kind}`}>
       <h2 id={`list-${kind}`} className="section-title">{title}</h2>
       {total && <p className="proj-total" data-testid="buy-total">סה״כ לקנות: <strong>{total}</strong></p>}
-      <ItemAdd projectId={projectId} kind={kind} />
+      <ItemAdd projectId={projectId} kind={kind} stores={stores} defaultStore={projectDefaultStore(stores)?.name} />
       {items.length === 0 ? (
         <p className="todo-empty">{kind === "buy" ? "אין מה לקנות." : "אין משימות."}</p>
       ) : (
         <ul className="todo-items">
-          {items.map((i) => <ItemRow key={i.id} item={i} />)}
+          {items.map((i) => <ItemRow key={i.id} item={i} store={i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : ""} />)}
         </ul>
       )}
     </section>
@@ -76,7 +80,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const id = (await props.params).id;
   const project = await getProject(db, id);
   if (!project) notFound();
-  const items = await listProjectItems(db, id);
+  const [items, stores] = await Promise.all([listProjectItems(db, id), listStores(db)]);
 
   return (
     <main>
@@ -87,10 +91,11 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       </header>
       {project.note && <p className="proj-note">{project.note}</p>}
 
-      <List projectId={id} kind="task" title="משימות" items={items.filter((i) => i.kind === "task")} />
+      <List projectId={id} kind="task" title="משימות" stores={stores} items={items.filter((i) => i.kind === "task")} />
       <List
         projectId={id}
         kind="buy"
+        stores={stores}
         title="לקנות"
         items={items.filter((i) => i.kind === "buy")}
         total={formatShekel(buyTotal(items))}

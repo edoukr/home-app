@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import { CATEGORIES, COUNTED_UNITS, getItem, PLACES, priceInputText } from "@/lib/inventory";
 import { loadRates, rateText } from "@/lib/inventory-usage";
+import { categoryDefaults, explicitStore, listStores } from "@/lib/stores";
 import { UNITS } from "@/lib/units";
 import { DeleteButton } from "../delete-button";
 import { ItemForm } from "../item-form";
@@ -14,6 +15,8 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
   const db = getDb();
   const item = await getItem(db, (await props.params).id);
   if (!item) notFound();
+  const stores = await listStores(db);
+  const set = explicitStore(item, stores);
   const rates = await loadRates(db, new Date(), (await loadSettings(db)).windowDays);
   return (
     <main>
@@ -35,9 +38,12 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
           unit: item.unit,
           want: String(item.want),
           counted: item.counted ? "yes" : "no",
-          store: item.store,
+          storeId: set?.id ?? "",
           price: priceInputText(item.price),
         }}
+        stores={stores}
+        defaults={categoryDefaults(stores)}
+        oldStore={set ? "" : item.store}
       />
       <p className="inv-rate" data-testid="rate">{rateText(rates[item.id], item.unit)}</p>
       <div className="danger-zone">

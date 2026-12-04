@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { addItemAction, type ItemFormState } from "./actions";
 
 /** Inline add for one list: a task (text) or a to-buy item (text + optional price). */
-export function ItemAdd({ projectId, kind }: { projectId: string; kind: "task" | "buy" }) {
+export function ItemAdd({ projectId, kind, stores = [], defaultStore = "" }: { projectId: string; kind: "task" | "buy"; stores?: readonly { id: string; name: string }[]; /** Name of the project-default store. */ defaultStore?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(addItemAction, {});
   const e = state.errors ?? {};
   const buy = kind === "buy";
@@ -33,6 +33,12 @@ export function ItemAdd({ projectId, kind }: { projectId: string; kind: "task" |
           autoComplete="off"
           className="proj-price"
         />
+      )}
+      {buy && stores.length > 0 && (
+        <select name="storeId" defaultValue={state.values?.storeId ?? ""} aria-label="איפה קונים (לא חובה)" className="proj-store">
+          <option value="">{defaultStore ? `ברירת מחדל: ${defaultStore}` : "בלי מקום קנייה"}</option>
+          {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
       )}
       <button type="submit" disabled={pending}>הוספה</button>
       {(e.text || e.price) && <small className="field-error" role="alert">{e.text ?? e.price}</small>}

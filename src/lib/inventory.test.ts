@@ -62,6 +62,7 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   needNow: false,
   hiddenUntil: null,
   store: "",
+  storeId: "",
   price: null,
   createdAt: "2026-12-04T08:00:00.000Z",
   ...o,
@@ -97,13 +98,13 @@ describe("validateItem", () => {
   it("accepts the minimum and applies defaults", () => {
     expect(validateItem(good)).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, counted: true, store: "", price: null },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, counted: true, storeId: "", price: null },
     });
   });
   it("accepts every field", () => {
-    expect(validateItem({ ...good, want: "0", store: " שופרסל ", price: "7,9" })).toEqual({
+    expect(validateItem({ ...good, want: "0", storeId: " s1 ", price: "7,9" })).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, counted: true, store: "שופרסל", price: 790 },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, counted: true, storeId: "s1", price: 790 },
     });
   });
   it("takes a unit and decimals", () => {
@@ -116,10 +117,10 @@ describe("validateItem", () => {
     expect(validateItem({ ...good, unit: "מטר" })).toMatchObject({ ok: false, errors: { unit: expect.any(String) } });
   });
   it("reports every bad field", () => {
-    const r = validateItem({ name: " ", place: "x", unit: "x", counted: "maybe", amount: "-1", want: "q", store: "a".repeat(81), price: "0" });
+    const r = validateItem({ name: " ", place: "x", unit: "x", counted: "maybe", amount: "-1", want: "q", price: "0" });
     expect(r).toMatchObject({ ok: false });
     expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(
-      ["amount", "category", "counted", "name", "place", "price", "store", "unit", "want"],
+      ["amount", "category", "counted", "name", "place", "price", "unit", "want"],
     );
   });
   it("treats missing input as empty", () => {
@@ -223,6 +224,7 @@ describe("texts", () => {
     expect(shoppingLine(item("1", { store: "שופרסל" }))).toBe("חלב · שופרסל");
     expect(shoppingLine(item("1", { store: "שופרסל", price: 790 }))).toBe("חלב · שופרסל · ₪7.90");
     expect(shoppingLine(item("1", { price: 1000 }))).toBe("חלב · ₪10");
+    expect(shoppingLine(item("1", { store: "ישן" }), "ירקן")).toBe("חלב · ירקן");
     expect(shoppingLine(item("1", { amount: 1, want: 4, store: "שופרסל" }))).toBe("חלב ×3 · שופרסל");
   });
   it("shoppingLine uses the unit", () => {
@@ -235,6 +237,7 @@ describe("texts", () => {
   });
   it("shoppingListText", () => {
     expect(shoppingListText([item("1")])).toBe("");
+    expect(shoppingListText([item("1", { amount: 0 })], () => "ירקן")).toBe("רשימת קניות\n\nמוצרי חלב וביצים\n- חלב · ירקן");
     expect(shoppingListText([item("1", { amount: 0, store: "שופרסל" }), item("2", { name: "סבון", category: "ניקיון", amount: 1, want: 3 }), item("3", { name: "תפוח", category: "פירות וירקות", amount: 0 })])).toBe(
       "רשימת קניות\n\nפירות וירקות\n- תפוח\n\nמוצרי חלב וביצים\n- חלב · שופרסל\n\nניקיון\n- סבון ×2",
     );
@@ -425,7 +428,8 @@ describe("items saved before \"want\"", () => {
     const base = { id: "1", name: "חלב", place: "מקרר" as const, amount: 1, store: "", price: null, createdAt: "x" };
     expect(fromStored({ ...base, want: 2 }).want).toBe(2);
     expect(fromStored({ ...base, lowAt: 3 }).want).toBe(3);
-    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1, counted: true, state: "have", needNow: false, hiddenUntil: null });
+    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1, counted: true, state: "have", needNow: false, hiddenUntil: null, storeId: "" });
+    expect(fromStored({ ...base, storeId: "s1" }).storeId).toBe("s1");
     expect(fromStored({ ...base, counted: false, state: "out", needNow: true, hiddenUntil: "x" })).toMatchObject({ counted: false, state: "out", needNow: true, hiddenUntil: "x" });
     expect(fromStored({ ...base, category: "אפייה" }).category).toBe("אפייה");
     expect(fromStored({ ...base, unit: "ק״ג" }).unit).toBe("ק״ג");

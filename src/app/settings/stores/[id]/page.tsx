@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { CATEGORIES } from "@/lib/inventory";
+import { categoryDefaults, KINDS, listStores } from "@/lib/stores";
+import { ConfirmDelete } from "../../../projects/confirm-delete";
+import { deleteStoreAction } from "../actions";
+import { StoreForm } from "../store-form";
+
+export default async function EditStorePage(props: PageProps<"/settings/stores/[id]">) {
+  await connection();
+  const id = (await props.params).id;
+  const stores = await listStores(getDb());
+  const store = stores.find((s) => s.id === id);
+  if (!store) notFound();
+  // Owners of the categories, except this store itself.
+  const owners = categoryDefaults(stores.filter((s) => s.id !== store.id));
+  return (
+    <main>
+      <Link href="/settings/stores" className="back">→ מקומות קנייה</Link>
+      <header className="room-header" data-paint="sky">
+        <h1>עריכת מקום קנייה</h1>
+      </header>
+      <StoreForm
+        id={store.id}
+        kinds={KINDS}
+        categories={CATEGORIES}
+        owners={owners}
+        initial={{ name: store.name, kind: store.kind, website: store.website, note: store.note, categories: store.categories, isProjectDefault: store.isProjectDefault }}
+      />
+      <div className="danger-zone">
+        <ConfirmDelete
+          action={deleteStoreAction}
+          fields={{ id: store.id }}
+          label="מחיקת מקום קנייה"
+          question="למחוק? פריטים שהיו שלו יחזרו לברירת המחדל של הקטגוריה."
+        />
+      </div>
+    </main>
+  );
+}

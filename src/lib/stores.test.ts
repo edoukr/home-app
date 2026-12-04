@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb, resetDb } from "@/lib/db";
+import { addItem, getItem } from "@/lib/inventory";
+import { addProject, addProjectItem, listProjectItems } from "@/lib/projects";
+import {
+  addStore,
+  categoriesText,
+  categoryDefaults,
+  categoryStore,
+  deleteStore,
+  effectiveStore,
+  explicitStore,
+  getStore,
+  isKind,
+  listStores,
+  normalizeWebsite,
+  projectDefaultStore,
+  projectItemStore,
+  releasePatch,
+  sortStores,
+  storeLabel,
+  storeMeta,
+  updateStore,
+  validateStore,
+  type Store,
+} from "./stores";
+
+beforeEach(() => {
+  process.env.DATA_BACKEND = "memory";
+  resetDb();
+});
+
+const store = (id: string, o: Partial<Store> = {}): Store => ({
+  id,
+  name: id,
+  kind: "חנות",
+  website: "",
+  note: "",
+  categories: [],
+  isProjectDefault: false,
+  createdAt: "2026-12-04T08:00:00.000Z",
+  ...o,
+});
+
+describe("validateStore", () => {
+  it("accepts a name and a kind", () => {
+    expect(validateStore({ name: " ירקן ", kind: "חנות" })).toEqual({
+      ok: true,
+      value: { name: "ירקן", kind: "חנות", website: "", note: "", categories: [], isProjectDefault: false },
+    });
+  });
+  it("accepts every field, orders categories and drops repeats", () => {
+    expect(
+      validateStore({ name: "א", kind: "אונליין", website: "shop.co.il", note: " הערה ", categories: ["אפייה", "פירות וירקות", "אפייה"], isProjectDefault: true }),
+    ).toEqual({
+      ok: true,
+      value: { name: "א", kind: "אונליין", website: "https://shop.co.il/", note: "הערה", categories: ["פירות וירקות", "אפייה"], isProjectDefault: true },
+    });
+  });
+  it("reports every bad field", () => {
+    const r = validateStore({ name: " ", kind: "x", website: "nope", note: "x".repeat(301), categories: ["x"] });
+    expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(["categories", "kind", "name", "note", "website"]);
+  });
+  it("treats missing input as empty", () => {
+    expect(validateStore({})).toMatchObject({ ok: false, errors: { name: expect.any(String), kind: expect.any(String) } });
+  });
+  it("rejects a name that is too long", () => {
+    expect(validateStore({ name: "a".repeat(61), kind: "חנות" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+  });
+  it("names are unique, ignoring case and spaces", () => {
+    const others = [store("1", { name: "Mega" })];
+    expect(validateStore({ name: " mega ", kind: "חנות" }, others)).toMatchObject({ ok: false, errors: { name: expect.stringContaining("כבר יש") } });
+    expect(validateStore({ name: "אחר", kind: "חנות" }, others)).toMatchObject({ ok: true });
+  });
+});
+
+describe("helpers", () => {
+  it("isKind", () => {
+    expect(isKind("חנות")).toBe(true);
+    expect(isKind("אונליין")).toBe(true);
+    expect(isKind("x")).toBe(false);
+  });
+  it("normalizeWebsite", () => {
+    expect(normalizeWebsite("https://a.co.il/x")).toBe("https://a.co.il/x");
+    expect(normalizeWebsite("HTTP://a.co")).toBe("http://a.co/");
+    expect(normalizeWebsite("a.co.il")).toBe("https://a.co.il/");
+    expect(normalizeWebsite("localhost")).toBeUndefined();
+    expect(normalizeWebsite("a b.com")).toBeUndefined();
+    expect(normalizeWebsite(`https://a.com/${"x".repeat(200)}`)).toBeUndefined();
+  });
+  it("sortStores by name", () => {
+    expect(sortStores([store("2", { name: "ב" }), store("1", { name: "ב" }), store("3", { name: "א" })]).map((s) => s.id)).toEqual(["3", "1", "2"]);
+  });
+  it("releasePatch", () => {
+    const s = store("1", { categories: ["אפייה", "שימורים"], isProjectDefault: true });
+    expect(releasePatch(s, ["אפייה"], false)).toEqual({ categories: ["שימורים"] });
+    expect(releasePatch(s, [], true)).toEqual({ isProjectDefault: false });
+    expect(releasePatch(s, ["אפייה", "שימורים"], true)).toEqual({ categories: [], isProjectDefault: false });
+    expect(releasePatch(s, ["קפה ותה"], false)).toBeUndefined();
+    expect(releasePatch(store("2"), [], true)).toBeUndefined();
+  });
+  it("categoriesText and storeMeta", () => {
+    expect(categoriesText(store("1"))).toBe("אין קטגוריות");
+    expect(categoriesText(store("1", { categories: ["אפייה", "שימורים"] }))).toBe("אפייה, שימורים");
+    expect(storeMeta(store("1"))).toBe("חנות");
+    expect(storeMeta(store("1", { kind: "אונליין", isProjectDefault: true }))).toBe("אונליין · ברירת מחדל לפרויקטים");
+  });
+});
+
+describe("effective store", () => {
+  const veg = store("veg", { name: "ירקן", categories: ["פירות וירקות"] });
+  const hw = store("hw", { name: "חומרי בניין", isProjectDefault: true });
+  const stores = [veg, hw];
+  const it1 = (o: Partial<{ storeId: string; store: string; category: string }> = {}) => ({ storeId: "", store: "", category: "אחר" as const, ...o }) as Parameters<typeof effectiveStore>[0];
+
+  it("category default, then none", () => {
+    expect(categoryStore("פירות וירקות", stores)).toBe(veg);
+    expect(categoryStore("אחר", stores)).toBeUndefined();
+    expect(effectiveStore(it1({ category: "פירות וירקות" }), stores)).toBe(veg);
+    expect(effectiveStore(it1(), stores)).toBeUndefined();
+  });
+  it("the store set on the item wins", () => {
+    expect(effectiveStore(it1({ storeId: "hw", category: "פירות וירקות" }), stores)).toBe(hw);
+  });
+  it("a deleted store falls back", () => {
+    expect(effectiveStore(it1({ storeId: "gone", category: "פירות וירקות" }), stores)).toBe(veg);
+    expect(effectiveStore(it1({ storeId: "gone" }), stores)).toBeUndefined();
+  });
+  it("an old text store that matches a name counts as set", () => {
+    expect(explicitStore(it1({ store: " ירקן " }), stores)).toBe(veg);
+    expect(explicitStore(it1({ store: "אחר" }), stores)).toBeUndefined();
+    expect(explicitStore(it1(), stores)).toBeUndefined();
+    expect(effectiveStore(it1({ store: "חומרי בניין", category: "פירות וירקות" }), stores)).toBe(hw);
+  });
+  it("storeLabel keeps an unmatched old text", () => {
+    expect(storeLabel(it1({ storeId: "hw" }), stores)).toBe("חומרי בניין");
+    expect(storeLabel(it1({ store: "שוק" }), stores)).toBe("שוק");
+    expect(storeLabel(it1({ store: "שוק", category: "פירות וירקות" }), stores)).toBe("שוק");
+    expect(storeLabel(it1({ category: "פירות וירקות" }), stores)).toBe("ירקן");
+    expect(storeLabel(it1(), stores)).toBe("");
+  });
+  it("categoryDefaults", () => {
+    expect(categoryDefaults(stores)).toEqual({ "פירות וירקות": "ירקן" });
+  });
+  it("project items: the one set, else the project default", () => {
+    expect(projectDefaultStore(stores)).toBe(hw);
+    expect(projectDefaultStore([veg])).toBeUndefined();
+    expect(projectItemStore({ storeId: "veg" }, stores)).toBe(veg);
+    expect(projectItemStore({ storeId: "" }, stores)).toBe(hw);
+    expect(projectItemStore({ storeId: "gone" }, stores)).toBe(hw);
+    expect(projectItemStore({ storeId: "" }, [veg])).toBeUndefined();
+  });
+});
+
+describe("storage", () => {
+  it("adds, lists sorted and gets", async () => {
+    const db = getDb();
+    const b = await addStore(db, { name: "ב", kind: "חנות" });
+    const a = await addStore(db, { name: "א", kind: "אונליין", website: "a.co.il" });
+    if (!a.ok || !b.ok) throw new Error("expected ok");
+    expect((await listStores(db)).map((s) => s.name)).toEqual(["א", "ב"]);
+    expect(await getStore(db, a.store.id)).toMatchObject({ website: "https://a.co.il/", kind: "אונליין" });
+    expect(await getStore(db, "nope")).toBeUndefined();
+    expect(await addStore(db, { name: "א", kind: "חנות" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+  });
+
+  it("a category (and the project default) belongs to one store: the last one wins", async () => {
+    const db = getDb();
+    const a = await addStore(db, { name: "א", kind: "חנות", categories: ["אפייה", "שימורים"], isProjectDefault: true });
+    if (!a.ok) throw new Error("expected ok");
+    const b = await addStore(db, { name: "ב", kind: "חנות", categories: ["אפייה"], isProjectDefault: true });
+    if (!b.ok) throw new Error("expected ok");
+    expect(await getStore(db, a.store.id)).toMatchObject({ categories: ["שימורים"], isProjectDefault: false });
+    expect(await getStore(db, b.store.id)).toMatchObject({ categories: ["אפייה"], isProjectDefault: true });
+
+    expect(await updateStore(db, a.store.id, { name: "א", kind: "חנות", categories: ["אפייה", "שימורים"] })).toEqual({ ok: true });
+    expect(await getStore(db, a.store.id)).toMatchObject({ categories: ["אפייה", "שימורים"], isProjectDefault: false });
+    expect(await getStore(db, b.store.id)).toMatchObject({ categories: [], isProjectDefault: true });
+  });
+
+  it("updates, keeping its own name, and reports problems", async () => {
+    const db = getDb();
+    const a = await addStore(db, { name: "א", kind: "חנות" });
+    const b = await addStore(db, { name: "ב", kind: "חנות" });
+    if (!a.ok || !b.ok) throw new Error("expected ok");
+    expect(await updateStore(db, "nope", { name: "x", kind: "חנות" })).toEqual({ ok: false, notFound: true });
+    expect(await updateStore(db, a.store.id, { name: "ב", kind: "חנות" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+    expect(await updateStore(db, a.store.id, { name: "א", kind: "אונליין", note: "n" })).toEqual({ ok: true });
+    expect(await getStore(db, a.store.id)).toMatchObject({ kind: "אונליין", note: "n" });
+  });
+
+  it("deleting a store sends its items and project items back to the defaults", async () => {
+    const db = getDb();
+    const s = await addStore(db, { name: "א", kind: "חנות", categories: ["אפייה"] });
+    const other = await addStore(db, { name: "ב", kind: "חנות" });
+    if (!s.ok || !other.ok) throw new Error("expected ok");
+    const item = await addItem(db, { name: "קמח", place: "מזווה", category: "אפייה", amount: "1", storeId: s.store.id });
+    const keep = await addItem(db, { name: "סוכר", place: "מזווה", category: "אפייה", amount: "1", storeId: other.store.id });
+    const p = await addProject(db, { name: "מדף", status: "בעבודה" });
+    if (!item.ok || !keep.ok || !p.ok) throw new Error("expected ok");
+    await addProjectItem(db, p.project.id, "buy", { text: "ברגים", storeId: s.store.id });
+
+    await deleteStore(db, s.store.id);
+    expect(await getStore(db, s.store.id)).toBeUndefined();
+    expect((await getItem(db, item.item.id))?.storeId).toBe("");
+    expect((await getItem(db, keep.item.id))?.storeId).toBe(other.store.id);
+    expect((await listProjectItems(db, p.project.id))[0].storeId).toBe("");
+  });
+});

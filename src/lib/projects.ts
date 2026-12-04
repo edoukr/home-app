@@ -17,7 +17,7 @@ export const KINDS = ["task", "buy"] as const;
 export type Kind = (typeof KINDS)[number];
 
 const PROJECTS = "projects";
-const ITEMS = "project-items";
+export const ITEMS = "project-items";
 
 export type Project = {
   id: string;
@@ -35,6 +35,8 @@ export type ProjectItem = {
   text: string;
   /** Integer agorot. Only "buy" items have one; null when not set. */
   price: number | null;
+  /** Store id for a "buy" item, "" for the project-default store. */
+  storeId: string;
   done: boolean;
   createdAt: string;
 };
@@ -45,10 +47,10 @@ export type ProjectErrors = Partial<Record<ProjectField, string>>;
 export type ValidProject = Omit<Project, "id" | "createdAt">;
 export type ProjectValidation = { ok: true; value: ValidProject } | { ok: false; errors: ProjectErrors };
 
-export type ItemInput = { text?: string; price?: string };
+export type ItemInput = { text?: string; price?: string; storeId?: string };
 export type ItemField = keyof ItemInput;
 export type ItemErrors = Partial<Record<ItemField, string>>;
-export type ValidItem = { text: string; price: number | null };
+export type ValidItem = { text: string; price: number | null; storeId: string };
 export type ItemValidation = { ok: true; value: ValidItem } | { ok: false; errors: ItemErrors };
 
 export const ERRORS = {
@@ -99,7 +101,9 @@ export function validateItem(kind: Kind, input: ItemInput): ItemValidation {
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { text, price } };
+  // Only to-buy items have a store.
+  const storeId = kind === "buy" ? (input.storeId ?? "").trim() : "";
+  return { ok: true, value: { text, price, storeId } };
 }
 
 const statusOrder = (s: Status) => STATUSES.indexOf(s);
@@ -166,9 +170,14 @@ function projects(db: Db) {
   return db.repo<Project>(PROJECTS);
 }
 
+/** Items saved before stores existed have no `storeId`. */
+type StoredProjectItem = Omit<ProjectItem, "storeId"> & { storeId?: string };
+
 function items(db: Db) {
-  return db.repo<ProjectItem>(ITEMS);
+  return db.repo<StoredProjectItem>(ITEMS);
 }
+
+const withStore = (i: StoredProjectItem): ProjectItem => ({ ...i, storeId: i.storeId ?? "" });
 
 export async function listProjects(db: Db): Promise<Project[]> {
   return projects(db).list();
@@ -180,7 +189,7 @@ export async function getProject(db: Db, id: string): Promise<Project | undefine
 
 export async function listProjectItems(db: Db, projectId: string): Promise<ProjectItem[]> {
   // Filter only: sorting in memory avoids a composite Firestore index.
-  return sortItems(await items(db).list({ where: [{ field: "projectId", op: "==", value: projectId }] }));
+  return sortItems((await items(db).list({ where: [{ field: "projectId", op: "==", value: projectId }] })).map(withStore));
 }
 
 export type ProjectSummary = { project: Project; counts: Counts };
@@ -190,7 +199,7 @@ export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSum
   const [all, allItems] = await Promise.all([listProjects(db), items(db).list()]);
   const summary = (project: Project): ProjectSummary => ({
     project,
-    counts: countItems(allItems.filter((i) => i.projectId === project.id)),
+    counts: countItems(allItems.map(withStore).filter((i) => i.projectId === project.id)),
   });
   const { active, done } = splitProjects(all);
   return { active: active.map(summary), done: done.map(summary) };
@@ -252,7 +261,7 @@ export async function addProjectItem(
     done: false,
     createdAt: now.toISOString(),
   });
-  return { ok: true, item };
+  return { ok: true, item: withStore(item) };
 }
 
 /** Only touches an item that belongs to the given project. */

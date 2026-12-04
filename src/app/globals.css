@@ -632,3 +632,15 @@ span.month-step { border-color: transparent; }
 .info-list dt { color: var(--ink-soft); }
 .info-list dd { margin: 0; font-weight: 700; }
 .field-hint { color: var(--ink-soft); }
+
+.todo-store { color: var(--ink-soft); }
+.proj-add select.proj-store {
+  flex: 1 1 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}

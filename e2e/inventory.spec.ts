@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers";
 
-async function addItem(page: Page, f: { name: string; place: string; category?: string; amount?: string; unit?: string; want?: string; counted?: boolean; store?: string; price?: string }) {
+async function addItem(page: Page, f: { name: string; place: string; category?: string; amount?: string; unit?: string; want?: string; counted?: boolean; price?: string }) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: f.place }).check();
@@ -10,7 +10,6 @@ async function addItem(page: Page, f: { name: string; place: string; category?: 
   if (f.counted !== undefined) await page.getByRole("radio", { name: f.counted ? "כן" : "לא, רק יש / נגמר" }).check();
   if (f.counted !== false) await page.getByLabel("כמות", { exact: true }).fill(f.amount ?? "1");
   if (f.want && f.counted !== false) await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
-  if (f.store) await page.getByLabel("איפה קונים (לא חובה)").fill(f.store);
   if (f.price) await page.getByLabel("מחיר (₪, לא חובה)").fill(f.price);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory$/);
@@ -36,7 +35,7 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   const milk = `חלב ${id}`;
   const soap = `סבון כלים ${id}`;
   await addItem(page, { name: rice, place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: "3" });
-  await addItem(page, { name: milk, place: "מקרר", category: "מוצרי חלב וביצים", amount: "1", store: "שופרסל", price: "7.9" });
+  await addItem(page, { name: milk, place: "מקרר", category: "מוצרי חלב וביצים", amount: "1", price: "7.9" });
   await addItem(page, { name: soap, place: "ניקיון", category: "ניקיון", amount: "4", want: "2" });
 
   // One milk when we want one is fine: nothing to buy.
@@ -57,7 +56,7 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   await expect(page.getByRole("heading", { name: "צריך לקנות" })).toBeVisible();
 
   await page.getByRole("link", { name: "רשימת קניות" }).click();
-  await expect(page.getByTestId("shopping-list")).toContainText(`${milk} · שופרסל · ₪7.90`);
+  await expect(page.getByTestId("shopping-list")).toContainText(`${milk} · ₪7.90`);
 
   await page.goto("/");
   await expect(page.locator(".room-inventory .room-live")).toHaveText("דבר אחד לקנות");

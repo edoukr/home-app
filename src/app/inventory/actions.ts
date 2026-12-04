@@ -27,7 +27,7 @@ export type ItemFormState = {
   values?: Record<string, string>;
 };
 
-const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "store", "price"];
+const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price"];
 
 async function signedIn(): Promise<boolean> {
   return !!(await auth())?.user?.email;

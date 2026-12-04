@@ -1,0 +1,214 @@
+import type { Db } from "@/lib/db";
+import { CATEGORIES, COLLECTION as INVENTORY, isCategory, type Category, type Item } from "@/lib/inventory";
+import { ITEMS as PROJECT_ITEMS } from "@/lib/projects";
+
+export const KINDS = ["חנות", "אונליין"] as const;
+export type StoreKind = (typeof KINDS)[number];
+export const DEFAULT_KIND: StoreKind = "חנות";
+
+export const MAX_NAME_LENGTH = 60;
+export const MAX_NOTE_LENGTH = 300;
+export const MAX_WEBSITE_LENGTH = 200;
+
+const COLLECTION = "stores";
+
+export type Store = {
+  id: string;
+  name: string;
+  kind: StoreKind;
+  /** Full URL, "" when not set. */
+  website: string;
+  /** "" when not set. */
+  note: string;
+  /** Inventory categories this store is the default for. A category belongs to at most one store. */
+  categories: Category[];
+  /** Default store for project to-buy items. At most one store has it. */
+  isProjectDefault: boolean;
+  createdAt: string;
+};
+
+export type StoreInput = {
+  name?: string;
+  kind?: string;
+  website?: string;
+  note?: string;
+  categories?: readonly string[];
+  isProjectDefault?: boolean;
+};
+export type StoreField = keyof StoreInput;
+export type StoreErrors = Partial<Record<StoreField, string>>;
+export type ValidStore = Omit<Store, "id" | "createdAt">;
+export type StoreValidation = { ok: true; value: ValidStore } | { ok: false; errors: StoreErrors };
+
+export const ERRORS = {
+  name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
+  nameTaken: "כבר יש מקום קנייה בשם הזה",
+  kind: "צריך לבחור סוג",
+  website: "כתובת האתר לא תקינה",
+  note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
+  categories: "יש קטגוריה לא מוכרת",
+} as const;
+
+export function isKind(value: string): value is StoreKind {
+  return (KINDS as readonly string[]).includes(value);
+}
+
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("he") === b.trim().toLocaleLowerCase("he");
+
+/** "example.com" -> "https://example.com/". undefined when it is not a web address. */
+export function normalizeWebsite(raw: string): string | undefined {
+  const text = raw.trim();
+  if (text.length > MAX_WEBSITE_LENGTH) return undefined;
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    return url.hostname.includes(".") ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `others` are the other stores: names are unique among all stores. */
+export function validateStore(input: StoreInput, others: readonly Store[] = []): StoreValidation {
+  const errors: StoreErrors = {};
+
+  const name = (input.name ?? "").trim();
+  if (!name || name.length > MAX_NAME_LENGTH) errors.name = ERRORS.name;
+  else if (others.some((s) => sameName(s.name, name))) errors.name = ERRORS.nameTaken;
+
+  const kind = (input.kind ?? "").trim();
+  if (!isKind(kind)) errors.kind = ERRORS.kind;
+
+  const websiteRaw = (input.website ?? "").trim();
+  const website = websiteRaw === "" ? "" : normalizeWebsite(websiteRaw);
+  if (website === undefined) errors.website = ERRORS.website;
+
+  const note = (input.note ?? "").trim();
+  if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;
+
+  const picked = input.categories ?? [];
+  if (!picked.every(isCategory)) errors.categories = ERRORS.categories;
+  // Keep the supermarket order and drop repeats.
+  const categories = CATEGORIES.filter((c) => picked.includes(c));
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { name, kind: kind as StoreKind, website: website!, note, categories, isProjectDefault: !!input.isProjectDefault } };
+}
+
+/** Stores by name. */
+export function sortStores(stores: readonly Store[]): Store[] {
+  return [...stores].sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id));
+}
+
+/** The patch that takes `categories` and the project-default flag away from `store`, or undefined when it has none of them. */
+export function releasePatch(store: Store, categories: readonly string[], projectDefault: boolean): Partial<Store> | undefined {
+  const kept = store.categories.filter((c) => !categories.includes(c));
+  const patch: Partial<Store> = {};
+  if (kept.length !== store.categories.length) patch.categories = kept;
+  if (projectDefault && store.isProjectDefault) patch.isProjectDefault = false;
+  return Object.keys(patch).length > 0 ? patch : undefined;
+}
+
+/** The store that is the default for this category. */
+export function categoryStore(category: string, stores: readonly Store[]): Store | undefined {
+  return stores.find((s) => (s.categories as readonly string[]).includes(category));
+}
+
+/** The default store of project to-buy items. */
+export function projectDefaultStore(stores: readonly Store[]): Store | undefined {
+  return stores.find((s) => s.isProjectDefault);
+}
+
+type ItemStoreFields = Pick<Item, "storeId" | "store" | "category">;
+
+/**
+ * The store the item was set to. An old free-text store that matches a store name counts as set.
+ * An id of a deleted store counts as not set.
+ */
+export function explicitStore(item: Pick<Item, "storeId" | "store">, stores: readonly Store[]): Store | undefined {
+  const byId = stores.find((s) => s.id === item.storeId);
+  if (byId) return byId;
+  return item.store.trim() === "" ? undefined : stores.find((s) => sameName(s.name, item.store));
+}
+
+/** Set store, else the default of its category, else none. */
+export function effectiveStore(item: ItemStoreFields, stores: readonly Store[]): Store | undefined {
+  return explicitStore(item, stores) ?? categoryStore(item.category, stores);
+}
+
+/** Store name to show for an item. An old free-text store with no match is kept and shown as is. */
+export function storeLabel(item: ItemStoreFields, stores: readonly Store[]): string {
+  return explicitStore(item, stores)?.name ?? (item.store.trim() || (categoryStore(item.category, stores)?.name ?? ""));
+}
+
+/** Category -> default store name, for the item form. */
+export function categoryDefaults(stores: readonly Store[]): Record<string, string> {
+  return Object.fromEntries(stores.flatMap((s) => s.categories.map((c) => [c, s.name])));
+}
+
+/** The store of a project to-buy item: the one set, else the project default. */
+export function projectItemStore(item: { storeId: string }, stores: readonly Store[]): Store | undefined {
+  return stores.find((s) => s.id === item.storeId) ?? projectDefaultStore(stores);
+}
+
+/** "פירות וירקות, אפייה", or "אין קטגוריות". */
+export function categoriesText(store: Pick<Store, "categories">): string {
+  return store.categories.length === 0 ? "אין קטגוריות" : store.categories.join(", ");
+}
+
+/** The list line under a store name: "חנות · ברירת מחדל לפרויקטים". */
+export function storeMeta(store: Pick<Store, "kind" | "isProjectDefault">): string {
+  return store.isProjectDefault ? `${store.kind} · ברירת מחדל לפרויקטים` : store.kind;
+}
+
+function repo(db: Db) {
+  return db.repo<Store>(COLLECTION);
+}
+
+export async function listStores(db: Db): Promise<Store[]> {
+  return sortStores(await repo(db).list());
+}
+
+export async function getStore(db: Db, id: string): Promise<Store | undefined> {
+  return repo(db).get(id);
+}
+
+/** Take the categories and project-default flag away from every store except `ownerId`. */
+async function takeOver(db: Db, ownerId: string, value: ValidStore): Promise<void> {
+  const others = (await repo(db).list()).filter((s) => s.id !== ownerId);
+  await Promise.all(
+    others.map(async (s) => {
+      const patch = releasePatch(s, value.categories, value.isProjectDefault);
+      if (patch) await repo(db).update(s.id, patch);
+    }),
+  );
+}
+
+export type AddStoreResult = { ok: true; store: Store } | { ok: false; errors: StoreErrors };
+
+export async function addStore(db: Db, input: StoreInput, now: Date = new Date()): Promise<AddStoreResult> {
+  const result = validateStore(input, await repo(db).list());
+  if (!result.ok) return result;
+  const store = await repo(db).create({ ...result.value, createdAt: now.toISOString() });
+  await takeOver(db, store.id, result.value);
+  return { ok: true, store };
+}
+
+export type SaveStoreResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: StoreErrors };
+
+export async function updateStore(db: Db, id: string, input: StoreInput): Promise<SaveStoreResult> {
+  if (!(await repo(db).get(id))) return { ok: false, notFound: true };
+  const result = validateStore(input, (await repo(db).list()).filter((s) => s.id !== id));
+  if (!result.ok) return result;
+  await repo(db).update(id, result.value);
+  await takeOver(db, id, result.value);
+  return { ok: true };
+}
+
+/** Deletes the store. Items and project to-buy items that used it fall back to the defaults. */
+export async function deleteStore(db: Db, id: string): Promise<void> {
+  for (const collection of [INVENTORY, PROJECT_ITEMS]) {
+    const users = await db.repo<{ id: string; storeId?: string }>(collection).list({ where: [{ field: "storeId", op: "==", value: id }] });
+    await Promise.all(users.map((u) => db.repo<{ id: string; storeId?: string }>(collection).update(u.id, { storeId: "" })));
+  }
+  await repo(db).delete(id);
+}

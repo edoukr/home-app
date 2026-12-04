@@ -14,17 +14,19 @@ export type ItemValues = {
   want: string;
   /** "yes" or "no". */
   counted: string;
-  store: string;
+  /** Store id, "" for the default of the category. */
+  storeId: string;
   price: string;
 };
 
-export function ItemForm({ places, categories, units, countedUnits, initial, id }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string }) {
+export function ItemForm({ places, categories, units, countedUnits, initial, id, stores, defaults, oldStore = "" }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [category, setCategory] = useState(v.category);
   // Adding: follow the name until the user picks a category by hand.
   const [picked, setPicked] = useState(!!id);
+  const [storeId, setStoreId] = useState(v.storeId);
   const [unit, setUnit] = useState(v.unit);
   const [counted, setCounted] = useState(v.counted === "yes");
   // Adding: counting follows the unit until the user chooses.
@@ -140,11 +142,24 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id 
         </div>
       )}
 
-      <label className="field">
-        <span>איפה קונים (לא חובה)</span>
-        <input name="store" defaultValue={v.store} autoComplete="off" maxLength={80} aria-invalid={!!e.store} />
-        {e.store && <small className="field-error" role="alert">{e.store}</small>}
-      </label>
+      <fieldset className="field">
+        <legend>איפה קונים (לא חובה)</legend>
+        <div className="chips">
+          <label className="chip">
+            <input type="radio" name="storeId" value="" checked={storeId === ""} onChange={() => setStoreId("")} />
+            <span>לפי קטגוריה</span>
+          </label>
+          {stores.map((s) => (
+            <label key={s.id} className="chip">
+              <input type="radio" name="storeId" value={s.id} checked={storeId === s.id} onChange={() => setStoreId(s.id)} />
+              <span>{s.name}</span>
+            </label>
+          ))}
+        </div>
+        {storeId === "" && defaults[category] && <small className="field-hint">ברירת מחדל לפי קטגוריה: {defaults[category]}</small>}
+        {oldStore && <small className="field-hint">הערה ישנה: {oldStore}</small>}
+        {stores.length === 0 && <Link href="/settings/stores/new" className="text-button">הוספת מקום קנייה</Link>}
+      </fieldset>
 
       <label className="field">
         <span>מחיר (₪, לא חובה)</span>

@@ -62,6 +62,9 @@ export default async function SettingsPage() {
       <h2 className="section-title">הגדרות</h2>
       <SettingsForm soonDays={settings.soonDays} windowDays={settings.windowDays} />
       <p>
+        <Link href="/settings/stores" className="button button-quiet">מקומות קנייה</Link>
+      </p>
+      <p>
         <Link href="/expenses/budgets" className="button button-quiet">תקציבים חודשיים</Link>
       </p>
 

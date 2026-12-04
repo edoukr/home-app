@@ -48,6 +48,7 @@ const item = (id: string, o: Partial<ProjectItem> = {}): ProjectItem => ({
   kind: "task",
   text: "לצבוע",
   price: null,
+  storeId: "",
   done: false,
   createdAt: "2026-12-04T08:00:00.000Z",
   ...o,
@@ -85,16 +86,20 @@ describe("validateItem", () => {
   it("accepts a task and ignores its price", () => {
     expect(validateItem("task", { text: " לצבוע ", price: "5" })).toEqual({
       ok: true,
-      value: { text: "לצבוע", price: null },
+      value: { text: "לצבוע", price: null, storeId: "" },
     });
   });
   it("accepts a to-buy item with or without price", () => {
     expect(validateItem("buy", { text: "צבע", price: "120.5" })).toEqual({
       ok: true,
-      value: { text: "צבע", price: 12050 },
+      value: { text: "צבע", price: 12050, storeId: "" },
     });
-    expect(validateItem("buy", { text: "צבע" })).toEqual({ ok: true, value: { text: "צבע", price: null } });
+    expect(validateItem("buy", { text: "צבע" })).toEqual({ ok: true, value: { text: "צבע", price: null, storeId: "" } });
     expect(validateItem("buy", { text: "צבע", price: "  " })).toMatchObject({ ok: true });
+  });
+  it("keeps the store of a to-buy item only", () => {
+    expect(validateItem("buy", { text: "צבע", storeId: " s1 " })).toMatchObject({ value: { storeId: "s1" } });
+    expect(validateItem("task", { text: "צבע", storeId: "s1" })).toMatchObject({ value: { storeId: "" } });
   });
   it("rejects bad input", () => {
     expect(validateItem("task", {})).toMatchObject({ ok: false, errors: { text: expect.any(String) } });
@@ -194,6 +199,15 @@ describe("storage", () => {
     const t = await addProjectItem(db, a.project.id, "task", { text: "לצבוע" });
     const g = await addProjectItem(db, a.project.id, "buy", { text: "צבע", price: "50" });
     if (!t.ok || !g.ok) throw new Error("expected ok");
+
+    expect(g.item.storeId).toBe("");
+    // Saved before stores existed: no storeId field.
+    const legacy = await db.repo<{ id: string; projectId: string; kind: string; text: string; price: null; done: boolean; createdAt: string }>("project-items").create({
+      projectId: a.project.id, kind: "buy", text: "ישן", price: null, done: false, createdAt: "2026-01-01T00:00:00Z",
+    });
+    expect((await listProjectItems(db, a.project.id)).every((i) => i.storeId === "")).toBe(true);
+    expect((await loadProjectSummaries(db)).active[0].counts.toBuy).toBe(2);
+    await db.repo("project-items").delete(legacy.id);
 
     await setItemDone(db, b.project.id, t.item.id, true); // wrong project: ignored
     expect((await listProjectItems(db, a.project.id)).find((i) => i.id === t.item.id)?.done).toBe(false);

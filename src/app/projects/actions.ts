@@ -63,7 +63,7 @@ export async function deleteProjectAction(formData: FormData) {
 }
 
 export async function addItemAction(_prev: ItemFormState, formData: FormData): Promise<ItemFormState> {
-  const values = { text: text(formData, "text"), price: text(formData, "price") };
+  const values = { text: text(formData, "text"), price: text(formData, "price"), storeId: text(formData, "storeId") };
   if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
   const kind = text(formData, "kind");
   if (!isKind(kind)) return { errors: { text: "משהו השתבש, נסו שוב" }, values };

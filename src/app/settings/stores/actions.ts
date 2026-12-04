@@ -1,0 +1,47 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { getDb } from "@/lib/db";
+import { addStore, deleteStore, updateStore, type StoreField, type StoreInput } from "@/lib/stores";
+
+export type StoreFormState = {
+  errors?: Partial<Record<StoreField, string>>;
+  /** Echoed back so a failed submit keeps what was typed. */
+  input?: StoreInput;
+};
+
+async function signedIn(): Promise<boolean> {
+  return !!(await auth())?.user?.email;
+}
+
+const text = (form: FormData, key: string) => String(form.get(key) ?? "");
+
+/** Add (no `id` field) or edit (with `id`). Goes back to the list when saved. */
+export async function saveStore(_prev: StoreFormState, formData: FormData): Promise<StoreFormState> {
+  const input: StoreInput = {
+    name: text(formData, "name"),
+    kind: text(formData, "kind"),
+    website: text(formData, "website"),
+    note: text(formData, "note"),
+    categories: formData.getAll("categories").map(String),
+    isProjectDefault: formData.get("isProjectDefault") === "yes",
+  };
+  if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, input };
+  const id = text(formData, "id");
+  const db = getDb();
+  const result = id ? await updateStore(db, id, input) : await addStore(db, input);
+  if (result.ok || "notFound" in result) {
+    revalidatePath("/", "layout");
+    redirect("/settings/stores");
+  }
+  return { errors: result.errors, input };
+}
+
+export async function deleteStoreAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  await deleteStore(getDb(), text(formData, "id"));
+  revalidatePath("/", "layout");
+  redirect("/settings/stores");
+}
