@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { feedbackEnabled } from "@/lib/feedback";
 import { FeedbackButton } from "./feedback/feedback-button";
 import { NavTracker } from "./nav-tracker";
+import { WebMetricsReporter } from "./web-metrics-reporter";
 
 // One family for now. To swap in a custom font later, replace this with
 // next/font/local and keep the --font-display / --font-sans variables.
@@ -25,11 +26,13 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const showFeedback = feedbackEnabled() && !!(await auth())?.user?.email;
+  const signedIn = !!(await auth())?.user?.email;
+  const showFeedback = feedbackEnabled() && signedIn;
   return (
     <html lang="he" dir="rtl" className={miriam.variable}>
       <body>
         <NavTracker />
+        {signedIn && <WebMetricsReporter />}
         {children}
         {showFeedback && (
           <footer className="feedback-footer">

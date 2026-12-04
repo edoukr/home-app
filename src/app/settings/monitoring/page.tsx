@@ -14,6 +14,7 @@ import {
   parsePeriod,
   sparkPoints,
 } from "@/lib/monitoring";
+import { loadWebView } from "@/lib/web-metrics";
 
 type Props = { searchParams: Promise<{ period?: string }> };
 
@@ -23,7 +24,7 @@ export default async function MonitoringPage({ searchParams }: Props) {
   if (!email) redirect("/login");
   if (!isAdmin(email, process.env.ADMIN_EMAILS)) redirect("/settings");
   const period = parsePeriod((await searchParams).period);
-  const [server, cost] = await Promise.all([loadServerView(cloudMonitoring(), period), loadCostView(getDb())]);
+  const [server, cost, web] = await Promise.all([loadServerView(cloudMonitoring(), period), loadCostView(getDb()), loadWebView(getDb())]);
   return (
     <main>
       <BackLink href="/settings" />
@@ -72,6 +73,41 @@ export default async function MonitoringPage({ searchParams }: Props) {
         <div className="empty" data-testid="cost-empty">
           <strong>אין נתוני עלות</strong>
           {cost.text}
+        </div>
+      )}
+
+      <h2 className="section-title">מהירות באפליקציה</h2>
+      {web.speed.length > 0 ? (
+        <ul className="mon-list" data-testid="web-speed">
+          {web.speed.map((s) => (
+            <li key={s.page} className="mon-row" data-rating={s.rating} data-testid="speed-row">
+              <bdi className="mon-page">{s.page}</bdi>
+              <strong>{s.text}</strong>
+              <span className="mon-badge">{s.ratingText}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="empty" data-testid="speed-empty">
+          <strong>עוד אין מדידות</strong>
+          המדידות מתחילות כשגולשים באפליקציה.
+        </div>
+      )}
+
+      <h2 className="section-title">שגיאות בדפדפן</h2>
+      {web.errors.length > 0 ? (
+        <ul className="mon-list" data-testid="web-errors">
+          {web.errors.map((e) => (
+            <li key={e.id} className="mon-row mon-error" data-testid="error-row">
+              <strong dir="auto">{e.message}</strong>
+              <span><bdi>{e.page}</bdi> · {e.time} · {e.user}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="empty" data-testid="errors-empty">
+          <strong>אין שגיאות</strong>
+          כשמשהו ישתבש בדפדפן, זה יופיע כאן.
         </div>
       )}
     </main>
