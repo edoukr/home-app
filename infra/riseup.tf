@@ -1,16 +1,16 @@
-# Daily RiseUp sync: Cloud Scheduler calls the app with an OIDC token.
+# RiseUp sync every 10 minutes: Cloud Scheduler calls the app with an OIDC token.
 # Scheduler free tier covers 3 jobs. Nothing here runs always-on.
 
 resource "google_service_account" "riseup_sync" {
   account_id   = "riseup-sync"
-  display_name = "RiseUp daily sync (Cloud Scheduler)"
+  display_name = "RiseUp sync (Cloud Scheduler)"
 }
 
 resource "google_cloud_scheduler_job" "riseup_sync" {
   name        = "riseup-sync"
-  description = "Daily RiseUp sync"
+  description = "RiseUp sync every 10 minutes"
   region      = var.region
-  schedule    = "0 6 * * *"
+  schedule    = "*/10 * * * *"
   time_zone   = "Asia/Jerusalem"
 
   retry_config {
