@@ -442,3 +442,9 @@ span.month-step { border-color: transparent; }
 .confirm { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .confirm p { margin: 0; }
 .text-button { align-self: center; min-height: 44px; display: inline-flex; align-items: center; }
+
+/* ---------- Home: live info ---------- */
+.home-date { margin: 4px 0 0; color: var(--ink-soft); }
+.room-live { font-weight: 700; font-size: clamp(0.7rem, 9cqi, 0.9rem); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
+.home-add { margin-top: 16px; }
+.home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; }

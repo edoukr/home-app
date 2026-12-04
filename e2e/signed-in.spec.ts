@@ -43,3 +43,21 @@ for (const width of [320, 375, 430]) {
     expect(overflowing).toEqual([]);
   });
 }
+
+test("home shows the date, live room lines and the last expense", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("12");
+  await page.getByRole("radio", { name: "רכב" }).check();
+  await page.getByLabel("הערה (לא חובה)").fill("חניה בבית");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+
+  await page.goto("/");
+  await expect(page.getByTestId("home-date")).toHaveText(/^יום .+, \d{1,2} ב/);
+  await expect(page.locator(".room-expenses .room-live")).toContainText("החודש");
+  await expect(page.locator(".room-inventory .room-live")).toContainText("משימ");
+  await expect(page.getByTestId("last-expense")).toContainText("אחרונה: רכב ₪12 · חניה בבית · היום");
+  await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
+  await expect(page).toHaveURL(/\/expenses\/new$/);
+});

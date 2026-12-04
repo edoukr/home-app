@@ -1,15 +1,22 @@
 import { auth, signOut } from "@/auth";
+import Link from "next/link";
+import { getDb } from "@/lib/db";
+import { loadHomeInfo } from "@/lib/home-info";
 import { FloorPlan } from "./floor-plan";
 
 export default async function Home() {
   const session = await auth();
+  const info = await loadHomeInfo(getDb());
   const name = session?.user?.name?.split(" ")[0];
 
   return (
     <main>
       <h1 className="greeting">{name ? `היי ${name}` : "היי"}</h1>
+      <p className="home-date" data-testid="home-date">{info.date}</p>
       <p className="lede">לאיזה חדר נכנסים?</p>
-      <FloorPlan />
+      <FloorPlan info={info.rooms} />
+      <Link href="/expenses/new" className="button home-add">+ הוספת הוצאה</Link>
+      {info.lastExpense && <p className="home-last" data-testid="last-expense">{info.lastExpense}</p>}
       <form
         style={{ marginTop: 28 }}
         action={async () => {
