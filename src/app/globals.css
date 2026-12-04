@@ -1,15 +1,15 @@
-/* Tokens. Paper = plaster wall, ink = drawn walls, paints = room colors. */
+/* Tokens ("beach" palette: sand, sea, sun). Paper = plaster wall, ink = drawn walls, paints = room colors. */
 :root {
   --font-sans: var(--font-miriam);
   --font-display: var(--font-miriam);
-  --paper: #e9ece8;
-  --ink: #23303a;
-  --ink-soft: #5a676d;
-  --ochre: #e4bf62;
-  --sage: #a7c2a0;
-  --sky: #a3bbd6;
-  --rose: #ddaea4;
-  --on-paint: #23303a;
+  --paper: #fff8ec;
+  --ink: #0f2e4a;
+  --ink-soft: #3d5670;
+  --ochre: #ffd447;
+  --sage: #3dd68c;
+  --sky: #22b5e6;
+  --rose: #ff8fab;
+  --on-paint: #0f2e4a;
   --wall: 4px;
   --outer-wall: 7px;
   --radius: 3px;
@@ -17,14 +17,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #1b2124;
-    --ink: #d9e0dc;
-    --ink-soft: #97a39e;
-    --ochre: #9c7c30;
-    --sage: #557558;
-    --sky: #4e6a8c;
-    --rose: #8c5d57;
-    --on-paint: #f1f3ef;
+    --paper: #0f2e4a;
+    --ink: #fff8ec;
+    --ink-soft: #a9bccd;
+    --ochre: #ffd447;
+    --sage: #3dd68c;
+    --sky: #22b5e6;
+    --rose: #ff8fab;
+    --on-paint: #0f2e4a;
   }
 }
 
