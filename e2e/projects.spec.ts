@@ -7,6 +7,11 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
 
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
+  // Stages start at "רעיון"; "הושלם" is not offered when creating.
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByRole("radio", { name: "הושלם" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "רעיון" })).toBeChecked();
+  await page.getByRole("radio", { name: "בעבודה" }).check();
   await page.getByLabel("הערה (לא חובה)").fill("בחדר השינה");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);

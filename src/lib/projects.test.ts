@@ -8,6 +8,10 @@ import {
   countActive,
   countItems,
   countsText,
+  CREATE_STATUSES,
+  DEFAULT_STATUS,
+  ERRORS,
+  STATUSES,
   deleteProject,
   deleteProjectItem,
   getProject,
@@ -57,6 +61,21 @@ const item = (id: string, o: Partial<ProjectItem> = {}): ProjectItem => ({
   checked: false,
   createdAt: "2026-12-04T08:00:00.000Z",
   ...o,
+});
+
+describe("create statuses", () => {
+  it("orders statuses idea, in progress, done and defaults to idea", () => {
+    expect([...STATUSES]).toEqual(["רעיון", "בעבודה", "הושלם"]);
+    expect(DEFAULT_STATUS).toBe("רעיון");
+    expect(CREATE_STATUSES).toEqual(["רעיון", "בעבודה"]);
+  });
+
+  it("does not create a project as done", async () => {
+    expect(await addProject(getDb(), { name: "ישן", status: "הושלם" })).toEqual({
+      ok: false,
+      errors: { status: ERRORS.status },
+    });
+  });
 });
 
 describe("guards", () => {
@@ -126,7 +145,7 @@ describe("sorting", () => {
       project("4", { name: "א", status: "רעיון" }),
       project("5", { name: "א", status: "רעיון" }),
     ]);
-    expect(sorted.map((p) => p.id)).toEqual(["3", "4", "5", "2", "1"]);
+    expect(sorted.map((p) => p.id)).toEqual(["4", "5", "2", "3", "1"]);
   });
   it("splits active and done", () => {
     const { active, done } = splitProjects([
@@ -134,7 +153,7 @@ describe("sorting", () => {
       project("2", { status: "רעיון" }),
       project("3", { status: "בעבודה" }),
     ]);
-    expect(active.map((p) => p.id)).toEqual(["3", "2"]);
+    expect(active.map((p) => p.id)).toEqual(["2", "3"]);
     expect(done.map((p) => p.id)).toEqual(["1"]);
   });
   it("puts ticked items last, oldest first", () => {
@@ -211,7 +230,7 @@ describe("storage", () => {
       projectId: a.project.id, kind: "buy", text: "ישן", price: null, done: false, createdAt: "2026-01-01T00:00:00Z",
     });
     expect((await listProjectItems(db, a.project.id)).every((i) => i.storeId === "" && i.checked === false)).toBe(true);
-    expect((await loadProjectSummaries(db)).active[0].counts.toBuy).toBe(2);
+    expect((await loadProjectSummaries(db)).active.find((x) => x.project.name === "א")?.counts.toBuy).toBe(2);
     await db.repo("project-items").delete(legacy.id);
 
     await setItemDone(db, b.project.id, t.item.id, true); // wrong project: ignored
@@ -230,8 +249,9 @@ describe("storage", () => {
   it("builds summaries and deletes a project with its items", async () => {
     const db = getDb();
     const a = await addProject(db, { name: "א", status: "בעבודה" });
-    const b = await addProject(db, { name: "ב", status: "הושלם" });
+    const b = await addProject(db, { name: "ב", status: "רעיון" });
     if (!a.ok || !b.ok) throw new Error("expected ok");
+    await updateProject(db, b.project.id, { name: "ב", status: "הושלם", note: "" });
     await addProjectItem(db, a.project.id, "task", { text: "x" });
     await addProjectItem(db, a.project.id, "buy", { text: "y" });
     await addProjectItem(db, b.project.id, "task", { text: "z" });

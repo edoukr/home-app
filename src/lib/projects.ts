@@ -2,10 +2,12 @@ import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { parseAmountToAgorot } from "@/lib/expenses";
 
-/** In display order: active first, done last. */
-export const STATUSES = ["בעבודה", "רעיון", "הושלם"] as const;
+/** In display order: idea, then in progress, then done. */
+export const STATUSES = ["רעיון", "בעבודה", "הושלם"] as const;
 export type Status = (typeof STATUSES)[number];
-export const DEFAULT_STATUS: Status = "בעבודה";
+export const DEFAULT_STATUS: Status = "רעיון";
+/** A new project starts as an idea or in progress. "הושלם" is set later, from the project page. */
+export const CREATE_STATUSES: readonly Status[] = ["רעיון", "בעבודה"];
 export const DONE_STATUS: Status = "הושלם";
 export const ACTIVE_STATUS: Status = "בעבודה";
 
@@ -111,7 +113,7 @@ export function validateItem(kind: Kind, input: ItemInput): ItemValidation {
 
 const statusOrder = (s: Status) => STATUSES.indexOf(s);
 
-/** "בעבודה", then "רעיון", then "הושלם"; by name inside a status. */
+/** "רעיון", then "בעבודה", then "הושלם"; by name inside a status. */
 export function sortProjects(projects: readonly Project[]): Project[] {
   return [...projects].sort(
     (a, b) =>
@@ -176,7 +178,13 @@ export function activeProjectsText(count: number): string {
 
 /** "הבא: לצבוע את הקיר · מדף": the oldest open task of the first project that has one. */
 export function nextTaskText(projects: readonly Project[], tasks: readonly ProjectItem[]): string | undefined {
-  for (const project of sortProjects(projects)) {
+  // In-progress projects come first here, even though ideas are listed before them.
+  const sorted = sortProjects(projects);
+  const ordered = [
+    ...sorted.filter((p) => p.status === ACTIVE_STATUS),
+    ...sorted.filter((p) => p.status !== ACTIVE_STATUS),
+  ];
+  for (const project of ordered) {
     const task = sortItems(tasks.filter((t) => t.projectId === project.id && !t.done))[0];
     if (task) return `הבא: ${task.text} · ${project.name}`;
   }
@@ -263,6 +271,7 @@ export type AddProjectResult = { ok: true; project: Project } | { ok: false; err
 export async function addProject(db: Db, input: ProjectInput, now: Date = new Date()): Promise<AddProjectResult> {
   const result = validateProject(input);
   if (!result.ok) return result;
+  if (!CREATE_STATUSES.includes(result.value.status)) return { ok: false, errors: { status: ERRORS.status } };
   const project = await projects(db).create({ ...result.value, createdAt: now.toISOString() });
   return { ok: true, project };
 }

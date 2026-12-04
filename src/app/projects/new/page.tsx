@@ -1,5 +1,5 @@
 import { BackLink } from "@/app/back-link";
-import { DEFAULT_STATUS, STATUSES } from "@/lib/projects";
+import { CREATE_STATUSES, DEFAULT_STATUS } from "@/lib/projects";
 import { ProjectForm } from "../project-form";
 
 export default function NewProjectPage() {
@@ -10,7 +10,7 @@ export default function NewProjectPage() {
         <h1>פרויקט חדש</h1>
       </header>
       <ProjectForm
-        statuses={STATUSES}
+        statuses={CREATE_STATUSES}
         initial={{ name: "", status: DEFAULT_STATUS, note: "" }}
         cancelHref="/projects"
       />
