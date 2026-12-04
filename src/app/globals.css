@@ -109,7 +109,8 @@ a { color: inherit; }
 .room-expenses { grid-area: expenses; }
 .room-inventory { grid-area: inventory; }
 .room-projects { grid-area: projects; }
-.room-smart-home { grid-area: home; }
+/* Room text sits above the front door swing (44px arc), never under it. */
+.room-smart-home { grid-area: home; padding-block-end: calc(14px + 44px); }
 
 .room-title {
   font-size: 1.3rem;

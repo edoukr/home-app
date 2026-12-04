@@ -61,3 +61,18 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
   await expect(page).toHaveURL(/\/expenses\/new$/);
 });
+
+test("home: the front door swing does not cover room text", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  const overlap = await page.evaluate(() => {
+    const door = document.querySelector(".front-door")!.getBoundingClientRect();
+    // The arc is the 44px square right above the door opening.
+    const arc = { left: door.left, right: door.left + 44, top: door.top - 44, bottom: door.top };
+    return [...document.querySelectorAll(".room-smart-home > span:not(.door)")].some((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left < arc.right && r.right > arc.left && r.top < arc.bottom && r.bottom > arc.top;
+    });
+  });
+  expect(overlap).toBe(false);
+});
