@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
-import { dateLine, lastExpenseText, loadHomeInfo, monthTotalText, openTodosText } from "./home-info";
+import { dateLine, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText, openTodosText } from "./home-info";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -41,11 +41,20 @@ describe("monthTotalText", () => {
     expect(monthTotalText([e("1"), e("2", { amount: 10000 })])).toBe("₪145.90 החודש");
   });
   it("says over budget only when over the total budget", () => {
-    expect(monthTotalText([e("1")], { מכולת: 5000 })).toBe("₪45.90 החודש");
-    expect(monthTotalText([e("1")], { מכולת: 4000 })).toBe("חריגה מהתקציב");
+    expect(monthTotalText([e("1")], { מכולת: 5000 })).toBe("₪45.90 החודש\nנשאר ₪4.10 מהתקציב");
+    expect(monthTotalText([e("1")], { מכולת: 4000 })).toBe("₪45.90 החודש\nחריגה של ₪5.90");
   });
   it("ignores spending in categories without a budget", () => {
-    expect(monthTotalText([e("1", { category: "בית", amount: 50000 })], { מכולת: 10000 })).toBe("₪500 החודש");
+    expect(monthTotalText([e("1", { category: "בית", amount: 50000 })], { מכולת: 10000 })).toBe("₪500 החודש\nנשאר ₪100 מהתקציב");
+  });
+});
+
+describe("missingItemsText", () => {
+  it("lists up to two names and counts the rest", () => {
+    expect(missingItemsText([])).toBe("הכול במלאי");
+    expect(missingItemsText([{ name: "חלב" }])).toBe("חסר: חלב");
+    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }])).toBe("חסר: חלב, יוגורט");
+    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }, { name: "ביצים" }])).toBe("חסר: חלב, יוגורט +1");
   });
 });
 
@@ -81,7 +90,7 @@ describe("loadHomeInfo", () => {
         expenses: "₪0 החודש",
         inventory: "הכול במלאי",
         projects: "אין פרויקט פעיל",
-        "smart-home": "אין משימות פתוחות",
+        "smart-home": "",
       },
       lastExpense: undefined,
     });
@@ -103,18 +112,32 @@ describe("loadHomeInfo", () => {
     const info = await loadHomeInfo(db, now);
     expect(info.rooms).toMatchObject({
       expenses: "₪55.90 החודש",
-      inventory: "דבר אחד לקנות",
+      inventory: "חסר: חלב",
       projects: "פרויקט אחד בעבודה",
       "smart-home": "2 משימות פתוחות",
     });
     expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);
   });
 
+  it("shows the next task of an active project", async () => {
+    const db = getDb();
+    const p = await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
+    await db.repo("project-items").create({ projectId: p.id, kind: "task", text: "לקדוח", price: null, done: false, createdAt: "1" });
+    expect((await loadHomeInfo(db, now)).rooms.projects).toBe("הבא: לקדוח · מדף");
+  });
+
+  it("shows the next task of an active project", async () => {
+    const db = getDb();
+    const p = await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
+    await db.repo("project-items").create({ projectId: p.id, kind: "task", text: "לקדוח", price: null, done: false, createdAt: "1" });
+    expect((await loadHomeInfo(db, now)).rooms.projects).toBe("הבא: לקדוח · מדף");
+  });
+
   it("says over budget on the expenses room", async () => {
     const db = getDb();
     await db.repo("expenses").create({ ...e("x"), id: undefined } as never);
     await db.repo("budgets").set("household", { מכולת: 1000 });
-    expect((await loadHomeInfo(db, now)).rooms.expenses).toBe("חריגה מהתקציב");
+    expect((await loadHomeInfo(db, now)).rooms.expenses).toBe("₪45.90 החודש\nחריגה של ₪35.90");
   });
 
   it("shows the last expense from an earlier month", async () => {

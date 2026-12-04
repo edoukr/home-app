@@ -79,8 +79,8 @@ a { color: inherit; }
   grid-template-columns: repeat(5, 1fr);
   grid-template-rows: 1fr 1.25fr;
   grid-template-areas:
-    "expenses expenses expenses inventory inventory"
-    "projects projects home home home";
+    "expenses expenses inventory inventory inventory"
+    "projects projects projects home home";
   gap: var(--wall);
   padding: var(--outer-wall);
   aspect-ratio: 1 / 1.08;
@@ -452,8 +452,9 @@ span.month-step { border-color: transparent; }
 
 /* ---------- Home: live info ---------- */
 .home-date { margin: 4px 0 0; color: var(--ink-soft); }
-.room-live { font-weight: 700; font-size: clamp(0.7rem, 9cqi, 0.9rem); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
-.home-add { margin-top: 16px; }
+.room-live { white-space: pre-line; font-weight: 700; font-size: clamp(0.7rem, 9cqi, 0.9rem); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
+.home-actions { display: flex; gap: 10px; margin-top: 16px; }
+.home-actions .button { flex: 1; }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; }
 
 /* ---------- Budgets ---------- */

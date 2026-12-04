@@ -50,7 +50,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(card).toContainText("1 משימות פתוחות · 2 לקנות");
 
   await page.goto("/");
-  await expect(page.locator(".room-projects .room-live")).toHaveText(/(פרויקט אחד|\d+ פרויקטים) בעבודה/);
+  await expect(page.locator(".room-projects .room-live")).toHaveText(/הבא: .+|(פרויקט אחד|\d+ פרויקטים) בעבודה/);
 });
 
 test("delete a to-buy item and a project (each asks first), done projects are folded", async ({ page }) => {

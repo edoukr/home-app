@@ -14,9 +14,11 @@ import {
   isKind,
   isStatus,
   itemLine,
+  listOpenTasks,
   listProjectItems,
   listProjects,
   loadProjectSummaries,
+  nextTaskText,
   setItemDone,
   sortItems,
   sortProjects,
@@ -241,5 +243,34 @@ describe("storage", () => {
     expect(await listProjectItems(db, a.project.id)).toEqual([]);
     expect(await listProjectItems(db, b.project.id)).toHaveLength(1);
     expect(await countActive(db)).toBe(0);
+  });
+});
+
+describe("nextTaskText", () => {
+  it("picks the oldest open task of the first project that has one", () => {
+    const projects = [project("a", { name: "א", status: "רעיון" }), project("b", { name: "ב", status: "בעבודה" })];
+    const tasks = [
+      item("1", { projectId: "a", text: "רעיון" }),
+      item("2", { projectId: "b", text: "סגור", done: true }),
+      item("3", { projectId: "b", text: "שני", createdAt: "2026-12-04T09:00:00.000Z" }),
+      item("4", { projectId: "b", text: "ראשון" }),
+    ];
+    expect(nextTaskText(projects, tasks)).toBe("הבא: ראשון · ב");
+    expect(nextTaskText([projects[1]], [item("5", { projectId: "b", done: true })])).toBeUndefined();
+    expect(nextTaskText([], tasks)).toBeUndefined();
+  });
+});
+
+describe("listOpenTasks", () => {
+  it("lists open tasks only", async () => {
+    const db = getDb();
+    const a = await addProject(db, { name: "א", status: "בעבודה" });
+    if (!a.ok) throw new Error("expected ok");
+    const t = await addProjectItem(db, a.project.id, "task", { text: "פתוח" });
+    const d = await addProjectItem(db, a.project.id, "task", { text: "סגור" });
+    await addProjectItem(db, a.project.id, "buy", { text: "צבע" });
+    if (!t.ok || !d.ok) throw new Error("expected ok");
+    await setItemDone(db, a.project.id, d.item.id, true);
+    expect((await listOpenTasks(db)).map((i) => i.text)).toEqual(["פתוח"]);
   });
 });

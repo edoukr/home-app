@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 test("signed-in user sees the floor plan", async ({ page }) => {
   await signIn(page);
@@ -58,6 +58,11 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await expect(page.locator(".room-expenses .room-live")).toContainText("החודש");
   await expect(page.locator(".room-inventory .room-live")).toHaveText(/במלאי|להיגמר/);
   await expect(page.getByTestId("last-expense")).toContainText("אחרונה: רכב ₪12 · חניה בבית · היום");
+  await expect(page.locator(".room-name")).toHaveCount(0);
+  await shot(page, "home-tiles");
+  await page.getByRole("link", { name: "רשימת קניות" }).click();
+  await expect(page).toHaveURL(/\/inventory\/shopping$/);
+  await page.goBack();
   await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
   await expect(page).toHaveURL(/\/expenses\/new$/);
 });

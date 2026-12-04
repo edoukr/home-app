@@ -62,7 +62,7 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   await expect(page.getByTestId("shopping-list")).toContainText(milk);
 
   await page.goto("/");
-  await expect(page.locator(".room-inventory .room-live")).toHaveText("דבר אחד לקנות");
+  await expect(page.locator(".room-inventory .room-live")).toContainText("חסר:");
 
   await page.goto("/inventory");
   await chip(page, milk).click();

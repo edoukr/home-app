@@ -1,8 +1,8 @@
 import { budgetedSpent, loadBudgets, totalStatus, type Budgets } from "@/lib/budgets";
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
-import { countLow, lowCountText } from "@/lib/inventory";
-import { activeProjectsText, countActive } from "@/lib/projects";
+import { listItems, lowCountText, lowItems, type Item } from "@/lib/inventory";
+import { ACTIVE_STATUS, activeProjectsText, listOpenTasks, listProjects, nextTaskText } from "@/lib/projects";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import type { Todo } from "@/lib/todos";
 import { firstName, loadFirstNames } from "@/lib/users";
@@ -26,11 +26,22 @@ export function openTodosText(count: number): string {
   return `${count} משימות פתוחות`;
 }
 
-/** "₪1,234 החודש", or "חריגה מהתקציב" when the month is over the total budget. */
+/** "₪1,234 החודש", plus a second line with the budget state when a budget is set. */
 export function monthTotalText(expenses: Expense[], budgets: Budgets = {}): string {
   const total = expenses.reduce((t, e) => t + e.amount, 0);
-  if (totalStatus(budgetedSpent(expenses, budgets), budgets)?.over) return "חריגה מהתקציב";
-  return `${formatShekel(total)} החודש`;
+  const status = totalStatus(budgetedSpent(expenses, budgets), budgets);
+  const line = `${formatShekel(total)} החודש`;
+  return status ? `${line}\n${status.text}` : line;
+}
+
+const MAX_NAMES = 2;
+
+/** "חסר: חלב, יוגורט +6", or "הכול במלאי" when nothing is missing. */
+export function missingItemsText(items: readonly Pick<Item, "name">[]): string {
+  if (items.length === 0) return lowCountText(0);
+  const names = items.slice(0, MAX_NAMES).map((i) => i.name).join(", ");
+  const more = items.length - MAX_NAMES;
+  return `חסר: ${names}${more > 0 ? ` +${more}` : ""}`;
 }
 
 /** "אחרונה: מכולת ₪45.90 · חלב ולחם · היום", or undefined when there are no expenses. */
@@ -58,13 +69,15 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, budgets, open, lowCount, activeProjects] = await Promise.all([
+  const [monthExpenses, budgets, open, inventory, projects, tasks] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
     db.repo<Todo>("todos").list({ where: [{ field: "done", op: "==", value: false }] }),
-    countLow(db),
-    countActive(db),
+    listItems(db),
+    listProjects(db),
+    listOpenTasks(db),
   ]);
+  const activeProjects = projects.filter((p) => p.status === ACTIVE_STATUS);
   const openIn = (section: string) => open.filter((t) => t.section === section).length;
 
   // The newest expense may be from an earlier month.
@@ -78,9 +91,10 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     date: dateLine(now),
     rooms: {
       expenses: monthTotalText(monthExpenses, budgets),
-      inventory: lowCountText(lowCount),
-      projects: activeProjectsText(activeProjects),
-      "smart-home": openTodosText(openIn("smart-home")),
+      inventory: missingItemsText(lowItems(inventory)),
+      projects: nextTaskText(activeProjects, tasks) ?? activeProjectsText(activeProjects.length),
+      // Smart home is not built yet: say nothing until there is a task.
+      "smart-home": openIn("smart-home") === 0 ? "" : openTodosText(openIn("smart-home")),
     },
     lastExpense: lastExpenseText(recent, names, today),
   };

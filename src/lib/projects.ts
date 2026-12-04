@@ -169,6 +169,15 @@ export function activeProjectsText(count: number): string {
   return `${count} פרויקטים בעבודה`;
 }
 
+/** "הבא: לצבוע את הקיר · מדף": the oldest open task of the first project that has one. */
+export function nextTaskText(projects: readonly Project[], tasks: readonly ProjectItem[]): string | undefined {
+  for (const project of sortProjects(projects)) {
+    const task = sortItems(tasks.filter((t) => t.projectId === project.id && !t.done))[0];
+    if (task) return `הבא: ${task.text} · ${project.name}`;
+  }
+  return undefined;
+}
+
 function projects(db: Db) {
   return db.repo<Project>(PROJECTS);
 }
@@ -198,6 +207,12 @@ export async function listProjectItems(db: Db, projectId: string): Promise<Proje
 /** Open to-buy items of every project. */
 export async function listOpenBuyItems(db: Db): Promise<ProjectItem[]> {
   const all = await items(db).list({ where: [{ field: "kind", op: "==", value: "buy" }] });
+  return all.map(withStore).filter((i) => !i.done);
+}
+
+/** Open tasks of every project. */
+export async function listOpenTasks(db: Db): Promise<ProjectItem[]> {
+  const all = await items(db).list({ where: [{ field: "kind", op: "==", value: "task" }] });
   return all.map(withStore).filter((i) => !i.done);
 }
 

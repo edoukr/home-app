@@ -10,7 +10,6 @@ export function FloorPlan({ painted = true, info }: { painted?: boolean; info?: 
           <Link key={s.slug} href={`/${s.slug}`} className={`room room-${s.slug}`} data-paint={s.paint}>
             <span className="room-title">{s.title}</span>
             {info?.[s.slug] && <span className="room-live">{info[s.slug]}</span>}
-            <span className="room-name">{s.room}</span>
             <span className="door" aria-hidden />
           </Link>
         ) : (
