@@ -43,5 +43,5 @@ Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
 - One issue -> one branch -> one PR. Branch: `agent/<issue>-<short-name>`.
 - PR must pass `ci` (app, infra) and `claude-review`. Then it auto-merges (squash).
 - Merge to main deploys to Cloud Run automatically.
-- Agents: dev (builds issues), reviewer (gates PRs), product (weekly backlog),
+- Agents: dev (builds issues), reviewer (gates PRs), product (weekly backlog), qa (uses the app like a user, twice a week),
   design (UI rules), sre (explains failed runs, daily health check, read-only).
