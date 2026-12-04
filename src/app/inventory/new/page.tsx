@@ -20,7 +20,7 @@ export default async function NewItemPage() {
         categories={CATEGORIES}
         units={UNITS}
         countedUnits={COUNTED_UNITS}
-        initial={{ name: "", place: "", category: "", amount: "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), counted: "yes", storeId: "", price: "" }}
+        initial={{ name: "", place: "", category: "", amount: "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), counted: "yes", storeId: "", price: "", note: "" }}
         stores={stores}
         defaults={categoryDefaults(stores)}
       />

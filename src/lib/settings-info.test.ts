@@ -37,6 +37,9 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   store: "",
   storeId: "",
   price: null,
+  note: "",
+  checked: false,
+  addedBy: "",
   createdAt: "2026-01-01T00:00:00Z",
   ...o,
 });

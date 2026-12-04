@@ -23,14 +23,23 @@ Design language (tokens live in `src/app/globals.css`):
 Inventory:
 - Categories (fixed list in `src/lib/inventory.ts`) are the supermarket order. Lists and the
   shopping list group by category with a header; group headers show the count.
-- Category and place are chips (required). Switching "לפי קטגוריה / לפי מקום" uses pressed chip buttons.
+- Category and place are chips (required). Switching "לפי קטגוריה / לפי חנות" uses pressed chip buttons.
 - Row: name + small line (place · rate · "חסר 1"), a chip and a cart button, both 44px.
   Counted chip is "1 מתוך 2" (rose when below want; tap opens the inline sheet). Not counted chip
   shows יש / נגמר בקרוב / נגמר and a tap cycles it. The cart is ochre when "צריך לקנות" is on.
-- "אולי נגמר?" (ochre wall) is a suggestion list above "צריך לקנות": "הוסף לרשימה" / "לא צריך".
+- "אולי נגמר?" (ochre wall) is a suggestion list at the top: "הוסף לרשימה" / "לא צריך".
   Never add silently.
 - Buttons that change amounts are never disabled while saving: fast taps must all count.
-- "צריך לקנות" stays first and its rose wall marks it; no per-category colors.
+- No "צריך לקנות" section on the inventory page: items never move when the amount changes, only the chip
+  turns rose. One line at the top ("3 דברים לקנות", rose wall) links to the shopping list.
+
+Shopping list (/inventory/shopping):
+- Sections by store (sage band), then category headers in supermarket order, then "פרויקט: <name>" groups.
+  Items with no store: "בלי מקום", last.
+- A line is a 56px checkbox row: tap = in the cart, struck through, sinks to the bottom of its group.
+  Small line: note · "הוסיף: <first name>".
+- "סיימנו קניות · <store> (n)" is sticky at the bottom of its section and opens an inline sheet
+  ("n פריטים חוזרים למלאי", "כמה שילמנו?"). After saving, a dark toast with "ביטול" stays 10 seconds.
 
 Stores ("מקומות קנייה", /settings/stores):
 - Under ניהול, a list of rows: name (bold), kind + "ברירת מחדל לפרויקטים", then its default categories.

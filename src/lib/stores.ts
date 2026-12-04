@@ -140,6 +140,21 @@ export function storeLabel(item: ItemStoreFields, stores: readonly Store[]): str
   return explicitStore(item, stores)?.name ?? (item.store.trim() || (categoryStore(item.category, stores)?.name ?? ""));
 }
 
+export const NO_STORE_LABEL = "בלי חנות";
+export type StoreGroup = { key: string; label: string; items: Item[] };
+
+/** Items by their effective store, stores by name, "בלי חנות" last. Empty groups are left out. */
+export function groupByStore(items: readonly Item[], stores: readonly Store[]): StoreGroup[] {
+  const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id));
+  const groups = sortStores(stores).map((s) => ({
+    key: s.id,
+    label: s.name,
+    items: sorted.filter((i) => effectiveStore(i, stores)?.id === s.id),
+  }));
+  groups.push({ key: "", label: NO_STORE_LABEL, items: sorted.filter((i) => !effectiveStore(i, stores)) });
+  return groups.filter((g) => g.items.length > 0);
+}
+
 /** Category -> default store name, for the item form. */
 export function categoryDefaults(stores: readonly Store[]): Record<string, string> {
   return Object.fromEntries(stores.flatMap((s) => s.categories.map((c) => [c, s.name])));

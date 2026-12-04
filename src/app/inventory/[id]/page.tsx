@@ -40,6 +40,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
           counted: item.counted ? "yes" : "no",
           storeId: set?.id ?? "",
           price: priceInputText(item.price),
+          note: item.note,
         }}
         stores={stores}
         defaults={categoryDefaults(stores)}
