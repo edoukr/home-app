@@ -42,6 +42,15 @@ export function createMemoryDb(): Db {
         async delete(id) {
           s.delete(id);
         },
+        async mutate(id, change) {
+          // No await between the read and the write, so this is atomic in one process.
+          const d = s.get(id);
+          if (!d) return undefined;
+          const patch = change({ ...d });
+          const next = patch ? ({ ...d, ...patch, id } as T) : d;
+          s.set(id, next);
+          return { ...next };
+        },
       };
     },
   };

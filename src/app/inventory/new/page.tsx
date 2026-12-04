@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CATEGORIES, DEFAULT_WANT, PLACES } from "@/lib/inventory";
+import { CATEGORIES, COUNTED_UNITS, DEFAULT_WANT, PLACES } from "@/lib/inventory";
 import { DEFAULT_UNIT, UNITS } from "@/lib/units";
 import { ItemForm } from "../item-form";
 
@@ -14,7 +14,8 @@ export default function NewItemPage() {
         places={PLACES}
         categories={CATEGORIES}
         units={UNITS}
-        initial={{ name: "", place: "", category: "", amount: "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), store: "", price: "" }}
+        countedUnits={COUNTED_UNITS}
+        initial={{ name: "", place: "", category: "", amount: "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), counted: "yes", store: "", price: "" }}
       />
     </main>
   );

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import { addItem, type Item } from "@/lib/inventory";
+import { addItem, toggleNeedNow, type Item } from "@/lib/inventory";
 import type { Use } from "@/lib/inventory-usage";
 import { addProject } from "@/lib/projects";
 import { saveSettings } from "@/lib/settings";
@@ -30,6 +30,10 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   amount: 4,
   unit: "יח׳",
   want: 1,
+  counted: true,
+  state: "have",
+  needNow: false,
+  hiddenUntil: null,
   store: "",
   price: null,
   createdAt: "2026-01-01T00:00:00Z",
@@ -130,6 +134,7 @@ describe("loadSettingsPage", () => {
     for (const d of [4, 2, 0]) await repo.create({ itemId: rice.id, at: ago(d) });
     await repo.create({ itemId: old.id, at: ago(100) });
     await repo.create({ itemId: old.id, at: ago(120) });
+    await toggleNeedNow(db, rice.id);
     await addProject(db, { name: "צבע", status: "בעבודה" }, now);
     const exp = db.repo("expenses");
     await exp.create({ date: "2026-12-01" });

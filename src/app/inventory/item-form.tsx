@@ -12,17 +12,23 @@ export type ItemValues = {
   amount: string;
   unit: string;
   want: string;
+  /** "yes" or "no". */
+  counted: string;
   store: string;
   price: string;
 };
 
-export function ItemForm({ places, categories, units, initial, id }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; initial: ItemValues; id?: string }) {
+export function ItemForm({ places, categories, units, countedUnits, initial, id }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [category, setCategory] = useState(v.category);
   // Adding: follow the name until the user picks a category by hand.
   const [picked, setPicked] = useState(!!id);
+  const [unit, setUnit] = useState(v.unit);
+  const [counted, setCounted] = useState(v.counted === "yes");
+  // Adding: counting follows the unit until the user chooses.
+  const [countedPicked, setCountedPicked] = useState(!!id);
   const guess = (name: string) => {
     const g = guessCategory(name);
     if (!picked && g) setCategory(g);
@@ -79,7 +85,17 @@ export function ItemForm({ places, categories, units, initial, id }: { places: r
         <div className="chips">
           {units.map((u) => (
             <label key={u} className="chip">
-              <input type="radio" name="unit" value={u} defaultChecked={v.unit === u} required />
+              <input
+                type="radio"
+                name="unit"
+                value={u}
+                checked={unit === u}
+                onChange={() => {
+                  setUnit(u);
+                  if (!countedPicked) setCounted(countedUnits.includes(u));
+                }}
+                required
+              />
               <span>{u}</span>
             </label>
           ))}
@@ -87,18 +103,42 @@ export function ItemForm({ places, categories, units, initial, id }: { places: r
         {e.unit && <small className="field-error" role="alert">{e.unit}</small>}
       </fieldset>
 
-      <div className="field-row">
-        <label className="field">
-          <span>כמות</span>
-          <input name="amount" inputMode="decimal" autoComplete="off" defaultValue={v.amount} required aria-invalid={!!e.amount} />
-          {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
-        </label>
-        <label className="field">
-          <span>כמה צריך שיהיה בבית</span>
-          <input name="want" inputMode="decimal" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
-          {e.want && <small className="field-error" role="alert">{e.want}</small>}
-        </label>
-      </div>
+      <fieldset className="field">
+        <legend>לספור כמויות?</legend>
+        <div className="chips">
+          {[["yes", "כן"], ["no", "לא, רק יש / נגמר"]].map(([value, label]) => (
+            <label key={value} className="chip">
+              <input
+                type="radio"
+                name="counted"
+                value={value}
+                checked={counted === (value === "yes")}
+                onChange={() => {
+                  setCounted(value === "yes");
+                  setCountedPicked(true);
+                }}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        {e.counted && <small className="field-error" role="alert">{e.counted}</small>}
+      </fieldset>
+
+      {counted && (
+        <div className="field-row">
+          <label className="field">
+            <span>כמות</span>
+            <input name="amount" inputMode="decimal" autoComplete="off" defaultValue={v.amount} required aria-invalid={!!e.amount} />
+            {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
+          </label>
+          <label className="field">
+            <span>כמה צריך שיהיה בבית</span>
+            <input name="want" inputMode="decimal" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
+            {e.want && <small className="field-error" role="alert">{e.want}</small>}
+          </label>
+        </div>
+      )}
 
       <label className="field">
         <span>איפה קונים (לא חובה)</span>

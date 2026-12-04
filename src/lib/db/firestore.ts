@@ -34,6 +34,18 @@ export function createFirestoreDb(
         async delete(id) {
           await col.doc(id).delete();
         },
+        async mutate(id, change) {
+          const ref = col.doc(id);
+          return firestore.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            if (!snap.exists) return undefined;
+            const doc = { ...snap.data(), id: snap.id } as T;
+            const patch = change(doc);
+            if (!patch) return doc;
+            tx.update(ref, patch);
+            return { ...doc, ...patch } as T;
+          });
+        },
       };
     },
   };

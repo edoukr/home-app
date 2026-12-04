@@ -2,8 +2,7 @@ import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
-import { DEFAULT_SOON_DAYS, deleteUses, loadRates, logUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
-import { loadSettings } from "@/lib/settings";
+import { DAY_MS, daysLeft, daysLeftText, deleteUses, logUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
 export type Place = (typeof PLACES)[number];
@@ -38,6 +37,27 @@ export const MAX_STORE_LENGTH = 80;
 export const MAX_QUANTITY = 9999;
 export const DEFAULT_WANT = 1;
 
+/** "לא צריך" hides a suggestion for this many days. */
+export const SUGGESTION_HIDE_DAYS = 7;
+
+/** For items we do not count: have it, running out soon, out. */
+export const STOCK_STATES = ["have", "soon", "out"] as const;
+export type StockState = (typeof STOCK_STATES)[number];
+export const STATE_LABELS: Record<StockState, string> = { have: "יש", soon: "נגמר בקרוב", out: "נגמר" };
+
+/** Weighed or poured by the 100: we do not count these by default. */
+export const COUNTED_UNITS: readonly Unit[] = ["יח׳", "ליטר", "ק״ג"];
+
+/** Whether new items in this unit are counted by default. */
+export function defaultCounted(unit: Unit): boolean {
+  return COUNTED_UNITS.includes(unit);
+}
+
+/** Tap on the chip of an item we do not count: יש -> נגמר בקרוב -> נגמר -> יש. */
+export function nextState(state: StockState): StockState {
+  return STOCK_STATES[(STOCK_STATES.indexOf(state) + 1) % STOCK_STATES.length];
+}
+
 const COLLECTION = "inventory";
 
 export type Item = {
@@ -51,6 +71,14 @@ export type Item = {
   unit: Unit;
   /** How many we want at home. Below this it goes on the shopping list. */
   want: number;
+  /** Do we count it? Not counted items only have a `state`. Items saved before this are counted. */
+  counted: boolean;
+  /** For items we do not count. Counted items keep "have". */
+  state: StockState;
+  /** Manual "צריך לקנות": on the list whatever the amount is. */
+  needNow: boolean;
+  /** A dismissed "אולי נגמר?" suggestion stays hidden until this time (ISO), or null. */
+  hiddenUntil: string | null;
   /** Where to buy ("" when not set). */
   store: string;
   /** Integer agorot, or null when not set. */
@@ -65,13 +93,16 @@ export type ItemInput = {
   amount?: string;
   unit?: string;
   want?: string;
+  /** "yes" or "no". Empty follows the unit. */
+  counted?: string;
   store?: string;
   price?: string;
 };
 
 export type ItemField = keyof ItemInput;
 export type ItemErrors = Partial<Record<ItemField, string>>;
-export type ValidItem = Omit<Item, "id" | "createdAt">;
+/** What the form edits. State, need-now and hiding are changed by the row buttons. */
+export type ValidItem = Omit<Item, "id" | "createdAt" | "state" | "needNow" | "hiddenUntil">;
 export type ItemValidation = { ok: true; value: ValidItem } | { ok: false; errors: ItemErrors };
 
 export const ERRORS = {
@@ -81,6 +112,7 @@ export const ERRORS = {
   unit: "צריך לבחור יחידה",
   amount: `הכמות היא מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
   want: `מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
+  counted: "צריך לבחור אם לספור כמויות",
   store: `המקום לקנייה ארוך מדי (עד ${MAX_STORE_LENGTH} תווים)`,
   price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
@@ -117,11 +149,16 @@ export function validateItem(input: ItemInput): ItemValidation {
   const unit = unitRaw === "" ? DEFAULT_UNIT : unitRaw;
   if (!isUnit(unit)) errors.unit = ERRORS.unit;
 
-  const amount = parseQuantity(input.amount ?? "");
+  const countedRaw = (input.counted ?? "").trim();
+  if (countedRaw !== "" && countedRaw !== "yes" && countedRaw !== "no") errors.counted = ERRORS.counted;
+  const counted = countedRaw === "yes" || (countedRaw !== "no" && (!isUnit(unit) || defaultCounted(unit)));
+
+  // Not counted items have no amounts: ignore what was typed.
+  const amount = counted ? parseQuantity(input.amount ?? "") : 0;
   if (amount === undefined) errors.amount = ERRORS.amount;
 
   const wantRaw = (input.want ?? "").trim();
-  const want = wantRaw === "" ? DEFAULT_WANT : parseQuantity(wantRaw);
+  const want = !counted || wantRaw === "" ? DEFAULT_WANT : parseQuantity(wantRaw);
   if (want === undefined) errors.want = ERRORS.want;
 
   const store = (input.store ?? "").trim();
@@ -134,11 +171,11 @@ export function validateItem(input: ItemInput): ItemValidation {
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { name, place: place as Place, category: category as Category, amount: amount!, unit: unit as Unit, want: want!, store, price: price! },
+    value: { name, place: place as Place, category: category as Category, amount: amount!, unit: unit as Unit, want: want!, counted, store, price: price! },
   };
 }
 
-/** Below what we want at home: goes on the shopping list. */
+/** Counted and below what we want at home. */
 export function isLow(item: Pick<Item, "amount" | "want">): boolean {
   return item.amount < item.want;
 }
@@ -151,15 +188,42 @@ export function toBuy(item: Pick<Item, "amount" | "want">): number {
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id);
 const categoryOrder = (c: Category) => CATEGORIES.indexOf(c);
 
-/** Goes on the shopping list: below what we want, or runs out soon. */
-export function needsBuying(item: Item, rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): boolean {
-  return isLow(item) || runsOutSoon(item, rates[item.id], soonDays);
+/** On the list: marked by hand, or counted and below want, or not counted and not "יש". */
+export function needsBuying(item: Item): boolean {
+  if (item.needNow) return true;
+  return item.counted ? isLow(item) : item.state !== "have";
+}
+
+/** Why a counted item is on the list: "חסר 1". Empty when it is not low. */
+export function missingText(item: Item): string {
+  if (!item.counted || !isLow(item)) return "";
+  return `חסר ${formatAmount(toBuy(item), item.unit)}`;
+}
+
+/** The small line under the name: place, how fast it runs out, and why it is on the list. */
+export function subText(item: Item, rate: number | undefined): string {
+  const parts: string[] = [item.place];
+  if (item.counted && rate !== undefined) parts.push(daysLeftText(daysLeft(item, rate)));
+  const missing = missingText(item);
+  if (missing) parts.push(missing);
+  return parts.join(" · ");
+}
+
+/** The chip: "1 מתוך 2" for counted items, the state for the rest. */
+export function chipText(item: Item): string {
+  if (!item.counted) return STATE_LABELS[item.state];
+  return `${formatQuantity(item.amount)} מתוך ${formatAmount(item.want, item.unit)}`;
+}
+
+/** Pink chip: counted and below want, or not counted and not "יש". */
+export function chipLow(item: Item): boolean {
+  return item.counted ? isLow(item) : item.state !== "have";
 }
 
 /** Items to buy, in supermarket order (category, then name). */
-export function lowItems(items: readonly Item[], rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): Item[] {
+export function lowItems(items: readonly Item[]): Item[] {
   return items
-    .filter((i) => needsBuying(i, rates, soonDays))
+    .filter(needsBuying)
     .sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || byName(a, b));
 }
 
@@ -181,6 +245,14 @@ export function groupByCategory(items: readonly Item[]): CategoryGroup[] {
   );
 }
 
+/** "אולי נגמר?": counted items that run out within `soonDays`, not on the list and not dismissed. Soonest first. */
+export function suggestions(items: readonly Item[], rates: Rates, soonDays: number, now: Date): Item[] {
+  const t = now.getTime();
+  return items
+    .filter((i) => i.counted && !needsBuying(i) && runsOutSoon(i, rates[i.id], soonDays) && (i.hiddenUntil === null || Date.parse(i.hiddenUntil) <= t))
+    .sort((a, b) => daysLeft(a, rates[a.id]) - daysLeft(b, rates[b.id]) || byName(a, b));
+}
+
 /** "דבר אחד לקנות", "3 דברים לקנות", "הכול במלאי". */
 export function lowCountText(count: number): string {
   if (count === 0) return "הכול במלאי";
@@ -192,19 +264,20 @@ export function lowCountText(count: number): string {
 export function shoppingLine(item: Item): string {
   const n = Math.max(stepFor(item.unit), toBuy(item));
   let label = item.name;
-  if (item.unit !== DEFAULT_UNIT) label = `${item.name} ${formatAmount(n, item.unit)}`;
+  if (!item.counted) label = item.name;
+  else if (item.unit !== DEFAULT_UNIT) label = `${item.name} ${formatAmount(n, item.unit)}`;
   else if (n > 1) label = `${item.name} ×${formatQuantity(n)}`;
   return [label, item.store, item.price === null ? "" : formatShekel(item.price)].filter(Boolean).join(" · ");
 }
 
 /** Items to buy, grouped by category in supermarket order. */
-export function shoppingGroups(items: readonly Item[], rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): CategoryGroup[] {
-  return groupByCategory(lowItems(items, rates, soonDays));
+export function shoppingGroups(items: readonly Item[]): CategoryGroup[] {
+  return groupByCategory(lowItems(items));
 }
 
 /** Plain text for copying, with a header per category. Empty string when nothing is low. */
-export function shoppingListText(items: readonly Item[], rates: Rates = {}, soonDays: number = DEFAULT_SOON_DAYS): string {
-  const groups = shoppingGroups(items, rates, soonDays);
+export function shoppingListText(items: readonly Item[]): string {
+  const groups = shoppingGroups(items);
   if (groups.length === 0) return "";
   return ["רשימת קניות", ...groups.flatMap((g) => ["", g.category, ...g.items.map((i) => `- ${shoppingLine(i)}`)])].join("\n");
 }
@@ -227,24 +300,42 @@ export function priceInputText(price: number | null): string {
   return price === null ? "" : String(price / 100);
 }
 
-function repo(db: Db) {
-  return db.repo<Item>(COLLECTION);
-}
-
-/** Items saved before "want" existed have "lowAt"; treat it as what we want. */
-type StoredItem = Omit<Item, "want" | "unit" | "category"> & { want?: number; lowAt?: number; unit?: Unit; category?: Category };
+/** Items saved before "want", units, categories, counting and need-now existed read with defaults. */
+type StoredItem = Omit<Item, "want" | "unit" | "category" | "counted" | "state" | "needNow" | "hiddenUntil"> & {
+  want?: number;
+  lowAt?: number;
+  unit?: Unit;
+  category?: Category;
+  counted?: boolean;
+  state?: StockState;
+  needNow?: boolean;
+  hiddenUntil?: string | null;
+};
 
 export function fromStored(s: StoredItem): Item {
-  const { lowAt, want, unit, category, ...rest } = s;
-  return { ...rest, category: category ?? DEFAULT_CATEGORY, unit: unit ?? DEFAULT_UNIT, want: want ?? lowAt ?? DEFAULT_WANT };
+  const { lowAt, want, unit, category, counted, state, needNow, hiddenUntil, ...rest } = s;
+  return {
+    ...rest,
+    category: category ?? DEFAULT_CATEGORY,
+    unit: unit ?? DEFAULT_UNIT,
+    want: want ?? lowAt ?? DEFAULT_WANT,
+    counted: counted ?? true,
+    state: state ?? "have",
+    needNow: needNow ?? false,
+    hiddenUntil: hiddenUntil ?? null,
+  };
+}
+
+function stored(db: Db) {
+  return db.repo<StoredItem>(COLLECTION);
 }
 
 export async function listItems(db: Db): Promise<Item[]> {
-  return (await db.repo<StoredItem>(COLLECTION).list()).map(fromStored);
+  return (await stored(db).list()).map(fromStored);
 }
 
 export async function getItem(db: Db, id: string): Promise<Item | undefined> {
-  const s = await db.repo<StoredItem>(COLLECTION).get(id);
+  const s = await stored(db).get(id);
   return s && fromStored(s);
 }
 
@@ -253,36 +344,81 @@ export type AddItemResult = { ok: true; item: Item } | { ok: false; errors: Item
 export async function addItem(db: Db, input: ItemInput, now: Date = new Date()): Promise<AddItemResult> {
   const result = validateItem(input);
   if (!result.ok) return result;
-  const item = await repo(db).create({ ...result.value, createdAt: now.toISOString() });
-  return { ok: true, item };
+  const created = await stored(db).create({ ...result.value, state: "have", needNow: false, hiddenUntil: null, createdAt: now.toISOString() });
+  return { ok: true, item: fromStored(created) };
 }
 
 export type SaveItemResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: ItemErrors };
 
 export async function updateItem(db: Db, id: string, input: ItemInput): Promise<SaveItemResult> {
-  if (!(await repo(db).get(id))) return { ok: false, notFound: true };
+  if (!(await stored(db).get(id))) return { ok: false, notFound: true };
   const result = validateItem(input);
   if (!result.ok) return result;
-  await repo(db).update(id, result.value);
+  // Not counted: keep the amounts we had, in case counting is turned back on.
+  const patch: Partial<ValidItem> = { ...result.value };
+  if (!patch.counted) {
+    delete patch.amount;
+    delete patch.want;
+  }
+  await stored(db).update(id, patch);
   return { ok: true };
 }
 
-/** The − / + buttons: `direction` is -1 or 1, the size is one step of the item's unit. Does nothing for an unknown item. */
-export async function adjustAmount(db: Db, id: string, direction: number, now: Date = new Date()): Promise<void> {
-  const item = await getItem(db, id);
-  if (!item) return;
-  const delta = direction * stepFor(item.unit);
-  await repo(db).update(id, { amount: stepAmount(item.amount, delta) });
-  if (delta < 0) await logUse(db, id, now);
+/** Apply a change to one item atomically. `change` gets the item as we read it and returns the patch, or undefined. */
+async function mutateItem(db: Db, id: string, change: (item: Item) => Partial<Omit<StoredItem, "id">> | undefined): Promise<void> {
+  await stored(db).mutate(id, (s) => change(fromStored(s)));
+}
+
+/** The − / + of "יש עכשיו": `direction` is -1 or 1, the size is one step of the unit. Atomic, so fast taps are not lost. A − logs a use. */
+export async function adjustHave(db: Db, id: string, direction: number, now: Date = new Date()): Promise<void> {
+  let changed = false;
+  await mutateItem(db, id, (item) => {
+    const amount = item.counted ? stepAmount(item.amount, direction * stepFor(item.unit)) : item.amount;
+    changed = amount !== item.amount;
+    return changed ? { amount } : undefined;
+  });
+  if (changed && direction < 0) await logUse(db, id, now);
+}
+
+/** The − / + of "צריך שיהיה". */
+export async function adjustWant(db: Db, id: string, direction: number): Promise<void> {
+  await mutateItem(db, id, (item) => {
+    const want = stepAmount(item.want, direction * stepFor(item.unit));
+    return want === item.want ? undefined : { want };
+  });
+}
+
+/** "יש לנו הכול": amount = want, and it is no longer marked as needed. */
+export async function haveAll(db: Db, id: string): Promise<void> {
+  await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false }));
+}
+
+/** The cart button. Turning it off only clears the flag: low items stay listed. */
+export async function toggleNeedNow(db: Db, id: string): Promise<void> {
+  await mutateItem(db, id, (item) => ({ needNow: !item.needNow }));
+}
+
+/** "הוסף לרשימה" on a suggestion. */
+export async function addToList(db: Db, id: string): Promise<void> {
+  await mutateItem(db, id, () => ({ needNow: true }));
+}
+
+/** "לא צריך": hide the suggestion for a week. */
+export async function dismissSuggestion(db: Db, id: string, now: Date = new Date()): Promise<void> {
+  const hiddenUntil = new Date(now.getTime() + SUGGESTION_HIDE_DAYS * DAY_MS).toISOString();
+  await mutateItem(db, id, () => ({ hiddenUntil }));
+}
+
+/** Tap on the chip of an item we do not count. */
+export async function cycleState(db: Db, id: string): Promise<void> {
+  await mutateItem(db, id, (item) => (item.counted ? undefined : { state: nextState(item.state) }));
 }
 
 export async function deleteItem(db: Db, id: string): Promise<void> {
-  await repo(db).delete(id);
+  await stored(db).delete(id);
   await deleteUses(db, id);
 }
 
-export async function countLow(db: Db, now: Date = new Date()): Promise<number> {
-  const settings = await loadSettings(db);
-  const [items, rates] = await Promise.all([listItems(db), loadRates(db, now, settings.windowDays)]);
-  return lowItems(items, rates, settings.soonDays).length;
+export async function countLow(db: Db): Promise<number> {
+  return lowItems(await listItems(db)).length;
 }

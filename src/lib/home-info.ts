@@ -62,7 +62,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     listMonthExpenses(db, month),
     loadBudgets(db),
     db.repo<Todo>("todos").list({ where: [{ field: "done", op: "==", value: false }] }),
-    countLow(db, now),
+    countLow(db),
     countActive(db),
   ]);
   const openIn = (section: string) => open.filter((t) => t.section === section).length;

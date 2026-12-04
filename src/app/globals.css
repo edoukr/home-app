@@ -507,6 +507,41 @@ span.month-step { border-color: transparent; }
   cursor: pointer;
 }
 .step-btn:active { background: var(--sage); color: var(--on-paint); }
+.inv-item { border-bottom: 1.5px solid var(--ink-soft); }
+.inv-item .inv-row { border-bottom: 0; }
+.inv-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inv-chip-low { background: var(--rose); color: var(--on-paint); }
+.cart-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cart-btn[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); }
+.inv-sheet { display: grid; gap: 8px; padding: 8px 0 12px; }
+.sheet-line { display: flex; align-items: center; gap: 4px; }
+.sheet-line > span:first-child { flex: 1; font-weight: 700; }
+.sug-actions { display: flex; gap: 8px; padding-bottom: 12px; }
+.sug-actions .button { flex: 1; }
+.inv-maybe { border-inline-start: var(--outer-wall) solid var(--ochre); padding-inline-start: 12px; margin-top: 8px; }
 .inv-low { border-inline-start: var(--outer-wall) solid var(--rose); padding-inline-start: 12px; margin-top: 8px; }
 .field-row { display: flex; gap: 12px; }
 .field-row .field { flex: 1; }

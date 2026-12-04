@@ -5,7 +5,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { addItem, adjustAmount, deleteItem, updateItem, parseViewMode, VIEW_COOKIE, type ItemField } from "@/lib/inventory";
+import {
+  addItem,
+  addToList,
+  adjustHave,
+  adjustWant,
+  cycleState,
+  deleteItem,
+  dismissSuggestion,
+  haveAll,
+  toggleNeedNow,
+  updateItem,
+  parseViewMode,
+  VIEW_COOKIE,
+  type ItemField,
+} from "@/lib/inventory";
 
 export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
@@ -13,7 +27,7 @@ export type ItemFormState = {
   values?: Record<string, string>;
 };
 
-const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "store", "price"];
+const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "store", "price"];
 
 async function signedIn(): Promise<boolean> {
   return !!(await auth())?.user?.email;
@@ -33,10 +47,42 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   return { errors: result.errors, values };
 }
 
-export async function adjustAmountAction(formData: FormData) {
+export type RowAction =
+  | { kind: "have"; direction: 1 | -1 }
+  | { kind: "want"; direction: 1 | -1 }
+  | { kind: "haveAll" }
+  | { kind: "cart" }
+  | { kind: "state" }
+  | { kind: "addToList" }
+  | { kind: "dismiss" };
+
+/** Every tap on an item row. Each one is a single atomic change, so fast taps all count. */
+export async function rowAction(id: string, action: RowAction) {
   if (!(await signedIn())) redirect("/login");
-  const delta = formData.get("delta") === "-1" ? -1 : 1;
-  await adjustAmount(getDb(), String(formData.get("id") ?? ""), delta);
+  const db = getDb();
+  switch (action.kind) {
+    case "have":
+      await adjustHave(db, id, action.direction);
+      break;
+    case "want":
+      await adjustWant(db, id, action.direction);
+      break;
+    case "haveAll":
+      await haveAll(db, id);
+      break;
+    case "cart":
+      await toggleNeedNow(db, id);
+      break;
+    case "state":
+      await cycleState(db, id);
+      break;
+    case "addToList":
+      await addToList(db, id);
+      break;
+    case "dismiss":
+      await dismissSuggestion(db, id);
+      break;
+  }
   revalidatePath("/", "layout");
 }
 

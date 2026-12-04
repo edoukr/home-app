@@ -1,10 +1,21 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import { logUse } from "@/lib/inventory-usage";
-import { saveSettings } from "@/lib/settings";
 import {
   addItem,
-  adjustAmount,
+  addToList,
+  adjustHave,
+  adjustWant,
+  chipLow,
+  chipText,
+  cycleState,
+  defaultCounted,
+  dismissSuggestion,
+  haveAll,
+  missingText,
+  nextState,
+  subText,
+  suggestions,
+  toggleNeedNow,
   countLow,
   deleteItem,
   CATEGORIES,
@@ -46,6 +57,10 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   amount: 3,
   unit: "יח׳",
   want: 1,
+  counted: true,
+  state: "have",
+  needNow: false,
+  hiddenUntil: null,
   store: "",
   price: null,
   createdAt: "2026-12-04T08:00:00.000Z",
@@ -82,29 +97,29 @@ describe("validateItem", () => {
   it("accepts the minimum and applies defaults", () => {
     expect(validateItem(good)).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, store: "", price: null },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, counted: true, store: "", price: null },
     });
   });
   it("accepts every field", () => {
     expect(validateItem({ ...good, want: "0", store: " שופרסל ", price: "7,9" })).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, store: "שופרסל", price: 790 },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, counted: true, store: "שופרסל", price: 790 },
     });
   });
   it("takes a unit and decimals", () => {
     expect(validateItem({ ...good, unit: "ק״ג", amount: "1,5", want: "0.25" })).toMatchObject({
       ok: true,
-      value: { unit: "ק״ג", amount: 1.5, want: 0.25 },
+      value: { unit: "ק״ג", amount: 1.5, want: 0.25, counted: true },
     });
   });
   it("rejects an unknown unit", () => {
     expect(validateItem({ ...good, unit: "מטר" })).toMatchObject({ ok: false, errors: { unit: expect.any(String) } });
   });
   it("reports every bad field", () => {
-    const r = validateItem({ name: " ", place: "x", unit: "x", amount: "-1", want: "q", store: "a".repeat(81), price: "0" });
+    const r = validateItem({ name: " ", place: "x", unit: "x", counted: "maybe", amount: "-1", want: "q", store: "a".repeat(81), price: "0" });
     expect(r).toMatchObject({ ok: false });
     expect(Object.keys((r as { errors: object }).errors).sort()).toEqual(
-      ["amount", "category", "name", "place", "price", "store", "unit", "want"],
+      ["amount", "category", "counted", "name", "place", "price", "store", "unit", "want"],
     );
   });
   it("treats missing input as empty", () => {
@@ -263,58 +278,139 @@ describe("storage", () => {
     expect(await updateItem(db, id, { name: "" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
     expect(await updateItem(db, "nope", good)).toEqual({ ok: false, notFound: true });
   });
-  it("adjusts the amount and ignores unknown ids", async () => {
+  it("adjusts what we have and ignores unknown ids", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, amount: "1" });
     const id = a.ok ? a.item.id : "";
-    await adjustAmount(db, id, -1);
-    await adjustAmount(db, id, -1);
+    await adjustHave(db, id, -1);
+    await adjustHave(db, id, -1);
     expect((await getItem(db, id))?.amount).toBe(0);
-    await adjustAmount(db, id, 1);
+    await adjustHave(db, id, 1);
     expect((await getItem(db, id))?.amount).toBe(1);
-    await adjustAmount(db, "nope", 1);
+    await adjustHave(db, "nope", 1);
+  });
+  it("fast taps are not lost: 5 parallel + add 5", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "0" });
+    const id = a.ok ? a.item.id : "";
+    await Promise.all([1, 2, 3, 4, 5].map(() => adjustHave(db, id, 1)));
+    expect((await getItem(db, id))?.amount).toBe(5);
+    await Promise.all([1, 2, 3].map(() => adjustWant(db, id, 1)));
+    expect((await getItem(db, id))?.want).toBe(4);
   });
   it("steps by the unit: 1 for ק״ג, 100 for גרם, never below 0", async () => {
     const db = getDb();
     const kg = await addItem(db, { ...good, unit: "ק״ג", amount: "1.5" });
-    const g = await addItem(db, { ...good, name: "סוכר", unit: "גרם", amount: "150" });
+    const g = await addItem(db, { ...good, name: "סוכר", unit: "גרם", counted: "yes", amount: "150" });
     const kgId = kg.ok ? kg.item.id : "";
     const gId = g.ok ? g.item.id : "";
-    await adjustAmount(db, kgId, -1);
-    await adjustAmount(db, gId, -1);
+    await adjustHave(db, kgId, -1);
+    await adjustHave(db, gId, -1);
     expect((await getItem(db, kgId))?.amount).toBe(0.5);
     expect((await getItem(db, gId))?.amount).toBe(50);
-    await adjustAmount(db, kgId, -1);
-    await adjustAmount(db, gId, -1);
+    await adjustHave(db, kgId, -1);
+    await adjustHave(db, gId, -1);
     expect((await getItem(db, kgId))?.amount).toBe(0);
     expect((await getItem(db, gId))?.amount).toBe(0);
-    await adjustAmount(db, gId, 1);
+    await adjustHave(db, gId, 1);
     expect((await getItem(db, gId))?.amount).toBe(100);
+    await adjustWant(db, gId, 1);
+    expect((await getItem(db, gId))?.want).toBe(101);
   });
-  it("logs a use only for −", async () => {
+  it("want never goes below 0", async () => {
     const db = getDb();
-    const a = await addItem(db, { ...good, amount: "5" });
+    const a = await addItem(db, { ...good, want: "0" });
+    const id = a.ok ? a.item.id : "";
+    await adjustWant(db, id, -1);
+    expect((await getItem(db, id))?.want).toBe(0);
+  });
+  it("logs a use only for a − that changed something", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "1" });
     const id = a.ok ? a.item.id : "";
     const at = new Date("2026-12-04T08:00:00Z");
-    await adjustAmount(db, id, 1, at);
-    await adjustAmount(db, "nope", -1, at);
+    await adjustHave(db, id, 1, at);
+    await adjustHave(db, "nope", -1, at);
     expect(await db.repo("inventory-uses").list()).toHaveLength(0);
-    await adjustAmount(db, id, -1, at);
-    await adjustAmount(db, id, -1, new Date(at.getTime() + 86_400_000));
+    await adjustHave(db, id, -1, at);
+    await adjustHave(db, id, -1, at); // 1 -> 2 -> 1 -> 0, so this one logs too
+    await adjustHave(db, id, -1, at); // already 0: nothing changed, no use
     expect(await db.repo("inventory-uses").list()).toHaveLength(2);
-    // 3 amount, 1 use/day (2 uses over 1 day = 2/day): runs out soon.
-    expect(await countLow(db, new Date(at.getTime() + 86_400_000))).toBe(1);
     await deleteItem(db, id);
     expect(await db.repo("inventory-uses").list()).toHaveLength(0);
   });
-  it("items that run out soon need buying, at least 1", () => {
-    const m = item("1", { amount: 2, want: 1 });
-    expect(needsBuying(m)).toBe(false);
-    expect(needsBuying(m, { "1": 1 })).toBe(true);
-    expect(needsBuying(m, { "1": 0.1 })).toBe(false);
-    expect(lowItems([m], { "1": 1 })).toEqual([m]);
-    expect(shoppingLine(m)).toBe("חלב");
-    expect(shoppingListText([m], { "1": 1 })).toBe("רשימת קניות\n\nמוצרי חלב וביצים\n- חלב");
+  it("does not count an item that is not counted", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, counted: "no" });
+    const id = a.ok ? a.item.id : "";
+    await adjustHave(db, id, -1);
+    expect((await getItem(db, id))?.amount).toBe(0);
+    expect(await db.repo("inventory-uses").list()).toHaveLength(0);
+  });
+  it("haveAll sets amount = want and clears need-now", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "0", want: "3" });
+    const id = a.ok ? a.item.id : "";
+    await toggleNeedNow(db, id);
+    await haveAll(db, id);
+    expect(await getItem(db, id)).toMatchObject({ amount: 3, needNow: false });
+    await haveAll(db, "nope");
+  });
+  it("the cart toggles need-now; it stays on the list while low", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "5" });
+    const id = a.ok ? a.item.id : "";
+    expect(await countLow(db)).toBe(0);
+    await toggleNeedNow(db, id);
+    expect(await countLow(db)).toBe(1);
+    await toggleNeedNow(db, id);
+    expect(await countLow(db)).toBe(0);
+    const low = await addItem(db, { ...good, name: "פסטה", amount: "0" });
+    const lowId = low.ok ? low.item.id : "";
+    await toggleNeedNow(db, lowId);
+    await toggleNeedNow(db, lowId);
+    expect(await countLow(db)).toBe(1);
+  });
+  it("addToList sets need-now (and keeps it when tapped twice)", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "5" });
+    const id = a.ok ? a.item.id : "";
+    await addToList(db, id);
+    await addToList(db, id);
+    expect((await getItem(db, id))?.needNow).toBe(true);
+  });
+  it("dismissSuggestion hides it for 7 days", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "5" });
+    const id = a.ok ? a.item.id : "";
+    await dismissSuggestion(db, id, new Date("2026-12-04T08:00:00Z"));
+    expect((await getItem(db, id))?.hiddenUntil).toBe("2026-12-11T08:00:00.000Z");
+    await dismissSuggestion(db, "nope");
+  });
+  it("cycleState goes יש -> נגמר בקרוב -> נגמר -> יש, only when not counted", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, counted: "no" });
+    const id = a.ok ? a.item.id : "";
+    const states = [];
+    for (let i = 0; i < 3; i++) {
+      await cycleState(db, id);
+      states.push((await getItem(db, id))?.state);
+    }
+    expect(states).toEqual(["soon", "out", "have"]);
+    const c = await addItem(db, { ...good, name: "פסטה" });
+    const cId = c.ok ? c.item.id : "";
+    await cycleState(db, cId);
+    expect((await getItem(db, cId))?.state).toBe("have");
+    await cycleState(db, "nope");
+  });
+  it("editing a not counted item keeps its amounts and state", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "4", want: "6" });
+    const id = a.ok ? a.item.id : "";
+    expect(await updateItem(db, id, { ...good, counted: "no", amount: "junk" })).toEqual({ ok: true });
+    expect(await getItem(db, id)).toMatchObject({ counted: false, amount: 4, want: 6 });
+    expect(await updateItem(db, id, { ...good, counted: "yes", amount: "2" })).toEqual({ ok: true });
+    expect(await getItem(db, id)).toMatchObject({ counted: true, amount: 2 });
   });
   it("deletes", async () => {
     const db = getDb();
@@ -329,7 +425,8 @@ describe("items saved before \"want\"", () => {
     const base = { id: "1", name: "חלב", place: "מקרר" as const, amount: 1, store: "", price: null, createdAt: "x" };
     expect(fromStored({ ...base, want: 2 }).want).toBe(2);
     expect(fromStored({ ...base, lowAt: 3 }).want).toBe(3);
-    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1 });
+    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1, counted: true, state: "have", needNow: false, hiddenUntil: null });
+    expect(fromStored({ ...base, counted: false, state: "out", needNow: true, hiddenUntil: "x" })).toMatchObject({ counted: false, state: "out", needNow: true, hiddenUntil: "x" });
     expect(fromStored({ ...base, category: "אפייה" }).category).toBe("אפייה");
     expect(fromStored({ ...base, unit: "ק״ג" }).unit).toBe("ק״ג");
   });
@@ -345,25 +442,85 @@ describe("items saved before \"want\"", () => {
   });
 });
 
-describe("soon days setting", () => {
-  it("uses the given number of days", () => {
-    const m = item("1", { amount: 5, unit: "יח׳" });
-    expect(needsBuying(m, { "1": 1 })).toBe(false);
-    expect(needsBuying(m, { "1": 1 }, 5)).toBe(true);
-    expect(lowItems([m], { "1": 1 }, 5)).toEqual([m]);
-    expect(shoppingGroups([m], { "1": 1 }, 5)).toHaveLength(1);
-    expect(shoppingListText([m], { "1": 1 }, 5)).toContain("חלב");
+describe("new item fields", () => {
+  it("counting follows the unit by default", () => {
+    expect(defaultCounted("יח׳")).toBe(true);
+    expect(defaultCounted("ליטר")).toBe(true);
+    expect(defaultCounted("ק״ג")).toBe(true);
+    expect(defaultCounted("גרם")).toBe(false);
+    expect(defaultCounted("מ״ל")).toBe(false);
+    expect(validateItem({ ...good, unit: "גרם", amount: "" })).toMatchObject({ ok: true, value: { counted: false, amount: 0 } });
+    expect(validateItem({ ...good, unit: "גרם", counted: "yes" })).toMatchObject({ ok: true, value: { counted: true, amount: 2 } });
+    expect(validateItem({ ...good, counted: "no", want: "x" })).toMatchObject({ ok: true, value: { counted: false, amount: 0, want: 1 } });
+    expect(validateItem({ ...good, unit: "x", counted: "yes" })).toMatchObject({ ok: false });
+    expect(validateItem({ ...good, unit: "x" })).toMatchObject({ ok: false });
   });
-  it("countLow reads the settings", async () => {
-    process.env.DATA_BACKEND = "memory";
-    resetDb();
+  it("nextState cycles", () => {
+    expect(nextState("have")).toBe("soon");
+    expect(nextState("soon")).toBe("out");
+    expect(nextState("out")).toBe("have");
+  });
+  it("needsBuying: need-now, or low when counted, or not יש when not counted", () => {
+    expect(needsBuying(item("1"))).toBe(false);
+    expect(needsBuying(item("1", { needNow: true }))).toBe(true);
+    expect(needsBuying(item("1", { amount: 0 }))).toBe(true);
+    expect(needsBuying(item("1", { counted: false, amount: 0 }))).toBe(false);
+    expect(needsBuying(item("1", { counted: false, state: "soon" }))).toBe(true);
+    expect(needsBuying(item("1", { counted: false, state: "out" }))).toBe(true);
+    expect(lowItems([item("1", { counted: false, state: "out" }), item("2")]).map((i) => i.id)).toEqual(["1"]);
+  });
+  it("missingText, chipText, chipLow", () => {
+    expect(missingText(item("1", { amount: 0, want: 2 }))).toBe("חסר 2");
+    expect(missingText(item("1", { amount: 1, want: 2, unit: "ק״ג" }))).toBe("חסר 1 ק״ג");
+    expect(missingText(item("1"))).toBe("");
+    expect(missingText(item("1", { counted: false, state: "out" }))).toBe("");
+    expect(chipText(item("1", { amount: 1, want: 2 }))).toBe("1 מתוך 2");
+    expect(chipText(item("1", { amount: 250, want: 500, unit: "גרם" }))).toBe("250 מתוך 500 גרם");
+    expect(chipText(item("1", { counted: false, state: "soon" }))).toBe("נגמר בקרוב");
+    expect(chipLow(item("1", { amount: 1, want: 2 }))).toBe(true);
+    expect(chipLow(item("1"))).toBe(false);
+    expect(chipLow(item("1", { counted: false, state: "out" }))).toBe(true);
+    expect(chipLow(item("1", { counted: false }))).toBe(false);
+  });
+  it("subText: place, days left, what is missing", () => {
+    expect(subText(item("1"), undefined)).toBe("מקרר");
+    expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · חסר 1");
+    expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · ייגמר בעוד ~2 ימים");
+    expect(subText(item("1", { counted: false }), 1)).toBe("מקרר");
+  });
+  it("shopping line of a not counted item is just the name", () => {
+    expect(shoppingLine(item("1", { counted: false, state: "out", unit: "ק״ג", want: 3 }))).toBe("חלב");
+    expect(shoppingLine(item("1", { needNow: true }))).toBe("חלב");
+  });
+});
+
+describe("suggestions", () => {
+  const now = new Date("2026-12-04T08:00:00Z");
+  const rates = { "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1 };
+  it("lists counted items that run out soon, not on the list, not hidden, soonest first", () => {
+    const list = [
+      item("1", { name: "ב", amount: 3 }),
+      item("2", { name: "א", amount: 2 }),
+      item("3", { name: "ג", amount: 2, needNow: true }),
+      item("4", { name: "ד", amount: 2, counted: false }),
+      item("5", { name: "ה", amount: 2, hiddenUntil: "2026-12-05T00:00:00.000Z" }),
+      item("6", { name: "ו", amount: 2, hiddenUntil: "2026-12-04T08:00:00.000Z" }),
+      item("7", { name: "ז", amount: 1 }),
+      item("8", { name: "ח", amount: 2 }),
+      item("9", { name: "ט", amount: 2 }),
+    ];
+    expect(suggestions(list, { ...rates, "9": 1 }, 3, now).map((i) => i.id)).toEqual(["2", "6", "9", "1"]);
+  });
+  it("is empty when nothing runs out", () => {
+    expect(suggestions([item("1", { amount: 9 })], rates, 3, now)).toEqual([]);
+  });
+});
+
+describe("countLow", () => {
+  it("counts the list", async () => {
     const db = getDb();
-    const added = await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "5", want: "1" });
-    if (!added.ok) throw new Error("add failed");
-    const at = new Date("2026-12-04T08:00:00Z");
-    for (const d of [4, 3, 2, 1]) await logUse(db, added.item.id, new Date(at.getTime() - d * 86_400_000));
-    expect(await countLow(db, at)).toBe(0);
-    await saveSettings(db, { soonDays: "14", windowDays: "60" });
-    expect(await countLow(db, at)).toBe(1);
+    await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
+    await addItem(db, { name: "אורז", place: "מזווה", category: "אחר", amount: "5", counted: "no" });
+    expect(await countLow(db)).toBe(1);
   });
 });

@@ -22,6 +22,12 @@ export interface Repo<T extends Doc> {
   set(id: string, data: Omit<T, "id">): Promise<void>;
   update(id: string, patch: Partial<Omit<T, "id">>): Promise<void>;
   delete(id: string): Promise<void>;
+  /**
+   * Atomic read-modify-write. `change` gets the current doc and returns the patch to apply
+   * (or undefined for no change). It may run more than once, so keep it free of side effects.
+   * Returns the doc after the change, or undefined when it does not exist.
+   */
+  mutate(id: string, change: (doc: T) => Partial<Omit<T, "id">> | undefined): Promise<T | undefined>;
 }
 
 export interface Db {

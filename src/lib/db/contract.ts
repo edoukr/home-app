@@ -39,6 +39,21 @@ export function repoContract(name: string, makeDb: () => Db) {
       expect(await col().get("fixed")).toEqual({ id: "fixed", name: "b", n: 2, tag: "y" });
     });
 
+    it("mutates atomically: 10 parallel +1 add up to 10", async () => {
+      const { id } = await col().create({ name: "a", n: 0, tag: "x" });
+      const bump = () => col().mutate(id, (d) => ({ n: d.n + 1 }));
+      await Promise.all(Array.from({ length: 10 }, bump));
+      expect((await col().get(id))?.n).toBe(10);
+    });
+
+    it("mutate returns the new doc, skips on undefined, and ignores a missing doc", async () => {
+      const { id } = await col().create({ name: "a", n: 1, tag: "x" });
+      expect(await col().mutate(id, () => ({ n: 7 }))).toEqual({ id, name: "a", n: 7, tag: "x" });
+      expect(await col().mutate(id, () => undefined)).toEqual({ id, name: "a", n: 7, tag: "x" });
+      expect((await col().get(id))?.n).toBe(7);
+      expect(await col().mutate("missing", () => ({ n: 1 }))).toBeUndefined();
+    });
+
     it("filters, orders and limits", async () => {
       await col().create({ name: "a", n: 1, tag: "x" });
       await col().create({ name: "b", n: 2, tag: "y" });

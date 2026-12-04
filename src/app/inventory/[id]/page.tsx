@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
-import { CATEGORIES, getItem, PLACES, priceInputText } from "@/lib/inventory";
+import { CATEGORIES, COUNTED_UNITS, getItem, PLACES, priceInputText } from "@/lib/inventory";
 import { loadRates, rateText } from "@/lib/inventory-usage";
 import { UNITS } from "@/lib/units";
 import { DeleteButton } from "../delete-button";
@@ -26,6 +26,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
         places={PLACES}
         categories={CATEGORIES}
         units={UNITS}
+        countedUnits={COUNTED_UNITS}
         initial={{
           name: item.name,
           place: item.place,
@@ -33,6 +34,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
           amount: String(item.amount),
           unit: item.unit,
           want: String(item.want),
+          counted: item.counted ? "yes" : "no",
           store: item.store,
           price: priceInputText(item.price),
         }}

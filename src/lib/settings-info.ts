@@ -123,7 +123,6 @@ export async function loadSettingsPage(db: Db, now: Date = new Date()): Promise<
     listProjects(db),
   ]);
   const month = monthOf(todayIso(now));
-  const rates = ratesFor(uses, now, settings.windowDays);
   // The last use may be older than the window: ask for it per item only when the window has none.
   const withLast = await withOlderUses(db, items, uses);
   return {
@@ -134,7 +133,7 @@ export async function loadSettingsPage(db: Db, now: Date = new Date()): Promise<
         monthExpenses: expenses.filter((e) => e.date.startsWith(month)).length,
         totalExpenses: expenses.length,
         items: items.length,
-        toBuy: lowItems(items, rates, settings.soonDays).length,
+        toBuy: lowItems(items).length,
         projects: projects.length,
       },
       version: versionText(),
