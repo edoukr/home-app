@@ -458,6 +458,7 @@ span.month-step { border-color: transparent; }
 .home-actions { display: flex; gap: 10px; margin-top: 16px; }
 .home-actions .button { flex: 1; }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; }
+.admin-badge { margin-inline-start: 8px; padding: 2px 8px; border-radius: 999px; background: var(--ink-soft); color: var(--paper); font-size: 0.8rem; }
 
 /* ---------- Budgets ---------- */
 .room-header { position: relative; }

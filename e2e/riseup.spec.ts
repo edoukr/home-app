@@ -121,6 +121,15 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(page.getByRole("status")).toHaveText("צריך לחדש טוקן בריסאפ");
   await page.request.post(`${FAKE}/__expired?on=0`);
 
+  // Home tells the admin, and only the admin, that the connection expired.
+  await page.goto("/");
+  await expect(page.getByTestId("admin-badge")).toContainText("חיבור RiseUp פג");
+  await shot(page, "home-admin-badge");
+  await signIn(page, "partner@example.com");
+  await page.goto("/");
+  await expect(page.getByTestId("admin-badge")).toHaveCount(0);
+  await signIn(page);
+
   // ניהול leads with what needs attention and then the connections.
   await page.goto("/settings");
   await expect(page.getByTestId("attention")).toContainText("ריסאפ");

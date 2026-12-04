@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { loadHomeInfo } from "@/lib/home-info";
 import { homeChore } from "@/lib/chores";
+import { isAdmin, loadAdminBadge } from "@/lib/admin";
 import { loadReconnectLine } from "@/lib/gmail-accounts";
 import { doneFormAction } from "./chores/actions";
 import { FloorPlan } from "./floor-plan";
@@ -13,7 +14,9 @@ export default async function Home() {
   const info = await loadHomeInfo(getDb());
   const chore = await homeChore(getDb());
   const reconnect = await loadReconnectLine(getDb(), session?.user?.email);
-  const name =session?.user?.name?.split(" ")[0];
+  const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
+  const badge = admin ? await loadAdminBadge(getDb()) : "";
+  const name = session?.user?.name?.split(" ")[0];
 
   return (
     <main>
@@ -45,7 +48,12 @@ export default async function Home() {
       </div>
       {info.lastExpense && <p className="home-last" data-testid="last-expense">{info.lastExpense}</p>}
       <div className="home-footer">
-        <Link href="/settings" className="text-button">ניהול</Link>
+        {admin && (
+          <span>
+            <Link href="/settings" className="text-button">ניהול</Link>
+            {badge && <span className="admin-badge" data-testid="admin-badge">{badge}</span>}
+          </span>
+        )}
         <form
           action={async () => {
             "use server";
