@@ -90,3 +90,41 @@ test("RiseUp: the sync route needs a login or the scheduler token", async ({ pag
   expect(res.status()).toBe(200);
   expect(await res.json()).toEqual({ ok: true, fetched: 10, added: 3, updated: 0 });
 });
+
+test("Syncs page: a new run, a run without changes and an expired token", async ({ page }) => {
+  await signIn(page);
+  await page.request.post(`${FAKE}/__reset?year=2017`);
+  await page.request.post(`${FAKE}/__expired?on=0`);
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "סנכרן עכשיו" }).click();
+  await expect(page.getByRole("status")).toHaveText("נוספו 3 תנועות חדשות");
+  await page.getByRole("button", { name: "סנכרן עכשיו" }).click();
+  await expect(page.getByRole("status")).toHaveText("אין תנועות חדשות");
+  await page.request.post(`${FAKE}/__expired?on=1`);
+  await page.getByRole("button", { name: "סנכרן עכשיו" }).click();
+  await expect(page.getByRole("status")).toHaveText("צריך לחדש טוקן בריסאפ");
+  await page.request.post(`${FAKE}/__expired?on=0`);
+
+  await page.getByRole("link", { name: "סנכרונים" }).click();
+  await expect(page).toHaveURL(/\/settings\/syncs$/);
+  const card = page.getByTestId("card-riseup");
+  await expect(card).toContainText("הטוקן פג");
+  await expect(card).toContainText(/היום: \d+ חדשות/);
+  await expect(card).toContainText("הצלחה אחרונה: היום");
+
+  const rows = page.getByTestId("sync-list").getByRole("listitem");
+  await expect(rows.nth(0)).toContainText("ריסאפ");
+  await expect(rows.nth(0)).toContainText("הטוקן פג");
+  await expect(rows.nth(0)).toContainText("ידני");
+  await expect(rows.nth(0)).toHaveAttribute("data-kind", "failed");
+  await expect(rows.nth(1)).toContainText(/ריצ(ה|ות).* בלי שינוי/);
+  await expect(rows.nth(2)).toContainText("3 חדשות");
+  await expect(rows.nth(2)).toHaveText(/\d\d:\d\d/);
+
+  // Filter by source.
+  await page.getByRole("link", { name: "מייל" }).click();
+  await expect(page).toHaveURL(/source=gmail/);
+  await expect(page.getByTestId("card-gmail")).toContainText("היום: אין חדש");
+  await expect(page.getByTestId("sync-list").getByText("ריסאפ")).toHaveCount(0);
+});

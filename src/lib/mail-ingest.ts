@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Db } from "@/lib/db";
+import { logRun } from "@/lib/sync-log";
 import { COLLECTION, type Receipt } from "@/lib/receipts";
 import { listStores, storeForSender } from "@/lib/stores";
 
@@ -94,4 +95,17 @@ export async function ingestMail(db: Db, raw: unknown, now: Date = new Date()): 
 /** All sender addresses and domains of all stores, for the script's search. */
 export async function allSenders(db: Db): Promise<string[]> {
   return [...new Set((await listStores(db)).flatMap((s) => s.senders))].sort();
+}
+
+/** One sync-log run per ingest request. Counts and the account name only, never the email. */
+export async function logIngest(db: Db, raw: unknown, result: IngestResult, startedAt: Date): Promise<void> {
+  await logRun(db, {
+    source: "gmail",
+    startedAt,
+    finishedAt: new Date(),
+    result: result === "invalid" ? "error" : "ok",
+    counts: result === "saved" ? { fetched: 1, added: 1 } : { fetched: 1, skipped: 1 },
+    note: result === "invalid" ? "מייל לא תקין" : "",
+    account: parsePayload(raw)?.account,
+  });
 }

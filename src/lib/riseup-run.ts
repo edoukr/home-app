@@ -2,6 +2,7 @@ import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
 import { monthOf } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
+import { logRun } from "@/lib/sync-log";
 import { loadRiseupState, riseupConfigured, syncRiseup, type FetchFn, type SyncResult } from "@/lib/riseup";
 
 type Env = Record<string, string | undefined>;
@@ -12,6 +13,25 @@ export async function runSync(
   env: Env = process.env,
   fetchFn?: FetchFn,
   now: Date = new Date(),
+  manual = false,
+): Promise<SyncResult | { ok: false; reason: "off" }> {
+  const result = await runSyncOnce(db, env, fetchFn, now);
+  await logRun(db, {
+    source: "riseup",
+    startedAt: now,
+    finishedAt: new Date(),
+    result: result.ok ? "ok" : result.reason,
+    counts: result.ok ? { fetched: result.fetched, added: result.added, updated: result.updated } : {},
+    manual,
+  });
+  return result;
+}
+
+async function runSyncOnce(
+  db: Db,
+  env: Env,
+  fetchFn: FetchFn | undefined,
+  now: Date,
 ): Promise<SyncResult | { ok: false; reason: "off" }> {
   if (!riseupConfigured(env)) return { ok: false, reason: "off" };
   return syncRiseup(db, {

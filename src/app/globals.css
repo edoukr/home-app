@@ -737,3 +737,16 @@ span.month-step { border-color: transparent; }
 .inbox-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .inbox-actions select { min-height: 44px; flex: 1 1 120px; }
 .sync-status { margin: 0 0 8px; }
+
+/* ---------- Sync runs ---------- */
+.sync-cards { display: grid; gap: 10px; margin-bottom: 16px; }
+.sync-card { padding: 12px 14px; border-inline-start: var(--wall) solid var(--ink); background: var(--paper); }
+.sync-card[data-failed="true"] { border-inline-start-color: var(--rose); }
+.sync-card h2 { margin: 0 0 4px; font-size: 1.1rem; }
+.sync-card p { margin: 2px 0; }
+.sync-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.sync-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 10px; }
+.sync-row[data-kind="quiet"] { color: var(--ink-soft); }
+.sync-pager { display: flex; gap: 10px; }
+.sync-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sync-chips [aria-current="page"] { background: var(--ochre); color: var(--on-paint); font-weight: 700; }

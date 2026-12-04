@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { SOURCE_NAMES, SOURCES, loadSyncsView } from "@/lib/sync-log";
+
+type Props = { searchParams: Promise<{ source?: string; page?: string }> };
+
+export default async function SyncsPage({ searchParams }: Props) {
+  await connection();
+  const view = await loadSyncsView(getDb(), await searchParams);
+  const href = (source: string, page: number) => {
+    const q = new URLSearchParams();
+    if (source) q.set("source", source);
+    if (page > 1) q.set("page", String(page));
+    const s = q.toString();
+    return s ? `/settings/syncs?${s}` : "/settings/syncs";
+  };
+  return (
+    <main>
+      <Link href="/settings" className="back">→ ניהול</Link>
+      <header className="room-header" data-paint="sky">
+        <h1>סנכרונים</h1>
+        <p>ריצות אחרונות של ריסאפ ומייל</p>
+      </header>
+
+      <div className="sync-cards" data-testid="sync-cards">
+        {view.cards.map((c) => (
+          <section key={c.source} className="sync-card" data-failed={c.failed} data-testid={`card-${c.source}`}>
+            <h2>{c.name}</h2>
+            <p><strong>{c.result}</strong>{c.last && ` · ${c.last}`}</p>
+            <p>{c.today}</p>
+            <p>{c.lastOk ? `הצלחה אחרונה: ${c.lastOk}` : "עוד אין הצלחה"}</p>
+          </section>
+        ))}
+      </div>
+
+      <nav className="sync-chips" aria-label="סינון לפי מקור">
+        <Link href={href("", 1)} className="button button-quiet" aria-current={view.filter === "" ? "page" : undefined}>הכול</Link>
+        {SOURCES.map((s) => (
+          <Link key={s} href={href(s, 1)} className="button button-quiet" aria-current={view.filter === s ? "page" : undefined}>
+            {SOURCE_NAMES[s]}
+          </Link>
+        ))}
+      </nav>
+
+      {view.rows.length === 0 ? (
+        <div className="empty">
+          <strong>אין ריצות</strong>
+          ריצות יופיעו כאן אחרי הסנכרון הבא.
+        </div>
+      ) : (
+        <ul className="sync-list" data-testid="sync-list">
+          {view.rows.map((r) =>
+            r.kind === "quiet" ? (
+              <li key={r.id} className="sync-row" data-kind="quiet">
+                <span dir="ltr">{r.time}</span> <span>{r.source}</span> <span>{r.text}</span>
+              </li>
+            ) : (
+              <li key={r.id} className={r.failed ? "sync-row error" : "sync-row"} data-kind={r.failed ? "failed" : "run"}>
+                <span dir="ltr">{r.time}</span> <span>{r.source}</span> <strong>{r.result}</strong>
+                {r.counts && <span>{r.counts}</span>}
+                {r.manual && <small>ידני</small>}
+                {r.note && <small>{r.note}</small>}
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+
+      <p className="sync-pager">
+        {view.page > 1 && <Link href={href(view.filter, view.page - 1)} className="button button-quiet">הקודם</Link>}
+        {view.hasNext && <Link href={href(view.filter, view.page + 1)} className="button button-quiet">הבא</Link>}
+      </p>
+    </main>
+  );
+}

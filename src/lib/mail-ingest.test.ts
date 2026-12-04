@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import { addStore } from "@/lib/stores";
-import { allSenders, ingestMail, keyMatches, normalizeMessageId, parsePayload, receiptId, MAX_BODY_CHARS } from "./mail-ingest";
+import { allSenders, ingestMail, logIngest, keyMatches, normalizeMessageId, parsePayload, receiptId, MAX_BODY_CHARS } from "./mail-ingest";
 import { listReceipts } from "./receipts";
 
 const mail = {
@@ -99,5 +99,28 @@ describe("allSenders", () => {
     const db = await dbWithStore();
     await addStore(db, { name: "ירקן", kind: "חנות", senders: "@green.co.il, orders@shop.com" });
     expect(await allSenders(db)).toEqual(["@green.co.il", "orders@shop.com"]);
+  });
+});
+
+describe("logIngest", () => {
+  const runs = (db: ReturnType<typeof createMemoryDb>) => db.repo<{ id: string } & Record<string, unknown>>("sync-runs").list();
+  const mail = { account: "עדו", gmailId: "g", from: "a@b.c", body: "secret body", date: "2026-12-04T10:00:00Z", subject: "secret subject" };
+  it("saved is one added", async () => {
+    const db = createMemoryDb();
+    await logIngest(db, mail, "saved", new Date());
+    const [r] = await runs(db);
+    expect(r).toMatchObject({ source: "gmail", result: "ok", account: "עדו", counts: { fetched: 1, added: 1 } });
+    expect(JSON.stringify(r)).not.toContain("secret");
+  });
+  it("duplicate and ignored are skipped", async () => {
+    const db = createMemoryDb();
+    await logIngest(db, mail, "duplicate", new Date());
+    await logIngest(db, mail, "ignored", new Date());
+    expect(await runs(db)).toMatchObject([{ counts: { skipped: 1 } }, { counts: { skipped: 1 } }]);
+  });
+  it("invalid is an error with no account", async () => {
+    const db = createMemoryDb();
+    await logIngest(db, "nope", "invalid", new Date());
+    expect(await runs(db)).toMatchObject([{ result: "error", note: "מייל לא תקין", account: "" }]);
   });
 });

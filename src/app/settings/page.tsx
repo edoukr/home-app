@@ -79,6 +79,10 @@ export default async function SettingsPage() {
         <Link href="/expenses/budgets" className="button button-quiet">תקציבים חודשיים</Link>
       </p>
 
+      <p>
+        <Link href="/settings/syncs" className="button button-quiet">סנכרונים</Link>
+      </p>
+
       {riseup.configured && (
         <>
           <h2 className="section-title">ריסאפ</h2>

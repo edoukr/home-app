@@ -79,3 +79,26 @@ describe("syncTimeText / loadRiseupView", () => {
     expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: true, statusText: "צריך לחדש טוקן בריסאפ", lastSync: "" });
   });
 });
+
+describe("runSync logs every run", () => {
+  const runs = (db: ReturnType<typeof createMemoryDb>) => db.repo<{ id: string } & Record<string, unknown>>("sync-runs").list();
+  it("off", async () => {
+    const db = createMemoryDb();
+    await runSync(db, {}, undefined, NOW);
+    expect(await runs(db)).toMatchObject([{ source: "riseup", result: "off", manual: false }]);
+  });
+  it("ok with counts, manual flag", async () => {
+    const db = createMemoryDb();
+    const fetchFn = vi.fn<FetchFn>(async () => new Response(JSON.stringify({ transactions: [] })));
+    await runSync(db, { RISEUP_PAT: "t" }, fetchFn, NOW, true);
+    expect(await runs(db)).toMatchObject([{ result: "ok", manual: true, counts: { fetched: 0, added: 0, updated: 0 } }]);
+  });
+  it("401 is expired, with no text from the server", async () => {
+    const db = createMemoryDb();
+    const fetchFn = vi.fn<FetchFn>(async () => new Response("secret", { status: 401 }));
+    await runSync(db, { RISEUP_PAT: "t" }, fetchFn, NOW);
+    const [r] = await runs(db);
+    expect(r).toMatchObject({ result: "expired", counts: {} });
+    expect(JSON.stringify(r)).not.toContain("secret");
+  });
+});

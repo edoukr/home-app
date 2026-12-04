@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { ingestMail, keyMatches, KEY_HEADER, MAX_BODY_CHARS } from "@/lib/mail-ingest";
+import { ingestMail, logIngest, keyMatches, KEY_HEADER, MAX_BODY_CHARS } from "@/lib/mail-ingest";
 import { processReceipts } from "@/lib/receipts";
 
 // Public in the proxy: this route checks X-Ingest-Key itself.
@@ -14,7 +14,9 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, result: "invalid" }, { status: 400 });
   }
   const db = getDb();
+  const startedAt = new Date();
   const result = await ingestMail(db, body);
+  await logIngest(db, body, result, startedAt);
   if (result === "invalid") return Response.json({ ok: false, result }, { status: 400 });
   // No model yet: this only retries bank matching for receipts that are already parsed.
   if (result === "saved") await processReceipts(db, undefined);

@@ -35,7 +35,7 @@ export async function resetSettingsAction() {
 
 export async function syncNowAction(): Promise<string> {
   if (!(await auth())?.user?.email) redirect("/login");
-  const text = syncMessage(await runSync(getDb()));
+  const text = syncMessage(await runSync(getDb(), process.env, undefined, new Date(), true));
   revalidatePath("/", "layout");
   return text;
 }
