@@ -77,7 +77,7 @@ describe("loadHomeInfo", () => {
       rooms: {
         expenses: "₪0 החודש",
         inventory: "הכול במלאי",
-        projects: "אין משימות פתוחות",
+        projects: "אין פרויקט פעיל",
         "smart-home": "אין משימות פתוחות",
       },
       lastExpense: undefined,
@@ -89,17 +89,20 @@ describe("loadHomeInfo", () => {
     const x1: Omit<Expense, "id"> = { ...e("x"), id: undefined } as never;
     await db.repo<Expense>("expenses").create(x1);
     await db.repo<Expense>("expenses").create({ ...x1, amount: 1000, note: "" });
-    await db.repo("todos").create({ section: "projects", text: "x", done: true, createdAt: 2 });
+    await db.repo("todos").create({ section: "smart-home", text: "x", done: true, createdAt: 2 });
+    await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
+    await db.repo("projects").create({ name: "סלון", status: "רעיון", note: "", createdAt: "x" });
     await addItem(db, { name: "חלב", place: "מקרר", amount: "0" });
     await addItem(db, { name: "אורז", place: "מזווה", amount: "5" });
-    await db.repo("todos").create({ section: "projects", text: "c", done: false, createdAt: 3 });
-    await db.repo("todos").create({ section: "projects", text: "d", done: false, createdAt: 4 });
+    await db.repo("todos").create({ section: "smart-home", text: "c", done: false, createdAt: 3 });
+    await db.repo("todos").create({ section: "smart-home", text: "d", done: false, createdAt: 4 });
     await db.repo("users").set("a@x.com", { name: "דנה כהן" });
     const info = await loadHomeInfo(db, now);
     expect(info.rooms).toMatchObject({
       expenses: "₪55.90 החודש",
       inventory: "אחד עומד להיגמר",
-      projects: "2 משימות פתוחות",
+      projects: "פרויקט אחד בעבודה",
+      "smart-home": "2 משימות פתוחות",
     });
     expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);
   });

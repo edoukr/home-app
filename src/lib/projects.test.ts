@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb, resetDb } from "@/lib/db";
+import {
+  activeProjectsText,
+  addProject,
+  addProjectItem,
+  buyTotal,
+  countActive,
+  countItems,
+  countsText,
+  deleteProject,
+  deleteProjectItem,
+  getProject,
+  isKind,
+  isStatus,
+  itemLine,
+  listProjectItems,
+  listProjects,
+  loadProjectSummaries,
+  setItemDone,
+  sortItems,
+  sortProjects,
+  splitProjects,
+  updateProject,
+  validateItem,
+  validateProject,
+  type Project,
+  type ProjectItem,
+} from "./projects";
+
+beforeEach(() => {
+  process.env.DATA_BACKEND = "memory";
+  resetDb();
+});
+
+const project = (id: string, o: Partial<Project> = {}): Project => ({
+  id,
+  name: "סלון",
+  status: "רעיון",
+  note: "",
+  createdAt: "2026-12-04T08:00:00.000Z",
+  ...o,
+});
+
+const item = (id: string, o: Partial<ProjectItem> = {}): ProjectItem => ({
+  id,
+  projectId: "p",
+  kind: "task",
+  text: "לצבוע",
+  price: null,
+  done: false,
+  createdAt: "2026-12-04T08:00:00.000Z",
+  ...o,
+});
+
+describe("guards", () => {
+  it("knows statuses and kinds", () => {
+    expect(isStatus("בעבודה")).toBe(true);
+    expect(isStatus("x")).toBe(false);
+    expect(isKind("buy")).toBe(true);
+    expect(isKind("x")).toBe(false);
+  });
+});
+
+describe("validateProject", () => {
+  it("accepts and trims", () => {
+    expect(validateProject({ name: " מדף ", status: "בעבודה", note: " עץ " })).toEqual({
+      ok: true,
+      value: { name: "מדף", status: "בעבודה", note: "עץ" },
+    });
+    expect(validateProject({ name: "מדף", status: "רעיון" })).toMatchObject({ ok: true, value: { note: "" } });
+  });
+  it("rejects bad input", () => {
+    expect(validateProject({})).toEqual({
+      ok: false,
+      errors: { name: expect.any(String), status: expect.any(String) },
+    });
+    expect(validateProject({ name: "x".repeat(81), status: "רעיון" })).toMatchObject({ ok: false });
+    const r = validateProject({ name: "a", status: "רעיון", note: "x".repeat(501) });
+    expect(r).toMatchObject({ ok: false, errors: { note: expect.any(String) } });
+  });
+});
+
+describe("validateItem", () => {
+  it("accepts a task and ignores its price", () => {
+    expect(validateItem("task", { text: " לצבוע ", price: "5" })).toEqual({
+      ok: true,
+      value: { text: "לצבוע", price: null },
+    });
+  });
+  it("accepts a to-buy item with or without price", () => {
+    expect(validateItem("buy", { text: "צבע", price: "120.5" })).toEqual({
+      ok: true,
+      value: { text: "צבע", price: 12050 },
+    });
+    expect(validateItem("buy", { text: "צבע" })).toEqual({ ok: true, value: { text: "צבע", price: null } });
+    expect(validateItem("buy", { text: "צבע", price: "  " })).toMatchObject({ ok: true });
+  });
+  it("rejects bad input", () => {
+    expect(validateItem("task", {})).toMatchObject({ ok: false, errors: { text: expect.any(String) } });
+    expect(validateItem("task", { text: "x".repeat(121) })).toMatchObject({ ok: false });
+    expect(validateItem("buy", { text: "צבע", price: "abc" })).toMatchObject({
+      ok: false,
+      errors: { price: expect.any(String) },
+    });
+    expect(validateItem("buy", { text: "צבע", price: "0" })).toMatchObject({ ok: false });
+  });
+});
+
+describe("sorting", () => {
+  it("orders by status, then name", () => {
+    const sorted = sortProjects([
+      project("1", { name: "ב", status: "הושלם" }),
+      project("2", { name: "ב", status: "רעיון" }),
+      project("3", { name: "ג", status: "בעבודה" }),
+      project("4", { name: "א", status: "רעיון" }),
+      project("5", { name: "א", status: "רעיון" }),
+    ]);
+    expect(sorted.map((p) => p.id)).toEqual(["3", "4", "5", "2", "1"]);
+  });
+  it("splits active and done", () => {
+    const { active, done } = splitProjects([
+      project("1", { status: "הושלם" }),
+      project("2", { status: "רעיון" }),
+      project("3", { status: "בעבודה" }),
+    ]);
+    expect(active.map((p) => p.id)).toEqual(["3", "2"]);
+    expect(done.map((p) => p.id)).toEqual(["1"]);
+  });
+  it("puts ticked items last, oldest first", () => {
+    const sorted = sortItems([
+      item("a", { done: true, createdAt: "1" }),
+      item("c", { createdAt: "3" }),
+      item("b", { createdAt: "2" }),
+      item("d", { createdAt: "2" }),
+    ]);
+    expect(sorted.map((i) => i.id)).toEqual(["b", "d", "c", "a"]);
+  });
+});
+
+describe("counts and totals", () => {
+  const all = [
+    item("1"),
+    item("2", { done: true }),
+    item("3", { kind: "buy", price: 1000 }),
+    item("4", { kind: "buy" }),
+    item("5", { kind: "buy", price: 500, done: true }),
+  ];
+  it("counts open tasks and open to-buy items", () => {
+    expect(countItems(all)).toEqual({ openTasks: 1, toBuy: 2 });
+    expect(countItems([])).toEqual({ openTasks: 0, toBuy: 0 });
+  });
+  it("totals open to-buy prices", () => {
+    expect(buyTotal(all)).toBe(1000);
+    expect(buyTotal([])).toBe(0);
+  });
+  it("writes the texts", () => {
+    expect(countsText({ openTasks: 3, toBuy: 2 })).toBe("3 משימות פתוחות · 2 לקנות");
+    expect(itemLine({ text: "צבע", price: null })).toBe("צבע");
+    expect(itemLine({ text: "צבע", price: 12050 })).toBe("צבע · ₪120.50");
+    expect(activeProjectsText(0)).toBe("אין פרויקט פעיל");
+    expect(activeProjectsText(1)).toBe("פרויקט אחד בעבודה");
+    expect(activeProjectsText(3)).toBe("3 פרויקטים בעבודה");
+  });
+});
+
+describe("storage", () => {
+  it("adds, reads, lists and updates a project", async () => {
+    const db = getDb();
+    expect(await addProject(db, {})).toMatchObject({ ok: false });
+    const r = await addProject(db, { name: "מדף", status: "רעיון" }, new Date("2026-12-04T08:00:00Z"));
+    if (!r.ok) throw new Error("expected ok");
+    expect(r.project.createdAt).toBe("2026-12-04T08:00:00.000Z");
+    expect(await getProject(db, r.project.id)).toMatchObject({ name: "מדף" });
+    expect(await listProjects(db)).toHaveLength(1);
+
+    expect(await updateProject(db, "nope", { name: "x", status: "רעיון" })).toEqual({ ok: false, notFound: true });
+    expect(await updateProject(db, r.project.id, { name: "" })).toMatchObject({ ok: false, errors: {} });
+    expect(await updateProject(db, r.project.id, { name: "מדף גבוה", status: "בעבודה", note: "n" })).toEqual({
+      ok: true,
+    });
+    expect(await getProject(db, r.project.id)).toMatchObject({ name: "מדף גבוה", status: "בעבודה", note: "n" });
+    expect(await countActive(db)).toBe(1);
+  });
+
+  it("adds items, ticks and deletes them inside their project only", async () => {
+    const db = getDb();
+    const a = await addProject(db, { name: "א", status: "בעבודה" });
+    const b = await addProject(db, { name: "ב", status: "רעיון" });
+    if (!a.ok || !b.ok) throw new Error("expected ok");
+
+    expect(await addProjectItem(db, "nope", "task", { text: "x" })).toEqual({ ok: false, notFound: true });
+    expect(await addProjectItem(db, a.project.id, "task", { text: "" })).toMatchObject({ ok: false });
+    const t = await addProjectItem(db, a.project.id, "task", { text: "לצבוע" });
+    const g = await addProjectItem(db, a.project.id, "buy", { text: "צבע", price: "50" });
+    if (!t.ok || !g.ok) throw new Error("expected ok");
+
+    await setItemDone(db, b.project.id, t.item.id, true); // wrong project: ignored
+    expect((await listProjectItems(db, a.project.id)).find((i) => i.id === t.item.id)?.done).toBe(false);
+    await setItemDone(db, a.project.id, t.item.id, true);
+    const list = await listProjectItems(db, a.project.id);
+    expect(list.map((i) => i.id)).toEqual([g.item.id, t.item.id]);
+
+    await deleteProjectItem(db, b.project.id, g.item.id); // wrong project: ignored
+    expect(await listProjectItems(db, a.project.id)).toHaveLength(2);
+    await deleteProjectItem(db, a.project.id, g.item.id);
+    expect(await listProjectItems(db, a.project.id)).toHaveLength(1);
+    await setItemDone(db, a.project.id, "nope", true);
+  });
+
+  it("builds summaries and deletes a project with its items", async () => {
+    const db = getDb();
+    const a = await addProject(db, { name: "א", status: "בעבודה" });
+    const b = await addProject(db, { name: "ב", status: "הושלם" });
+    if (!a.ok || !b.ok) throw new Error("expected ok");
+    await addProjectItem(db, a.project.id, "task", { text: "x" });
+    await addProjectItem(db, a.project.id, "buy", { text: "y" });
+    await addProjectItem(db, b.project.id, "task", { text: "z" });
+
+    const s = await loadProjectSummaries(db);
+    expect(s.active.map((x) => [x.project.name, x.counts])).toEqual([["א", { openTasks: 1, toBuy: 1 }]]);
+    expect(s.done.map((x) => x.project.name)).toEqual(["ב"]);
+
+    await deleteProject(db, a.project.id);
+    expect(await getProject(db, a.project.id)).toBeUndefined();
+    expect(await listProjectItems(db, a.project.id)).toEqual([]);
+    expect(await listProjectItems(db, b.project.id)).toHaveLength(1);
+    expect(await countActive(db)).toBe(0);
+  });
+});

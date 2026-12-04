@@ -1,0 +1,102 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers";
+
+test("create a project, add tasks and to-buy items, tick, check counts, total and home room", async ({ page }) => {
+  await signIn(page);
+  const name = `מדף ${Date.now()}`;
+
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await page.getByLabel("הערה (לא חובה)").fill("בחדר השינה");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.locator(".proj-note")).toBeVisible();
+
+  const tasks = page.getByTestId("list-task");
+  const buy = page.getByTestId("list-buy");
+
+  for (const t of ["למדוד את הקיר", "לקדוח"]) {
+    await tasks.getByLabel("משימה חדשה").fill(t);
+    await tasks.getByRole("button", { name: "הוספה" }).click();
+    await expect(tasks.getByText(t)).toBeVisible();
+  }
+  for (const [text, price] of [["לוח עץ", "120"], ["ברגים", "15.5"], ["שמן", ""]]) {
+    await buy.getByLabel("פריט לקנייה").fill(text);
+    await buy.getByLabel("מחיר (₪, לא חובה)").fill(price);
+    await buy.getByRole("button", { name: "הוספה" }).click();
+    await expect(buy.getByText(text)).toBeVisible();
+  }
+  await expect(page.getByTestId("buy-total")).toContainText("₪135.50");
+
+  // A bad price shows an error and adds nothing.
+  await buy.getByLabel("פריט לקנייה").fill("מסמרים");
+  await buy.getByLabel("מחיר (₪, לא חובה)").fill("abc");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await expect(buy.locator(".field-error")).toContainText("המחיר");
+  await expect(buy.getByText("מסמרים · ")).toHaveCount(0);
+
+  // Tick one task and one to-buy item.
+  await tasks.getByRole("checkbox", { name: "למדוד את הקיר" }).click();
+  await expect(tasks.getByRole("checkbox", { name: "למדוד את הקיר" })).toBeChecked();
+  await buy.getByRole("checkbox", { name: "לוח עץ · ₪120" }).click();
+  await expect(buy.getByRole("checkbox", { name: "לוח עץ · ₪120" })).toBeChecked();
+  await expect(page.getByTestId("buy-total")).toContainText("₪15.50");
+
+  await page.goto("/projects");
+  const card = page.getByRole("link", { name }).first();
+  await expect(card).toContainText("בעבודה");
+  await expect(card).toContainText("1 משימות פתוחות · 2 לקנות");
+
+  await page.goto("/");
+  await expect(page.locator(".room-projects .room-live")).toHaveText(/(פרויקט אחד|\d+ פרויקטים) בעבודה/);
+});
+
+test("delete a to-buy item and a project (each asks first), done projects are folded", async ({ page }) => {
+  await signIn(page);
+  const name = `צביעה ${Date.now()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("radio", { name: "רעיון" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+
+  const tasks = page.getByTestId("list-task");
+  await tasks.getByLabel("משימה חדשה").fill("לשפשף");
+  await tasks.getByRole("button", { name: "הוספה" }).click();
+  await expect(tasks.getByText("לשפשף")).toBeVisible();
+  await tasks.getByRole("button", { name: "מחיקה: לשפשף" }).click();
+  await tasks.getByRole("button", { name: "לא, להשאיר" }).click();
+  await expect(tasks.getByText("לשפשף")).toBeVisible();
+  await tasks.getByRole("button", { name: "מחיקה: לשפשף" }).click();
+  await tasks.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(tasks.getByText("לשפשף")).toHaveCount(0);
+
+  // Mark done through the edit form: it moves into the folded list.
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "הושלם" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+  await page.goto("/projects");
+  await expect(page.getByTestId("active-projects").getByText(name)).toHaveCount(0);
+  await page.getByText(/^הושלמו \(/).click();
+  await expect(page.getByTestId("done-projects").getByText(name)).toBeVisible();
+
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page.getByText(name)).toHaveCount(0);
+});
+
+test("shows an error for a missing name and keeps the input", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill("   ");
+  await page.getByRole("radio", { name: "רעיון" }).check();
+  await page.getByLabel("הערה (לא חובה)").fill("הערה");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("צריך שם");
+  await expect(page.getByLabel("הערה (לא חובה)")).toHaveValue("הערה");
+});

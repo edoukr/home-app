@@ -32,7 +32,6 @@ export const SECTIONS: readonly Section[] = [
     room: "סטודיו",
     purpose: "מתכננים פרויקטים לבית: משימות, מה לקנות ותמונות השראה.",
     paint: "sky",
-    todo: true,
   },
   {
     slug: "smart-home",

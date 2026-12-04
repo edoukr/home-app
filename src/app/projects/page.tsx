@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { countsText, loadProjectSummaries, type ProjectSummary } from "@/lib/projects";
+
+function Card({ s }: { s: ProjectSummary }) {
+  return (
+    <li>
+      <Link href={`/projects/${s.project.id}`} className="proj-card">
+        <strong>{s.project.name}</strong>
+        <span className="proj-status" data-status={s.project.status}>{s.project.status}</span>
+        <small>{countsText(s.counts)}</small>
+      </Link>
+    </li>
+  );
+}
+
+export default async function ProjectsPage() {
+  await connection();
+  const { active, done } = await loadProjectSummaries(getDb());
+
+  return (
+    <main>
+      <Link href="/" className="back">→ כל החדרים</Link>
+      <header className="room-header" data-paint="sky">
+        <h1>פרויקטים</h1>
+        <p>סטודיו</p>
+      </header>
+
+      <div className="inv-actions">
+        <Link href="/projects/new" className="button">+ פרויקט</Link>
+      </div>
+
+      {active.length === 0 && done.length === 0 ? (
+        <div className="empty">
+          <strong>עוד אין פרויקטים</strong>
+          לחצו על ״+ פרויקט״ כדי להתחיל.
+        </div>
+      ) : (
+        <>
+          {active.length > 0 && (
+            <ul className="proj-list" data-testid="active-projects">
+              {active.map((s) => <Card key={s.project.id} s={s} />)}
+            </ul>
+          )}
+          {done.length > 0 && (
+            <details className="proj-done">
+              <summary>הושלמו ({done.length})</summary>
+              <ul className="proj-list" data-testid="done-projects">
+                {done.map((s) => <Card key={s.project.id} s={s} />)}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

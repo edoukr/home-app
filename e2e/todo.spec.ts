@@ -1,10 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 
-for (const [slug, title] of [
-  ["projects", "פרויקטים"],
-  ["smart-home", "בית חכם"],
-]) {
+for (const [slug, title] of [["smart-home", "בית חכם"]]) {
   test(`${slug} shows the to-do list`, async ({ page }) => {
     await signIn(page);
     await page.goto(`/${slug}`);
@@ -16,7 +13,7 @@ for (const [slug, title] of [
 
 test("add, check (moves to bottom), uncheck and delete", async ({ page }) => {
   await signIn(page);
-  await page.goto("/projects");
+  await page.goto("/smart-home");
   const add = async (text: string) => {
     await page.getByLabel("משימה חדשה").fill(text);
     await page.getByRole("button", { name: "הוספה" }).click();

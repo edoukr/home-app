@@ -11,8 +11,8 @@ describe("sections", () => {
     expect(findSection("expenses")?.title).toBe("הוצאות");
   });
 
-  it("has a to-do list in the two placeholder sections only", () => {
-    expect(SECTIONS.filter((s) => s.todo).map((s) => s.slug)).toEqual(["projects", "smart-home"]);
+  it("has a to-do list only in the smart-home placeholder", () => {
+    expect(SECTIONS.filter((s) => s.todo).map((s) => s.slug)).toEqual(["smart-home"]);
   });
 
   it("returns undefined for unknown slug", () => {

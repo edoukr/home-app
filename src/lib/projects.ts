@@ -1,0 +1,268 @@
+import type { Db } from "@/lib/db";
+import { formatShekel } from "@/lib/expense-month";
+import { parseAmountToAgorot } from "@/lib/expenses";
+
+/** In display order: active first, done last. */
+export const STATUSES = ["בעבודה", "רעיון", "הושלם"] as const;
+export type Status = (typeof STATUSES)[number];
+export const DEFAULT_STATUS: Status = "רעיון";
+export const DONE_STATUS: Status = "הושלם";
+export const ACTIVE_STATUS: Status = "בעבודה";
+
+export const MAX_NAME_LENGTH = 80;
+export const MAX_NOTE_LENGTH = 500;
+export const MAX_ITEM_LENGTH = 120;
+
+export const KINDS = ["task", "buy"] as const;
+export type Kind = (typeof KINDS)[number];
+
+const PROJECTS = "projects";
+const ITEMS = "project-items";
+
+export type Project = {
+  id: string;
+  name: string;
+  status: Status;
+  /** "" when not set. */
+  note: string;
+  createdAt: string;
+};
+
+export type ProjectItem = {
+  id: string;
+  projectId: string;
+  kind: Kind;
+  text: string;
+  /** Integer agorot. Only "buy" items have one; null when not set. */
+  price: number | null;
+  done: boolean;
+  createdAt: string;
+};
+
+export type ProjectInput = { name?: string; status?: string; note?: string };
+export type ProjectField = keyof ProjectInput;
+export type ProjectErrors = Partial<Record<ProjectField, string>>;
+export type ValidProject = Omit<Project, "id" | "createdAt">;
+export type ProjectValidation = { ok: true; value: ValidProject } | { ok: false; errors: ProjectErrors };
+
+export type ItemInput = { text?: string; price?: string };
+export type ItemField = keyof ItemInput;
+export type ItemErrors = Partial<Record<ItemField, string>>;
+export type ValidItem = { text: string; price: number | null };
+export type ItemValidation = { ok: true; value: ValidItem } | { ok: false; errors: ItemErrors };
+
+export const ERRORS = {
+  name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
+  status: "צריך לבחור סטטוס",
+  note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
+  text: `צריך טקסט (עד ${MAX_ITEM_LENGTH} תווים)`,
+  price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+} as const;
+
+export function isStatus(value: string): value is Status {
+  return (STATUSES as readonly string[]).includes(value);
+}
+
+export function isKind(value: string): value is Kind {
+  return (KINDS as readonly string[]).includes(value);
+}
+
+export function validateProject(input: ProjectInput): ProjectValidation {
+  const errors: ProjectErrors = {};
+
+  const name = (input.name ?? "").trim();
+  if (!name || name.length > MAX_NAME_LENGTH) errors.name = ERRORS.name;
+
+  const status = (input.status ?? "").trim();
+  if (!isStatus(status)) errors.status = ERRORS.status;
+
+  const note = (input.note ?? "").trim();
+  if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { name, status: status as Status, note } };
+}
+
+/** A task has no price. A to-buy item may have one. */
+export function validateItem(kind: Kind, input: ItemInput): ItemValidation {
+  const errors: ItemErrors = {};
+
+  const text = (input.text ?? "").trim();
+  if (!text || text.length > MAX_ITEM_LENGTH) errors.text = ERRORS.text;
+
+  let price: number | null = null;
+  const priceRaw = (input.price ?? "").trim();
+  if (kind === "buy" && priceRaw !== "") {
+    const parsed = parseAmountToAgorot(priceRaw);
+    if (parsed === undefined) errors.price = ERRORS.price;
+    else price = parsed;
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { text, price } };
+}
+
+const statusOrder = (s: Status) => STATUSES.indexOf(s);
+
+/** "בעבודה", then "רעיון", then "הושלם"; by name inside a status. */
+export function sortProjects(projects: readonly Project[]): Project[] {
+  return [...projects].sort(
+    (a, b) =>
+      statusOrder(a.status) - statusOrder(b.status) ||
+      a.name.localeCompare(b.name, "he") ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+/** Active projects (sorted) and done projects (sorted, shown folded at the bottom). */
+export function splitProjects(projects: readonly Project[]): { active: Project[]; done: Project[] } {
+  const sorted = sortProjects(projects);
+  return {
+    active: sorted.filter((p) => p.status !== DONE_STATUS),
+    done: sorted.filter((p) => p.status === DONE_STATUS),
+  };
+}
+
+/** Open items first, ticked at the bottom; oldest first inside each. */
+export function sortItems(items: readonly ProjectItem[]): ProjectItem[] {
+  return [...items].sort(
+    (a, b) =>
+      Number(a.done) - Number(b.done) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
+}
+
+export type Counts = { openTasks: number; toBuy: number };
+
+export function countItems(items: readonly ProjectItem[]): Counts {
+  return {
+    openTasks: items.filter((i) => i.kind === "task" && !i.done).length,
+    toBuy: items.filter((i) => i.kind === "buy" && !i.done).length,
+  };
+}
+
+/** Agorot of the open to-buy items that have a price. */
+export function buyTotal(items: readonly ProjectItem[]): number {
+  return items.filter((i) => i.kind === "buy" && !i.done).reduce((sum, i) => sum + (i.price ?? 0), 0);
+}
+
+/** "3 משימות פתוחות · 2 לקנות". */
+export function countsText(counts: Counts): string {
+  return `${counts.openTasks} משימות פתוחות · ${counts.toBuy} לקנות`;
+}
+
+/** One list line: "צבע לבן · ₪120". */
+export function itemLine(item: Pick<ProjectItem, "text" | "price">): string {
+  return item.price === null ? item.text : `${item.text} · ${formatShekel(item.price)}`;
+}
+
+/** "3 פרויקטים בעבודה", "פרויקט אחד בעבודה", "אין פרויקט פעיל". */
+export function activeProjectsText(count: number): string {
+  if (count === 0) return "אין פרויקט פעיל";
+  if (count === 1) return "פרויקט אחד בעבודה";
+  return `${count} פרויקטים בעבודה`;
+}
+
+function projects(db: Db) {
+  return db.repo<Project>(PROJECTS);
+}
+
+function items(db: Db) {
+  return db.repo<ProjectItem>(ITEMS);
+}
+
+export async function listProjects(db: Db): Promise<Project[]> {
+  return projects(db).list();
+}
+
+export async function getProject(db: Db, id: string): Promise<Project | undefined> {
+  return projects(db).get(id);
+}
+
+export async function listProjectItems(db: Db, projectId: string): Promise<ProjectItem[]> {
+  // Filter only: sorting in memory avoids a composite Firestore index.
+  return sortItems(await items(db).list({ where: [{ field: "projectId", op: "==", value: projectId }] }));
+}
+
+export type ProjectSummary = { project: Project; counts: Counts };
+
+/** All projects, split active/done, each with its open counts. */
+export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSummary[]; done: ProjectSummary[] }> {
+  const [all, allItems] = await Promise.all([listProjects(db), items(db).list()]);
+  const summary = (project: Project): ProjectSummary => ({
+    project,
+    counts: countItems(allItems.filter((i) => i.projectId === project.id)),
+  });
+  const { active, done } = splitProjects(all);
+  return { active: active.map(summary), done: done.map(summary) };
+}
+
+/** How many projects are "בעבודה". */
+export async function countActive(db: Db): Promise<number> {
+  return (await projects(db).list({ where: [{ field: "status", op: "==", value: ACTIVE_STATUS }] })).length;
+}
+
+export type AddProjectResult = { ok: true; project: Project } | { ok: false; errors: ProjectErrors };
+
+export async function addProject(db: Db, input: ProjectInput, now: Date = new Date()): Promise<AddProjectResult> {
+  const result = validateProject(input);
+  if (!result.ok) return result;
+  const project = await projects(db).create({ ...result.value, createdAt: now.toISOString() });
+  return { ok: true, project };
+}
+
+export type SaveProjectResult =
+  | { ok: true }
+  | { ok: false; notFound: true }
+  | { ok: false; errors: ProjectErrors };
+
+export async function updateProject(db: Db, id: string, input: ProjectInput): Promise<SaveProjectResult> {
+  if (!(await projects(db).get(id))) return { ok: false, notFound: true };
+  const result = validateProject(input);
+  if (!result.ok) return result;
+  await projects(db).update(id, result.value);
+  return { ok: true };
+}
+
+/** Deletes the project and all its tasks and to-buy items. */
+export async function deleteProject(db: Db, id: string): Promise<void> {
+  const own = await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] });
+  await Promise.all(own.map((i) => items(db).delete(i.id)));
+  await projects(db).delete(id);
+}
+
+export type AddItemResult =
+  | { ok: true; item: ProjectItem }
+  | { ok: false; notFound: true }
+  | { ok: false; errors: ItemErrors };
+
+export async function addProjectItem(
+  db: Db,
+  projectId: string,
+  kind: Kind,
+  input: ItemInput,
+  now: Date = new Date(),
+): Promise<AddItemResult> {
+  if (!(await projects(db).get(projectId))) return { ok: false, notFound: true };
+  const result = validateItem(kind, input);
+  if (!result.ok) return result;
+  const item = await items(db).create({
+    ...result.value,
+    projectId,
+    kind,
+    done: false,
+    createdAt: now.toISOString(),
+  });
+  return { ok: true, item };
+}
+
+/** Only touches an item that belongs to the given project. */
+export async function setItemDone(db: Db, projectId: string, id: string, done: boolean): Promise<void> {
+  const item = await items(db).get(id);
+  if (item?.projectId === projectId) await items(db).update(id, { done });
+}
+
+/** Only deletes an item that belongs to the given project. */
+export async function deleteProjectItem(db: Db, projectId: string, id: string): Promise<void> {
+  const item = await items(db).get(id);
+  if (item?.projectId === projectId) await items(db).delete(id);
+}
