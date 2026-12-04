@@ -13,6 +13,7 @@ locals {
     "cloudscheduler.googleapis.com",
     "gmail.googleapis.com",
     "aiplatform.googleapis.com",
+    "storage.googleapis.com",
   ]
 }
 
