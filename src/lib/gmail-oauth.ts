@@ -1,6 +1,7 @@
 import { isAllowedEmail } from "@/lib/allowlist";
 import { appOrigin } from "@/lib/app-origin";
 import { makeState, newNonce, readState } from "@/lib/gmail-crypto";
+import { safeFrom } from "@/lib/nav";
 
 type Env = Record<string, string | undefined>;
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -27,10 +28,12 @@ export function startConnect(
   origin: string,
   env: Env = process.env,
   now: Date = new Date(),
+  from?: unknown,
 ): { url: string; nonce: string } | undefined {
   if (!email || !isAllowedEmail(email, env.ALLOWED_EMAILS) || !oauthConfigured(env)) return undefined;
   const nonce = newNonce();
-  const state = makeState({ email: email.toLowerCase(), nonce, expires: now.getTime() + STATE_MINUTES * 60_000 }, env);
+  const back = safeFrom(from);
+  const state = makeState({ email: email.toLowerCase(), nonce, expires: now.getTime() + STATE_MINUTES * 60_000, ...(back ? { from: back } : {}) }, env);
   const params = new URLSearchParams({
     client_id: env.AUTH_GOOGLE_ID!,
     redirect_uri: redirectUri(origin, env),
@@ -49,11 +52,19 @@ export function checkCallback(
   input: { email: string | null | undefined; state: string | null; cookieNonce: string | undefined },
   env: Env = process.env,
   now: Date = new Date(),
-): string | undefined {
+): { email: string; from: string | null } | undefined {
   const state = readState(input.state, now, env);
   if (!state || !input.email || !input.cookieNonce) return undefined;
   if (state.nonce !== input.cookieNonce || state.email !== input.email.toLowerCase()) return undefined;
-  return isAllowedEmail(state.email, env.ALLOWED_EMAILS) ? state.email : undefined;
+  return isAllowedEmail(state.email, env.ALLOWED_EMAILS) ? { email: state.email, from: state.from ?? null } : undefined;
+}
+
+/** Where the callback sends the person: back to where they started (with the result), or the Gmail page. */
+export function returnUrl(from: string | null | undefined, msg: string): string {
+  const safe = safeFrom(from);
+  if (!safe) return `/settings/gmail?msg=${msg}`;
+  const [path, hash] = safe.split("#");
+  return `${path}${path.includes("?") ? "&" : "?"}gmail=${msg}${hash ? `#${hash}` : ""}`;
 }
 
 export type Tokens = { accessToken: string; refreshToken: string };

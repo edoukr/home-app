@@ -10,6 +10,7 @@ import {
   redirectUri,
   refreshAccess,
   revokeToken,
+  returnUrl,
   startConnect,
   tokenBase,
 } from "./gmail-oauth";
@@ -50,7 +51,7 @@ describe("startConnect", () => {
       prompt: "consent",
       login_hint: "Me@x.com",
     });
-    expect(checkCallback({ email: "me@x.com", state: url.searchParams.get("state"), cookieNonce: start.nonce }, env, now)).toBe("me@x.com");
+    expect(checkCallback({ email: "me@x.com", state: url.searchParams.get("state"), cookieNonce: start.nonce }, env, now)).toEqual({ email: "me@x.com", from: null });
   });
   it("only for allowlisted, signed-in users and a configured app", () => {
     expect(startConnect(null, "http://x", env)).toBeUndefined();
@@ -72,14 +73,14 @@ describe("checkCallback", () => {
   };
   it("accepts matching session, state and cookie", () => {
     const { nonce, state } = good();
-    expect(checkCallback({ email: "ME@x.com", state, cookieNonce: nonce }, env, now)).toBe("me@x.com");
+    expect(checkCallback({ email: "ME@x.com", state, cookieNonce: nonce }, env, now)).toEqual({ email: "me@x.com", from: null });
   });
   it("reads process.env and the clock by default", () => {
     Object.assign(process.env, env);
     const state = makeState({ email: "me@x.com", nonce: "n", expires: Date.now() + 60_000 }, env);
     const out = checkCallback({ email: "me@x.com", state, cookieNonce: "n" });
     for (const k of Object.keys(env)) delete process.env[k];
-    expect(out).toBe("me@x.com");
+    expect(out).toEqual({ email: "me@x.com", from: null });
   });
   it("rejects a missing cookie, another session, another nonce, bad state and removed users", () => {
     const { nonce, state } = good();
@@ -89,6 +90,30 @@ describe("checkCallback", () => {
     expect(checkCallback({ email: "me@x.com", state, cookieNonce: "other" }, env, now)).toBeUndefined();
     expect(checkCallback({ email: "me@x.com", state: "junk", cookieNonce: nonce }, env, now)).toBeUndefined();
     expect(checkCallback({ email: "me@x.com", state, cookieNonce: nonce }, { ...env, ALLOWED_EMAILS: "you@x.com" }, now)).toBeUndefined();
+  });
+});
+
+describe("from through the state", () => {
+  it("carries a safe from to the callback and drops an unsafe one", () => {
+    const go = (from: unknown) => {
+      const start = startConnect("me@x.com", "http://x", env, now, from)!;
+      const state = new URL(start.url).searchParams.get("state");
+      return checkCallback({ email: "me@x.com", state, cookieNonce: start.nonce }, env, now);
+    };
+    expect(go("/")).toEqual({ email: "me@x.com", from: "/" });
+    expect(go("//evil.com")).toEqual({ email: "me@x.com", from: null });
+    expect(go("https://evil.com")).toEqual({ email: "me@x.com", from: null });
+    expect(go(undefined)).toEqual({ email: "me@x.com", from: null });
+  });
+});
+
+describe("returnUrl", () => {
+  it("goes to the Gmail page without a safe from, else back with the result", () => {
+    expect(returnUrl(null, "connected")).toBe("/settings/gmail?msg=connected");
+    expect(returnUrl("//evil.com", "failed")).toBe("/settings/gmail?msg=failed");
+    expect(returnUrl("/", "connected")).toBe("/?gmail=connected");
+    expect(returnUrl("/a?b=1#x", "denied")).toBe("/a?b=1&gmail=denied#x");
+    expect(returnUrl("/a?b=1", "denied")).toBe("/a?b=1&gmail=denied");
   });
 });
 
