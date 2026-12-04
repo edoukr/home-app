@@ -190,3 +190,15 @@ test("categories: guess from the name, group both ways, grouped shopping list", 
     await expect(page).toHaveURL(/\/inventory$/);
   }
 });
+
+test("form: have and need boxes match and line up", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/new");
+  const have = page.getByLabel("כמות");
+  const need = page.getByLabel("כמה צריך שיהיה בבית");
+  const [a, b] = await Promise.all([have.boundingBox(), need.boundingBox()]);
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(1);
+  expect(Math.abs(a!.height - b!.height)).toBeLessThan(1);
+  const size = (el: Element) => getComputedStyle(el).fontSize;
+  expect(await have.evaluate(size)).toBe(await need.evaluate(size));
+});

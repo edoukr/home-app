@@ -281,7 +281,7 @@ a { color: inherit; }
   color: var(--ink);
   font: inherit;
 }
-.field input[name="amount"] { font-size: 1.6rem; font-weight: 700; }
+.amount-box input { font-size: 1.6rem; font-weight: 700; }
 .field input[aria-invalid="true"] { border-color: var(--rose); border-width: var(--wall); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -508,7 +508,8 @@ span.month-step { border-color: transparent; }
 }
 .step-btn:active { background: var(--sage); color: var(--on-paint); }
 .inv-low { border-inline-start: var(--outer-wall) solid var(--rose); padding-inline-start: 12px; margin-top: 8px; }
-.field-row { display: flex; gap: 12px; }
+/* Inputs line up even when one label wraps. */
+.field-row { display: flex; gap: 12px; align-items: flex-end; }
 .field-row .field { flex: 1; }
 .copy-status { min-height: 1.5em; margin: 8px 0 0; text-align: center; color: var(--ink-soft); }
 
