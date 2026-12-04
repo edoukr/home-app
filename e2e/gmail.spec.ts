@@ -1,10 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { shot, signIn } from "./helpers";
 
 const FAKE = "http://localhost:3101";
 
+/** Start from "not connected": state is shared across tests and retries. */
+async function disconnectIfConnected(page: Page) {
+  await page.goto("/settings/gmail");
+  const disconnect = page.getByRole("button", { name: "נתק" });
+  if (await disconnect.count()) {
+    await disconnect.click();
+    await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+  }
+}
+
 test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect", async ({ page }) => {
   await signIn(page);
+  await disconnectIfConnected(page);
   const stamp = Date.now();
   const sender = `orders${stamp}@shop-e2e.com`;
   await page.request.post(`${FAKE}/__grant?bad=0`);
@@ -72,6 +83,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
 
 test("Gmail: the 60-day backfill reads 3 pages over 3 runs, then stops", async ({ page }) => {
   await signIn(page);
+  await disconnectIfConnected(page);
   const stamp = Date.now() + 1;
   const sender = `orders${stamp}@shop-e2e.com`;
   await page.request.post(`${FAKE}/__grant?bad=0`);
@@ -120,7 +132,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   await page.request.post(`${FAKE}/__gmail?n=${Date.now() + 2}&sender=nobody@shop-e2e.com`);
   for (const email of ["e2e@example.com", "partner@example.com"]) {
     await signIn(page, email);
-    await page.goto("/settings/gmail");
+    await disconnectIfConnected(page);
     await page.getByRole("button", { name: "חבר Gmail" }).click();
     await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
   }
@@ -153,6 +165,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
 test("Gmail: the callback refuses a missing or forged state", async ({ page, request }) => {
   expect((await request.get("/api/gmail/connect", { maxRedirects: 0 })).status()).toBe(307);
   await signIn(page);
+  await disconnectIfConnected(page);
   await page.goto("/api/gmail/callback?code=fake-code&state=forged");
   await expect(page).toHaveURL(/\/settings\/gmail\?msg=failed$/);
   await expect(page.getByRole("status")).toHaveText("החיבור נכשל, נסו שוב");
