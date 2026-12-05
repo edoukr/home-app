@@ -37,7 +37,7 @@ test("monitoring without access says so", async ({ page, request }) => {
 });
 
 test("monitoring shows usage: expenses, syncs, last opened", async ({ page, browser, baseURL }) => {
-  await page.request.post(`${FAKE}/__expired?on=0`);
+  // The RiseUp tests own the fake's token state: do not touch it here.
 
   // The partner opens the app in their own browser context. Sharing the admin's
   // page let the partner's session cookie overwrite the admin's now and then.
