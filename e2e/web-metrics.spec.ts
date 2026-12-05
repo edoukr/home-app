@@ -16,18 +16,19 @@ test("ניטור shows page speed and browser errors", async ({ page }) => {
     const res = await page.request.post("/api/web-metrics", { data: { type: "LCP", value, page: path } });
     expect(res.status()).toBe(204);
   };
-  await lcp("/inventory", 1200);
-  await lcp("/inventory", 1600);
-  await lcp("/expenses", 3100);
-  await lcp("/projects", 5200);
+  // Other tests also send real reports, so use page paths only this test uses.
+  await lcp("/e2e-fast", 1200);
+  await lcp("/e2e-fast", 1600);
+  await lcp("/e2e-mid", 3100);
+  await lcp("/e2e-slow", 60000);
 
   await page.goto("/settings/monitoring");
   const rows = page.getByTestId("speed-row");
-  await expect(rows.first()).toContainText("/projects");
-  await expect(rows.first()).toContainText("5.2 שנ׳");
+  await expect(rows.first()).toContainText("/e2e-slow");
+  await expect(rows.first()).toContainText("60 שנ׳");
   await expect(rows.first()).toHaveAttribute("data-rating", "poor");
-  await expect(page.getByTestId("speed-row").filter({ hasText: "/inventory" })).toHaveAttribute("data-rating", "good");
-  await expect(page.getByTestId("speed-row").filter({ hasText: "/expenses" })).toHaveAttribute("data-rating", "needs-work");
+  await expect(rows.filter({ hasText: "/e2e-fast" })).toHaveAttribute("data-rating", "good");
+  await expect(rows.filter({ hasText: "/e2e-mid" })).toHaveAttribute("data-rating", "needs-work");
 
   const error = page.getByTestId("error-row").first();
   await expect(error).toContainText("שגיאת בדיקה e2e");
