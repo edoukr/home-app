@@ -1,4 +1,4 @@
-import { clock, getChore, markDone } from "@/lib/chores";
+import { clock, dayOf, getChore, linkExpenses, logOnDay, markDone } from "@/lib/chores";
 import type { Db } from "@/lib/db";
 import { addExpense, validateExpense } from "@/lib/expenses";
 import { ERRORS, expenseNote, linesCategory, loadSections, sectionLines } from "@/lib/shopping";
@@ -60,6 +60,8 @@ export async function saveOrder(
 ): Promise<OrderResult> {
   const chore = await getChore(db, choreId);
   if (chore?.kind !== "order") return { ok: false, notFound: true };
+  // Ordered already today: nothing more to save (undo it first to order again).
+  if (await logOnDay(db, choreId, dayOf(now))) return { ok: true, expenses: 0 };
 
   const sections = await loadSections(db);
   const date = new Date(now);
@@ -79,7 +81,13 @@ export async function saveOrder(
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
-  for (const input of inputs) await addExpense(db, paidBy, input, date);
-  await markDone(db, choreId, paidBy, now);
+  const expenseIds: string[] = [];
+  for (const input of inputs) {
+    const added = await addExpense(db, paidBy, input, date);
+    // The amount was checked above, so this always saves.
+    expenseIds.push((added as Extract<typeof added, { ok: true }>).expense.id);
+  }
+  const done = await markDone(db, choreId, paidBy, now);
+  await linkExpenses(db, done!.logId, expenseIds);
   return { ok: true, expenses: inputs.length };
 }

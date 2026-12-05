@@ -115,6 +115,8 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page.getByRole("heading", { name: "כל יום-יומיים" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "פעם בכמה זמן" })).toBeVisible();
   await expect(page.getByTestId("chore-row")).toHaveCount(15);
+  // The circles of the 3 chores done today show as done.
+  await expect(page.locator('.chore-done-small[aria-pressed="true"]')).toHaveCount(3);
   await shot(page, "chores-all");
 
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
@@ -140,9 +142,14 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page.getByTestId("chore-row").filter({ hasText: "להשקות עציצים" })).toContainText("כל שבוע");
   await expect(page.getByTestId("chore-row")).toHaveCount(17);
 
-  // No chip picked: an error and nothing saved.
+  // "כל שבוע" is picked from the start. "אחר..." with nothing typed asks to pick; a bad number says so. Nothing is saved.
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
+  await expect(page.getByRole("button", { name: "כל שבוע", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("שם המטלה").fill("בדיקה");
+  await page.getByRole("button", { name: "אחר..." }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toHaveText("בוחרים כל כמה זמן");
+  await page.getByLabel("כל כמה ימים").fill("0");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("מספר ימים");
   await page.getByRole("link", { name: "ביטול" }).click();
@@ -163,6 +170,8 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // Edit, then delete (only inside edit, at the bottom). Save and delete return to the list.
   await page.getByTestId("chore-row").filter({ hasText: "מדיח כלים" }).getByRole("link").click();
   await expect(page.getByRole("heading", { name: "עריכת מטלה" })).toBeVisible();
+  // The service room is rose, like the other chores screens.
+  await expect(page.locator(".room-header")).toHaveAttribute("data-paint", "rose");
   await page.getByLabel("שם המטלה").fill("מדיח");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
@@ -228,9 +237,13 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await expect(expense).toBeVisible();
     await expect(expense).toContainText("מכולת");
     await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: mail })).toHaveCount(0);
-    await expense.click();
-    await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
+
+    // Undoing the order removes its expense, so ordering again cannot double it.
+    await page.goto("/chores");
+    await page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" }).getByRole("button", { name: "ביטול" }).click();
+    await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
+    await page.goto("/expenses?month=2026-12");
+    await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: shop })).toHaveCount(0);
   } finally {
     await setOrderDay(page, "שני");
     await remove(page, "/inventory", rice, "מחיקת פריט");
@@ -407,8 +420,10 @@ test("chores: day view with the week strip, past days and future days", async ({
 test("chores: today lists what was done and can undo it", async ({ page }) => {
   await signIn(page);
   await page.goto("/chores/all");
-  await page.getByRole("button", { name: "סימון כבוצע: זבל ומחזור" }).click();
+  const circle = page.getByRole("button", { name: "סימון כבוצע: זבל ומחזור" });
+  await circle.click();
   await expect(page.getByRole("status")).toContainText("זבל ומחזור ✓");
+  await expect(circle).toHaveAttribute("aria-pressed", "true");
   await page.goto("/chores");
   const log = page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" });
   await expect(log).toHaveCount(1);
