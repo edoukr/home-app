@@ -39,7 +39,8 @@ jobs:
   qa:
     needs: rooms
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Deep run on the strongest model: up to 400 turns takes a while.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -66,12 +67,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          prompt: "Your room today: ${{ matrix.room }}. Use the app like a real user in the browser. Follow your QA instructions."
+          prompt: "Your room today: ${{ matrix.room }}. Run id: ${{ github.run_id }}. Use the app like a real user in the browser. Do the full review in your instructions (QA, product, design, dev): go through the whole coverage checklist for this room before you finish, and end with the coverage report."
           claude_args: >-
             --agent qa
-            --max-turns 150
+            --model claude-opus-5-5
+            --max-turns 400
             --mcp-config /tmp/mcp.json
-            --allowedTools "mcp__playwright,Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(gh issue:*),Bash(gh label:*)"
+            --allowedTools "mcp__playwright,Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(date:*),Bash(gh issue:*),Bash(gh label:*)"
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -108,4 +110,4 @@ jobs:
           claude_args: >-
             --agent ux
             --max-turns 80
-            --allowedTools "Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(gh issue:*),Bash(gh label:*)"
+            --allowedTools "Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(date:*),Bash(gh issue:*),Bash(gh label:*)"
