@@ -370,6 +370,8 @@ a { color: inherit; }
   display: grid;
   place-items: center;
   width: 44px;
+  min-width: 44px;
+  flex-shrink: 0;
   height: 44px;
   padding: 0;
   font: inherit;
@@ -458,7 +460,7 @@ span.month-step { border-color: transparent; }
 .danger-zone { margin-top: 28px; padding-top: 20px; border-top: 1.5px dashed var(--ink-soft); }
 .confirm { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .confirm p { margin: 0; }
-.text-button { align-self: center; min-height: 44px; display: inline-flex; align-items: center; }
+.text-button { align-self: center; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ---------- Home: live info ---------- */
 .home-date { margin: 4px 0 0; color: var(--ink-soft); }
