@@ -5,7 +5,7 @@ import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES } from "@/lib/inventory";
-import { categoryDefaults, KINDS, listStores, sendersText, storeVersion } from "@/lib/stores";
+import { categoryDefaults, KINDS, listStores, projectDefaultStore, sendersText, storeVersion } from "@/lib/stores";
 import { ConfirmDelete } from "../../../projects/confirm-delete";
 import { deleteStoreAction } from "../actions";
 import { StoreForm } from "../store-form";
@@ -33,6 +33,7 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
         kinds={KINDS}
         categories={CATEGORIES}
         owners={owners}
+        projectOwner={projectDefaultStore(stores.filter((s) => s.id !== store.id))?.name}
         initial={{ name: store.name, kind: store.kind, website: store.website, note: store.note, categories: store.categories, isProjectDefault: store.isProjectDefault, senders: sendersText(store.senders) }}
       />
       <div className="danger-zone">

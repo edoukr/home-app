@@ -235,9 +235,26 @@ export function categoriesText(store: Pick<Store, "categories">): string {
   return store.categories.length === 0 ? "אין קטגוריות" : store.categories.join(", ");
 }
 
-/** The list line under a store name: "חנות · ברירת מחדל לפרויקטים". */
-export function storeMeta(store: Pick<Store, "kind" | "isProjectDefault">): string {
-  return store.isProjectDefault ? `${store.kind} · ברירת מחדל לפרויקטים` : store.kind;
+/** Small tags next to a store name: only what is not the default ("אונליין", "ברירת מחדל לפרויקטים"). */
+export function storeTags(store: Pick<Store, "kind" | "isProjectDefault">): string[] {
+  const tags: string[] = [];
+  if (store.kind !== DEFAULT_KIND) tags.push(store.kind);
+  if (store.isProjectDefault) tags.push("ברירת מחדל לפרויקטים");
+  return tags;
+}
+
+/** The muted second line of a store row: categories, then the mail senders when there are any. */
+export function storeLine(store: Pick<Store, "categories" | "senders">): string {
+  return [categoriesText(store), sendersCount(store)].filter(Boolean).join(" · ");
+}
+
+/**
+ * The small line on a chip that another store owns: who has it now, or (once ticked) who loses it.
+ * "" when nobody else owns it.
+ */
+export function ownerNote(owner: string | undefined, ticked: boolean): string {
+  if (!owner) return "";
+  return ticked ? `יעבור לכאן מ${owner}` : `עכשיו: ${owner}`;
 }
 
 /** "מייל: שולח אחד" / "מייל: 2 שולחים", or "" when the store has no senders. */
