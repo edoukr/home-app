@@ -414,3 +414,24 @@ test("form: have and need boxes match and line up", async ({ page }) => {
   const size = (el: Element) => getComputedStyle(el).fontSize;
   expect(await have.evaluate(size)).toBe(await need.evaluate(size));
 });
+
+test("adding a name that is already in the pantry opens the existing item", async ({ page }) => {
+  await signIn(page);
+  const milk = `חלב ${Date.now()}`;
+  await addItem(page, { name: milk, place: "מקרר", category: "מוצרי חלב וביצים" });
+
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(`  ${milk}  `);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מקרר" }).check();
+  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "מוצרי חלב וביצים" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("duplicate")).toContainText(`${milk} כבר במלאי`);
+  await shot(page, "pantry-duplicate");
+
+  await page.getByRole("link", { name: "לפתיחת הפריט" }).click();
+  await expect(page).toHaveURL(/\/inventory\/[^/]+/);
+  await expect(page.getByLabel("שם")).toHaveValue(milk);
+
+  await page.goto("/inventory");
+  await expect(page.getByRole("link", { name: milk, exact: true })).toHaveCount(1);
+});

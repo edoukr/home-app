@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { afterSave, safeFrom } from "@/lib/nav";
-import { addAnotherUrl, LAST_PLACE_COOKIE } from "@/lib/inventory-add";
+import { addAnotherUrl, duplicateOf, LAST_PLACE_COOKIE, type DuplicateInfo } from "@/lib/inventory-add";
 import {
   addItem,
   addToList,
@@ -28,6 +28,8 @@ export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: Record<string, string>;
+  /** The pantry already has an item with this name. */
+  duplicate?: DuplicateInfo;
 };
 
 const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price", "note"];
@@ -54,6 +56,10 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   const id = String(formData.get("id") ?? "");
   const db = getDb();
   const actor = await emailOf();
+  if (!id) {
+    const duplicate = await duplicateOf(db, values.name);
+    if (duplicate) return { duplicate, values };
+  }
   const result = id ? await updateItem(db, id, values, actor) : await addItem(db, values, new Date(), await whoAmI(), actor);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");

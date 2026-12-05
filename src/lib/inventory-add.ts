@@ -1,4 +1,5 @@
-import { isPlace, type Category, type Place } from "@/lib/inventory";
+import type { Db } from "@/lib/db";
+import { isPlace, listItems, type Category, type Item, type Place } from "@/lib/inventory";
 
 /** Where a kind of item usually lives. "אחר" has no usual place. */
 const CATEGORY_PLACE: Partial<Record<Category, Place>> = {
@@ -43,4 +44,28 @@ export function addAnotherUrl(name: string, now: Date): string {
 export function addedName(value: unknown, max = 80): string {
   const v = Array.isArray(value) ? value[0] : value;
   return typeof v === "string" ? v.slice(0, max) : "";
+}
+
+/** A name for comparing: trimmed, inner runs of spaces collapsed, lower case for Latin. */
+export function normalizeName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** The item that already has this name, if any. */
+export function findDuplicate(items: readonly Item[], name: string): Item | undefined {
+  const key = normalizeName(name);
+  return key ? items.find((i) => normalizeName(i.name) === key) : undefined;
+}
+
+export type DuplicateInfo = { id: string; name: string };
+
+/** Id and name of the pantry item that blocks adding `name`, if any. */
+export async function duplicateOf(db: Db, name: string): Promise<DuplicateInfo | undefined> {
+  const found = findDuplicate(await listItems(db), name);
+  return found && { id: found.id, name: found.name };
+}
+
+/** Text shown when the name is already in the pantry. */
+export function duplicateText(name: string): string {
+  return `${normalizeName(name)} כבר במלאי`;
 }

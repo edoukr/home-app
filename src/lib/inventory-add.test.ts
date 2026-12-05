@@ -1,6 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES } from "@/lib/inventory";
-import { addAnotherUrl, addedName, FALLBACK_PLACE, suggestPlace } from "./inventory-add";
+import { getDb, resetDb } from "@/lib/db";
+import { addItem, type Item } from "@/lib/inventory";
+import { addAnotherUrl, addedName, duplicateOf, duplicateText, FALLBACK_PLACE, findDuplicate, normalizeName, suggestPlace } from "./inventory-add";
+
+describe("duplicates", () => {
+  const item = (id: string, name: string) => ({ id, name }) as Item;
+  const items = [item("1", "חלב"), item("2", "Rice")];
+
+  it("normalizes spaces and case", () => {
+    expect(normalizeName("  חלב   תנובה ")).toBe("חלב תנובה");
+    expect(normalizeName("RICE")).toBe("rice");
+  });
+
+  it("finds a match ignoring extra spaces", () => {
+    expect(findDuplicate(items, " חלב ")?.id).toBe("1");
+    expect(findDuplicate(items, "rice")?.id).toBe("2");
+  });
+
+  it("finds nothing for a new or empty name", () => {
+    expect(findDuplicate(items, "חלבה")).toBeUndefined();
+    expect(findDuplicate(items, "   ")).toBeUndefined();
+  });
+
+  it("looks in the db", async () => {
+    process.env.DATA_BACKEND = "memory";
+    resetDb();
+    const db = getDb();
+    expect(await duplicateOf(db, "חלב")).toBeUndefined();
+    const added = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "1" });
+    if (!added.ok) throw new Error("add failed");
+    expect(await duplicateOf(db, " חלב  ")).toEqual({ id: added.item.id, name: "חלב" });
+  });
+
+  it("words the message", () => {
+    expect(duplicateText(" חלב ")).toBe("חלב כבר במלאי");
+  });
+});
 
 describe("suggestPlace", () => {
   it("follows the category", () => {

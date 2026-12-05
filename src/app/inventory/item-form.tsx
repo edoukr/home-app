@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BackLink } from "@/app/back-link";
 import { useActionState, useState } from "react";
 import { guessCategory } from "@/lib/inventory-category";
-import { suggestPlace } from "@/lib/inventory-add";
+import { duplicateText, suggestPlace } from "@/lib/inventory-add";
 import { saveItem, type ItemFormState } from "./actions";
 
 export type ItemValues = {
@@ -56,6 +56,12 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         <span>שם</span>
         <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={80} aria-invalid={!!e.name} onChange={(ev) => guess(ev.target.value)} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
+        {state.duplicate && (
+          <small className="field-error" role="alert" data-testid="duplicate">
+            {duplicateText(state.duplicate.name)}{" "}
+            <Link href={`/inventory/${state.duplicate.id}${from ? `?from=${encodeURIComponent(from)}` : ""}`} className="text-button">לפתיחת הפריט</Link>
+          </small>
+        )}
       </label>
 
       <fieldset className="field">
