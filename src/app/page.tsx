@@ -2,6 +2,7 @@ import { auth, signOut } from "@/auth";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
+import { touchLastSeen } from "@/lib/users";
 import { loadHomeInfo } from "@/lib/home-info";
 import { isAdmin, loadAdminBadge } from "@/lib/admin";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
@@ -12,6 +13,7 @@ type Props = { searchParams: Promise<{ gmail?: string }> };
 
 export default async function Home({ searchParams }: Props) {
   const session = await auth();
+  await touchLastSeen(getDb(), session?.user?.email);
   const info = await loadHomeInfo(getDb());
   const reconnect = await loadReconnectLine(getDb(), session?.user?.email);
   const connect = reconnect ? undefined : await loadConnectLine(getDb(), session?.user?.email);

@@ -16,7 +16,12 @@ export type Expense = {
   date: string;
   paidBy: string;
   createdAt: string;
+  /** Where it came from. Old expenses have none (counted as manual). */
+  source?: ExpenseSource;
 };
+
+export const EXPENSE_SOURCES = ["manual", "riseup", "gmail"] as const;
+export type ExpenseSource = (typeof EXPENSE_SOURCES)[number];
 
 export type ExpenseInput = {
   amount?: string;
@@ -96,12 +101,13 @@ export async function addExpense(
   paidBy: string,
   input: ExpenseInput,
   now: Date = new Date(),
+  source: ExpenseSource = "manual",
 ): Promise<AddResult> {
   const result = validateExpense(input, now);
   if (!result.ok) return result;
   const expense = await db
     .repo<Expense>("expenses")
-    .create({ ...result.value, paidBy, createdAt: now.toISOString() });
+    .create({ ...result.value, paidBy, createdAt: now.toISOString(), source });
   return { ok: true, expense };
 }
 

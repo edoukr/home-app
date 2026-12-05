@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db";
 import { geminiModel } from "@/lib/gemini";
+import { countVertexCall } from "@/lib/usage";
 import { COLLECTION, MAX_SEEN, listAccounts, type GmailAccount } from "@/lib/gmail-accounts";
 import { decryptToken } from "@/lib/gmail-crypto";
 import { gmailBase, refreshAccess, type FetchFn } from "@/lib/gmail-oauth";
@@ -228,7 +229,7 @@ export async function runGmail(
   fetchFn: FetchFn = fetch,
   now: Date = new Date(),
   manual = false,
-  model: ReceiptModel | undefined = geminiModel(env, fetchFn),
+  model: ReceiptModel | undefined = geminiModel(env, fetchFn, () => countVertexCall(db, now)),
 ): Promise<GmailSummary> {
   const summary: GmailSummary = { accounts: 0, ok: true, fetched: 0, added: 0 };
   try {

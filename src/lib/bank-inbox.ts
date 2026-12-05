@@ -2,6 +2,7 @@ import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
 import { addExpense, isCategory, type Category } from "@/lib/expenses";
+import type { Receipt } from "@/lib/receipts";
 import type { BankTransaction } from "@/lib/riseup";
 
 const repoOf = (db: Db) => db.repo<BankTransaction>("bank-transactions");
@@ -77,6 +78,7 @@ export async function approveTransaction(
     paidBy,
     { amount: agorotText(tx.amount), category, note: tx.businessName, date: tx.date },
     now,
+    (await db.repo<Receipt>("receipts").list({ where: [{ field: "txId", op: "==", value: id }] })).length > 0 ? "gmail" : "riseup",
   );
   if (!result.ok) {
     await repoOf(db).update(id, { status: "pending" });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { firstName, loadFirstNames, loadOtherUsers, recordSignIn, resolvePayer, type User } from "./users";
+import { SEEN_EVERY_MINUTES, firstName, loadFirstNames, loadOtherUsers, recordSignIn, resolvePayer, touchLastSeen, type User } from "./users";
 
 describe("firstName", () => {
   it("takes the first word", () => expect(firstName("  דנה  כהן ", "d@x.com")).toBe("דנה"));
@@ -53,5 +53,39 @@ describe("loadOtherUsers / resolvePayer", () => {
     expect(resolvePayer("me@x.com", "b@x.com", others)).toBe("b@x.com");
     expect(resolvePayer("me@x.com", "evil@x.com", others)).toBe("me@x.com");
     expect(resolvePayer("me@x.com", "", others)).toBe("me@x.com");
+  });
+});
+
+describe("touchLastSeen", () => {
+  const t0 = new Date("2026-12-04T10:00:00Z");
+  it("creates the user when unknown and keeps the time on the next sign-in", async () => {
+    const db = createMemoryDb();
+    await touchLastSeen(db, "a@x.com", t0);
+    expect(await db.repo<User>("users").get("a@x.com")).toMatchObject({ name: "", lastSeenAt: t0.toISOString() });
+    await recordSignIn(db, "a@x.com", "Dana Cohen");
+    expect(await db.repo<User>("users").get("a@x.com")).toMatchObject({ name: "Dana Cohen", lastSeenAt: t0.toISOString() });
+  });
+  it("writes at most once per few minutes", async () => {
+    const db = createMemoryDb();
+    await recordSignIn(db, "a@x.com", "Dana");
+    await touchLastSeen(db, "a@x.com", t0);
+    await touchLastSeen(db, "a@x.com", new Date(t0.getTime() + 60_000));
+    expect((await db.repo<User>("users").get("a@x.com"))?.lastSeenAt).toBe(t0.toISOString());
+    const later = new Date(t0.getTime() + SEEN_EVERY_MINUTES * 60_000);
+    await touchLastSeen(db, "a@x.com", later);
+    expect((await db.repo<User>("users").get("a@x.com"))?.lastSeenAt).toBe(later.toISOString());
+  });
+  it("ignores a missing email and swallows db errors", async () => {
+    const db = createMemoryDb();
+    await touchLastSeen(db, undefined, t0);
+    expect(await db.repo<User>("users").list()).toEqual([]);
+    const broken = {
+      repo: () => ({
+        get: async () => {
+          throw new Error("down");
+        },
+      }),
+    } as never;
+    await expect(touchLastSeen(broken, "a@x.com", t0)).resolves.toBeUndefined();
   });
 });

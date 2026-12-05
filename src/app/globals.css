@@ -1035,6 +1035,12 @@ span.month-step { border-color: transparent; }
 .mon-cost { display: grid; gap: 8px; padding: 10px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); }
 .mon-cost strong { font-size: 1.3rem; }
 .mon-cost[data-failed="true"] { border-color: var(--rose); }
+.mon-usage { display: grid; gap: 8px; margin-block-end: 8px; }
+.mon-usage h3 { margin: 8px 0 0; font-size: 1.05rem; }
+.mon-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mon-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 10px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); }
+.mon-list li[data-failed="true"] { border-color: var(--rose); }
+.mon-note { margin: 0; color: var(--ink-soft); }
 .mon-bar { block-size: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
 .mon-bar span { display: block; block-size: 100%; background: var(--ochre); }
 
