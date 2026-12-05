@@ -5,9 +5,12 @@ test("views, taps and backs are recorded and shown in ניטור", async ({ page
   await signIn(page);
 
   // Real use: open the monitoring page, press its back link, then leave (sends the batch).
-  await page.goto("/settings/monitoring");
-  await page.locator("a.back").first().click();
-  await expect(page).toHaveURL(/\/settings$/);
+  // A few times, so this real quick back stays in the top list next to other tests' backs.
+  for (let i = 0; i < 4; i++) {
+    await page.goto("/settings/monitoring");
+    await page.locator("a.back").first().click();
+    await expect(page).toHaveURL(/\/settings$/);
+  }
 
   // A fixed batch with paths only this test uses, so the counts are exact.
   const events = [

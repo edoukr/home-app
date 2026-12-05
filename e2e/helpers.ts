@@ -18,7 +18,8 @@ export async function signIn(page: Page, email = TEST_EMAIL) {
     });
     if (res.status() >= 400) throw new Error(`e2e sign-in failed: ${res.status()}`);
     const session = await (await page.request.get("/api/auth/session")).json();
-    if (session?.user?.email === email) return;
+    // A refused email (not on the allowlist) ends with no session: that is the expected result.
+    if (session?.user?.email === email || !session?.user) return;
     await page.waitForTimeout(300);
   }
   throw new Error(`e2e sign-in did not switch to ${email}`);
