@@ -1,3 +1,5 @@
+import { auth } from "@/auth";
+import { isAdmin } from "@/lib/admin";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -24,7 +26,9 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
     listMonthExpenses(db, prev),
     loadBudgets(db),
   ]);
-  const pending = riseupConfigured() ? await countPending(db) : 0;
+  const session = await auth();
+  const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
+  const pending = riseupConfigured() && admin ? await countPending(db) : 0;
   const names = await loadFirstNames(db, expenses.map((e) => e.paidBy));
   const view = buildMonthView(month, expenses, previous, names, today, budgets);
   const href = (m: string) => (m === thisMonth ? "/expenses" : `/expenses?month=${m}`);

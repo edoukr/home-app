@@ -825,7 +825,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .inbox-list { list-style: none; margin: 0; padding: 0; }
 .inbox-day { font-size: 0.9rem; color: var(--ink-soft); margin: 16px 0 0; }
 .inbox-row { padding: 6px 0; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
-.inbox-line { display: flex; gap: 8px; align-items: center; }
+.inbox-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .inbox-text { flex: 1; min-width: 0; }
 .inbox-head { display: flex; justify-content: space-between; gap: 12px; }
 .inbox-business { overflow-wrap: anywhere; }
@@ -834,7 +834,9 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .inbox-approve { width: auto; min-height: 44px; padding: 0 14px; }
 .inbox-more { position: relative; }
 .inbox-more summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
-.inbox-more[open] .button { position: absolute; inset-inline-end: 0; z-index: 1; width: max-content; }
+/* Open: the menu takes its own line, so it pushes the rows below down and never covers them. */
+.inbox-more[open] { flex-basis: 100%; }
+.inbox-more[open] .button { width: max-content; margin-inline-start: auto; }
 .sync-status { margin: 0 0 8px; }
 
 /* ---------- Sync runs ---------- */

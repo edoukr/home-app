@@ -7,10 +7,10 @@ const TODAY = "2026-03-10";
 const h = (category: string, date: string, note = ""): Hint => ({ category: category as Hint["category"], note, date });
 
 describe("buildCategoryHints", () => {
-  it("has no preselect without history", () => {
+  it("preselects the default category without history", () => {
     const r = buildCategoryHints([], CATEGORIES, TODAY);
     expect(r.ordered).toEqual([...CATEGORIES]);
-    expect(r.preselect).toBe("");
+    expect(r.preselect).toBe("מכולת");
     expect(r.notes).toEqual([]);
   });
 

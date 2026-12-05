@@ -48,7 +48,7 @@ export function ExpenseForm({
   const payers = me && others.length > 0 ? [me, ...others] : [];
 
   return (
-    <form action={action} className="expense-form">
+    <form action={action} className="expense-form" noValidate>
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
 
@@ -64,7 +64,6 @@ export function ExpenseForm({
             defaultValue={v.amount}
             aria-invalid={!!e.amount}
             autoFocus={!id}
-            required
           />
         </span>
         {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
@@ -84,7 +83,6 @@ export function ExpenseForm({
                   picked.current = true;
                   setCategory(c);
                 }}
-                required
               />
               <span>{c}</span>
             </label>
@@ -126,10 +124,9 @@ export function ExpenseForm({
             type="button"
             className="chip-btn"
             aria-pressed={other}
-            aria-label="בחירת תאריך אחר"
             onClick={() => picker.current?.showPicker?.()}
           >
-            {other ? dateText(date, today) : "…"}
+            <span aria-hidden="true">📅 </span>תאריך אחר
           </button>
           {/* Only a picker: the chosen date is shown by us, in he-IL. */}
           <input
@@ -143,7 +140,7 @@ export function ExpenseForm({
             onChange={(ev) => ev.target.value && setDate(ev.target.value)}
           />
         </div>
-        <small data-testid="date-text">{dateText(date, today)}</small>
+        {other && <small data-testid="date-text">{dateText(date, today)}</small>}
         {e.date && <small className="field-error" role="alert">{e.date}</small>}
       </fieldset>
 

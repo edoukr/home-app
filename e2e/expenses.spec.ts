@@ -44,6 +44,30 @@ test("shows a too-big message for a huge amount", async ({ page }) => {
   await expect(page.locator(".field-error")).toContainText("גדול מדי");
 });
 
+test("add form: a category is pre-selected, so an amount and one tap save", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await expect(page.locator('input[name="category"]:checked')).toHaveCount(1);
+  await page.getByLabel("סכום (₪)").fill("12");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+});
+
+test("add form: today is shown once, the date chip has a readable label", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await expect(page.getByTestId("date-text")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /תאריך אחר/ })).toBeVisible();
+});
+
+test("budgets: a huge amount says too big", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/budgets");
+  await page.getByLabel("בית").fill("99999999");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("גדול מדי");
+});
+
 // A month in the past, so other tests (which use today) do not change the numbers.
 test("month screen: totals, split, categories and list update; delete one", async ({ page }) => {
   await signIn(page);
@@ -102,7 +126,7 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await page.getByRole("radio", { name: "אוכל בחוץ" }).check();
   await page.getByRole("radio", { name: "Partner" }).check();
   await page.getByRole("button", { name: "אתמול" }).click();
-  await expect(page.getByTestId("date-text")).toHaveText("אתמול");
+  await expect(page.getByTestId("date-text")).toHaveCount(0);
 
   // A picked date is shown as DD/MM/YYYY, not in the phone's order.
   await page.getByLabel("תאריך", { exact: true }).fill("2020-12-03");
