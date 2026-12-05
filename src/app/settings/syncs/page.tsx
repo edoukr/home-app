@@ -93,6 +93,7 @@ export default async function SyncsPage({ searchParams }: Props) {
                       {r.note && <small>{r.note}</small>}
                     </>
                   );
+                  const inbox = r.inboxHref && <Link className="sync-inbox" href={r.inboxHref}>לאישור ←</Link>;
                   return (
                     <li key={r.id} className="sync-row" data-kind="run">
                       {r.details.length === 0 ? (
@@ -113,6 +114,7 @@ export default async function SyncsPage({ searchParams }: Props) {
                           </ul>
                         </details>
                       )}
+                      {inbox}
                     </li>
                   );
                 })}
