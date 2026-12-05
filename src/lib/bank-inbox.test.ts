@@ -81,6 +81,14 @@ describe("approve / ignore", () => {
     expect(expenses[0]).toMatchObject({ amount: 12350, category: "רכב", note: "שופרסל", date: "2026-12-03", paidBy: "me@x.com" });
     expect(await repo.get("a")).toMatchObject({ status: "approved", expenseId: expenses[0].id });
   });
+  it("tags the expense as riseup, or gmail when a receipt matched the transaction", async () => {
+    await db.repo<BankTransaction>("bank-transactions").set("a", tx());
+    await db.repo<BankTransaction>("bank-transactions").set("b", tx());
+    await db.repo("receipts").create({ txId: "b" });
+    await approveTransaction(db, "a", "me", undefined, NOW);
+    await approveTransaction(db, "b", "me", undefined, NOW);
+    expect((await db.repo<Expense>("expenses").list()).map((e) => e.source)).toEqual(["riseup", "gmail"]);
+  });
   it("uses the guessed category when none or a bad one is given", async () => {
     await db.repo<BankTransaction>("bank-transactions").set("a", tx());
     await db.repo<BankTransaction>("bank-transactions").set("b", tx());

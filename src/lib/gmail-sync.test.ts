@@ -241,8 +241,20 @@ describe("backfill", () => {
   });
 });
 
+describe("runGmail Vertex counter", () => {
+  it("counts every Gemini call of the default model", async () => {
+    const db = await setup();
+    const base = fake();
+    const parsed = { store: "חישוק", date: "2026-12-04", total: 5000, items: [] };
+    const answer = { candidates: [{ content: { parts: [{ text: JSON.stringify(parsed) }] } }] };
+    const f = vi.fn(async (url: string) => (url.includes(":generateContent") ? res(answer) : base(url)));
+    await runGmail(db, { ...env, GEMINI_API_BASE: "http://fake" }, f as never, now);
+    expect(await db.repo("vertex-calls").list()).toEqual([{ id: "2026-12-04", day: "2026-12-04", count: 1 }]);
+  });
+});
+
 describe("runGmail", () => {
-  const model = vi.fn(async () => ({ store: "חישוק", date: "2026-12-04", total: 5000, items: [{ name: "חלב", quantity: 2, unit: "", price: null }] }));
+  const model =vi.fn(async () => ({ store: "חישוק", date: "2026-12-04", total: 5000, items: [{ name: "חלב", quantity: 2, unit: "", price: null }] }));
   it("syncs each account, logs one run with the first name, then parses receipts", async () => {
     const db = await setup();
     const out = await runGmail(db, env, fake(), now, true, model);

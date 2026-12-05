@@ -1,3 +1,4 @@
+import { logProject, logProjectSave, projectSnapshot, taskLabel } from "@/lib/audit-projects";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { formatDate } from "@/lib/dates";
@@ -302,9 +303,12 @@ export function nextTask(items: readonly ProjectItem[]): string | undefined {
   return sortItems(items.filter((i) => i.kind === "task" && !i.done))[0]?.text;
 }
 
-/** "3 משימות פתוחות · 2 לקנות". */
+/** "3 משימות פתוחות · 2 לקנות", "משימה אחת פתוחה · פריט אחד לקנות". */
 export function countsText(counts: Counts): string {
-  return `${counts.openTasks} משימות פתוחות · ${counts.toBuy} לקנות`;
+  const { openTasks: t, toBuy: b } = counts;
+  const tasks = t === 0 ? "אין משימות פתוחות" : t === 1 ? "משימה אחת פתוחה" : `${t} משימות פתוחות`;
+  const buy = b === 0 ? "אין מה לקנות" : b === 1 ? "פריט אחד לקנות" : `${b} לקנות`;
+  return `${tasks} · ${buy}`;
 }
 
 /** One list line: "צבע לבן · ₪120". */
@@ -428,12 +432,13 @@ export async function countActive(db: Db): Promise<number> {
 
 export type AddProjectResult = { ok: true; project: Project } | { ok: false; errors: ProjectErrors };
 
-export async function addProject(db: Db, input: ProjectInput, now: Date = new Date()): Promise<AddProjectResult> {
+export async function addProject(db: Db, input: ProjectInput, now: Date = new Date(), actor = ""): Promise<AddProjectResult> {
   const result = validateProject(input);
   if (!result.ok) return result;
   if (!CREATE_STATUSES.includes(result.value.status)) return { ok: false, errors: { status: ERRORS.status } };
   const stageDates = mergeStageDates(undefined, result.value, todayIso(now));
   const project = await projects(db).create({ ...result.value, stageDates, createdAt: now.toISOString() });
+  await logProject(db, actor, "add", project, project.name, [], now);
   return { ok: true, project };
 }
 
@@ -447,6 +452,7 @@ export async function updateProject(
   id: string,
   input: ProjectInput,
   now: Date = new Date(),
+  actor = "",
 ): Promise<SaveProjectResult> {
   const previous = await projects(db).get(id);
   if (!previous) return { ok: false, notFound: true };
@@ -454,16 +460,19 @@ export async function updateProject(
   if (!result.ok) return result;
   const stageDates = mergeStageDates(previous, result.value, todayIso(now));
   await projects(db).update(id, { ...result.value, stageDates });
+  await logProjectSave(db, actor, previous, result.value, now);
   return { ok: true };
 }
 
 /** Deletes the project and all its tasks and to-buy items. */
-export async function deleteProject(db: Db, id: string): Promise<void> {
+export async function deleteProject(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+  const project = await projects(db).get(id);
   const own = await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] });
   await Promise.all(own.map((i) => items(db).delete(i.id)));
   const ownCosts = await costs(db).list({ where: [{ field: "projectId", op: "==", value: id }] });
   await Promise.all(ownCosts.map((c) => costs(db).delete(c.id)));
   await projects(db).delete(id);
+  if (project) await logProject(db, actor, "delete", project, project.name, [], now, projectSnapshot(project));
 }
 
 export async function listProjectCosts(db: Db, projectId: string): Promise<ProjectCost[]> {
@@ -506,8 +515,10 @@ export async function addProjectItem(
   kind: Kind,
   input: ItemInput,
   now: Date = new Date(),
+  actor = "",
 ): Promise<AddItemResult> {
-  if (!(await projects(db).get(projectId))) return { ok: false, notFound: true };
+  const project = await projects(db).get(projectId);
+  if (!project) return { ok: false, notFound: true };
   const result = validateItem(kind, input);
   if (!result.ok) return result;
   const item = await items(db).create({
@@ -518,17 +529,26 @@ export async function addProjectItem(
     checked: false,
     createdAt: now.toISOString(),
   });
+  if (kind === "task") await logProject(db, actor, "add", project, taskLabel(project, item.text), [], now);
   return { ok: true, item: withStore(item) };
 }
 
 /** Only touches an item that belongs to the given project. */
-export async function setItemDone(db: Db, projectId: string, id: string, done: boolean): Promise<void> {
+export async function setItemDone(db: Db, projectId: string, id: string, done: boolean, actor = ""): Promise<void> {
   const item = await items(db).get(id);
-  if (item?.projectId === projectId) await items(db).update(id, { done });
+  if (item?.projectId !== projectId) return;
+  await items(db).update(id, { done });
+  const project = await projects(db).get(projectId);
+  if (project && item.kind === "task" && item.done !== done) {
+    await logProject(db, actor, done ? "done" : "undone", project, taskLabel(project, item.text));
+  }
 }
 
 /** Only deletes an item that belongs to the given project. */
-export async function deleteProjectItem(db: Db, projectId: string, id: string): Promise<void> {
+export async function deleteProjectItem(db: Db, projectId: string, id: string, actor = ""): Promise<void> {
   const item = await items(db).get(id);
-  if (item?.projectId === projectId) await items(db).delete(id);
+  if (item?.projectId !== projectId) return;
+  await items(db).delete(id);
+  const project = await projects(db).get(projectId);
+  if (project && item.kind === "task") await logProject(db, actor, "delete", project, taskLabel(project, item.text));
 }

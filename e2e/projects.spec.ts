@@ -49,6 +49,11 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(buy.getByText("מסמרים · ")).toHaveCount(0);
 
   // Tick one task and one to-buy item.
+  for (const list of [tasks, buy]) {
+    const box = await list.getByRole("checkbox").first().boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
   await tasks.getByRole("checkbox", { name: "למדוד את הקיר" }).click();
   await expect(tasks.getByRole("checkbox", { name: "למדוד את הקיר" })).toBeChecked();
   await buy.getByRole("checkbox", { name: "לוח עץ · ₪120" }).click();
@@ -102,6 +107,31 @@ test("delete a to-buy item and a project (each asks first), done projects are fo
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByText(name)).toHaveCount(0);
+});
+
+test("task error clears on typing and when another form succeeds", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(`שגיאה ${Date.now()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  const tasks = page.getByTestId("list-task");
+  const buy = page.getByTestId("list-buy");
+
+  await tasks.getByLabel("משימה חדשה").fill("   ");
+  await tasks.getByRole("button", { name: "הוספה" }).click();
+  await expect(tasks.locator(".field-error")).toBeVisible();
+  await tasks.getByLabel("משימה חדשה").fill("א");
+  await expect(tasks.locator(".field-error")).toHaveCount(0);
+
+  await tasks.getByLabel("משימה חדשה").fill("   ");
+  await tasks.getByRole("button", { name: "הוספה" }).click();
+  await expect(tasks.locator(".field-error")).toBeVisible();
+  await buy.getByLabel("פריט לקנייה").fill("בורגים");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await expect(buy.getByText("בורגים")).toBeVisible();
+  await expect(tasks.locator(".field-error")).toHaveCount(0);
+  await expect(tasks.getByLabel("משימה חדשה")).toHaveAttribute("aria-invalid", "false");
 });
 
 test("shows an error for a missing name and keeps the input", async ({ page }) => {

@@ -50,4 +50,11 @@ describe("geminiModel", () => {
     delete process.env.GEMINI_API_BASE;
     spy.mockRestore();
   });
+  it("runs the onCall hook before every call, also when the call fails", async () => {
+    const onCall = vi.fn(async () => {});
+    const model = geminiModel({ GEMINI_API_BASE: "http://f" }, async () => res({}, false, 500), onCall);
+    await expect(model("p", "t")).rejects.toThrow("gemini 500");
+    await expect(model("p", "t")).rejects.toThrow("gemini 500");
+    expect(onCall).toHaveBeenCalledTimes(2);
+  });
 });

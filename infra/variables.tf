@@ -24,6 +24,11 @@ variable "allowed_emails" {
   type        = string
 }
 
+variable "admin_emails" {
+  description = "Comma-separated Google accounts that see ניהול (the rest get the everyday home)"
+  type        = string
+}
+
 variable "monthly_budget_ils" {
   description = "Billing is disabled when spend reaches this amount (ILS, the billing account currency). ~ $20."
   type        = number

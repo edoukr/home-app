@@ -24,9 +24,10 @@ async function accessToken(env: Env, fetchFn: FetchFn): Promise<string | undefin
 }
 
 /** Gemini on Vertex AI as the receipt model. Returns the parsed JSON the model wrote. Never logs the email text. */
-export function geminiModel(env: Env = process.env, fetchFn: FetchFn = fetch): ReceiptModel {
+export function geminiModel(env: Env = process.env, fetchFn: FetchFn = fetch, onCall?: () => Promise<void>): ReceiptModel {
   let token: Promise<string | undefined> | undefined;
   return async (prompt, text) => {
+    await onCall?.();
     token ??= accessToken(env, fetchFn);
     const bearer = await token;
     const res = await fetchFn(geminiUrl(env), {

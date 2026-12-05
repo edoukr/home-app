@@ -31,6 +31,6 @@ describe("deleteExpenseAction", () => {
   it("deletes and returns to /expenses when signed in", async () => {
     auth.mockResolvedValue({ user: { email: "a@b.c" } });
     await expect(deleteExpenseAction(form("e1"))).rejects.toThrow("REDIRECT:/expenses");
-    expect(deleteExpense).toHaveBeenCalledWith({}, "e1");
+    expect(deleteExpense).toHaveBeenCalledWith({}, "e1", "a@b.c");
   });
 });

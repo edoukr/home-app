@@ -1,3 +1,4 @@
+import { logGmail } from "@/lib/audit-settings";
 import type { Db } from "@/lib/db";
 import { decryptToken, encryptToken } from "@/lib/gmail-crypto";
 import { listStores, watchedStores } from "@/lib/stores";
@@ -61,16 +62,18 @@ export async function connectAccount(
   const gmail = await gmailAddress(tokens.accessToken, env, fetchFn);
   if (!gmail) return "failed";
   await saveAccount(db, email, tokens.refreshToken, gmail, env, now);
+  await logGmail(db, email, true, now);
   return "connected";
 }
 
 /** Revoke at Google (best effort), then delete the doc. */
-export async function disconnectAccount(db: Db, email: string, env: Env = process.env, fetchFn: FetchFn = fetch): Promise<void> {
+export async function disconnectAccount(db: Db, email: string, env: Env = process.env, fetchFn: FetchFn = fetch, now: Date = new Date()): Promise<void> {
   const account = await repoOf(db).get(email.toLowerCase());
   if (!account) return;
   const token = decryptToken(account.token, env);
   if (token) await revokeToken(token, env, fetchFn);
   await repoOf(db).delete(account.id);
+  await logGmail(db, email, false, now);
 }
 
 export type GmailView = { state: "connected" | "reauth" | "none"; text: string; gmail: string; backfill: string };

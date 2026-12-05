@@ -42,6 +42,12 @@ export default async function SettingsPage() {
           </Link>
         </li>
         <li>
+          <Link href="/settings/audit" className="manage-row">
+            <strong>פעולות</strong>
+            <span className="manage-go" aria-hidden="true">←</span>
+          </Link>
+        </li>
+        <li>
           <Link href="/settings/monitoring" className="manage-row">
             <strong>ניטור</strong>
             <span className="manage-go" aria-hidden="true">←</span>

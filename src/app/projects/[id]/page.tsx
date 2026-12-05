@@ -64,7 +64,9 @@ function List({
   items,
   total,
   stores,
+  resetKey,
 }: {
+  resetKey: string;
   projectId: string;
   kind: Kind;
   title: string;
@@ -76,7 +78,7 @@ function List({
     <section aria-labelledby={`list-${kind}`} data-testid={`list-${kind}`}>
       <h2 id={`list-${kind}`} className="section-title">{title}</h2>
       {total && <p className="proj-total" data-testid="buy-total">סה״כ לקנות: <strong>{total}</strong></p>}
-      <ItemAdd projectId={projectId} kind={kind} stores={stores} defaultStore={projectDefaultStore(stores)?.name} />
+      <ItemAdd projectId={projectId} kind={kind} stores={stores} defaultStore={projectDefaultStore(stores)?.name} resetKey={resetKey} />
       {items.length === 0 ? (
         <p className="todo-empty">{kind === "buy" ? "אין מה לקנות." : "אין משימות."}</p>
       ) : (
@@ -202,6 +204,8 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
     listProjectPhotos(db, id),
   ]);
 
+  const resetKey = `${items.length}-${costs.length}`;
+
   return (
     <main>
       <BackLink href="/projects" />
@@ -219,8 +223,9 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       <Timeline project={project} />
       <Photos projectId={id} status={project.status} photos={photos} />
 
-      <List projectId={id} kind="task" title="משימות" stores={stores} items={items.filter((i) => i.kind === "task")} />
+      <List resetKey={resetKey} projectId={id} kind="task" title="משימות" stores={stores} items={items.filter((i) => i.kind === "task")} />
       <List
+        resetKey={resetKey}
         projectId={id}
         kind="buy"
         stores={stores}

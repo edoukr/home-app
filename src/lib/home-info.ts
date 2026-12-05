@@ -4,7 +4,8 @@ import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { listItems, lowCountText, lowItems, type Item } from "@/lib/inventory";
 import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
-import { choresText, loadChores } from "@/lib/chores";
+import { choresText } from "@/lib/chores";
+import { loadToday } from "@/lib/meal-tasks";
 import { firstName, loadFirstNames } from "@/lib/users";
 
 const dateFormat = new Intl.DateTimeFormat("he-IL", {
@@ -68,7 +69,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     listItems(db),
     listProjects(db),
     listOpenTasks(db),
-    loadChores(db),
+    loadToday(db),
   ]);
 
   // The newest expense may be from an earlier month.

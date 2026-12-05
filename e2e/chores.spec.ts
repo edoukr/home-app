@@ -217,3 +217,85 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await remove(page, "/settings/stores", mail, "מחיקת מקום קנייה");
   }
 });
+
+// Same file as the chores test: both read the pinned day, so they must not run side by side.
+test("meal tasks: house prep shows in שירות on its day, ticks both ways, and the cost becomes an expense", async ({ page }) => {
+  await signIn(page);
+
+  // A meal on Thursday 03/12/2026. The server clock is Wednesday, so "a day before" is today.
+  // By the real clock the meal is over, so the cost field is there.
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill("ארוחת שבת");
+  await page.getByLabel("תאריך", { exact: true }).fill("03/12/2026");
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name: "ארוחת שבת" })).toBeVisible();
+
+  // A dish gets its prep line in one tap, and the house defaults come in one tap.
+  await page.getByLabel("שם המנה").fill("חומוס");
+  await page.getByRole("button", { name: "+ מנה" }).click();
+  await expect(page.getByTestId("dishes").getByRole("heading", { name: "חומוס" })).toBeVisible();
+  await page.getByRole("button", { name: "הכנה למנה חומוס" }).click();
+  await expect(page.getByTestId("tasks-prep")).toContainText("חומוס");
+  await page.getByRole("button", { name: /הוספת הרגילות/ }).click();
+  await expect(page.getByTestId("tasks-house").getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByTestId("tasks-house")).toContainText("שירותים");
+  await expect(page.getByTestId("tasks-house")).toContainText("יום לפני · 02/12");
+
+  // In שירות the two day-before tasks come first, with the meal name on the card.
+  await page.goto("/chores");
+  const cards = page.getByTestId("chore-card");
+  // The chores with the same names are not offered a second time.
+  await expect(page.getByRole("button", { name: "סימון כבוצע: שירותים" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "סימון כבוצע: שואב אבק" })).toHaveCount(1);
+  await expect(cards.nth(0)).toContainText("שירותים");
+  await expect(cards.nth(0)).toContainText("ארוחת שבת");
+  await expect(cards.nth(1)).toContainText("שואב אבק");
+  await expect(cards.nth(1)).toContainText("ארוחת שבת");
+  await shot(page, "meal-chores");
+
+  // Tick the card: the meal page shows it ticked.
+  await page.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
+  await expect(cards.nth(0)).toHaveAttribute("data-done", "true");
+  await page.goto("/meals");
+  await page.getByRole("link", { name: /ארוחת שבת/ }).click();
+  await expect(page.getByTestId("tasks-house").getByRole("button", { name: "סימון כבוצע: שירותים" })).toHaveAttribute("aria-pressed", "true");
+
+  // Tick from the meal page: the card follows. Untick works the same way.
+  const vacuum = page.getByTestId("tasks-house").getByRole("button", { name: "סימון כבוצע: שואב אבק" });
+  await vacuum.click();
+  // Wait for the server action to save before leaving the page.
+  await expect(vacuum).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/chores");
+  await expect(page.getByTestId("chore-card").nth(1)).toHaveAttribute("data-done", "true");
+  await page.getByRole("button", { name: "סימון כבוצע: שואב אבק" }).click();
+  await expect(page.getByTestId("chore-card").nth(1)).toHaveAttribute("data-done", "false");
+
+  // After the meal: one amount makes an expense, and the row on the tab shows it.
+  await page.goto("/meals");
+  await page.getByRole("link", { name: /ארוחת שבת/ }).click();
+  await page.getByLabel("כמה עלתה הארוחה (₪)").fill("abc");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("סכום");
+  await page.getByLabel("כמה עלתה הארוחה (₪)").fill("450");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("meal-cost")).toHaveText("עלתה ₪450");
+  await shot(page, "meal-cost");
+  await page.goto("/meals");
+  await expect(page.getByRole("link", { name: /ארוחת שבת/ })).toContainText("₪450");
+  await page.goto("/expenses");
+  const expense = page.getByRole("link", { name: /₪450/ }).filter({ hasText: "ארוחת שבת" });
+  await expect(expense).toBeVisible();
+  await expect(expense).toContainText("מכולת");
+
+  // Clean up: the expense, then the meal (its tasks go with it).
+  await expense.click();
+  await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await page.goto("/meals");
+  await page.getByRole("link", { name: /ארוחת שבת/ }).click();
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await page.goto("/chores");
+  await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
+});

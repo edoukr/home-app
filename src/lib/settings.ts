@@ -1,3 +1,4 @@
+import { logDays } from "@/lib/audit-settings";
 import type { Db, Doc } from "@/lib/db";
 
 export type Settings = {
@@ -51,13 +52,18 @@ export async function loadSettings(db: Db): Promise<Settings> {
   return { soonDays: pick("soonDays", SOON_RANGE), windowDays: pick("windowDays", WINDOW_RANGE) };
 }
 
-export async function saveSettings(db: Db, input: SettingsInput): Promise<SettingsResult> {
+export async function saveSettings(db: Db, input: SettingsInput, actor = "", now: Date = new Date()): Promise<SettingsResult> {
   const result = validateSettings(input);
-  if (result.ok) await db.repo<SettingsDoc>("settings").set(SETTINGS_DOC, result.value);
+  if (!result.ok) return result;
+  const before = actor ? await loadSettings(db) : DEFAULT_SETTINGS;
+  await db.repo<SettingsDoc>("settings").set(SETTINGS_DOC, result.value);
+  if (actor) await logDays(db, actor, before, result.value, now);
   return result;
 }
 
 /** Back to the defaults. */
-export async function resetSettings(db: Db): Promise<void> {
+export async function resetSettings(db: Db, actor = "", now: Date = new Date()): Promise<void> {
+  const before = actor ? await loadSettings(db) : DEFAULT_SETTINGS;
   await db.repo<SettingsDoc>("settings").set(SETTINGS_DOC, DEFAULT_SETTINGS);
+  if (actor) await logDays(db, actor, before, DEFAULT_SETTINGS, now);
 }

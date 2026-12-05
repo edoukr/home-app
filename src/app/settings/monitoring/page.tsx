@@ -15,6 +15,9 @@ import {
   sparkPoints,
 } from "@/lib/monitoring";
 import { loadWebView } from "@/lib/web-metrics";
+import { todayIso } from "@/lib/expenses";
+import { dayHeading } from "@/lib/sync-history";
+import { loadUsageView } from "@/lib/usage";
 
 type Props = { searchParams: Promise<{ period?: string }> };
 
@@ -24,7 +27,13 @@ export default async function MonitoringPage({ searchParams }: Props) {
   if (!email) redirect("/login");
   if (!isAdmin(email, process.env.ADMIN_EMAILS)) redirect("/settings");
   const period = parsePeriod((await searchParams).period);
-  const [server, cost, web] = await Promise.all([loadServerView(cloudMonitoring(), period), loadCostView(getDb()), loadWebView(getDb())]);
+  const [server, cost, usage, web] = await Promise.all([
+    loadServerView(cloudMonitoring(), period),
+    loadCostView(getDb()),
+    loadUsageView(getDb(), period),
+    loadWebView(getDb()),
+  ]);
+  const today = todayIso(new Date());
   return (
     <main>
       <BackLink href="/settings" />
@@ -59,6 +68,53 @@ export default async function MonitoringPage({ searchParams }: Props) {
           {server.status === "no-access" ? "זה יעבוד אחרי שההרשאה תופעל." : "נסו לרענן עוד רגע."}
         </div>
       )}
+
+      <h2 className="section-title">שימוש</h2>
+      <section className="mon-usage" data-testid="usage">
+        <h3>הוצאות שנוספו: {usage.expenseTotal}</h3>
+        {usage.expenseTotal === 0 ? (
+          <p className="mon-note">לא נוספו הוצאות בתקופה</p>
+        ) : (
+          <>
+            <ul className="mon-list" data-testid="usage-sources">
+              {usage.bySource.map((c) => (
+                <li key={c.key}><span>{c.label}</span><strong>{c.count}</strong></li>
+              ))}
+            </ul>
+            <ul className="mon-list" data-testid="usage-people">
+              {usage.byPerson.map((c) => (
+                <li key={c.key}><span>{c.label}</span><strong>{c.count}</strong></li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="mon-note">קניות ומלאי: עוד לא נשמר מי סימן ומתי, ולכן אין נתון.</p>
+
+        <h3>סנכרונים</h3>
+        <ul className="mon-list" data-testid="usage-syncs">
+          {usage.syncs.map((s) => (
+            <li key={s.key} data-failed={s.failures > 0}>
+              <span>{s.label}: {s.runs} ריצות, {s.failures} כשלים</span>
+              <small>הצלחה אחרונה: {s.lastSuccess}</small>
+            </li>
+          ))}
+        </ul>
+        <Link href="/settings/syncs" className="text-button">לכל הריצות ←</Link>
+
+        <h3>קריאות ל-Vertex (Gemini): {usage.vertex.total}</h3>
+        <ul className="mon-list" data-testid="usage-vertex">
+          {usage.vertex.days.map((d) => (
+            <li key={d.day}><span>{dayHeading(d.day, today)}</span><strong>{d.count}</strong></li>
+          ))}
+        </ul>
+
+        <h3>נפתח לאחרונה</h3>
+        <ul className="mon-list" data-testid="usage-people-seen">
+          {usage.people.map((p) => (
+            <li key={p.key}><span>{p.label}</span><small>{p.text}</small></li>
+          ))}
+        </ul>
+      </section>
 
       <h2 className="section-title">עלות</h2>
       {cost.status === "ok" ? (

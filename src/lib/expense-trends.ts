@@ -135,9 +135,11 @@ export function buildTrendsView(
   const perMonth = months.map((m) => expenses.filter((e) => monthOf(e.date) === m));
   const totals = perMonth.map(sum);
   const full = months.map((m) => m !== running);
-  // Average over finished months. A period with only the running month uses it.
+  // Average over finished months. If they have no spending, use the running month,
+  // so the average never shows 0 next to a non-zero total.
   const finished = totals.filter((_, i) => full[i]);
-  const basis = finished.length > 0 ? finished : totals;
+  const runningTotals = totals.filter((_, i) => !full[i]);
+  const basis = add(finished) > 0 ? finished : runningTotals.length > 0 ? runningTotals : totals;
   const average = add(basis) / basis.length;
   const max = Math.max(...totals, 1);
   const pick = selected !== undefined && months.includes(selected) ? selected : months.at(-1);

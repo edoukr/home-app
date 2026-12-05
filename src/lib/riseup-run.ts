@@ -1,3 +1,4 @@
+import { logRiseupAccount } from "@/lib/audit-settings";
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
 import { monthOf } from "@/lib/expense-month";
@@ -42,10 +43,12 @@ export async function loadRiseupAccount(db: Db): Promise<string> {
 export type AccountResult = { ok: true; name: string } | { ok: false; error: string };
 
 /** Save the owner name of the RiseUp token. Short, not empty, no email. */
-export async function saveRiseupAccount(db: Db, raw: string): Promise<AccountResult> {
+export async function saveRiseupAccount(db: Db, raw: string, actor = "", now: Date = new Date()): Promise<AccountResult> {
   const name = raw.trim();
   if (!name || name.length > 20 || name.includes("@")) return { ok: false, error: ACCOUNT_ERROR };
+  const before = actor ? await loadRiseupAccount(db) : name;
   await db.repo<{ id: string; name: string }>("settings").set(ACCOUNT_DOC, { name });
+  if (actor) await logRiseupAccount(db, actor, before, name, now);
   return { ok: true, name };
 }
 

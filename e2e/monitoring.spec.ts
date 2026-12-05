@@ -36,6 +36,43 @@ test("monitoring without access says so", async ({ page, request }) => {
   await expect(page.getByTestId("server-empty")).toContainText("אין גישה למדדים עדיין");
 });
 
+test("monitoring shows usage: expenses, syncs, last opened", async ({ page, browser, baseURL }) => {
+  await page.request.post(`${FAKE}/__expired?on=0`);
+
+  // The partner opens the app in their own browser context. Sharing the admin's
+  // page let the partner's session cookie overwrite the admin's now and then.
+  const partnerContext = await browser.newContext({ baseURL });
+  const partner = await partnerContext.newPage();
+  await signIn(partner, "partner@example.com");
+  await partner.goto("/");
+  await expect(partner.getByTestId("home-date")).toBeVisible();
+  await partnerContext.close();
+
+  // The admin adds an expense by hand.
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("42");
+  await page.getByRole("radio", { name: "אחר" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+
+  // No sync here: other tests own the fake RiseUp data. Runs come from whatever they did.
+  await page.goto("/settings/monitoring");
+  await expect(page.getByRole("heading", { name: "שימוש" })).toBeVisible();
+  await expect(page.getByTestId("usage-sources")).toContainText("ידני");
+  await expect(page.getByTestId("usage-people")).toContainText("Test");
+  await expect(page.getByTestId("usage-syncs")).toContainText("ריסאפ");
+  await expect(page.getByTestId("usage-syncs")).toContainText(/\d+ ריצות, \d+ כשלים/);
+  await expect(page.getByTestId("usage-people-seen")).toContainText("Partner");
+  await expect(page.getByTestId("usage-people-seen")).toContainText("Test");
+  await expect(page.getByTestId("usage")).toContainText("קריאות ל-Vertex");
+  await page.getByTestId("usage").scrollIntoViewIfNeeded();
+  await shot(page, "monitoring-usage");
+
+  await page.getByRole("link", { name: "לכל הריצות" }).click();
+  await expect(page).toHaveURL(/\/settings\/syncs$/);
+});
+
 test("partner cannot open monitoring", async ({ page }) => {
   await signIn(page, "partner@example.com");
   await page.goto("/settings/monitoring");

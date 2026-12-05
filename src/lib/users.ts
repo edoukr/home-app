@@ -1,6 +1,11 @@
 import type { Db } from "@/lib/db";
 
-export type User = { id: string; name: string };
+export type User = {
+  id: string;
+  name: string;
+  /** ISO time the app was last opened. */
+  lastSeenAt?: string;
+};
 
 /** First word of the name; falls back to the part of the email before "@". */
 export function firstName(name: string | null | undefined, email: string): string {
@@ -12,7 +17,26 @@ export function firstName(name: string | null | undefined, email: string): strin
 export async function recordSignIn(db: Db, email: string, name: string | null | undefined): Promise<void> {
   const clean = (name ?? "").trim();
   if (!clean) return;
-  await db.repo<User>("users").set(email, { name: clean });
+  const repo = db.repo<User>("users");
+  const prev = await repo.get(email);
+  await repo.set(email, { name: clean, ...(prev?.lastSeenAt ? { lastSeenAt: prev.lastSeenAt } : {}) });
+}
+
+/** Minutes between two "last seen" writes per person. */
+export const SEEN_EVERY_MINUTES = 5;
+
+/** Remember that this person opened the app. Writes at most once per SEEN_EVERY_MINUTES. Never throws. */
+export async function touchLastSeen(db: Db, email: string | null | undefined, now: Date = new Date()): Promise<void> {
+  if (!email) return;
+  try {
+    const repo = db.repo<User>("users");
+    const prev = await repo.get(email);
+    if (now.getTime() - Date.parse(prev?.lastSeenAt ?? "") < SEEN_EVERY_MINUTES * 60_000) return;
+    if (prev) await repo.update(email, { lastSeenAt: now.toISOString() });
+    else await repo.set(email, { name: "", lastSeenAt: now.toISOString() });
+  } catch {
+    // Nice to have. Never break a page for it.
+  }
 }
 
 /** email -> first name, for the given emails. */

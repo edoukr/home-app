@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { shot, signIn } from "./helpers";
 
 test("health endpoint is public", async ({ request }) => {
   const res = await request.get("/api/health");
@@ -37,4 +38,15 @@ test("privacy page is public (Google needs it for the Gmail connect)", async ({ 
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { name: "פרטיות", level: 1 })).toBeVisible();
   await expect(page.getByText("Gmail", { exact: true })).toBeVisible();
+});
+
+test("unknown address shows a Hebrew page with a way home", async ({ page }) => {
+  await signIn(page);
+  const res = await page.goto("/nothing");
+  expect(res?.status()).toBe(404);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { name: "הדף לא נמצא" })).toBeVisible();
+  await shot(page, "not-found");
+  await page.getByRole("link", { name: "חזרה לבית" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });

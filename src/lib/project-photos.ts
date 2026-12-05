@@ -1,3 +1,4 @@
+import { logProject, photoLabel } from "@/lib/audit-projects";
 import type { Db } from "@/lib/db";
 import { getProject, isStatus, STATUSES, type Status } from "@/lib/projects";
 import type { PhotoStore } from "@/lib/photo-store";
@@ -63,6 +64,7 @@ export async function addProjectPhoto(
   projectId: string,
   upload: PhotoUpload,
   now: Date = new Date(),
+  actor = "",
 ): Promise<AddPhotoResult> {
   if (!isStatus(upload.stage)) return { ok: false, error: PHOTO_ERRORS.stage };
   if ("missing" in upload || upload.bytes.length === 0) return { ok: false, error: PHOTO_ERRORS.file };
@@ -76,6 +78,7 @@ export async function addProjectPhoto(
     .repo<ProjectPhoto>(PHOTOS)
     .create({ projectId, stage: upload.stage, createdAt: now.toISOString() });
   await store.put(photoKey(projectId, photo.id), upload.bytes, "image/jpeg");
+  await logProject(db, actor, "add", project, photoLabel(project, upload.stage), [], now);
   return { ok: true, photo };
 }
 
@@ -85,12 +88,15 @@ export async function getPhotoFile(db: Db, store: PhotoStore, id: string) {
   return store.get(photoKey(photo.projectId, id));
 }
 
-export async function deleteProjectPhoto(db: Db, store: PhotoStore, projectId: string, id: string): Promise<void> {
+/** Logs the removal only when `actor` is given: deleting a whole project does not log each photo. */
+export async function deleteProjectPhoto(db: Db, store: PhotoStore, projectId: string, id: string, actor = ""): Promise<void> {
   const repo = db.repo<ProjectPhoto>(PHOTOS);
   const photo = await repo.get(id);
   if (photo?.projectId !== projectId) return;
   await store.delete(photoKey(projectId, id));
   await repo.delete(id);
+  const project = await getProject(db, projectId);
+  if (project) await logProject(db, actor, "delete", project, photoLabel(project, photo.stage));
 }
 
 export async function deleteAllProjectPhotos(db: Db, store: PhotoStore, projectId: string): Promise<void> {

@@ -48,5 +48,5 @@ jobs:
           track_progress: true
           claude_args: >-
             --agent dev
-            --max-turns 80
+            --max-turns 150
             --allowedTools "Edit,Write,Read,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git:*),Bash(gh pr:*),Bash(gh issue:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(rm:*),Bash(mv:*)"

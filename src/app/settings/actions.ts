@@ -15,20 +15,22 @@ export type SettingsFormState = {
 };
 
 export async function saveSettingsAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
-  if (!(await auth())?.user?.email) redirect("/login");
+  const email = (await auth())?.user?.email;
+  if (!email) redirect("/login");
   const values = {
     soonDays: String(formData.get("soonDays") ?? ""),
     windowDays: String(formData.get("windowDays") ?? ""),
   };
-  const result = await saveSettings(getDb(), values);
+  const result = await saveSettings(getDb(), values, email);
   if (!result.ok) return { errors: result.errors, values };
   revalidatePath("/", "layout");
   return { saved: true, values };
 }
 
 export async function resetSettingsAction() {
-  if (!(await auth())?.user?.email) redirect("/login");
-  await resetSettings(getDb());
+  const email = (await auth())?.user?.email;
+  if (!email) redirect("/login");
+  await resetSettings(getDb(), email);
   revalidatePath("/", "layout");
   redirect("/settings/shopping");
 }
@@ -36,9 +38,10 @@ export async function resetSettingsAction() {
 export type AccountFormState = { error?: string; saved?: boolean; value?: string };
 
 export async function saveRiseupAccountAction(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
-  if (!(await auth())?.user?.email) redirect("/login");
+  const email = (await auth())?.user?.email;
+  if (!email) redirect("/login");
   const value = String(formData.get("account") ?? "");
-  const result = await saveRiseupAccount(getDb(), value);
+  const result = await saveRiseupAccount(getDb(), value, email);
   if (!result.ok) return { error: result.error, value };
   revalidatePath("/settings", "layout");
   return { saved: true, value: result.name };

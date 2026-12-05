@@ -42,13 +42,19 @@ async function whoAmI(): Promise<string> {
   return user?.email ? firstName(user.name, user.email) : "";
 }
 
+/** Email of the signed-in user, "" when not signed in. Written to the audit log. */
+async function emailOf(): Promise<string> {
+  return (await auth())?.user?.email ?? "";
+}
+
 /** Add (no `id` field) or edit (with `id`). Goes back to the list when saved. */
 export async function saveItem(_prev: ItemFormState, formData: FormData): Promise<ItemFormState> {
   const values = Object.fromEntries(FIELDS.map((k) => [k, String(formData.get(k) ?? "")]));
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = String(formData.get("id") ?? "");
   const db = getDb();
-  const result = id ? await updateItem(db, id, values) : await addItem(db, values, new Date(), await whoAmI());
+  const actor = await emailOf();
+  const result = id ? await updateItem(db, id, values, actor) : await addItem(db, values, new Date(), await whoAmI(), actor);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
     const from = safeFrom(formData.get("from"));
@@ -76,24 +82,25 @@ export type RowAction =
 export async function rowAction(id: string, action: RowAction) {
   if (!(await signedIn())) redirect("/login");
   const db = getDb();
+  const actor = await emailOf();
   switch (action.kind) {
     case "have":
-      await adjustHave(db, id, action.direction);
+      await adjustHave(db, id, action.direction, new Date(), actor);
       break;
     case "want":
-      await adjustWant(db, id, action.direction);
+      await adjustWant(db, id, action.direction, actor);
       break;
     case "haveAll":
-      await haveAll(db, id);
+      await haveAll(db, id, actor);
       break;
     case "cart":
-      await toggleNeedNow(db, id, await whoAmI());
+      await toggleNeedNow(db, id, await whoAmI(), actor);
       break;
     case "state":
-      await cycleState(db, id);
+      await cycleState(db, id, actor);
       break;
     case "addToList":
-      await addToList(db, id, await whoAmI());
+      await addToList(db, id, await whoAmI(), actor);
       break;
     case "dismiss":
       await dismissSuggestion(db, id);
@@ -104,7 +111,7 @@ export async function rowAction(id: string, action: RowAction) {
 
 export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteItem(getDb(), String(formData.get("id") ?? ""));
+  await deleteItem(getDb(), String(formData.get("id") ?? ""), await emailOf());
   revalidatePath("/", "layout");
   redirect(afterSave(formData.get("from"), "/inventory"));
 }

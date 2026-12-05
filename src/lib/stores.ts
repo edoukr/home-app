@@ -1,3 +1,4 @@
+import { logStoreAdded, logStoreDeleted, logStoreEdited } from "@/lib/audit-settings";
 import type { Db } from "@/lib/db";
 import { CATEGORIES, COLLECTION as INVENTORY, isCategory, type Category, type Item } from "@/lib/inventory";
 import { ITEMS as PROJECT_ITEMS } from "@/lib/projects";
@@ -261,30 +262,35 @@ async function takeOver(db: Db, ownerId: string, value: ValidStore): Promise<voi
 
 export type AddStoreResult = { ok: true; store: Store } | { ok: false; errors: StoreErrors };
 
-export async function addStore(db: Db, input: StoreInput, now: Date = new Date()): Promise<AddStoreResult> {
+export async function addStore(db: Db, input: StoreInput, now: Date = new Date(), actor = ""): Promise<AddStoreResult> {
   const result = validateStore(input, await repo(db).list());
   if (!result.ok) return result;
   const store = await repo(db).create({ ...result.value, createdAt: now.toISOString() });
   await takeOver(db, store.id, result.value);
+  await logStoreAdded(db, actor, store, now);
   return { ok: true, store };
 }
 
 export type SaveStoreResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: StoreErrors };
 
-export async function updateStore(db: Db, id: string, input: StoreInput): Promise<SaveStoreResult> {
-  if (!(await repo(db).get(id))) return { ok: false, notFound: true };
+export async function updateStore(db: Db, id: string, input: StoreInput, actor = "", now: Date = new Date()): Promise<SaveStoreResult> {
+  const before = await repo(db).get(id);
+  if (!before) return { ok: false, notFound: true };
   const result = validateStore(input, (await repo(db).list()).filter((s) => s.id !== id));
   if (!result.ok) return result;
   await repo(db).update(id, result.value);
   await takeOver(db, id, result.value);
+  await logStoreEdited(db, actor, id, withSenders(before), result.value, now);
   return { ok: true };
 }
 
 /** Deletes the store. Items and project to-buy items that used it fall back to the defaults. */
-export async function deleteStore(db: Db, id: string): Promise<void> {
+export async function deleteStore(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+  const store = actor ? await repo(db).get(id) : undefined;
   for (const collection of [INVENTORY, PROJECT_ITEMS]) {
     const users = await db.repo<{ id: string; storeId?: string }>(collection).list({ where: [{ field: "storeId", op: "==", value: id }] });
     await Promise.all(users.map((u) => db.repo<{ id: string; storeId?: string }>(collection).update(u.id, { storeId: "" })));
   }
   await repo(db).delete(id);
+  if (store) await logStoreDeleted(db, actor, store, now);
 }

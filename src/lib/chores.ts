@@ -1,3 +1,4 @@
+import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
 import type { Db, Doc } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
@@ -17,7 +18,9 @@ export type Chore = {
   /** Fixed weekday (0 = Sunday) for a chore that has its own day, else null. Freshness does not apply to it. */
   weekday: number | null;
   /** "order" is the supermarket order day. Old chores have no kind. */
-  kind?: "order";
+  kind?: "order" | "meal";
+  /** For a meal task shown as a card: the meal it belongs to (the card's small line). */
+  mealName?: string;
   createdAt: number;
 };
 
@@ -107,7 +110,8 @@ export function minutesText(minutes: number | null): string {
 }
 
 /** The small line on a card: how often, and minutes when set. */
-export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes"> & { weekday?: number | null }): string {
+export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes"> & { weekday?: number | null; mealName?: string }): string {
+  if (chore.mealName) return chore.mealName;
   const often = isFixed(chore) ? `כל יום ${WEEKDAY_NAMES[chore.weekday!]}` : intervalText(chore.intervalDays);
   return [often, minutesText(chore.minutes)].filter(Boolean).join(" · ");
 }
@@ -190,6 +194,25 @@ export function weekText(count: number): string {
 // ---------- Today ----------
 
 export type Card = { chore: Chore; done: boolean };
+
+/** A task of a meal that falls on today. It shows as a card, before any chore. */
+export type MealCard = { id: string; name: string; mealName: string; done: boolean };
+
+/** The card of a meal task looks like a chore that is always due, so the card code stays one. */
+export function mealChore(m: MealCard): Chore {
+  return {
+    id: m.id,
+    name: m.name,
+    intervalDays: 1,
+    lastDoneAt: null,
+    effort: "tiny",
+    minutes: null,
+    weekday: null,
+    kind: "meal",
+    mealName: m.mealName,
+    createdAt: 0,
+  };
+}
 export type Today = {
   cards: Card[];
   /** Due chores that are not on a card. */
@@ -204,9 +227,21 @@ export type Today = {
  * Up to 3 cards: the most worn due chores, at most one heavy. Chores done today
  * as a card stay on screen (checked), so finishing one does not pull in another.
  * Nothing is suggested on Shabbat, and the list is never padded.
+ * Meal tasks of today come first, also on Shabbat (meals are often then).
  */
-export function pickToday(chores: readonly Chore[], logs: readonly ChoreLog[], now: number): Today {
-  if (isShabbat(now)) return { cards: [], more: 0, allClear: true };
+export function pickToday(
+  allChores: readonly Chore[],
+  logs: readonly ChoreLog[],
+  now: number,
+  mealCards: readonly MealCard[] = [],
+): Today {
+  // A chore with the same name as a meal task today is that task: it is not offered twice.
+  const taken = new Set(mealCards.map((m) => m.name.trim()));
+  const chores = allChores.filter((c) => !taken.has(c.name.trim()));
+  const meal: Card[] = mealCards.slice(0, MAX_CARDS).map((m) => ({ chore: mealChore(m), done: m.done }));
+  const mealMore = mealCards.length - meal.length;
+  if (isShabbat(now)) return { cards: meal, more: mealMore, allClear: meal.every((c) => c.done) };
+  const room = MAX_CARDS - meal.length;
   const today = dayOf(now);
   const todayLogs = logs.filter((l) => dayOf(l.doneAt) === today);
   const doneIds = new Set(todayLogs.map((l) => l.choreId));
@@ -216,14 +251,14 @@ export function pickToday(chores: readonly Chore[], logs: readonly ChoreLog[], n
   const weekday = weekdayOf(today);
   const fixedCards: Card[] = chores
     .filter((c) => c.weekday === weekday && !doneIds.has(c.id))
-    .slice(0, MAX_CARDS)
+    .slice(0, room)
     .map((chore) => ({ chore, done: false }));
   const picked = chores.filter((c) => pickedIds.has(c.id));
-  const doneCards = [...picked.filter(isFixed), ...picked.filter((c) => !isFixed(c))].slice(0, MAX_CARDS - fixedCards.length);
-  const cards: Card[] = [...fixedCards, ...doneCards.map((chore) => ({ chore, done: true }))];
+  const doneCards = [...picked.filter(isFixed), ...picked.filter((c) => !isFixed(c))].slice(0, room - fixedCards.length);
+  const cards: Card[] = [...meal, ...fixedCards, ...doneCards.map((chore) => ({ chore, done: true }))];
   let heavy = doneCards.some((c) => c.effort === "heavy");
 
-  let more = 0;
+  let more = mealMore;
   for (const chore of byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && isDue(c, now)), now)) {
     if (cards.length >= MAX_CARDS || (chore.effort === "heavy" && heavy)) {
       more += 1;
@@ -402,7 +437,7 @@ const dateFormat = new Intl.DateTimeFormat("he-IL", {
 });
 
 /** Everything the "היום" screen shows (seeds the starter chores on first open). */
-export async function loadChores(db: Db, now: number = clock()): Promise<ChoresData> {
+export async function loadChores(db: Db, now: number = clock(), mealCards: readonly MealCard[] = []): Promise<ChoresData> {
   await seedChores(db, now);
   await ensureOrderChore(db, now);
   const [all, recent] = await Promise.all([
@@ -412,7 +447,7 @@ export async function loadChores(db: Db, now: number = clock()): Promise<ChoresD
   return {
     now,
     chores: all,
-    today: pickToday(all, recent, now),
+    today: pickToday(all, recent, now, mealCards),
     dots: weekDots(recent, now),
     weekLine: weekText(weekCount(recent, now)),
     dateText: dateFormat.format(new Date(now)),
@@ -430,23 +465,25 @@ export async function markDone(db: Db, id: string, by: string, now: number = clo
     return { lastDoneAt: now };
   });
   if (!updated) return undefined;
-  const log = await logRepo(db).create({ choreId: id, doneAt: now, by, card, previous });
-  return { logId: log.id, previous };
+  const entry = await logRepo(db).create({ choreId: id, doneAt: now, by, card, previous });
+  await logEvent(db, by, "done", choreEntity(updated));
+  return { logId: entry.id, previous };
 }
 
 /** Put the chore back as it was. Leaves it alone when it was done again since. */
-export async function undoDone(db: Db, id: string, logId: string, previous: number | null): Promise<void> {
-  const log = await logRepo(db).get(logId);
-  if (!log || log.choreId !== id) return;
-  await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
+export async function undoDone(db: Db, id: string, logId: string, previous: number | null, actor = ""): Promise<void> {
+  const entry = await logRepo(db).get(logId);
+  if (!entry || entry.choreId !== id) return;
+  const chore = await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === entry.doneAt ? { lastDoneAt: previous } : undefined));
   await logRepo(db).delete(logId);
+  if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
 }
 
 /**
  * Untick a chore that was done today: the latest tap today is removed and the
  * chore goes back to when it was last done before. Returns false when there is nothing to untick.
  */
-export async function undoToday(db: Db, id: string, now: number = clock()): Promise<boolean> {
+export async function undoToday(db: Db, id: string, now: number = clock(), actor = ""): Promise<boolean> {
   const today = dayOf(now);
   const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: id }] });
   const todays = logs.filter((l) => dayOf(l.doneAt) === today).sort((a, b) => b.doneAt - a.doneAt);
@@ -454,8 +491,9 @@ export async function undoToday(db: Db, id: string, now: number = clock()): Prom
   if (!log) return false;
   const earlier = logs.filter((l) => l.doneAt < log.doneAt).sort((a, b) => b.doneAt - a.doneAt)[0];
   const previous = log.previous !== undefined ? log.previous : (earlier?.doneAt ?? null);
-  await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
+  const chore = await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
   await logRepo(db).delete(log.id);
+  if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
   return true;
 }
 
@@ -465,22 +503,32 @@ export type SaveResult =
   | { ok: false; notFound: true };
 
 /** A new chore starts fresh: the count starts now. */
-export async function addChore(db: Db, input: ChoreInput, now: number = clock()): Promise<SaveResult> {
+export async function addChore(db: Db, input: ChoreInput, now: number = clock(), actor = ""): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
   const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, lastDoneAt: now, createdAt: now });
+  await logEvent(db, actor, "add", choreEntity(chore));
   return { ok: true, chore };
 }
 
-export async function updateChore(db: Db, id: string, input: ChoreInput): Promise<SaveResult> {
+export async function updateChore(db: Db, id: string, input: ChoreInput, actor = ""): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
-  const chore = await choreRepo(db).mutate(id, () => result.value);
-  return chore ? { ok: true, chore } : { ok: false, notFound: true };
+  let before: Chore | undefined;
+  const chore = await choreRepo(db).mutate(id, (c) => {
+    before = c;
+    return result.value;
+  });
+  if (!chore) return { ok: false, notFound: true };
+  const changes = choreChanges(before!, chore);
+  if (changes.length > 0) await logEvent(db, actor, "edit", choreEntity(chore), changes);
+  return { ok: true, chore };
 }
 
-export async function deleteChore(db: Db, id: string): Promise<void> {
+export async function deleteChore(db: Db, id: string, actor = ""): Promise<void> {
+  const before = actor ? await choreRepo(db).get(id) : undefined;
   await choreRepo(db).delete(id);
+  if (before) await logEvent(db, actor, "delete", choreEntity(before));
 }
 
 export async function getChore(db: Db, id: string): Promise<Chore | undefined> {

@@ -1,3 +1,4 @@
+import { expenseChanges, expenseLabel, recordEvent, sourceName } from "@/lib/audit";
 import type { Db } from "@/lib/db";
 
 export const CATEGORIES = ["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בריאות", "בילויים", "אחר"] as const;
@@ -16,7 +17,12 @@ export type Expense = {
   date: string;
   paidBy: string;
   createdAt: string;
+  /** Where it came from. Old expenses have none (counted as manual). */
+  source?: ExpenseSource;
 };
+
+export const EXPENSE_SOURCES = ["manual", "riseup", "gmail"] as const;
+export type ExpenseSource = (typeof EXPENSE_SOURCES)[number];
 
 export type ExpenseInput = {
   amount?: string;
@@ -34,22 +40,34 @@ export type ValidationResult =
 /** Hebrew error copy, shown next to the form. */
 export const ERRORS = {
   amount: "צריך סכום גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  amountTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   category: "צריך לבחור קטגוריה",
   date: "התאריך לא תקין",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
 } as const;
 
-/** "12.5", "12,50" or "1,234.5" -> agorot. Returns undefined if invalid. */
-export function parseAmountToAgorot(raw: string): number | undefined {
+/** Well-formed amount text -> agorot (any size, may be 0). Undefined if malformed. */
+function rawAgorot(raw: string): number | undefined {
   const trimmed = raw.trim();
   // Thousands separators ("1,234.50", "1,234"): a comma followed by exactly 3 digits groups.
   const grouped = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(trimmed);
   const text = grouped ? trimmed.replace(/,/g, "") : trimmed.replace(",", ".");
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
   if (!match) return undefined;
-  const agorot = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  if (agorot <= 0 || agorot > MAX_AMOUNT_AGOROT) return undefined;
+  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+}
+
+/** "12.5", "12,50" or "1,234.5" -> agorot. Returns undefined if invalid. */
+export function parseAmountToAgorot(raw: string): number | undefined {
+  const agorot = rawAgorot(raw);
+  if (agorot === undefined || agorot <= 0 || agorot > MAX_AMOUNT_AGOROT) return undefined;
   return agorot;
+}
+
+/** True when the text is a well-formed amount above the maximum. */
+export function isTooBigAmount(raw: string): boolean {
+  const agorot = rawAgorot(raw);
+  return agorot !== undefined && agorot > MAX_AMOUNT_AGOROT;
 }
 
 export function isCategory(value: string): value is Category {
@@ -73,7 +91,7 @@ export function validateExpense(input: ExpenseInput, now: Date = new Date()): Va
   const errors: Partial<Record<ExpenseField, string>> = {};
 
   const amount = parseAmountToAgorot(input.amount ?? "");
-  if (amount === undefined) errors.amount = ERRORS.amount;
+  if (amount === undefined) errors.amount = isTooBigAmount(input.amount ?? "") ? ERRORS.amountTooBig : ERRORS.amount;
 
   const category = (input.category ?? "").trim();
   if (!isCategory(category)) errors.category = ERRORS.category;
@@ -96,12 +114,18 @@ export async function addExpense(
   paidBy: string,
   input: ExpenseInput,
   now: Date = new Date(),
+  source: ExpenseSource = "manual",
 ): Promise<AddResult> {
   const result = validateExpense(input, now);
   if (!result.ok) return result;
   const expense = await db
     .repo<Expense>("expenses")
-    .create({ ...result.value, paidBy, createdAt: now.toISOString() });
+    .create({ ...result.value, paidBy, createdAt: now.toISOString(), source });
+  await recordEvent(
+    db,
+    { section: "expenses", action: "add", entityId: expense.id, label: expenseLabel(expense), actor: paidBy, source: sourceName(source) },
+    now,
+  );
   return { ok: true, expense };
 }
 
@@ -130,15 +154,36 @@ export async function updateExpense(
   id: string,
   input: ExpenseInput,
   now: Date = new Date(),
+  actor = "",
 ): Promise<SaveResult> {
   const repo = db.repo<Expense>("expenses");
-  if (!(await repo.get(id))) return { ok: false, notFound: true };
+  const before = await repo.get(id);
+  if (!before) return { ok: false, notFound: true };
   const result = validateExpense(input, now);
   if (!result.ok) return result;
   await repo.update(id, result.value);
+  const after = { ...before, ...result.value };
+  const changes = expenseChanges(before, after);
+  if (changes.length > 0) {
+    await recordEvent(
+      db,
+      { section: "expenses", action: "edit", entityId: id, label: expenseLabel(after), changes, actor, source: "ידני" },
+      now,
+    );
+  }
   return { ok: true };
 }
 
-export async function deleteExpense(db: Db, id: string): Promise<void> {
-  await db.repo<Expense>("expenses").delete(id);
+/** Delete an expense. `actor` (email) is written to the audit log. */
+export async function deleteExpense(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+  const repo = db.repo<Expense>("expenses");
+  const before = await repo.get(id);
+  await repo.delete(id);
+  if (before) {
+    await recordEvent(
+      db,
+      { section: "expenses", action: "delete", entityId: id, label: expenseLabel(before), actor, source: "ידני" },
+      now,
+    );
+  }
 }

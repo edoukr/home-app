@@ -1,15 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { addItemAction, type ItemFormState } from "./actions";
 
 /** Inline add for one list: a task (text) or a to-buy item (text + optional price). */
-export function ItemAdd({ projectId, kind, stores = [], defaultStore = "" }: { projectId: string; kind: "task" | "buy"; stores?: readonly { id: string; name: string }[]; /** Name of the project-default store. */ defaultStore?: string }) {
+export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", resetKey = "" }: { projectId: string; kind: "task" | "buy"; stores?: readonly { id: string; name: string }[]; /** Name of the project-default store. */ defaultStore?: string; /** Changes when something else on the page changed; hides a stale error. */ resetKey?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(addItemAction, {});
-  const e = state.errors ?? {};
+  const [seen, setSeen] = useState({ state, resetKey, dismissed: false });
+  if (seen.state !== state) setSeen({ state, resetKey, dismissed: false });
+  const stale = seen.state === state && (seen.dismissed || seen.resetKey !== resetKey);
+  const e = stale ? {} : (state.errors ?? {});
+  const dismiss = () => { if (!seen.dismissed) setSeen({ ...seen, dismissed: true }); };
   const buy = kind === "buy";
   return (
-    <form action={action} className="proj-add" key={JSON.stringify(state.values ?? {})}>
+    <form action={action} className="proj-add" onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="kind" value={kind} />
       <input

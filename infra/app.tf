@@ -134,6 +134,10 @@ resource "google_cloud_run_v2_service" "app" {
         value = var.allowed_emails
       }
       env {
+        name  = "ADMIN_EMAILS"
+        value = var.admin_emails
+      }
+      env {
         name  = "AUTH_TRUST_HOST"
         value = "true"
       }

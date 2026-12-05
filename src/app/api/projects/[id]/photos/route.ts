@@ -6,13 +6,14 @@ import { auth } from "@/auth";
 
 /** Upload one resized photo: multipart with `stage` and `file`. The phone does the resizing. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  if (!(await auth())?.user?.email) return Response.json({ error: "צריך להתחבר מחדש" }, { status: 401 });
+  const actor = (await auth())?.user?.email;
+  if (!actor) return Response.json({ error: "צריך להתחבר מחדש" }, { status: 401 });
   const form = await req.formData();
   const file = form.get("file");
   const stage = String(form.get("stage") ?? "");
   const upload: PhotoUpload =
     file instanceof File ? { stage, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()) } : { stage, missing: true };
-  const result = await addProjectPhoto(getDb(), getPhotoStore(), (await ctx.params).id, upload);
+  const result = await addProjectPhoto(getDb(), getPhotoStore(), (await ctx.params).id, upload, undefined, actor);
   if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
   revalidatePath("/", "layout");
   return Response.json({ id: result.photo.id });

@@ -58,6 +58,8 @@ describe("labels", () => {
     expect(screenLabel("/projects")).toBe("סדנה");
     expect(screenLabel("/chores")).toBe("שירות");
     expect(screenLabel("/projects/p1")).toBe("פרויקט");
+    expect(screenLabel("/meals")).toBe("מטבח · ארוחות");
+    expect(screenLabel("/meals/m1")).toBe("ארוחה");
     expect(screenLabel("/nope")).toBeNull();
   });
   it("builds the back text", () => {

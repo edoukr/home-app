@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { addChore, deleteChore, markDone, undoDone, undoToday, updateChore, type ChoreField } from "@/lib/chores";
 import { getDb } from "@/lib/db";
+import { parseCardId, tickTask, untickTask } from "@/lib/meal-tasks";
 import { afterSave } from "@/lib/nav";
 import { saveOrder } from "@/lib/order-day";
 
@@ -26,21 +27,26 @@ const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 export async function doneAction(id: string): Promise<DoneState> {
   const by = await email();
   if (!by) return null;
-  const result = await markDone(getDb(), id, by);
+  const meal = parseCardId(id);
+  const result = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
   revalidatePath("/", "layout");
   return result ?? null;
 }
 
 export async function undoAction(id: string, logId: string, previous: number | null): Promise<void> {
   if (!(await email())) return;
-  await undoDone(getDb(), id, logId, typeof previous === "number" ? previous : null);
+  const meal = parseCardId(id);
+  if (meal) await untickTask(getDb(), meal.mealId, meal.taskId);
+  else await undoDone(getDb(), id, logId, typeof previous === "number" ? previous : null, await email());
   revalidatePath("/", "layout");
 }
 
 /** Tap a checked chore again: untick today's tap. */
 export async function undoTodayAction(id: string): Promise<void> {
   if (!(await email())) return;
-  await undoToday(getDb(), id);
+  const meal = parseCardId(id);
+  if (meal) await untickTask(getDb(), meal.mealId, meal.taskId);
+  else await undoToday(getDb(), id, undefined, await email());
   revalidatePath("/", "layout");
 }
 
@@ -51,7 +57,8 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
   const id = text(formData, "id");
   const to = afterSave(text(formData, "from"), "/chores/all");
   const db = getDb();
-  const result = id ? await updateChore(db, id, values) : await addChore(db, values);
+  const actor = (await email()) ?? "";
+  const result = id ? await updateChore(db, id, values, actor) : await addChore(db, values, undefined, actor);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
     redirect(to);
@@ -76,7 +83,7 @@ export async function orderAction(choreId: string, amounts: Record<string, strin
 
 export async function deleteChoreAction(formData: FormData): Promise<void> {
   if (!(await email())) redirect("/login");
-  await deleteChore(getDb(), text(formData, "id"));
+  await deleteChore(getDb(), text(formData, "id"), (await email()) ?? "");
   revalidatePath("/", "layout");
   redirect(afterSave(text(formData, "from"), "/chores/all"));
 }
