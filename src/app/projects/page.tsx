@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
+import { listProjects, loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
+import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
 
 function Card({ s }: { s: ProjectSummary }) {
   const { project, progress, next } = s;
@@ -23,9 +24,14 @@ function Card({ s }: { s: ProjectSummary }) {
   );
 }
 
-export default async function ProjectsPage() {
+export default async function ProjectsPage(props: { searchParams: Promise<{ show?: string }> }) {
   await connection();
-  const { active, done } = await loadProjectSummaries(getDb());
+  const group = parseGroup((await props.searchParams).show);
+  const db = getDb();
+  const now = new Date();
+  const [{ active, done }, all] = await Promise.all([loadProjectSummaries(db), listProjects(db)]);
+  const counts = groupCounts(all, now);
+  const shown = group ? filterGroup([...active, ...done], group, now) : undefined;
 
   return (
     <main>
@@ -37,11 +43,40 @@ export default async function ProjectsPage() {
         <Link href="/projects/new" className="button">+ פרויקט</Link>
       </div>
 
-      {active.length === 0 && done.length === 0 ? (
+      {all.length > 0 && (
+        <nav className="proj-tiles" aria-label="סינון לפי מצב">
+          {GROUPS.map((g) => (
+            <Link
+              key={g}
+              href={groupHref(g, group)}
+              className="proj-tile"
+              data-testid={`tile-${g}`}
+              aria-current={g === group ? "true" : undefined}
+            >
+              <strong>{counts[g]}</strong>
+              <span>{GROUP_LABELS[g]}</span>
+              <small>{GROUP_HINTS[g]}</small>
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {all.length === 0 ? (
         <div className="empty">
           <strong>עוד אין פרויקטים</strong>
           לחצו על ״+ פרויקט״ כדי להתחיל.
         </div>
+      ) : shown ? (
+        <>
+          <Link href="/projects" className="proj-clear">הצגת הכל</Link>
+          {shown.length === 0 ? (
+            <div className="empty">אין פרויקטים בקבוצה הזו</div>
+          ) : (
+            <ul className="proj-list" data-testid="filtered-projects">
+              {shown.map((s) => <Card key={s.project.id} s={s} />)}
+            </ul>
+          )}
+        </>
       ) : (
         <>
           {active.length > 0 && (
