@@ -37,7 +37,7 @@ describe("meals and the list stay in sync", () => {
     const db = getDb();
     const m = await newMeal();
     await addDish(db, m.id, "שקשוקה", "לימון, סוכר, חמאה");
-    const lines = (await loadSections(db))[0].groups[0].lines;
+    const lines = allLines(await loadSections(db));
     for (const l of lines.filter((x) => x.name !== "חמאה")) await setLineChecked(db, l.key, true);
     expect(await finishShopping(db, { storeId: "", amount: "", paidBy: "u" })).toMatchObject({ ok: true, count: 2 });
     expect((await getMeal(db, m.id))!.overrides).toEqual({ לימון: "have", סוכר: "have" });
@@ -83,15 +83,25 @@ describe("meals and the list stay in sync", () => {
     expect((await oneOffs()).map((o) => o.name)).toEqual(["מלח"]);
   });
 
-  it("a pantry item that ran out but is not on the list is put on it", async () => {
+  it("a pantry item that ran out or is low uses its pantry line, which says which meals need it (#365, #370)", async () => {
     const db = getDb();
-    await stock("פלפל", "2");
-    const id = (await pantryItem("פלפל")).id;
-    await db.repo<Item>(INVENTORY).mutate(id, () => ({ amount: 0, want: 0 }));
+    await stock("פלפל", "0");
+    await stock("ביצים", "1");
+    await db.repo<Item>(INVENTORY).mutate((await pantryItem("ביצים")).id, () => ({ want: 12 }));
     const m = await newMeal();
-    await addDish(db, m.id, "א", "פלפל");
-    expect((await pantryItem("פלפל")).needNow).toBe(true);
+    await addDish(db, m.id, "א", "פלפל, ביצים");
+    const later = await newMeal({ name: "ארוחת שבת", date: "12/12/2026" });
+    await addDish(db, later.id, "ב", "ביצים");
     expect(await oneOffs()).toHaveLength(0);
+    const lines = allLines(await loadSyncedSections(db, new Date("2026-12-05T10:00:00Z")));
+    expect(lines.map((l) => [l.name, l.note])).toEqual([
+      ["ביצים", "לארוחת שישי, לארוחת שבת"],
+      ["פלפל", "לארוחת שישי"],
+    ]);
+    expect((await loadMealPage(db, m.id))!.rows.map((r) => [r.name, r.pantry, r.status])).toEqual([
+      ["פלפל", "נגמר", "buy"],
+      ["ביצים", "יש 1", "buy"],
+    ]);
   });
 
   it("the meal and the list follow the pantry when it changes", async () => {

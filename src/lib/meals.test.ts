@@ -22,6 +22,8 @@ import {
   onListText,
   parseDateInput,
   parseIngredients,
+  pantryMealNames,
+  pantryText,
   parseTimeInput,
   removeDish,
   rowLine,
@@ -139,7 +141,7 @@ describe("splitMeals", () => {
 });
 
 describe("pantry matching", () => {
-  const item = (name: string, o: Partial<Item> = {}) => ({ name, counted: true, amount: 1, state: "have", ...o }) as Item;
+  const item = (name: string, o: Partial<Item> = {}) => ({ id: `id-${name}`, name, counted: true, amount: 1, want: 1, unit: "יח׳", state: "have", ...o }) as Item;
   it("inStock", () => {
     expect(inStock(item("a"))).toBe(true);
     expect(inStock(item("a", { amount: 0 }))).toBe(false);
@@ -156,11 +158,42 @@ describe("pantry matching", () => {
     });
     const items = [item("עגבניות"), item("שמן זית"), item("בצל", { amount: 0 }), item("מלח", { amount: 0 })];
     expect(ingredientRows(m, items)).toEqual([
-      { key: "עגבניות", name: "עגבניות", inPantry: true, status: "buy" },
-      { key: "שמן זית", name: "שמן  זית", inPantry: true, status: "have" },
-      { key: "בצל", name: "בצל", inPantry: false, status: "buy" },
-      { key: "מלח", name: "מלח", inPantry: false, status: "have" },
+      { key: "עגבניות", name: "עגבניות", inPantry: true, pantry: "יש 1", itemId: "id-עגבניות", status: "buy" },
+      { key: "שמן זית", name: "שמן  זית", inPantry: true, pantry: "יש 1", itemId: "id-שמן זית", status: "have" },
+      { key: "בצל", name: "בצל", inPantry: false, pantry: "נגמר", itemId: "id-בצל", status: "buy" },
+      { key: "מלח", name: "מלח", inPantry: false, pantry: "נגמר", itemId: "id-מלח", status: "have" },
     ]);
+  });
+  it("shows how much the pantry has, and a low item defaults to לקנות (#370)", () => {
+    const m = meal("m", "2026-12-11", "20:00", { dishes: [{ id: "1", name: "שקשוקה", ingredients: ["ביצים", "שמן", "מלח", "פלפל", "חמאה"] }] });
+    const items = [
+      item("ביצים", { amount: 1, want: 12 }),
+      item("שמן", { counted: false, state: "soon" }),
+      item("מלח", { counted: false, state: "have" }),
+      item("פלפל", { counted: false, state: "out" }),
+      item("קמח", { amount: 2, unit: "ק״ג" }),
+    ];
+    expect(ingredientRows(m, items).map((r) => [r.name, r.pantry, r.status, r.inPantry])).toEqual([
+      ["ביצים", "יש 1", "buy", false],
+      ["שמן", "נגמר בקרוב", "buy", false],
+      ["מלח", "יש", "have", true],
+      ["פלפל", "נגמר", "buy", false],
+      ["חמאה", "", "buy", false],
+    ]);
+    expect(pantryText(items[4])).toBe("יש 2 ק״ג");
+    // Two pantry items with one name: the first one counts.
+    expect(ingredientRows(m, [item("מלח", { counted: false, state: "have" }), item("מלח", { counted: false, state: "out", id: "x" })])[2].pantry).toBe("יש");
+  });
+  it("pantryMealNames: low pantry items, per upcoming meal", () => {
+    const now = new Date("2026-12-04T10:00:00Z");
+    const dish = (ing: string[]) => [{ id: "d", name: "x", ingredients: ing }];
+    const meals = [
+      meal("a", "2026-12-11", "20:00", { name: "ארוחת שישי", dishes: dish(["ביצים", "מלח"]) }),
+      meal("b", "2026-12-12", "13:00", { name: "ארוחת שבת", dishes: dish(["ביצים"]) }),
+      meal("old", "2026-11-01", "13:00", { name: "ישנה", dishes: dish(["ביצים"]) }),
+    ];
+    const items = [item("ביצים", { amount: 1, want: 12 }), item("מלח")];
+    expect([...pantryMealNames(meals, items, now)]).toEqual([["id-ביצים", ["ארוחת שישי", "ארוחת שבת"]]]);
   });
   it("chip", () => {
     expect(chipText(meal("m", "d", "t"), [])).toEqual({ text: "אין מנות", ready: false });
@@ -198,7 +231,10 @@ describe("dishes and the shopping list", () => {
     ]);
     expect((await loadMealPage(db, m.id))!.onList).toBe(2);
     const [section] = await loadSections(db);
-    expect(section.groups).toMatchObject([{ title: "ארוחה: ארוחת שישי", lines: [{ name: "בצל" }, { name: "עגבניות" }] }]);
+    // No meal block: each line is in its aisle group and says which meal it is for (#365).
+    expect(section.groups).toMatchObject([
+      { title: "פירות וירקות", lines: [{ name: "בצל", note: "לארוחת שישי" }, { name: "עגבניות", note: "לארוחת שישי" }] },
+    ]);
   });
 
   it("rejects bad dishes", async () => {

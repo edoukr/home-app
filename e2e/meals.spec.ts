@@ -43,6 +43,8 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
 
   // Pantry matches: tahini is in stock, the rest need buying.
   await expect(page.getByRole("button", { name: "טחינה: יש במזווה" })).toBeVisible();
+  // The pantry amount is shown next to the ingredient (#370).
+  await expect(page.getByTestId("pantry-טחינה")).toContainText("יש 2");
   await expect(page.getByRole("button", { name: "מלפפון: לקנות" })).toBeVisible();
   await expect(page.getByRole("button", { name: "עגבניות: לקנות" })).toBeVisible();
   await expect(page.getByRole("button", { name: "חומוס יבש: לקנות" })).toBeVisible();
@@ -58,7 +60,10 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   // The list has them under the meal.
   await page.getByRole("link", { name: "3 נכנסו לרשימת הקניות ←" }).click();
   await expect(page).toHaveURL(/\/inventory\/shopping/);
-  await expect(page.getByText("ארוחה: ארוחת שישי")).toBeVisible();
+  // No separate meal block: the lines sit in their aisle group and say which meal they are for.
+  await expect(page.getByText("לארוחת שישי").first()).toBeVisible();
+  await expect(page.getByText("ארוחה: ארוחת שישי")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
   await expect(page.getByText("עגבניות")).toBeVisible();
   await expect(page.getByText("חומוס יבש")).toBeVisible();
 
@@ -75,7 +80,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await expect(page).toHaveURL(/\/meals$/);
   await expect(page.getByRole("link", { name: /ארוחת שישי/ })).toHaveCount(0);
   await page.goto("/inventory/shopping");
-  await expect(page.getByText("ארוחה: ארוחת שישי")).toHaveCount(0);
+  await expect(page.getByText("לארוחת שישי")).toHaveCount(0);
 
   // Remove the pantry item again.
   await page.goto("/inventory");
