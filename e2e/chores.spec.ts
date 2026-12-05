@@ -57,9 +57,11 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(cards).toHaveCount(3);
   await expect(cards.first()).toContainText("כלים");
   await expect(page.getByText("עוד 1 ←")).toBeVisible();
-  // The week row has 7 dots, today is dashed, and nothing says "overdue".
-  await expect(page.locator(".chore-dot")).toHaveCount(7);
-  await expect(page.locator('.chore-dot[data-today="true"]')).toHaveCount(1);
+  // The week strip has 7 days, today is selected, and nothing says "overdue".
+  await expect(page.locator(".week-day")).toHaveCount(7);
+  await expect(page.locator('.week-day[data-today="true"][data-selected="true"]')).toHaveCount(1);
+  await expect(page.getByTestId("day-title")).toHaveText("היום");
+  await expect(page.getByTestId("to-today")).toHaveCount(0);
   await expect(page.getByText("באיחור")).toHaveCount(0);
   const box = await cards.first().boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(72);
@@ -318,4 +320,101 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
+});
+
+test("chores: day view with the week strip, past days and future days", async ({ page }) => {
+  await signIn(page);
+  const tone = async (name: string) => {
+    await page.goto("/chores/all");
+    const row = page.getByTestId("chore-row").filter({ has: page.getByText(name, { exact: true }) });
+    return row.locator(".chore-bar").getAttribute("data-tone");
+  };
+
+  // The week strip: Sunday to Saturday, today selected. Arrows go a week back and forward.
+  await page.goto("/chores");
+  const days = page.locator(".week-day");
+  await expect(days).toHaveCount(7);
+  await expect(days.first()).toContainText("א׳");
+  await expect(days.first()).toContainText("29");
+  const box = await days.first().boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId("week-range")).toHaveText("29/11 – 05/12");
+  // Nothing sticks out sideways on a phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByTestId("week-prev").click();
+  await expect(page).toHaveURL(/\/chores\?day=2026-11-25$/);
+  await expect(page.getByTestId("day-title")).toHaveText("25/11/2026");
+  await expect(days.first()).toContainText("22");
+  await expect(page.getByTestId("to-today")).toBeVisible();
+  await page.getByTestId("week-next").click();
+  await expect(page).toHaveURL(/\/chores$/);
+  await expect(page.getByTestId("day-title")).toHaveText("היום");
+  await page.getByTestId("week-next").click();
+  await expect(page).toHaveURL(/day=2026-12-09$/);
+  await page.getByTestId("to-today").click();
+  await expect(page).toHaveURL(/\/chores$/);
+
+  // Yesterday is empty at first. Add a forgotten chore: it needed doing, now it is fresh.
+  expect(await tone("כביסה")).not.toBe("fresh");
+  await page.goto("/chores?day=2026-12-01");
+  await expect(page.getByTestId("day-title")).toHaveText("אתמול");
+  await expect(page.getByTestId("chores-date")).toHaveText("יום שלישי, 1 בדצמבר");
+  await expect(page.getByTestId("day-empty")).toHaveText("לא סומן כלום ביום הזה.");
+  await page.getByRole("button", { name: "נעשה עוד משהו ביום הזה" }).click();
+  await page.getByTestId("day-choices").getByRole("button", { name: "כביסה", exact: true }).click();
+  await expect(page.getByTestId("day-log")).toHaveCount(1);
+  await expect(page.getByTestId("day-log")).toContainText("כביסה");
+  await expect(page.getByTestId("day-choices")).toHaveCount(0);
+  await expect(page.locator('.week-day[aria-current="date"] .week-dot[data-done="true"]')).toHaveCount(1);
+  await shot(page, "chores-past-day");
+
+  // It is fresh now, and it stays on the day after a reload.
+  await page.reload();
+  await expect(page.getByTestId("day-log")).toHaveCount(1);
+  expect(await tone("כביסה")).toBe("fresh");
+
+  // Undo yesterday's log: the chore is due again after a reload.
+  await page.goto("/chores?day=2026-12-01");
+  await page.getByRole("button", { name: "ביטול: כביסה" }).click();
+  await expect(page.getByTestId("day-empty")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("day-empty")).toBeVisible();
+  expect(await tone("כביסה")).not.toBe("fresh");
+
+  // A future day shows what is expected, with no done buttons. Shabbat says so.
+  await page.goto("/chores?day=2026-12-03");
+  await expect(page.getByTestId("day-title")).toHaveText("מחר");
+  await expect(page.getByRole("heading", { name: "צפוי" })).toBeVisible();
+  expect(await page.getByTestId("expected-row").count()).toBeGreaterThan(0);
+  expect(await page.getByTestId("expected-row").count()).toBeLessThanOrEqual(3);
+  await expect(page.getByRole("button", { name: /סימון כבוצע/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "נעשה עוד משהו ביום הזה" })).toHaveCount(0);
+  await shot(page, "chores-expected");
+  await page.goto("/chores?day=2026-12-05");
+  await expect(page.getByText("שבת.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("expected-row")).toHaveCount(0);
+
+  // The URL keeps the day on reload, and a bad day falls back to today.
+  await page.goto("/chores?day=2026-11-28");
+  await page.reload();
+  await expect(page).toHaveURL(/day=2026-11-28$/);
+  await expect(page.getByTestId("day-title")).toHaveText("28/11/2026");
+  await page.goto("/chores?day=nope");
+  await expect(page.getByTestId("day-title")).toHaveText("היום");
+});
+
+test("chores: today lists what was done and can undo it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chores/all");
+  await page.getByRole("button", { name: "סימון כבוצע: זבל ומחזור" }).click();
+  await expect(page.getByRole("status")).toContainText("זבל ומחזור ✓");
+  await page.goto("/chores");
+  const log = page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" });
+  await expect(log).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "נעשה היום" })).toBeVisible();
+  await log.getByRole("button", { name: "ביטול" }).click();
+  await expect(log).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" })).toHaveCount(0);
 });

@@ -1,7 +1,8 @@
 import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
 import type { Db, Doc } from "@/lib/db";
-import { shiftDay } from "@/lib/dates";
+import { dateText, formatDate, shiftDay } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
+import { loadFirstNames } from "@/lib/users";
 
 export const EFFORTS = ["tiny", "small", "heavy"] as const;
 export type Effort = (typeof EFFORTS)[number];
@@ -169,6 +170,34 @@ export function isShabbat(now: number): boolean {
   return weekdayOf(dayOf(now)) === 6;
 }
 
+/** A real YYYY-MM-DD calendar date. */
+export function isDay(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && shiftDay(value, 0) === value;
+}
+
+const hourFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Jerusalem" });
+
+/** 12:00 on a day in Israel (the time a forgotten chore is given). */
+export function noonOf(day: string): number {
+  const utcNoon = Date.parse(`${day}T12:00:00Z`);
+  const offsetHours = Number(hourFormat.format(utcNoon)) - 12;
+  return utcNoon - offsetHours * 3_600_000;
+}
+
+/** How far from today the screen goes (a year), so the URL cannot ask for anything silly. */
+export const MAX_DAYS_AWAY = 365;
+
+/** The day from the URL, or today when it is missing, not a date, or too far. */
+export function parseDay(raw: string | undefined, today: string): string {
+  if (!raw || !isDay(raw)) return today;
+  return Math.abs(Date.parse(`${raw}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) > MAX_DAYS_AWAY * DAY_MS ? today : raw;
+}
+
+/** "היום" / "אתמול" / "מחר", else DD/MM/YYYY. */
+export function dayTitle(day: string, today: string): string {
+  return day === shiftDay(today, 1) ? "מחר" : dateText(day, today);
+}
+
 const DOT_LABELS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;
 
 export type Dot = { date: string; label: string; filled: boolean; today: boolean };
@@ -288,6 +317,63 @@ export function choresText(today: Today): string {
   if (today.cards.length === 0) return "הכול נקי להיום";
   const done = today.cards.filter((c) => c.done).length;
   return `${done} מתוך ${today.cards.length} היום`;
+}
+
+// ---------- Week strip and other days ----------
+
+const STRIP_LABELS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"] as const;
+
+export type StripDay = { date: string; label: string; num: number; today: boolean; selected: boolean; done: boolean };
+
+/** Sunday to Saturday around the selected day. A day is "done" when anything was done on it. */
+export function weekStrip(selected: string, today: string, doneDays: ReadonlySet<string>): StripDay[] {
+  const sunday = shiftDay(selected, -weekdayOf(selected));
+  return STRIP_LABELS.map((label, i) => {
+    const date = shiftDay(sunday, i);
+    return { date, label, num: Number(date.slice(8)), today: date === today, selected: date === selected, done: doneDays.has(date) };
+  });
+}
+
+/** "29/11 – 05/12": the first and last day of the strip. */
+export function weekRangeText(strip: readonly Pick<StripDay, "date">[]): string {
+  const short = (date: string) => formatDate(date).slice(0, 5);
+  return `${short(strip[0].date)} – ${short(strip[strip.length - 1].date)}`;
+}
+
+/** A meal task that is not done yet, for the days ahead. */
+export type MealTaskDay = { day: string; id: string; name: string; mealName: string };
+
+/**
+ * What is expected on a coming day if nothing else is done: walk forward from now, and each day
+ * pick like pickToday (meal tasks first, then fixed-day chores, then the most worn; at most 3,
+ * one heavy, nothing on Shabbat except meal tasks) and count those as done at noon.
+ */
+export function expectedFor(chores: readonly Chore[], day: string, now: number, meals: readonly MealTaskDay[] = []): Chore[] {
+  let state = chores.map((c) => ({ ...c }));
+  let picked: Chore[] = [];
+  for (let d = shiftDay(dayOf(now), 1); d <= day; d = shiftDay(d, 1)) {
+    const at = noonOf(d);
+    const meal = meals
+      .filter((m) => m.day === d)
+      .slice(0, MAX_CARDS)
+      .map((m) => mealChore({ id: m.id, name: m.name, mealName: m.mealName, done: false }));
+    const taken = new Set(meal.map((m) => m.name.trim()));
+    const pool = state.filter((c) => !taken.has(c.name.trim()));
+    picked = meal;
+    if (weekdayOf(d) !== 6) {
+      picked = [...picked, ...pool.filter((c) => c.weekday === weekdayOf(d))].slice(0, MAX_CARDS);
+      let heavy = picked.some((c) => c.effort === "heavy");
+      for (const c of byWear(pool.filter((p) => !isFixed(p) && isDue(p, at)), at)) {
+        if (picked.length >= MAX_CARDS) break;
+        if (c.effort === "heavy" && heavy) continue;
+        heavy ||= c.effort === "heavy";
+        picked.push(c);
+      }
+    }
+    const ids = new Set(picked.map((c) => c.id));
+    state = state.map((c) => (ids.has(c.id) ? { ...c, lastDoneAt: at } : c));
+  }
+  return picked;
 }
 
 // ---------- Validation ----------
@@ -497,21 +583,48 @@ export async function undoDone(db: Db, id: string, logId: string, previous: numb
 }
 
 /**
+ * Remove one log. The chore goes back to the newest remaining log (or the value it had before this tap),
+ * or to null. A chore that was done again later keeps its newer time. Returns false when the log is gone.
+ */
+export async function undoLog(db: Db, logId: string, actor = ""): Promise<boolean> {
+  const entry = await logRepo(db).get(logId);
+  if (!entry) return false;
+  await logRepo(db).delete(logId);
+  const rest = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: entry.choreId }] });
+  const times = [...rest.map((l) => l.doneAt), ...(typeof entry.previous === "number" ? [entry.previous] : [])];
+  const restored = times.length > 0 ? Math.max(...times) : null;
+  const chore = await choreRepo(db).mutate(entry.choreId, (c) => (c.lastDoneAt === entry.doneAt ? { lastDoneAt: restored } : undefined));
+  if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
+  return true;
+}
+
+/**
  * Untick a chore that was done today: the latest tap today is removed and the
  * chore goes back to when it was last done before. Returns false when there is nothing to untick.
  */
 export async function undoToday(db: Db, id: string, now: number = clock(), actor = ""): Promise<boolean> {
   const today = dayOf(now);
   const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: id }] });
-  const todays = logs.filter((l) => dayOf(l.doneAt) === today).sort((a, b) => b.doneAt - a.doneAt);
-  const log = todays[0];
-  if (!log) return false;
-  const earlier = logs.filter((l) => l.doneAt < log.doneAt).sort((a, b) => b.doneAt - a.doneAt)[0];
-  const previous = log.previous !== undefined ? log.previous : (earlier?.doneAt ?? null);
-  const chore = await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
-  await logRepo(db).delete(log.id);
-  if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
-  return true;
+  const log = logs.filter((l) => dayOf(l.doneAt) === today).sort((a, b) => b.doneAt - a.doneAt)[0];
+  return log ? undoLog(db, log.id, actor) : false;
+}
+
+/**
+ * Record a chore as done on an earlier day (noon, Israel time), for a day that was forgotten.
+ * `lastDoneAt` only moves when that is newer than what it was. A future day records nothing.
+ */
+export async function markDoneOn(db: Db, id: string, day: string, by: string, now: number = clock()): Promise<DoneResult | undefined> {
+  if (!isDay(day) || day > dayOf(now)) return undefined;
+  const doneAt = noonOf(day);
+  let previous = null as number | null;
+  const updated = await choreRepo(db).mutate(id, (c) => {
+    previous = c.lastDoneAt;
+    return c.lastDoneAt === null || c.lastDoneAt < doneAt ? { lastDoneAt: doneAt } : undefined;
+  });
+  if (!updated) return undefined;
+  const entry = await logRepo(db).create({ choreId: id, doneAt, by, card: false, previous });
+  await logEvent(db, by, "done", choreEntity(updated));
+  return { logId: entry.id, previous };
 }
 
 export type SaveResult =
@@ -550,4 +663,74 @@ export async function deleteChore(db: Db, id: string, actor = ""): Promise<void>
 
 export async function getChore(db: Db, id: string): Promise<Chore | undefined> {
   return choreRepo(db).get(id);
+}
+
+// ---------- A day on the screen ----------
+
+export type DayLogRow = { id: string; choreId: string; name: string; who: string };
+export type DayKind = "today" | "past" | "future";
+
+export type DayData = {
+  day: string;
+  kind: DayKind;
+  title: string;
+  sub: string;
+  strip: StripDay[];
+  prevWeek: string;
+  nextWeek: string;
+  logs: DayLogRow[];
+  /** Future days: what is expected. */
+  expected: { id: string; name: string; sub: string }[];
+  shabbat: boolean;
+  /** Every chore, to add a forgotten one. */
+  choices: { id: string; name: string }[];
+};
+
+/** The logs of one day, oldest first, for chores that still exist. Meal task ticks are not chores and are left out. */
+export async function logsForDay(db: Db, day: string): Promise<(ChoreLog & { name: string })[]> {
+  const noon = noonOf(day);
+  const [logs, chores] = await Promise.all([
+    logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: noon - DAY_MS }, { field: "doneAt", op: "<=", value: noon + DAY_MS }] }),
+    choreRepo(db).list(),
+  ]);
+  const names = new Map(chores.map((c) => [c.id, c.name]));
+  return logs
+    .filter((l) => dayOf(l.doneAt) === day && names.has(l.choreId))
+    .sort((a, b) => a.doneAt - b.doneAt || a.id.localeCompare(b.id))
+    .map((l) => ({ ...l, name: names.get(l.choreId)! }));
+}
+
+/** Everything the screen needs for one day: the week strip, the header, that day's logs and what is expected. */
+export async function loadDay(db: Db, day: string, now: number = clock(), meals: readonly MealTaskDay[] = []): Promise<DayData> {
+  await seedChores(db, now);
+  await ensureOrderChore(db, now);
+  const today = dayOf(now);
+  const sunday = shiftDay(day, -weekdayOf(day));
+  const [dayLogs, weekLogs, chores] = await Promise.all([
+    logsForDay(db, day),
+    logRepo(db).list({
+      where: [
+        { field: "doneAt", op: ">=", value: noonOf(sunday) - DAY_MS },
+        { field: "doneAt", op: "<=", value: noonOf(shiftDay(sunday, 6)) + DAY_MS },
+      ],
+    }),
+    choreRepo(db).list(),
+  ]);
+  const ids = new Set(chores.map((c) => c.id));
+  const doneDays = new Set(weekLogs.filter((l) => ids.has(l.choreId)).map((l) => dayOf(l.doneAt)));
+  const first = await loadFirstNames(db, dayLogs.map((l) => l.by));
+  const kind: DayKind = day === today ? "today" : day < today ? "past" : "future";
+  return {
+    day,
+    kind,
+    title: dayTitle(day, today),
+    sub: dateFormat.format(new Date(noonOf(day))),
+    strip: weekStrip(day, today, doneDays),
+    prevWeek: shiftDay(day, -7),
+    nextWeek: shiftDay(day, 7),
+    logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name, who: first[l.by] })),
+    expected: kind === "future" ? expectedFor(chores, day, now, meals).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
+    shabbat: weekdayOf(day) === 6,
+    choices: [...chores].sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),
+  };
 }

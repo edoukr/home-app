@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
-import type { ChoreRow, Dot } from "@/lib/chores";
+import type { ChoreRow, DayLogRow } from "@/lib/chores";
 import { withFrom } from "@/lib/nav";
 import type { OrderInfo } from "@/lib/order-day";
 import { ChoreBar } from "./chore-bar";
+import { DayLogList } from "./day-parts";
 import { OrderSheet } from "./order-sheet";
 import { useDone } from "./use-done";
 
@@ -98,20 +99,20 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
 /** The "היום" screen: up to 3 cards, the week row and one quiet link. */
 export function TodayView({
   cards,
-  dots,
+  doneToday,
   weekLine,
   more,
   allClear,
   bonus,
 }: {
   cards: TodayCard[];
-  dots: Dot[];
+  doneToday: DayLogRow[];
   weekLine: string;
   more: number;
   allClear: boolean;
   bonus?: ChoreRow;
 }) {
-  const { overrides, done, undone, toastView } = useDone();
+  const { overrides, done, undone, reset, toastView } = useDone();
   const [burst, setBurst] = useState<string | null>(null);
   const [ordered, setOrdered] = useState<string | null>(null);
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
@@ -148,14 +149,8 @@ export function TodayView({
         </section>
       )}
 
-      <div className="chore-week" role="img" aria-label="השבוע">
-        {dots.map((d) => (
-          <span key={d.date} className="chore-dot-col">
-            <span className="chore-dot" data-filled={d.filled} data-today={d.today} />
-            <small>{d.label}</small>
-          </span>
-        ))}
-      </div>
+      <DayLogList logs={doneToday} title="נעשה היום" onUndo={(l) => reset(l.choreId)} />
+
       {weekLine && <p className="chore-week-line" data-testid="week-line">{weekLine}</p>}
 
       <div className="chore-more">

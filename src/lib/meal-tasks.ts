@@ -10,6 +10,7 @@ import {
   type ChoreLog,
   type ChoresData,
   type MealCard,
+  type MealTaskDay,
 } from "@/lib/chores";
 import type { Db, Doc } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
@@ -206,6 +207,16 @@ export async function mealCards(db: Db, now: number = clock()): Promise<MealCard
     tasksOf(m)
       .filter((t) => dueDate(m, t.when) === today)
       .map((t) => ({ id: cardId(m.id, t.id), name: t.name, mealName: m.name, done: t.doneAt !== null })),
+  );
+}
+
+/** Tasks not ticked yet, with their day, for the "expected" view of days ahead. */
+export async function openMealTasks(db: Db): Promise<MealTaskDay[]> {
+  const meals = (await mealRepo(db).list()).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  return meals.flatMap((m) =>
+    tasksOf(m)
+      .filter((t) => t.doneAt === null)
+      .map((t) => ({ day: dueDate(m, t.when), id: cardId(m.id, t.id), name: t.name, mealName: m.name })),
   );
 }
 

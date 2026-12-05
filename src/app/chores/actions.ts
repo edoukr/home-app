@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { addChore, deleteChore, markDone, undoDone, undoToday, updateChore, type ChoreField } from "@/lib/chores";
+import { addChore, deleteChore, markDone, markDoneOn, undoDone, undoLog, undoToday, updateChore, type ChoreField } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { parseCardId, tickTask, untickTask } from "@/lib/meal-tasks";
 import { afterSave } from "@/lib/nav";
@@ -47,6 +47,22 @@ export async function undoTodayAction(id: string): Promise<void> {
   const meal = parseCardId(id);
   if (meal) await untickTask(getDb(), meal.mealId, meal.taskId);
   else await undoToday(getDb(), id, undefined, await email());
+  revalidatePath("/", "layout");
+}
+
+/** "ביטול" on a line of the day list: remove that one log. */
+export async function undoLogAction(logId: string): Promise<void> {
+  const by = await email();
+  if (!by) return;
+  await undoLog(getDb(), String(logId), by);
+  revalidatePath("/", "layout");
+}
+
+/** "נעשה עוד משהו ביום הזה": record a forgotten chore on an earlier day. */
+export async function doneOnAction(choreId: string, day: string): Promise<void> {
+  const by = await email();
+  if (!by) return;
+  await markDoneOn(getDb(), String(choreId), String(day), by);
   revalidatePath("/", "layout");
 }
 

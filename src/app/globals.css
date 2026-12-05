@@ -920,6 +920,62 @@ span.month-step { border-color: transparent; }
 .chore-dot[data-today="true"] { border: 2px dashed var(--ink); }
 .chore-dot[data-today="true"][data-filled="true"] { background: var(--sage); }
 .chore-week-line { margin: 12px 0 0; color: var(--ink-soft); }
+
+/* Week strip and day views */
+.week-strip { display: grid; gap: 4px; margin-block: 16px 8px; }
+.week-bar { display: flex; align-items: center; justify-content: space-between; }
+.week-range { color: var(--ink-soft); }
+.week-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  color: var(--ink);
+  font-size: 1.5rem;
+  text-decoration: none;
+}
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; list-style: none; margin: 0; padding: 0; }
+.week-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-block-size: 64px;
+  border: 2px solid transparent;
+  border-radius: 50px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.week-day small { color: var(--ink-soft); }
+.week-num { font-weight: 700; font-size: 1.1rem; }
+.week-day[data-today="true"] { border-color: var(--ink); }
+.week-day[data-selected="true"] { background: var(--ink); color: var(--paper); }
+.week-day[data-selected="true"] small { color: var(--paper); }
+.week-dot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: transparent; }
+.week-dot[data-done="true"] { background: var(--sage); }
+.week-day:focus-visible, .week-arrow:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.day-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: 8px 12px; }
+.day-title { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.day-sub { margin: 2px 0 0; color: var(--ink-soft); }
+.day-today { min-block-size: 44px; inline-size: auto; padding-inline: 16px; text-decoration: none; }
+.day-empty { margin: 16px 0; color: var(--ink-soft); font-size: 1.1rem; }
+.day-log-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.day-log { display: flex; align-items: center; gap: 12px; min-block-size: 56px; padding: 6px 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); }
+.day-add { margin-block-start: 20px; display: grid; gap: 10px; }
+.day-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.day-choice {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 6px 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 .chore-more { display: flex; justify-content: flex-end; margin-block-start: 8px; }
 .chore-add { margin-block-end: 8px; }
 .chore-delete { margin-block-start: 28px; display: flex; justify-content: center; }
