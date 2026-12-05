@@ -74,6 +74,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
+  // The same card now defaults to the last payer chosen for it.
+  await expect(rows.filter({ hasText: "קפה" }).getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
   await food.getByText("⋯").click();
   // The open menu is in the flow: it does not cover the next row's buttons.
   const ignore = food.getByRole("button", { name: /התעלם/ });
