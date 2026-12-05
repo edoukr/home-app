@@ -26,8 +26,9 @@ import {
 } from "@/lib/projects";
 import { listStores, projectDefaultStore, projectItemStore, type Store } from "@/lib/stores";
 import { formatDate } from "@/lib/dates";
-import { listProjectPhotos, photosForStage, photoStages, photoUrl, type ProjectPhoto } from "@/lib/project-photos";
+import { listProjectPhotos, photosForStage, photoStages, type ProjectPhoto } from "@/lib/project-photos";
 import { PhotoAdd } from "../photo-add";
+import { PhotoStrip } from "../photo-strip";
 import { deletePhotoAction, deleteCostAction, deleteProjectAction } from "../actions";
 import { ItemList } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
@@ -114,23 +115,19 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
           <div key={stage} className="photo-stage" data-testid={`photos-${stage}`}>
             <h3>{stage}</h3>
             {list.length > 0 && (
-              <ul className="photo-strip">
-                {list.map((p, i) => (
-                  <li key={p.id}>
-                    <a href={photoUrl(p.id)} target="_blank" rel="noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={photoUrl(p.id)} alt={`${stage}: תמונה ${i + 1}`} loading="lazy" />
-                    </a>
-                    <ConfirmDelete
-                      compact
-                      action={deletePhotoAction}
-                      fields={{ projectId, id: p.id }}
-                      label={`מחיקת תמונה ${i + 1}: ${stage}`}
-                      question="למחוק?"
-                    />
-                  </li>
+              <PhotoStrip
+                photos={list.map((p, i) => ({ id: p.id, alt: `${stage}: תמונה ${i + 1}` }))}
+                actions={list.map((p, i) => (
+                  <ConfirmDelete
+                    key={p.id}
+                    compact
+                    action={deletePhotoAction}
+                    fields={{ projectId, id: p.id }}
+                    label={`מחיקת תמונה ${i + 1}: ${stage}`}
+                    question="למחוק?"
+                  />
                 ))}
-              </ul>
+              />
             )}
             <PhotoAdd projectId={projectId} stage={stage} />
           </div>

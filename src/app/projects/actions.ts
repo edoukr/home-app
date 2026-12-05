@@ -49,6 +49,13 @@ async function signedIn(): Promise<boolean> {
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
+/** A change inside one project: its page, the projects list and the home screen. Not the whole app. */
+function revalidateProject(id: string) {
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/projects");
+  revalidatePath("/");
+}
+
 /** Add (no `id` field) or edit (with `id`). Goes to the project page when saved. */
 export async function saveProject(_prev: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
   const values = Object.fromEntries(
@@ -96,7 +103,7 @@ export async function addItemAction(_prev: ItemFormState, formData: FormData): P
   if (!isKind(kind)) return { errors: { text: "משהו השתבש, נסו שוב" }, values };
   const result = await addProjectItem(getDb(), text(formData, "projectId"), kind, values, undefined, await email());
   if (result.ok || "notFound" in result) {
-    revalidatePath("/", "layout");
+    revalidateProject(text(formData, "projectId"));
     return {};
   }
   return { errors: result.errors, values };
@@ -105,21 +112,21 @@ export async function addItemAction(_prev: ItemFormState, formData: FormData): P
 export async function toggleItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await setItemDone(getDb(), text(formData, "projectId"), text(formData, "id"), formData.get("done") === "true", await email());
-  revalidatePath("/", "layout");
+  revalidateProject(text(formData, "projectId"));
 }
 
 export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
-  revalidatePath("/", "layout");
+  revalidateProject(text(formData, "projectId"));
 }
 
 export async function addCostAction(_prev: CostFormState, formData: FormData): Promise<CostFormState> {
   const values = { text: text(formData, "text"), amount: text(formData, "amount") };
   if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
-  const result = await addProjectCost(getDb(), text(formData, "projectId"), values);
+  const result = await addProjectCost(getDb(), text(formData, "projectId"), values, undefined, await email());
   if (result.ok || "notFound" in result) {
-    revalidatePath("/", "layout");
+    revalidateProject(text(formData, "projectId"));
     return {};
   }
   return { errors: result.errors, values };
@@ -127,12 +134,12 @@ export async function addCostAction(_prev: CostFormState, formData: FormData): P
 
 export async function deleteCostAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"));
-  revalidatePath("/", "layout");
+  await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
+  revalidateProject(text(formData, "projectId"));
 }
 
 export async function deletePhotoAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteProjectPhoto(getDb(), getPhotoStore(), text(formData, "projectId"), text(formData, "id"), await email());
-  revalidatePath("/", "layout");
+  revalidateProject(text(formData, "projectId"));
 }

@@ -1,4 +1,4 @@
-import { logProject, logProjectSave, projectSnapshot, taskLabel } from "@/lib/audit-projects";
+import { buyLabel, costLabel, logProject, logProjectSave, projectSnapshot, taskLabel } from "@/lib/audit-projects";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { formatDate } from "@/lib/dates";
@@ -545,6 +545,9 @@ export async function listProjectCosts(db: Db, projectId: string): Promise<Proje
   return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }
 
+const itemLabel = (project: Pick<Project, "id" | "name">, kind: Kind, text: string) =>
+  kind === "task" ? taskLabel(project, text) : buyLabel(project, text);
+
 export type AddCostResult =
   | { ok: true; cost: ProjectCost }
   | { ok: false; notFound: true }
@@ -555,18 +558,24 @@ export async function addProjectCost(
   projectId: string,
   input: CostInput,
   now: Date = new Date(),
+  actor = "",
 ): Promise<AddCostResult> {
-  if (!(await projects(db).get(projectId))) return { ok: false, notFound: true };
+  const project = await projects(db).get(projectId);
+  if (!project) return { ok: false, notFound: true };
   const result = validateCost(input);
   if (!result.ok) return result;
   const cost = await costs(db).create({ ...result.value, projectId, createdAt: now.toISOString() });
+  await logProject(db, actor, "add", project, costLabel(project, cost.text, formatShekel(cost.amount)), [], now);
   return { ok: true, cost };
 }
 
 /** Only deletes a cost that belongs to the given project. */
-export async function deleteProjectCost(db: Db, projectId: string, id: string): Promise<void> {
+export async function deleteProjectCost(db: Db, projectId: string, id: string, actor = ""): Promise<void> {
   const cost = await costs(db).get(id);
-  if (cost?.projectId === projectId) await costs(db).delete(id);
+  if (cost?.projectId !== projectId) return;
+  await costs(db).delete(id);
+  const project = await projects(db).get(projectId);
+  if (project) await logProject(db, actor, "delete", project, costLabel(project, cost.text, formatShekel(cost.amount)));
 }
 
 export type AddItemResult =
@@ -594,7 +603,7 @@ export async function addProjectItem(
     checked: false,
     createdAt: now.toISOString(),
   });
-  if (kind === "task") await logProject(db, actor, "add", project, taskLabel(project, item.text), [], now);
+  await logProject(db, actor, "add", project, itemLabel(project, kind, item.text), [], now);
   return { ok: true, item: withStore(item) };
 }
 
@@ -604,8 +613,9 @@ export async function setItemDone(db: Db, projectId: string, id: string, done: b
   if (item?.projectId !== projectId) return;
   await items(db).update(id, { done });
   const project = await projects(db).get(projectId);
-  if (project && item.kind === "task" && item.done !== done) {
-    await logProject(db, actor, done ? "done" : "undone", project, taskLabel(project, item.text));
+  if (project && item.done !== done) {
+    const action = item.kind === "task" ? (done ? "done" : "undone") : done ? "tick" : "untick";
+    await logProject(db, actor, action, project, itemLabel(project, item.kind, item.text));
   }
 }
 
@@ -615,5 +625,5 @@ export async function deleteProjectItem(db: Db, projectId: string, id: string, a
   if (item?.projectId !== projectId) return;
   await items(db).delete(id);
   const project = await projects(db).get(projectId);
-  if (project && item.kind === "task") await logProject(db, actor, "delete", project, taskLabel(project, item.text));
+  if (project) await logProject(db, actor, "delete", project, itemLabel(project, item.kind, item.text));
 }

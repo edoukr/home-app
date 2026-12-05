@@ -11,6 +11,9 @@ import {
   listProjectPhotos,
   MAX_PHOTO_BYTES,
   MAX_PHOTOS_PER_STAGE,
+  MAX_THUMB_BYTES,
+  thumbKey,
+  thumbUrl,
   PHOTO_ERRORS,
   photoKey,
   photosForStage,
@@ -78,6 +81,35 @@ describe("addProjectPhoto", () => {
     for (let i = 0; i < MAX_PHOTOS_PER_STAGE; i++) expect((await addProjectPhoto(db, store, pid, jpeg())).ok).toBe(true);
     expect(await addProjectPhoto(db, store, pid, jpeg())).toEqual({ ok: false, error: PHOTO_ERRORS.limit });
     expect((await addProjectPhoto(db, store, pid, { ...jpeg(), stage: "בעבודה" })).ok).toBe(true);
+  });
+});
+
+describe("thumbnails", () => {
+  const thumb = (n: number) => new Uint8Array(n).fill(2);
+  it("builds the thumb key and url", () => {
+    expect(thumbKey("p", "i")).toBe("projects/p/i.thumb.jpg");
+    expect(thumbUrl("a b")).toBe("/api/photos/a%20b?size=thumb");
+  });
+  it("serves the thumb when asked, the full photo otherwise or when there is none", async () => {
+    const a = await addProjectPhoto(db, store, pid, { ...jpeg(5), thumb: thumb(2) });
+    const b = await addProjectPhoto(db, store, pid, jpeg(5));
+    if (!a.ok || !b.ok) throw new Error("add");
+    expect((await getPhotoFile(db, store, a.photo.id, true))?.bytes.length).toBe(2);
+    expect((await getPhotoFile(db, store, a.photo.id))?.bytes.length).toBe(5);
+    expect((await getPhotoFile(db, store, b.photo.id, true))?.bytes.length).toBe(5);
+  });
+  it("ignores an empty or too big thumb", async () => {
+    const a = await addProjectPhoto(db, store, pid, { ...jpeg(5), thumb: thumb(0) });
+    const b = await addProjectPhoto(db, store, pid, { ...jpeg(5), thumb: thumb(MAX_THUMB_BYTES + 1) });
+    if (!a.ok || !b.ok) throw new Error("add");
+    expect((await getPhotoFile(db, store, a.photo.id, true))?.bytes.length).toBe(5);
+    expect((await getPhotoFile(db, store, b.photo.id, true))?.bytes.length).toBe(5);
+  });
+  it("deletes the thumb with the photo", async () => {
+    const a = await addProjectPhoto(db, store, pid, { ...jpeg(5), thumb: thumb(2) });
+    if (!a.ok) throw new Error("add");
+    await deleteProjectPhoto(db, store, pid, a.photo.id);
+    expect(await store.get(thumbKey(pid, a.photo.id))).toBeUndefined();
   });
 });
 
