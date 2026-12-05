@@ -27,6 +27,10 @@ import {
   isPlace,
   listItems,
   lowCountText,
+  emptyListText,
+  EMPTY_PANTRY_TEXT,
+  rowChipText,
+  showCount,
   lowItems,
   needsBuying,
   parseQuantity,
@@ -323,12 +327,25 @@ describe("storage", () => {
     await toggleNeedNow(db, id);
     expect(await countLow(db)).toBe(1);
     await toggleNeedNow(db, id);
-    expect(await countLow(db)).toBe(0);
+    // "נגמר" took the amount to 0, so it is still low after the flag is cleared.
+    expect(await countLow(db)).toBe(1);
     const low = await addItem(db, { ...good, name: "פסטה", amount: "0" });
     const lowId = low.ok ? low.item.id : "";
     await toggleNeedNow(db, lowId);
     await toggleNeedNow(db, lowId);
-    expect(await countLow(db)).toBe(1);
+    expect(await countLow(db)).toBe(2);
+  });
+  it("the cart on a counted item sets the amount to 0; not counted keeps it", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "1", want: "1" });
+    const id = a.ok ? a.item.id : "";
+    await toggleNeedNow(db, id);
+    expect(await getItem(db, id)).toMatchObject({ needNow: true, amount: 0 });
+    expect(rowChipText((await getItem(db, id))!)).toBe("נשארו 0");
+    const n = await addItem(db, { ...good, name: "מלח", counted: "no" });
+    const nid = n.ok ? n.item.id : "";
+    await toggleNeedNow(db, nid);
+    expect(await getItem(db, nid)).toMatchObject({ needNow: true, amount: 0, counted: false });
   });
   it("addToList sets need-now (and keeps it when tapped twice)", async () => {
     const db = getDb();
@@ -441,6 +458,21 @@ describe("new item fields", () => {
     expect(chipLow(item("1"))).toBe(false);
     expect(chipLow(item("1", { counted: false, state: "out" }))).toBe(true);
     expect(chipLow(item("1", { counted: false }))).toBe(false);
+  });
+  it("rowChipText hides a plain one of one, otherwise says what is left", () => {
+    expect(rowChipText(item("1", { amount: 1, want: 1 }))).toBe("");
+    expect(showCount(item("1", { amount: 1, want: 1 }))).toBe(false);
+    expect(rowChipText(item("1", { amount: 3, want: 6 }))).toBe("נשארו 3");
+    expect(rowChipText(item("1", { amount: 0, want: 1 }))).toBe("נשארו 0");
+    expect(rowChipText(item("1", { amount: 2, want: 1 }))).toBe("נשארו 2");
+    expect(rowChipText(item("1", { amount: 250, want: 500, unit: "גרם" }))).toBe("נשארו 250 גרם");
+    expect(rowChipText(item("1", { counted: false, state: "soon" }))).toBe("נגמר בקרוב");
+    expect(rowChipText(item("1", { counted: false }))).toBe("יש");
+  });
+  it("emptyListText tells an empty pantry from an all-in-stock one", () => {
+    expect(emptyListText(0)).toEqual({ title: "המלאי ריק", hint: "מוסיפים פריטים כדי שנדע מה חסר." });
+    expect(emptyListText(3)).toEqual({ title: "אין מה לקנות", hint: "הכול במלאי." });
+    expect(EMPTY_PANTRY_TEXT).toBe("להוסיף מה יש במטבח");
   });
   it("subText: place, days left, what is missing", () => {
     expect(subText(item("1"), undefined)).toBe("מקרר");

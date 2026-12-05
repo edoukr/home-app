@@ -125,7 +125,7 @@ function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void })
 }
 
 /** The shopping list: tick in the store, finish per store, undo for a few seconds. */
-export function ShoppingList({ sections }: { sections: Section[] }) {
+export function ShoppingList({ sections, empty }: { sections: Section[]; /** What to say when the list is empty. */ empty: { title: string; hint: string } }) {
   const router = useRouter();
   const [shown, tickNow] = useOptimistic(sections, (current, key: string) => toggleLine(current, key));
   const [, startTransition] = useTransition();
@@ -162,8 +162,8 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
       <AddBox />
       {shown.length === 0 && (
         <div className="empty">
-          <strong>אין מה לקנות</strong>
-          הכול במלאי.
+          <strong>{empty.title}</strong>
+          {empty.hint}
         </div>
       )}
       {!headings && shown.length > 0 && <p className="field-hint" data-testid="shop-count">{countText(lineCount(shown))}</p>}

@@ -1,7 +1,7 @@
 import { budgetedSpent, loadBudgets, totalStatus, type Budgets } from "@/lib/budgets";
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
-import { lowCountText, type Item } from "@/lib/inventory";
+import { EMPTY_PANTRY_TEXT, listItems, lowCountText, type Item } from "@/lib/inventory";
 import { loadSyncedSections } from "@/lib/meals";
 import { allLines } from "@/lib/shopping";
 import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
@@ -32,8 +32,9 @@ export function monthTotalText(expenses: Expense[], budgets: Budgets = {}): stri
 
 const MAX_NAMES = 2;
 
-/** "חסר: חלב, יוגורט ועוד 6", or "הכול במלאי" when nothing is missing. */
-export function missingItemsText(items: readonly Pick<Item, "name">[]): string {
+/** "חסר: חלב, יוגורט ועוד 6", "הכול במלאי" when nothing is missing, or a prompt to start when nothing is tracked. */
+export function missingItemsText(items: readonly Pick<Item, "name">[], pantryCount = 1): string {
+  if (pantryCount === 0 && items.length === 0) return EMPTY_PANTRY_TEXT;
   if (items.length === 0) return lowCountText(0);
   const names = items.slice(0, MAX_NAMES).map((i) => i.name).join(", ");
   const more = items.length - MAX_NAMES;
@@ -65,13 +66,14 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, budgets, sections, projects, tasks, chores] = await Promise.all([
+  const [monthExpenses, budgets, sections, projects, tasks, chores, pantry] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
     loadSyncedSections(db, now),
     listProjects(db),
     listOpenTasks(db),
     loadToday(db),
+    listItems(db),
   ]);
 
   // The newest expense may be from an earlier month.
@@ -85,7 +87,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     date: dateLine(now),
     rooms: {
       work: monthTotalText(monthExpenses, budgets),
-      kitchen: missingItemsText(allLines(sections)),
+      kitchen: missingItemsText(allLines(sections), pantry.length),
       workshop: homeProjectsText(projects, tasks),
       service: choresText(chores.today),
     },

@@ -52,16 +52,16 @@ export function normalizeName(name: string): string {
 }
 
 /** The item that already has this name, if any. */
-export function findDuplicate(items: readonly Item[], name: string): Item | undefined {
+export function findDuplicate(items: readonly Item[], name: string, exceptId = ""): Item | undefined {
   const key = normalizeName(name);
-  return key ? items.find((i) => normalizeName(i.name) === key) : undefined;
+  return key ? items.find((i) => i.id !== exceptId && normalizeName(i.name) === key) : undefined;
 }
 
 export type DuplicateInfo = { id: string; name: string };
 
-/** Id and name of the pantry item that blocks adding `name`, if any. */
-export async function duplicateOf(db: Db, name: string): Promise<DuplicateInfo | undefined> {
-  const found = findDuplicate(await listItems(db), name);
+/** Id and name of the pantry item that blocks using `name`, if any. When editing, `exceptId` is the item itself. */
+export async function duplicateOf(db: Db, name: string, exceptId = ""): Promise<DuplicateInfo | undefined> {
+  const found = findDuplicate(await listItems(db), name, exceptId);
   return found && { id: found.id, name: found.name };
 }
 

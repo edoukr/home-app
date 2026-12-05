@@ -57,10 +57,9 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   const id = String(formData.get("id") ?? "");
   const db = getDb();
   const actor = await emailOf();
-  if (!id) {
-    const duplicate = await duplicateOf(db, values.name);
-    if (duplicate) return { duplicate, values };
-  }
+  // Adding or renaming: the name must not be taken by another item.
+  const duplicate = await duplicateOf(db, values.name, id);
+  if (duplicate) return { duplicate, values };
   const added = id ? undefined : await addItem(db, values, new Date(), await whoAmI(), actor);
   const result = added ?? (await updateItem(db, id, values, actor));
   // Saved from a one-off line on the list: the new item takes the line's place.
