@@ -7,10 +7,10 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
 
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
-  // Stages start at "רעיון"; "הושלם" is not offered when creating.
+  // New projects start "בעבודה"; "הושלם" is not offered when creating.
   await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(page.getByRole("radio", { name: "הושלם" })).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: "רעיון" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "בעבודה" })).toBeChecked();
   await page.getByRole("radio", { name: "בעבודה" }).check();
   await page.getByLabel("הערה (לא חובה)").fill("בחדר השינה");
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -65,7 +65,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await page.goto("/projects");
   const card = page.getByRole("link", { name }).first();
   await expect(card.getByTestId("card-planned")).toHaveText("צפוי ₪15.50");
-  await expect(card).toContainText("בעבודה");
+  await expect(card).toContainText("2 לקנות");
   await expect(card).toContainText("לקדוח");
   await expect(card).toContainText("1 מתוך 2");
   await shot(page, "projects-cards");
@@ -102,7 +102,7 @@ test("delete a to-buy item and a project (each asks first), done projects are fo
   await page.getByText("עריכת פרויקט").click();
   await page.getByRole("radio", { name: "הושלם" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+  await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await page.goto("/projects");
   await expect(page.getByTestId("active-projects").getByText(name)).toHaveCount(0);
   await page.getByText(/^הושלמו \(/).click();

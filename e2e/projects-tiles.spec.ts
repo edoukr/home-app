@@ -27,7 +27,7 @@ test("workshop tiles count projects by status and filter the list", async ({ pag
   await page.getByText("עריכת פרויקט").click();
   await page.getByRole("radio", { name: "הושלם" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+  await expect(page.getByTestId("status-line")).toContainText("הושלם");
 
   await page.goto("/projects");
   await expect(page.getByTestId("tile-active")).toContainText("בעבודה");

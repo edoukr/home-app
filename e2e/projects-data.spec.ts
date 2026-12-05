@@ -43,7 +43,7 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
   await a.getByText("עריכת פרויקט").click();
   await a.getByRole("radio", { name: "הושלם" }).check();
   await a.getByRole("button", { name: "שמירה" }).click();
-  await expect(a.locator(".room-header p")).toHaveText("הושלם");
+  await expect(a.getByTestId("status-line")).toContainText("הושלם");
 
   await b.getByLabel("הערה (לא חובה)").fill("הערה מהטלפון השני");
   await b.getByRole("button", { name: "שמירה" }).click();
@@ -56,7 +56,7 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
   await b.getByRole("radio", { name: "הושלם" }).check();
   await b.getByRole("button", { name: "שמירה" }).click();
   await expect(b.locator(".proj-note")).toHaveText("הערה מהטלפון השני");
-  await expect(b.locator(".room-header p")).toHaveText("הושלם");
+  await expect(b.getByTestId("status-line")).toContainText("הושלם");
   await b.close();
 });
 
@@ -91,11 +91,12 @@ test("note with line breaks, too big amounts and wrong stage dates are explained
   await expect(page.locator(".field-error", { hasText: "לפני" })).toBeVisible();
   await page.getByLabel("תאריך: הושלם").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+  await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await page.getByText("עריכת פרויקט").click();
   await page.getByRole("radio", { name: "בעבודה" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.locator(".room-header p")).toHaveText("בעבודה");
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה");
+  await page.getByText("עריכת פרויקט").click();
   await expect(page.getByTestId("timeline").getByText("הושלם")).toBeVisible();
   await expect(page.getByTestId("timeline").locator(".tl-stage[data-state=future] small")).toHaveCount(0);
 });
@@ -106,17 +107,17 @@ test("going back a stage says which dates were dropped, and undo puts them back"
   await page.getByText("עריכת פרויקט").click();
   await page.getByRole("radio", { name: "הושלם" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+  await expect(page.getByTestId("status-line")).toContainText("הושלם");
 
   await page.getByText("עריכת פרויקט").click();
   await page.getByRole("radio", { name: "בעבודה" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.locator(".room-header p")).toHaveText("בעבודה");
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה");
   const toast = page.getByTestId("saved-toast");
   await expect(toast).toContainText("התאריכים של הושלם נמחקו");
   await shot(page, "project-back-stage-undo");
   await toast.getByRole("button", { name: "ביטול" }).click();
-  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+  await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await expect(page.getByTestId("timeline").locator(".tl-stage[data-state=current] small")).toHaveText(/\d{2}\/\d{2}\/\d{4}/);
 });
 

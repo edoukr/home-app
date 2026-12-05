@@ -27,7 +27,7 @@ export function ProjectToast({
   useEffect(() => {
     window.scrollTo(0, 0);
     const url = new URL(window.location.href);
-    for (const key of ["added", "moved", "undo"]) url.searchParams.delete(key);
+    for (const key of ["moved", "undo"]) url.searchParams.delete(key);
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
     const timer = setTimeout(() => setOpen(false), SECONDS * 1000);
     return () => clearTimeout(timer);
