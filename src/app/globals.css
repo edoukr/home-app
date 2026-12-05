@@ -630,6 +630,26 @@ span.month-step { border-color: transparent; }
   background: var(--paper);
   border-radius: var(--radius);
 }
+.proj-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-block: 0 16px; }
+.proj-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 88px;
+  padding: 8px 4px;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--line, currentColor);
+  border-radius: var(--radius);
+}
+.proj-tile strong { font-size: 1.75rem; line-height: 1.1; }
+.proj-tile span { font-weight: 700; }
+.proj-tile small { color: var(--ink-soft); }
+.proj-tile[aria-current="true"] { border: 2px solid var(--ink); }
+.proj-clear { display: inline-flex; align-items: center; min-height: 44px; margin-block-end: 8px; font-weight: 700; }
 .proj-list-done .proj-card { min-height: 64px; padding: 10px 14px; }
 .proj-list-done .proj-name { font-size: 1.05rem; }
 .proj-done { margin-top: 16px; }
