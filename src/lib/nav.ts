@@ -111,3 +111,27 @@ export function backTarget(
   if (usablePrev) return { href: usablePrev, useHistory: true };
   return { href: fallback, useHistory: false };
 }
+
+export type NavTab = {
+  href: string;
+  label: string;
+  /** Path prefixes that make this tab the current one. */
+  prefixes: readonly string[];
+};
+
+/** Bottom bar: home, then the 4 rooms. First is at the inline-start. */
+export const NAV_TABS: readonly NavTab[] = [
+  { href: "/", label: "בית", prefixes: [] },
+  { href: "/inventory", label: "מטבח", prefixes: ["/inventory", "/meals"] },
+  { href: "/expenses", label: "חדר עבודה", prefixes: ["/expenses"] },
+  { href: "/projects", label: "סדנה", prefixes: ["/projects"] },
+  { href: "/chores", label: "שירות", prefixes: ["/chores"] },
+];
+
+/** The tab to highlight for `path`, or null (e.g. /settings/*). Home only matches "/". */
+export function activeTab(path: string): string | null {
+  const pathname = path.split(/[?#]/)[0].replace(/(.)\/$/, "$1");
+  if (pathname === "/") return "/";
+  const tab = NAV_TABS.find((t) => t.prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`)));
+  return tab ? tab.href : null;
+}

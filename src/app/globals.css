@@ -13,6 +13,7 @@
   --wall: 4px;
   --outer-wall: 7px;
   --radius: 3px;
+  --nav-h: 52px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -41,6 +42,8 @@ body {
   font-size: 17px;
   line-height: 1.5;
 }
+
+body:has(.bottom-nav) { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
 
 main {
   max-width: 520px;
@@ -453,7 +456,7 @@ span.month-step { border-color: transparent; }
 .add-fab {
   position: fixed;
   inset-inline: 20px;
-  bottom: 16px;
+  bottom: calc(16px + var(--nav-h) + env(safe-area-inset-bottom));
   width: auto;
   max-width: 480px;
   margin-inline: auto;
@@ -781,13 +784,13 @@ span.month-step { border-color: transparent; }
 .shop-item[data-checked="true"] .shop-line { color: var(--ink-soft); }
 .shop-item[data-checked="true"] .shop-name { text-decoration: line-through; font-weight: 400; }
 .shop-item[data-checked="true"] .shop-box { background: var(--sage); color: var(--on-paint); border-color: var(--sage); }
-.shop-finish { position: sticky; bottom: 12px; padding-top: 12px; }
+.shop-finish { position: sticky; bottom: calc(12px + var(--nav-h) + env(safe-area-inset-bottom)); padding-top: 12px; }
 .shop-finish .button { width: 100%; border: 2px solid var(--paper); }
 .shop-sheet { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .toast {
   position: fixed;
   inset-inline: 16px;
-  bottom: 16px;
+  bottom: calc(16px + var(--nav-h) + env(safe-area-inset-bottom));
   max-width: 480px;
   margin-inline: auto;
   display: flex;
@@ -1133,3 +1136,34 @@ span.month-step { border-color: transparent; }
 .audit-filters input[type="search"] { grid-column: 1 / -1; min-height: 44px; }
 .audit-filters select, .audit-filters .button { min-height: 44px; }
 .sync-row[href] { color: inherit; text-decoration: none; }
+
+/* ---------- Bottom bar: home + 4 rooms ---------- */
+.bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  background: var(--paper);
+  border-top: var(--wall) solid var(--ink);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-nav a {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  text-align: center;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink-soft);
+}
+.bottom-nav a[aria-current="page"] {
+  color: var(--on-paint);
+  background: var(--ochre);
+}

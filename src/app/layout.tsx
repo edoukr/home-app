@@ -4,6 +4,7 @@ import "./globals.css";
 import { auth } from "@/auth";
 import { feedbackEnabled } from "@/lib/feedback";
 import { FeedbackButton } from "./feedback/feedback-button";
+import { BottomNav } from "./bottom-nav";
 import { NavTracker } from "./nav-tracker";
 import { WebMetricsReporter } from "./web-metrics-reporter";
 
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <FeedbackButton />
           </footer>
         )}
+        {signedIn && <BottomNav />}
       </body>
     </html>
   );
