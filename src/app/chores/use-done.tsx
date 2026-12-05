@@ -73,6 +73,7 @@ export function useDone() {
     <div className="toast" role="status">
       <span>{toast.state === "skip" ? `${toast.name}: לא היום` : `${toast.name} ✓`}</span>
       <button type="button" className="toast-btn" onClick={undo}>בטל</button>
+      <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setToast(null)}>✕</button>
     </div>
   );
 
