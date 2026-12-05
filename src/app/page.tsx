@@ -77,7 +77,7 @@ export default async function Home({ searchParams }: Props) {
         <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>
         <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>
       </div>
-      {info.lastExpense && <p className="home-last" data-testid="last-expense">{info.lastExpense}</p>}
+      {info.lastExpense && <p className="home-last home-last-one" data-testid="last-expense">{info.lastExpense}</p>}
       <div className="home-footer">
         {admin && (
           <span className="admin-links">

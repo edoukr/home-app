@@ -504,7 +504,7 @@ span.month-step { border-color: transparent; }
   text-decoration: none;
 }
 .expense-main { display: flex; flex-direction: column; min-width: 0; }
-.expense-main small { color: var(--ink-soft); font-size: 0.9rem; overflow-wrap: anywhere; }
+.expense-main small { color: var(--ink-soft); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expense-amount { white-space: nowrap; }
 
 .add-fab {
@@ -532,6 +532,9 @@ span.month-step { border-color: transparent; }
 .home-actions { display: flex; gap: 10px; margin-top: 16px; }
 .home-actions .button { flex: 1; }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
+/* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
+.home-last-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.month-projects-note { margin: 8px 0 0; color: var(--ink-soft); font-size: 0.9rem; }
 .admin-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .admin-badge {
   display: inline-flex;
