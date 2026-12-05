@@ -1,6 +1,6 @@
 import { logBudgets } from "@/lib/audit-settings";
 import type { Db, Doc } from "@/lib/db";
-import { formatShekel } from "@/lib/expense-month";
+import { formatShekel, monthOf, shiftMonth } from "@/lib/expense-month";
 import { CATEGORIES, isCategory, isTooBigAmount, parseAmountToAgorot, type Expense } from "@/lib/expenses";
 
 /** Monthly budget per category, in agorot. A missing category has no budget. */
@@ -57,6 +57,58 @@ export async function saveBudgets(db: Db, input: Record<string, string>, actor =
 export function budgetInputText(agorot: number | undefined): string {
   if (agorot === undefined) return "";
   return agorot % 100 === 0 ? String(agorot / 100) : (agorot / 100).toFixed(2);
+}
+
+export type BudgetHint = {
+  /** The average rounded to ₪50, in agorot. Undefined when there is no history or it rounds to zero. */
+  suggested?: number;
+  /** "ממוצע ₪Y · חודש שעבר ₪X". Empty when there is no history. */
+  text: string;
+};
+
+const HISTORY_MONTHS = 3;
+const SUGGEST_STEP = 5000;
+
+/**
+ * Per category, what was spent in the last finished months, to help set a budget.
+ * `thisMonth` is YYYY-MM (Asia/Jerusalem); the running month is left out.
+ * The average counts only months with spending in that category (up to 3).
+ */
+export function budgetHints(
+  expenses: Pick<Expense, "date" | "amount" | "category">[],
+  thisMonth: string,
+): Record<string, BudgetHint> {
+  const months = Array.from({ length: HISTORY_MONTHS }, (_, i) => shiftMonth(thisMonth, -(i + 1)));
+  const hints: Record<string, BudgetHint> = {};
+  for (const category of CATEGORIES) {
+    const totals = months.map((m) =>
+      expenses.filter((e) => e.category === category && monthOf(e.date) === m).reduce((t, e) => t + e.amount, 0),
+    );
+    const withData = totals.filter((t) => t > 0);
+    if (withData.length === 0) {
+      hints[category] = { text: "" };
+      continue;
+    }
+    const average = Math.round(withData.reduce((t, v) => t + v, 0) / withData.length);
+    const rounded = Math.round(average / SUGGEST_STEP) * SUGGEST_STEP;
+    hints[category] = {
+      suggested: rounded > 0 ? rounded : undefined,
+      text: `ממוצע ${formatShekel(average)} · חודש שעבר ${formatShekel(totals[0])}`,
+    };
+  }
+  return hints;
+}
+
+/** Form values with the suggestions filled in. Categories without a suggestion keep their value. */
+export function fillFromAverage(
+  hints: Record<string, BudgetHint>,
+  current: Record<string, string>,
+): Record<string, string> {
+  const next = { ...current };
+  for (const [category, hint] of Object.entries(hints)) {
+    if (hint.suggested !== undefined) next[category] = budgetInputText(hint.suggested);
+  }
+  return next;
 }
 
 export type BudgetStatus = {

@@ -96,6 +96,18 @@ describe("buildTrendsView", () => {
     expect(v.averageRatio).toBeCloseTo(65000 / 3 / 30000);
     expect(v.versus).toBeUndefined();
     expect(v.insight).toBeUndefined();
+    expect(v.empty).toBe(false);
+    expect(v.comparable).toBe(true);
+  });
+
+  it("is empty with no expenses, and not comparable with only the running month", () => {
+    const months = ["2026-03", "2026-04"];
+    const none = buildTrendsView("3", months, [], [], "2026-04-03", undefined);
+    expect(none.empty).toBe(true);
+    expect(none.comparable).toBe(false);
+    const running = buildTrendsView("3", months, [exp("2026-04-02", 5000)], [], "2026-04-03", undefined);
+    expect(running.empty).toBe(false);
+    expect(running.comparable).toBe(false);
   });
 
   it("selects the latest month by default or for an unknown month", () => {

@@ -68,7 +68,12 @@ test("new project is named on the next screen's back link", async ({ page }) => 
 
 test("trends: tapping a bar keeps the scroll and adds no history", async ({ page }) => {
   await signIn(page);
-  await page.goto("/expenses");
+  // Trends shows the bars only when there is spending.
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("10");
+  await page.getByRole("radio", { name: "אחר" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
   await page.getByRole("link", { name: "מגמות" }).click();
   await expect(page).toHaveURL(/\/expenses\/trends$/);
   await page.getByTestId("trend-detail").scrollIntoViewIfNeeded();

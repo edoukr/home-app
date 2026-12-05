@@ -82,6 +82,10 @@ const shortMonth = new Intl.DateTimeFormat("he-IL", { month: "short", timeZone: 
 
 export type TrendsView = {
   period: Period;
+  /** No expenses in the period: the screen shows one message and one action. */
+  empty: boolean;
+  /** A finished month has spending, so the average line and the comparison mean something. */
+  comparable: boolean;
   bars: {
     month: string;
     label: string;
@@ -224,6 +228,8 @@ export function buildTrendsView(
 
   return {
     period,
+    empty: expenses.length === 0,
+    comparable: finished.some((t) => t > 0),
     bars,
     averageRatio: average / max,
     total: formatShekel(sum(expenses)),
