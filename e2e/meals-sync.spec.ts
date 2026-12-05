@@ -78,8 +78,12 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   await expect(page.getByRole("checkbox", { name: `מתנה ${id}` })).toBeChecked();
   await page.getByRole("button", { name: /סיימנו קניות/ }).click();
   await page.getByRole("button", { name: "שמירה", exact: true }).click();
+  // The offer waits for the undo toast to go, and nothing is pre-ticked.
+  const offer = page.getByRole("group", { name: "לשמור במלאי?" });
+  await expect(offer).toBeVisible({ timeout: 20_000 });
+  await offer.getByRole("checkbox", { name: `מתנה ${id}` }).check();
   await page.getByRole("button", { name: "שמירה במלאי", exact: true }).click();
-  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toHaveCount(0);
+  await expect(offer).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: `מתנה ${id}` })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: bread })).toBeVisible();
   await page.goto("/inventory");
