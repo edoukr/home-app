@@ -36,8 +36,12 @@ test("add, edit and delete an expense: three events and the full list", async ({
   await expect(page.getByTestId("all-row")).toHaveCount(0);
 
   await page.getByRole("link", { name: "היסטוריה" }).click();
+  // Wait for the history tab first: text typed on the old tab is lost when the new one swaps in.
+  await expect(page.getByTestId("history-filters")).toBeVisible();
+  await page.getByLabel("חלק באפליקציה").selectOption({ label: "הוצאות" });
   await page.getByLabel("חיפוש").fill(note);
   await page.getByRole("button", { name: "סינון" }).click();
+  await expect(page).toHaveURL(/tab=history.*q=/);
   const rows = page.getByTestId("audit-row");
   await expect(rows).toHaveCount(3);
   await expect(page.getByRole("heading", { name: "היום" })).toBeVisible();
@@ -99,9 +103,11 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await expect(page.getByTestId("items-row")).toContainText("הוסר");
 
   await page.getByRole("link", { name: "היסטוריה" }).click();
+  await expect(page.getByTestId("history-filters")).toBeVisible();
   await page.getByLabel("חלק באפליקציה").selectOption({ label: "מלאי וקניות" });
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();
+  await expect(page).toHaveURL(/tab=history.*q=/);
   const rows = page.getByTestId("audit-row");
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText("מחק");
