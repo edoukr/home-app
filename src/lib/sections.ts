@@ -28,7 +28,7 @@ export const SECTIONS: readonly Section[] = [
     slug: "kitchen",
     title: "מטבח",
     href: "/inventory",
-    holds: "מלאי · קניות",
+    holds: "מלאי · קניות · ארוחות",
     purpose: "יודעים מה יש בבית, מה עומד להיגמר ואיפה קונים.",
     paint: "sage",
   },

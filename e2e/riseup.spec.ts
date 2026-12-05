@@ -23,7 +23,15 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page).toHaveURL(/\/settings\/riseup$/);
   await expect(page.getByTestId("riseup-status")).toContainText(/עוד לא סונכרן|הטוקן תקין/);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status")).toHaveText(/תנועות חדשות|אין תנועות חדשות/);
+  // New ones link straight to the approvals; back returns here.
+  const added = page.getByRole("status").getByRole("link", { name: /^נוספו \d+ תנועות — לאישור ←$/ });
+  await expect(added).toBeVisible();
+  await expect(added).toHaveAttribute("href", "/expenses/inbox?from=%2Fsettings%2Friseup");
+  await added.click();
+  await expect(page).toHaveURL(/\/expenses\/inbox\?from=/);
+  await expect(page.getByTestId("inbox").getByRole("listitem")).toHaveCount(3);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/riseup$/);
   await expect(page.getByTestId("riseup-status")).toContainText("הטוקן תקין");
   await expect(page.getByTestId("riseup-status")).toContainText("עודכן היום");
 
@@ -66,6 +74,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
+  // The same card now defaults to the last payer chosen for it.
+  await expect(rows.filter({ hasText: "קפה" }).getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
   await food.getByText("⋯").click();
   // The open menu is in the flow: it does not cover the next row's buttons.
   const ignore = food.getByRole("button", { name: /התעלם/ });
@@ -140,7 +150,7 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   // The next update is logged for the new owner.
   await page.request.post(`${FAKE}/__reset?year=2016`);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /תנועות חדשות/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
   await page.goto("/settings/syncs");
   await expect(page.getByTestId("card-riseup-Partner")).toContainText("רייזאפ · Partner");
 
@@ -156,7 +166,7 @@ test("People: a display name shows on home, in connections and in sync history",
   await page.request.post(`${FAKE}/__reset?year=2015`);
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /תנועות חדשות/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
 
   await page.goto("/settings");
   const people = page.getByTestId("people");
@@ -182,6 +192,7 @@ test("People: a display name shows on home, in connections and in sync history",
   // Only admins see the list of people.
   await signIn(page, "partner@example.com");
   await page.goto("/settings");
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("people")).toHaveCount(0);
   await signIn(page);
 
@@ -209,7 +220,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
 
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status")).toHaveText("נוספו 3 תנועות חדשות");
+  await expect(page.getByRole("status")).toHaveText("נוספו 3 תנועות — לאישור ←");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
   await expect(page.getByRole("status")).toHaveText("אין תנועות חדשות");
   await page.request.post(`${FAKE}/__expired?on=1`);
@@ -251,7 +262,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(rows.nth(0)).toContainText("צריך טוקן חדש ברייזאפ");
   await expect(rows.nth(0)).toHaveAttribute("data-kind", "failed");
   await expect(rows.nth(0).getByRole("link", { name: /לרייזאפ/ })).toHaveAttribute("href", "/settings/riseup");
-  await expect(rows.nth(1)).toContainText(/עדכונ(ים|ון) .*בלי חדש/);
+  await expect(rows.nth(1)).toContainText(/(עדכון אחד|\d+ עדכונים) בלי חדש/);
   await expect(rows.nth(2)).toContainText("3 חדשות");
   await expect(rows.nth(2)).toHaveText(/\d\d:\d\d/);
 
@@ -259,6 +270,8 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   const found = rows.nth(2);
   await expect(rows.nth(1).getByTestId("run-details")).toHaveCount(0);
   await found.locator("summary").click();
+  // The head parts (time, source, count) are spaced, not glued together.
+  expect(await found.locator("summary").evaluate((el) => getComputedStyle(el).columnGap)).toBe("8px");
   const shopLine = found.getByTestId("run-details").getByRole("listitem").filter({ hasText: "סופר שכונתי" });
   await expect(shopLine).toContainText("₪77.77");
   await expect(shopLine).toContainText(`10/02/2017`);

@@ -13,6 +13,7 @@ import {
   guestsText,
   ingredientRows,
   inStock,
+  loadHomeMeal,
   loadMealList,
   loadMealPage,
   MAX_DISHES,
@@ -26,14 +27,12 @@ import {
   pantryText,
   parseTimeInput,
   removeDish,
-  rowLine,
   splitMeals,
   syncShopping,
   timeOf,
   toggleIngredient,
   updateMeal,
   validateMeal,
-  weekdayName,
   type Meal,
 } from "./meals";
 
@@ -107,9 +106,8 @@ describe("texts", () => {
   it("formats", () => {
     expect(guestsText(1)).toBe("אדם אחד");
     expect(guestsText(8)).toBe("8 אנשים");
-    expect(weekdayName("2026-12-11")).toBe("שישי");
-    expect(mealLine({ date: "2026-12-11", time: "20:00", guests: 8 })).toBe("שישי, 11/12 · 20:00 · 8 אנשים");
-    expect(rowLine({ date: "2026-12-11", time: "20:00", guests: 1 })).toBe("11/12/2026 · 20:00 · אדם אחד");
+    expect(mealLine({ date: "2026-12-11", time: "20:00", guests: 8 }, "2026-12-04")).toBe("יום שישי, 11/12 · 20:00 · 8 אנשים");
+    expect(mealLine({ date: "2026-12-04", time: "20:00", guests: 1 }, "2026-12-04")).toBe("היום · 20:00 · אדם אחד");
     expect(onListText(1)).toBe("אחד נכנס לרשימת הקניות");
     expect(onListText(3)).toBe("3 נכנסו לרשימת הקניות");
   });
@@ -355,8 +353,8 @@ describe("pages", () => {
     await newMeal({ name: "ישנה", date: "01/11/2026" });
     const r = await loadMealList(db, new Date("2026-12-04T10:00:00Z"));
     expect(r.upcoming).toEqual([
-      { id: soon.id, name: "ארוחת שישי", line: "11/12/2026 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true, cost: "" },
-      { id: later.id, name: "אחרי", line: "18/12/2026 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false, cost: "" },
+      { id: soon.id, name: "ארוחת שישי", line: "יום שישי, 11/12 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true, cost: "" },
+      { id: later.id, name: "אחרי", line: "שישי, 18/12 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false, cost: "" },
     ]);
     expect(r.past).toMatchObject([{ name: "ישנה", chip: "אין מנות" }]);
   });
@@ -376,12 +374,35 @@ describe("pages", () => {
     const m = await newMeal();
     await addDish(db, m.id, "מרק", "שום");
     const page = (await loadMealPage(db, m.id))!;
-    expect(page.line).toBe("שישי, 11/12 · 20:00 · 8 אנשים");
+    expect(page.line).toBe("יום שישי, 11/12 · 20:00 · 8 אנשים");
     expect(page.rows).toMatchObject([{ name: "שום", status: "buy" }]);
     expect(page.onList).toBe(1);
     expect(page.copyFrom).toEqual([
       { id: past.id, label: "קודמת · 01/11/2026" },
       { id: older.id, label: "ישנה · 01/10/2026" },
     ]);
+  });
+});
+
+describe("loadHomeMeal", () => {
+  const now = new Date("2026-12-04T10:00:00Z");
+
+  it("is empty with no meal in the next 7 days", async () => {
+    expect(await loadHomeMeal(getDb(), now)).toBeUndefined();
+    await newMeal({ name: "רחוקה", date: "15/12/2026" });
+    await newMeal({ name: "עברה", date: "01/12/2026" });
+    expect(await loadHomeMeal(getDb(), now)).toBeUndefined();
+  });
+
+  it("shows the next meal with its day and what is left to buy", async () => {
+    const db = getDb();
+    await newMeal({ name: "אחרי", date: "10/12/2026" });
+    const m = await newMeal({ date: "05/12/2026" });
+    await addDish(db, m.id, "מרק", "שום, בצל");
+    expect(await loadHomeMeal(db, now)).toEqual({ text: "ארוחת שישי · מחר · 2 לקנות", href: `/meals/${m.id}` });
+  });
+
+  it("works with the default clock", async () => {
+    expect(await loadHomeMeal(getDb())).toBeUndefined();
   });
 });

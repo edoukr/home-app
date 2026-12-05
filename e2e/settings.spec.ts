@@ -46,7 +46,8 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page).toHaveURL(/\/settings\/learned$/);
     const marker = await page.locator("summary").first().evaluate((el) => getComputedStyle(el, "::after").content);
     expect(marker).toContain("‹");
-    await openGroup(page, /^יודעים כמה מהר נגמר \(\d+\)$/);
+    // The known group is open at once, no tap needed.
+    await expect(page.getByTestId("learned").getByRole("link", { name })).toBeVisible();
     await shot(page, "learned-open");
     const row = page.getByTestId("learned").getByRole("link", { name });
     await expect(row).toContainText("בשבוע");
@@ -72,23 +73,42 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
 
     // Back to the default: the suggestion goes away.
     await page.goto("/settings/shopping");
+    // "מתקדם" stays open after a save.
+    await page.getByText("מתקדם", { exact: true }).click();
+    await page.getByLabel("כמה ימים אחורה").fill("30");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByRole("status")).toHaveText("נשמר");
+    await expect(page.getByLabel("כמה ימים אחורה")).toBeVisible();
+
+    // Reset asks first; "no" keeps the numbers.
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await page.getByRole("button", { name: "לא, להשאיר" }).click();
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("10");
+    await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await page.getByRole("button", { name: "כן, לאפס" }).click();
+    await expect(page.getByRole("status")).toHaveText("חזר לברירות מחדל");
     await expect(page).toHaveURL(/\/settings\/shopping$/);
     await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("3");
+    await shot(page, "settings-reset-done");
     await page.goto("/inventory");
     await expect(page.getByTestId("maybe-list")).toHaveCount(0);
 
     // History: newest first, 24h time.
     await page.goto("/settings/learned");
-    await openGroup(page, /^יודעים כמה מהר נגמר/);
     await page.getByTestId("learned").getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    // Back: the known rows are still open.
+    await page.goBack();
+    await expect(page.getByTestId("learned").getByRole("link", { name })).toBeVisible();
+    await page.getByTestId("learned").getByRole("link", { name }).click();
     const uses = page.getByTestId("history").getByRole("listitem");
     await expect(uses).toHaveCount(3);
     await expect(uses.first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · ([01]\d|2[0-3]):[0-5]\d$/);
   } finally {
     await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await page.getByRole("button", { name: "כן, לאפס" }).click();
+    await expect(page).toHaveURL(/\/settings\/shopping$/);
     await page.goto("/inventory");
     await page.getByRole("link", { name, exact: true }).click();
     await page.getByRole("button", { name: "מחיקת פריט" }).click();
@@ -111,7 +131,7 @@ test("settings: items without a rate say they are still learning", async ({ page
 
   await page.goto("/settings/learned");
   await openGroup(page, /^עוד לומדים \(\d+\)$/);
-  await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לומדים (0 שימושים)");
+  await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לא היה שימוש");
 
   await page.goto("/inventory");
   await page.getByRole("link", { name }).click();

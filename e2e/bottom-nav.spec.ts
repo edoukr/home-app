@@ -33,12 +33,21 @@ test("bar is on every room, tabs are 44px+, and the current room is marked", asy
 });
 
 for (const width of [320, 412]) {
-  test(`at ${width}px: icons only, 5 equal cells, the active one is filled`, async ({ page }) => {
+  test(`at ${width}px: a label under each icon, 5 equal cells, the active one is filled`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
     await signIn(page);
     await page.goto("/expenses");
     const nav = page.getByRole("navigation", { name: "חדרים" });
-    expect((await nav.innerText()).trim()).toBe("");
+    for (const t of TABS) await expect(nav.getByRole("link", { name: t.label, exact: true })).toContainText(t.label);
+    // Labels stay on one line and are not cut off.
+    const labels = await nav.locator("a > span").evaluateAll((els) =>
+      els.map((el) => ({ h: el.getBoundingClientRect().height, clipped: el.scrollWidth > el.clientWidth })),
+    );
+    expect(labels).toHaveLength(5);
+    for (const l of labels) {
+      expect(l.clipped).toBe(false);
+      expect(l.h).toBeLessThan(20);
+    }
     const boxes = await nav.getByRole("link").evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();

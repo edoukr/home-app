@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCategoryView,
   buildMonthView,
+  categoryHref,
+  payerColor,
   dayLabel,
   formatShekel,
   monthName,
@@ -99,7 +102,7 @@ describe("buildMonthView", () => {
 
   it("is empty with no expenses", () => {
     const v = buildMonthView("2026-03", [], [], names, "2026-03-10");
-    expect(v).toMatchObject({ total: "₪0", count: 0, summary: "אין הוצאות החודש", payers: [], categories: [], days: [] });
+    expect(v).toMatchObject({ total: "₪0", count: 0, summary: "אין הוצאות החודש", payers: [], categories: [], recent: [], earlier: [] });
   });
 
   it("totals, delta, split, categories and days", () => {
@@ -124,17 +127,18 @@ describe("buildMonthView", () => {
       { name: "בית", amount: "₪10", ratio: 0.2, over: false },
       { name: "אחר", amount: "₪10", ratio: 0.2, over: false },
     ]);
-    expect(v.days.map((d) => [d.label, d.items.length])).toEqual([
+    expect(v.earlier).toEqual([]);
+    expect(v.recent.map((d) => [d.label, d.items.length])).toEqual([
       ["היום", 2],
       ["אתמול", 1],
       ["2 במרץ", 1],
     ]);
     // newest first inside a day
-    expect(v.days[0].items.map((i) => i.detail)).toEqual(["bob", "חלב · דנה"]);
-    expect(v.days[0].items[0]).toMatchObject({ category: "רכב", amount: "₪25.50" });
+    expect(v.recent[0].items.map((i) => i.detail)).toEqual(["bob", "חלב · דנה"]);
+    expect(v.recent[0].items[0]).toMatchObject({ category: "רכב", amount: "₪25.50" });
   });
 
-  it("keeps the top 5 and folds the rest into אחר", () => {
+  it("shows every category, sorted by amount", () => {
     const list = [
       exp({ category: "מכולת", amount: 700 }),
       exp({ category: "חשבונות", amount: 600 }),
@@ -146,8 +150,8 @@ describe("buildMonthView", () => {
       exp({ category: "אחר", amount: 50 }),
     ];
     const cats = buildMonthView("2026-03", list, [], {}, "2026-03-10").categories;
-    expect(cats.map((c) => c.name)).toEqual(["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "אחר"]);
-    expect(cats.at(-1)?.amount).toBe("₪3.50");
+    expect(cats.map((c) => c.name)).toEqual(["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בריאות", "בילויים", "אחר"]);
+    expect(cats.at(-1)?.amount).toBe("₪0.50");
   });
 
   it("shows budget status per category and for the month", () => {
@@ -208,7 +212,7 @@ describe("buildMonthView", () => {
     expect(v.budgetLine).toEqual({ text: "בתקציב: ₪0 מתוך ₪100 · נשארו ₪100 ל-21 ימים", over: false });
   });
 
-  it("budgeted categories are not folded, and a budget on אחר stops folding", () => {
+  it("lists every category, none folded into אחר", () => {
     const list = [
       exp({ category: "מכולת", amount: 700 }),
       exp({ category: "חשבונות", amount: 600 }),
@@ -218,14 +222,54 @@ describe("buildMonthView", () => {
       exp({ category: "בריאות", amount: 200 }),
       exp({ category: "בילויים", amount: 100 }),
     ];
-    const kept = buildMonthView("2026-03", list, [], {}, "2026-03-10", { בילויים: 1000 }).categories;
-    expect(kept.map((c) => c.name)).toEqual(["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בילויים", "אחר"]);
-    expect(kept.at(-1)?.amount).toBe("₪2");
     const all = buildMonthView("2026-03", list, [], {}, "2026-03-10", { אחר: 1000 }).categories;
-    expect(all.map((c) => c.name)).toEqual([
-      "מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בריאות", "בילויים", "אחר",
-    ]);
+    expect(all.map((c) => c.name)).toEqual(["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בריאות", "בילויים", "אחר"]);
     expect(all.at(-1)?.amount).toBe("₪0 מתוך ₪10");
+    expect(buildMonthView("2026-03", list, [], {}, "2026-03-10").categories).toHaveLength(7);
+  });
+
+  it("payer colors follow the allowlist order, not the amount", () => {
+    const list = [
+      exp({ id: "a", paidBy: "Dafna@x.com", amount: 9000 }),
+      exp({ id: "b", paidBy: "edo@x.com", amount: 100 }),
+      exp({ id: "c", paidBy: "guest@x.com", amount: 50 }),
+    ];
+    const v = buildMonthView("2026-03", list, [], {}, "2026-03-10", {}, ["edo@x.com", "dafna@x.com"]);
+    expect(v.payers.map((p) => [p.key, p.color])).toEqual([["Dafna@x.com", 1], ["edo@x.com", 0], ["guest@x.com", 2]]);
+    expect(payerColor("x", ["a", "b", "c", "d", "x"])).toBe(2);
+    const only = buildMonthView("2026-03", [list[1]], [], {}, "2026-03-10", {}, ["edo@x.com", "dafna@x.com"]);
+    expect(only.payers[0].color).toBe(0);
+  });
+
+  it("recent has the newest five rows", () => {
+    const list = Array.from({ length: 7 }, (_, i) => exp({ id: "e" + i, date: "2026-03-0" + (i + 1) }));
+    const v = buildMonthView("2026-03", list, [], {}, "2026-03-10");
+    expect(v.recent.flatMap((d) => d.items.map((r) => r.id))).toEqual(["e6", "e5", "e4", "e3", "e2"]);
+    expect(v.earlier.flatMap((d) => d.items.map((r) => r.id))).toEqual(["e1", "e0"]);
+    expect(v.earlier[0].continued).toBe(false);
+  });
+
+  it("a day cut between recent and earlier is marked continued", () => {
+    const list = Array.from({ length: 7 }, (_, i) =>
+      exp({ id: "e" + i, date: "2026-03-10", createdAt: "2026-03-10T0" + i + ":00:00Z" }),
+    );
+    const v = buildMonthView("2026-03", list, [], {}, "2026-03-10");
+    expect(v.recent).toHaveLength(1);
+    expect(v.recent[0].items).toHaveLength(5);
+    expect(v.earlier[0]).toMatchObject({ continued: true, label: "היום" });
+    expect(v.earlier[0].items).toHaveLength(2);
+  });
+
+  it("one category view and its link", () => {
+    const list = [exp({ id: "a", category: "חשבונות", amount: 185000 }), exp({ id: "b", category: "בית", amount: 100 })];
+    const v = buildCategoryView(list, "חשבונות", {}, "2026-03-10")!;
+    expect(v).toMatchObject({ category: "חשבונות", title: "חשבונות · ₪1,850", count: 1 });
+    expect(v.days[0].items.map((i) => i.id)).toEqual(["a"]);
+    expect(buildCategoryView(list, "בריאות", {}, "2026-03-10")?.count).toBe(0);
+    expect(buildCategoryView(list, "nope", {}, "2026-03-10")).toBeUndefined();
+    expect(buildCategoryView(list, undefined, {}, "2026-03-10")).toBeUndefined();
+    expect(categoryHref("2026-03", "חשבונות", "2026-03")).toBe("/expenses?cat=%D7%97%D7%A9%D7%91%D7%95%D7%A0%D7%95%D7%AA");
+    expect(categoryHref("2026-02", "בית", "2026-03")).toContain("month=2026-02&cat=");
   });
 
   it("breaks category ties by the fixed category order", () => {
@@ -241,7 +285,7 @@ describe("buildMonthView", () => {
     ];
     const v = buildMonthView("2026-03", list, [], {}, "2026-03-10");
     expect(v.payers.map((p) => p.name)).toEqual(["m", "z"]);
-    expect(v.days[0].items.map((i) => i.id)).toEqual(["a", "b"]);
+    expect(v.recent[0].items.map((i) => i.id)).toEqual(["a", "b"]);
   });
 
   it("summary variants", () => {

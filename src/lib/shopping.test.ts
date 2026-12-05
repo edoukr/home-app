@@ -29,6 +29,8 @@ import {
   shoppingText,
   toggleLine,
   undoFinish,
+  UNDO,
+  type UndoRecord,
   type Line,
   type Section,
   type ShoppingProject,
@@ -39,6 +41,7 @@ beforeEach(() => {
   resetDb();
 });
 
+const record = async (db: ReturnType<typeof getDb>, id: string) => (await db.repo<UndoRecord>(UNDO).get(id))!;
 const item = (id: string, o: Partial<Item> = {}): Item => ({
   id, name: id, place: "מקרר", category: "מוצרי חלב וביצים", amount: 0, unit: "יח׳", want: 1, counted: true, state: "have",
   needNow: false, hiddenUntil: null, store: "", storeId: "", price: null, note: "", checked: false, addedBy: "",
@@ -277,7 +280,7 @@ describe("storage", () => {
     const expenses = await s.db.repo<Expense>("expenses").list();
     expect(expenses).toHaveLength(1);
     expect(expenses[0]).toMatchObject({ amount: 8750, category: "מכולת", paidBy: "a@x.com", date: "2026-12-04", note: "שופרסל · קניות: 2 פריטים" });
-    expect(r.undo.expenseId).toBe(expenses[0].id);
+    expect((await record(s.db, r.undoId)).expenseId).toBe(expenses[0].id);
   });
 
   it("finish: no sum, no expense; not counted items go back to יש; extra stock stays", async () => {
@@ -286,8 +289,8 @@ describe("storage", () => {
     await setLineChecked(s.db, `i:${s.flour.id}`, true);
     await s.db.repo<Item>("inventory").update(s.flour.id, { amount: 5 });
     const r = await finishShopping(s.db, { storeId: "", amount: "  ", paidBy: "a@x.com" });
-    expect(r.ok && r.undo.expenseId).toBe("");
-    expect(r.ok && (await undoFinish(s.db, r.undo))).toBe(true);
+    expect(r.ok && (await record(s.db, r.undoId)).expenseId).toBe("");
+    expect(r.ok && (await undoFinish(s.db, r.undoId, "a@x.com"))).toBe(true);
     expect(await getItem(s.db, s.salt.id)).toMatchObject({ state: "out", checked: true });
     await finishShopping(s.db, { storeId: "", amount: "", paidBy: "a" });
     expect(await getItem(s.db, s.salt.id)).toMatchObject({ state: "have", needNow: false, checked: false });
@@ -323,22 +326,70 @@ describe("storage", () => {
     await setLineChecked(s.db, `p:${s.paint.id}`, true);
     const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "10", paidBy: "a" });
     if (!r.ok) throw new Error(r.error);
-    expect(await undoFinish(s.db, r.undo)).toBe(true);
+    expect(await undoFinish(s.db, r.undoId, "a")).toBe(true);
     expect(await getItem(s.db, s.milk.id)).toMatchObject({ amount: 0, checked: true });
     expect((await listProjectItems(s.db, s.project.id))[0]).toMatchObject({ done: false, checked: true });
     expect(await s.db.repo("expenses").list()).toHaveLength(0);
+    // The record is used up.
+    expect(await s.db.repo(UNDO).list()).toHaveLength(0);
+    expect(await undoFinish(s.db, r.undoId, "a")).toBe(false);
   });
 
-  it("undo ignores junk, missing items, and expenses that are not shopping", async () => {
+  it("undo leaves alone what changed after the finish", async () => {
     const s = await setup();
-    for (const junk of [null, "x", {}, { expenseId: "", items: [{ id: "a" }], projectIds: [] }, { expenseId: "", items: [], projectIds: [1] }, { expenseId: 1, items: [], projectIds: [] },
-      { expenseId: "", items: [{ id: "a", amount: 1, state: "bad", needNow: false, checked: false }], projectIds: [] }]) {
-      expect(await undoFinish(s.db, junk)).toBe(false);
-    }
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "10", paidBy: "a" });
+    if (!r.ok) throw new Error(r.error);
+    // The other phone marks the milk as needed again and the paint line is ticked again.
+    await s.db.repo<Item>("inventory").update(s.milk.id, { amount: 1, needNow: true });
+    await s.db.repo("project-items").update(s.paint.id, { done: false, checked: true });
+    expect(await undoFinish(s.db, r.undoId, "a")).toBe(true);
+    expect(await getItem(s.db, s.milk.id)).toMatchObject({ amount: 1, needNow: true });
+    // The expense of the finish is still removed.
+    expect(await s.db.repo("expenses").list()).toHaveLength(0);
+  });
+
+  it("undo does nothing for an unknown id, another person, or a record that is too old", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    const now = new Date("2026-12-04T10:00:00Z");
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "10", paidBy: "a" }, now);
+    if (!r.ok) throw new Error(r.error);
+    expect(await undoFinish(s.db, "nope", "a", now)).toBe(false);
+    expect(await undoFinish(s.db, r.undoId, "b", now)).toBe(false);
+    expect(await undoFinish(s.db, r.undoId, "a", new Date("2026-12-04T10:30:01Z"))).toBe(false);
+    expect(await getItem(s.db, s.milk.id)).toMatchObject({ amount: 3 });
+    expect(await s.db.repo("expenses").list()).toHaveLength(1);
+    // Used up even though it was too late.
+    expect(await undoFinish(s.db, r.undoId, "a", now)).toBe(false);
+  });
+
+  it("a finish clears undo records older than a day", async () => {
+    const s = await setup();
+    const repo = s.db.repo<UndoRecord>(UNDO);
+    await repo.create({ expenseId: "", items: [], projectIds: [], oneOffs: [], createdAt: "2026-12-01T00:00:00.000Z", by: "a" });
+    const fresh = await repo.create({ expenseId: "", items: [], projectIds: [], oneOffs: [], createdAt: "2026-12-04T09:00:00.000Z", by: "a" });
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await finishShopping(s.db, { storeId: s.shop.id, amount: "", paidBy: "a" }, new Date("2026-12-04T10:00:00Z"));
+    const ids = (await repo.list()).map((x) => x.id);
+    expect(ids).toHaveLength(2);
+    expect(ids).toContain(fresh.id);
+  });
+
+  it("undo skips missing items and expenses that are not shopping", async () => {
+    const s = await setup();
+    const repo = s.db.repo<UndoRecord>(UNDO);
+    const now = new Date();
+    const values = { amount: 1, state: "have" as const, needNow: false, checked: false };
     const other = await s.db.repo<Expense>("expenses").create({ amount: 100, category: "אחר", note: "ארנונה", date: "2026-12-04", paidBy: "a", createdAt: "x" });
-    expect(await undoFinish(s.db, { expenseId: other.id, items: [{ id: "gone", amount: 1, state: "have", needNow: false, checked: false }], projectIds: ["gone"] })).toBe(true);
+    const odd = await repo.create({
+      expenseId: other.id, items: [{ id: "gone", before: values, after: values }], projectIds: ["gone"], oneOffs: [], createdAt: now.toISOString(), by: "a",
+    });
+    expect(await undoFinish(s.db, odd.id, "a", now)).toBe(true);
     expect(await s.db.repo("expenses").get(other.id)).toBeDefined();
-    expect(await undoFinish(s.db, { expenseId: "missing", items: [], projectIds: [] })).toBe(true);
+    const missing = await repo.create({ expenseId: "missing", items: [], projectIds: [], oneOffs: [], createdAt: now.toISOString(), by: "a" });
+    expect(await undoFinish(s.db, missing.id, "a", now)).toBe(true);
   });
 });
 
@@ -386,14 +437,12 @@ describe("one-offs", () => {
     await setLineChecked(db, `o:${one.id}`, true);
     const r = await finishShopping(db, { storeId: "", amount: "50", paidBy: "a@x.com" });
     if (!r.ok) throw new Error(r.error);
-    expect(r.undo.oneOffs).toEqual([{ name: "מתנה", addedBy: "דנה", createdAt: "2026-12-04T10:00:00.000Z" }]);
+    expect((await record(db, r.undoId)).oneOffs).toEqual([{ name: "מתנה", addedBy: "דנה", createdAt: "2026-12-04T10:00:00.000Z" }]);
     expect(await oneOffs()).toHaveLength(0);
     expect(await db.repo("inventory").list()).toHaveLength(0);
     expect(await db.repo<Expense>("expenses").list()).toMatchObject([{ category: "בית" }]);
-    expect(await undoFinish(db, r.undo)).toBe(true);
+    expect(await undoFinish(db, r.undoId, "a@x.com")).toBe(true);
     expect(await oneOffs()).toMatchObject([{ name: "מתנה", checked: true, addedBy: "דנה" }]);
-    expect(await undoFinish(db, { expenseId: "", items: [], projectIds: [], oneOffs: [{ name: 1 }] })).toBe(false);
-    expect(await undoFinish(db, { expenseId: "", items: [], projectIds: [], oneOffs: "x" })).toBe(false);
   });
 
   it("a meal's lines get their own group, are not merged with typed ones, and keep the group on undo", async () => {
@@ -413,8 +462,8 @@ describe("one-offs", () => {
     await setLineChecked(db, `o:${meal.id}`, true);
     const r = await finishShopping(db, { storeId: "", amount: "", paidBy: "a@x.com" });
     if (!r.ok) throw new Error(r.error);
-    expect(r.undo.oneOffs).toEqual([{ name: "בצל", addedBy: "", createdAt: "x", mealId: "m1", mealKey: "בצל", group: "ארוחה: שישי" }]);
-    await undoFinish(db, r.undo);
+    expect((await record(db, r.undoId)).oneOffs).toEqual([{ name: "בצל", addedBy: "", createdAt: "x", mealId: "m1", mealKey: "בצל", group: "ארוחה: שישי" }]);
+    await undoFinish(db, r.undoId, "a@x.com");
     expect((await oneOffs()).filter((o) => o.mealId === "m1")).toMatchObject([{ group: "ארוחה: שישי", checked: true }]);
   });
 });

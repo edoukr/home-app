@@ -11,20 +11,28 @@ import {
   addProjectCost,
   addProjectItem,
   deleteProject,
+  restoreProject,
+  restoreProjectCost,
+  restoreProjectItem,
   deleteProjectCost,
   deleteProjectItem,
+  changedFields,
+  decodeStageState,
   isKind,
   projectFormValues,
+  restoreStage,
   setItemDone,
+  staleMessage,
   STATUSES,
   updateProject,
+  updateProjectItem,
   type CostField,
   type ItemField,
-  type ProjectField,
+  type ProjectErrors,
 } from "@/lib/projects";
 
 export type ProjectFormState = {
-  errors?: Partial<Record<ProjectField, string>>;
+  errors?: ProjectErrors;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: Record<string, string>;
 };
@@ -49,6 +57,13 @@ async function signedIn(): Promise<boolean> {
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
+/** A change inside one project: its page, the projects list and the home screen. Not the whole app. */
+function revalidateProject(id: string) {
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/projects");
+  revalidatePath("/");
+}
+
 /** Add (no `id` field) or edit (with `id`). Goes to the project page when saved. */
 export async function saveProject(_prev: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
   const values = Object.fromEntries(
@@ -63,12 +78,15 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
     const result = await updateProject(db, id, { ...input, version: values.version }, undefined, await email());
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
-      redirect(result.ok ? `/projects/${id}?saved=${Date.now()}` : "/projects", RedirectType.replace);
+      // Moving back dropped dates: the toast offers an undo that puts them back.
+      const undo = result.ok && result.undo ? `&undo=${encodeURIComponent(result.undo)}` : "";
+      redirect(result.ok ? `/projects/${id}?saved=${Date.now()}${undo}` : "/projects", RedirectType.replace);
     }
-    // Someone saved first: show their values (and the new version) instead of the old form.
+    // Someone saved first: keep what was typed, take their version, and say what they changed.
     if (result.stale) {
       revalidatePath("/", "layout");
-      return { errors: result.errors, values: projectFormValues(result.stale) };
+      const theirs = projectFormValues(result.stale);
+      return { errors: { ...result.errors, version: staleMessage(changedFields(values, theirs)) }, values: { ...values, version: theirs.version } };
     }
     return { errors: result.errors, values };
   }
@@ -83,10 +101,19 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
 export async function deleteProjectAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const id = text(formData, "id");
-  await deleteAllProjectPhotos(getDb(), getPhotoStore(), id);
-  await deleteProject(getDb(), id, await email());
+  // Soft delete: the undo brings everything back. Projects deleted long ago are purged now, photos too.
+  const purged = await deleteProject(getDb(), id, await email());
+  for (const old of purged) await deleteAllProjectPhotos(getDb(), getPhotoStore(), old);
   revalidatePath("/", "layout");
-  redirect("/projects", RedirectType.replace);
+  redirect(`/projects?deleted=${encodeURIComponent(id)}`, RedirectType.replace);
+}
+
+export async function restoreProjectAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  const id = text(formData, "id");
+  await restoreProject(getDb(), id, await email());
+  revalidatePath("/", "layout");
+  redirect(`/projects/${id}`, RedirectType.replace);
 }
 
 export async function addItemAction(_prev: ItemFormState, formData: FormData): Promise<ItemFormState> {
@@ -96,43 +123,82 @@ export async function addItemAction(_prev: ItemFormState, formData: FormData): P
   if (!isKind(kind)) return { errors: { text: "משהו השתבש, נסו שוב" }, values };
   const result = await addProjectItem(getDb(), text(formData, "projectId"), kind, values, undefined, await email());
   if (result.ok || "notFound" in result) {
-    revalidatePath("/", "layout");
+    revalidateProject(text(formData, "projectId"));
     return {};
   }
   return { errors: result.errors, values };
+}
+
+/** Edit one task or to-buy item in place. */
+export async function editItemAction(formData: FormData): Promise<ItemFormState> {
+  const values = { text: text(formData, "text"), price: text(formData, "price"), storeId: text(formData, "storeId") };
+  if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
+  const projectId = text(formData, "projectId");
+  const result = await updateProjectItem(getDb(), projectId, text(formData, "id"), values, await email());
+  if (result.ok || "notFound" in result) {
+    revalidateProject(projectId);
+    return {};
+  }
+  return { errors: result.errors, values };
+}
+
+/** Undo of a move back a stage: the stage and its dates as they were. */
+export async function undoStageAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  const id = text(formData, "id");
+  const state = decodeStageState(text(formData, "undo"));
+  if (state) await restoreStage(getDb(), id, state, undefined, await email());
+  revalidatePath("/", "layout");
+  redirect(`/projects/${id}`, RedirectType.replace);
 }
 
 export async function toggleItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await setItemDone(getDb(), text(formData, "projectId"), text(formData, "id"), formData.get("done") === "true", await email());
-  revalidatePath("/", "layout");
+  revalidateProject(text(formData, "projectId"));
 }
 
+/** Deletes at once. Returns what was deleted, for the undo toast (undefined when it was already gone). */
 export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
-  revalidatePath("/", "layout");
+  const item = await deleteProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
+  revalidateProject(text(formData, "projectId"));
+  return item;
+}
+
+export async function restoreItemAction(projectId: string, item: unknown) {
+  if (!(await signedIn())) redirect("/login");
+  await restoreProjectItem(getDb(), projectId, item, await email());
+  revalidateProject(projectId);
 }
 
 export async function addCostAction(_prev: CostFormState, formData: FormData): Promise<CostFormState> {
   const values = { text: text(formData, "text"), amount: text(formData, "amount") };
   if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
-  const result = await addProjectCost(getDb(), text(formData, "projectId"), values);
+  const result = await addProjectCost(getDb(), text(formData, "projectId"), values, undefined, await email());
   if (result.ok || "notFound" in result) {
-    revalidatePath("/", "layout");
+    revalidateProject(text(formData, "projectId"));
     return {};
   }
   return { errors: result.errors, values };
 }
 
+/** Deletes at once. Returns what was deleted, for the undo toast. */
 export async function deleteCostAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"));
-  revalidatePath("/", "layout");
+  const cost = await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
+  revalidateProject(text(formData, "projectId"));
+  return cost;
+}
+
+export async function restoreCostAction(projectId: string, cost: unknown) {
+  if (!(await signedIn())) redirect("/login");
+  await restoreProjectCost(getDb(), projectId, cost, await email());
+  revalidateProject(projectId);
 }
 
 export async function deletePhotoAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteProjectPhoto(getDb(), getPhotoStore(), text(formData, "projectId"), text(formData, "id"), await email());
-  revalidatePath("/", "layout");
+  revalidateProject(text(formData, "projectId"));
 }

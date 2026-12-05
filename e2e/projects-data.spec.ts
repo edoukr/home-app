@@ -47,12 +47,13 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
 
   await b.getByLabel("הערה (לא חובה)").fill("הערה מהטלפון השני");
   await b.getByRole("button", { name: "שמירה" }).click();
-  await expect(b.locator(".field-error")).toContainText("מישהו שינה את הפרויקט בינתיים");
-  await expect(b.getByRole("radio", { name: "הושלם" })).toBeChecked();
-  await expect(b.getByLabel("הערה (לא חובה)")).toHaveValue("");
+  // What I typed stays, and the message at the top says what is different on their side.
+  await expect(b.getByTestId("stale-note")).toContainText("מישהו שמר את הפרויקט לפניכם");
+  await expect(b.getByTestId("stale-note")).toContainText("סטטוס");
+  await expect(b.getByLabel("הערה (לא חובה)")).toHaveValue("הערה מהטלפון השני");
   await shot(b, "project-stale-form");
-  // Saving again, with the new values, works.
-  await b.getByLabel("הערה (לא חובה)").fill("הערה מהטלפון השני");
+  // Take their stage, keep my note, and save again without typing the note again.
+  await b.getByRole("radio", { name: "הושלם" }).check();
   await b.getByRole("button", { name: "שמירה" }).click();
   await expect(b.locator(".proj-note")).toHaveText("הערה מהטלפון השני");
   await expect(b.locator(".room-header p")).toHaveText("הושלם");
@@ -97,4 +98,40 @@ test("note with line breaks, too big amounts and wrong stage dates are explained
   await expect(page.locator(".room-header p")).toHaveText("בעבודה");
   await expect(page.getByTestId("timeline").getByText("הושלם")).toBeVisible();
   await expect(page.getByTestId("timeline").locator(".tl-stage[data-state=future] small")).toHaveCount(0);
+});
+
+test("going back a stage says which dates were dropped, and undo puts them back", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, `חזרה ${Date.now()}`);
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "הושלם" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".room-header p")).toHaveText("בעבודה");
+  const toast = page.getByTestId("saved-toast");
+  await expect(toast).toContainText("התאריכים של הושלם נמחקו");
+  await shot(page, "project-back-stage-undo");
+  await toast.getByRole("button", { name: "ביטול" }).click();
+  await expect(page.locator(".room-header p")).toHaveText("הושלם");
+  await expect(page.getByTestId("timeline").locator(".tl-stage[data-state=current] small")).toHaveText(/\d{2}\/\d{2}\/\d{4}/);
+});
+
+test("stage date fields: labels above, no sample date, error under the wrong field", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, `תאריכים ${Date.now()}`);
+  await page.getByText("עריכת פרויקט").click();
+  const fields = ["רעיון", "בעבודה", "הושלם"].map((s) => page.getByLabel(`תאריך: ${s}`));
+  await expect(fields[2]).toHaveAttribute("placeholder", "יום/חודש/שנה");
+  const boxes = await Promise.all(fields.map((f) => f.boundingBox()));
+  expect(boxes[0]?.x).toBeCloseTo(boxes[1]?.x ?? -1, 0);
+  expect(boxes[0]?.width).toBeCloseTo(boxes[2]?.width ?? -1, 0);
+  await fields[1].fill("בדיקה");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator("label.field", { has: fields[1] }).locator(".field-error")).toContainText("יום/חודש/שנה");
+  await expect(page.locator("label.field", { has: fields[0] }).locator(".field-error")).toHaveCount(0);
+  await shot(page, "project-date-fields");
 });

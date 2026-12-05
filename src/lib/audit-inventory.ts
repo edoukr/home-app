@@ -1,5 +1,5 @@
 import { recordBatched, recordEvent, type Action, type Change, type Snapshot } from "@/lib/audit";
-import { EFFORT_LABELS, WEEKDAY_NAMES, type Chore } from "@/lib/chores";
+import { daysOf, daysText, EFFORT_LABELS, type Chore } from "@/lib/chores";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { chipText, type Item } from "@/lib/inventory";
@@ -34,17 +34,17 @@ export function itemChanges(before: ItemFields, after: ItemFields): Change[] {
   return out;
 }
 
-type ChoreFields = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes" | "weekday">;
+type ChoreFields = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes" | "weekday" | "weekdays">;
 
 /** Before -> after for a chore edit. */
 export function choreChanges(before: ChoreFields, after: ChoreFields): Change[] {
   const out: Change[] = [];
-  const day = (d: number | null) => (d === null ? "—" : WEEKDAY_NAMES[d]);
+  const day = (c: ChoreFields) => (daysOf(c).length === 0 ? "—" : daysText(daysOf(c)));
   diff(out, "name", before.name, after.name);
   diff(out, "interval", String(before.intervalDays), String(after.intervalDays));
   diff(out, "effort", EFFORT_LABELS[before.effort], EFFORT_LABELS[after.effort]);
   diff(out, "minutes", String(before.minutes ?? "—"), String(after.minutes ?? "—"));
-  diff(out, "weekday", day(before.weekday), day(after.weekday));
+  diff(out, "weekday", day(before), day(after));
   return out;
 }
 

@@ -1,9 +1,9 @@
 import { budgetedSpent, categoryStatus, totalBudget, totalStatus, type Budgets } from "@/lib/budgets";
-import { CATEGORIES, type Expense } from "@/lib/expenses";
+import { CATEGORIES, isCategory, type Expense } from "@/lib/expenses";
 import { firstName } from "@/lib/users";
 
-const TOP_CATEGORIES = 5;
-const OTHER = "אחר";
+/** How many of the newest rows show right under the total. */
+export const RECENT_COUNT = 5;
 
 /** "2026-03" if the text is a real month, else undefined. */
 export function parseMonth(raw: string | undefined): string | undefined {
@@ -86,16 +86,20 @@ export type MonthView = {
   total: string;
   count: number;
   summary: string;
-  payers: { key: string; name: string; amount: string; share: number }[];
+  /** `color` is a stable slot per person (0 ochre, 1 sky, 2 sage), the same every month. */
+  payers: { key: string; name: string; amount: string; share: number; color: number }[];
   categories: { name: string; amount: string; ratio: number; over: boolean }[];
   /** "נשאר ₪N מהתקציב" or "חריגה של ₪N". Only when budgets are set. */
   budgetLine?: { text: string; over: boolean };
-  days: {
-    date: string;
-    label: string;
-    items: { id: string; category: string; detail: string; amount: string }[];
-  }[];
+  /** The newest rows, for the top of the screen. */
+  recent: DayGroup[];
+  /** Every other row. */
+  earlier: DayGroup[];
 };
+
+type DayItem = { id: string; category: string; detail: string; amount: string };
+/** `continued`: the day's heading was already shown in `recent`. */
+type DayGroup = { date: string; label: string; items: DayItem[]; continued?: boolean };
 
 const sum = (list: Expense[]) => list.reduce((t, e) => t + e.amount, 0);
 
@@ -144,17 +148,7 @@ function categoryBars(expenses: Expense[], budgets: Budgets): MonthView["categor
   // A budgeted category always has its own row, even with no spending yet.
   for (const c of Object.keys(budgets)) if (!totals.has(c)) totals.set(c, 0);
   const order = (c: string) => CATEGORIES.indexOf(c as (typeof CATEGORIES)[number]);
-  const sorted = [...totals].sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]));
-  // Without a budget on "אחר", small categories fold into it.
-  const fold = budgets[OTHER] === undefined;
-  const keep = (c: string) => budgets[c] !== undefined;
-  const named = sorted.filter(([c]) => c !== OTHER);
-  const shown = fold ? named.filter(([c], i) => i < TOP_CATEGORIES || keep(c)) : named;
-  const rows = [...shown];
-  const other = fold
-    ? named.filter((r) => !shown.includes(r)).reduce((t, [, v]) => t + v, 0) + (totals.get(OTHER) ?? 0)
-    : totals.get(OTHER)!; // a budgeted category is always in `totals`
-  if (other > 0 || !fold) rows.push([OTHER, other]);
+  const rows = [...totals].sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]));
   const max = Math.max(...rows.map(([, v]) => v));
   return rows.map(([name, v]) => {
     const budget = budgets[name];
@@ -164,19 +158,36 @@ function categoryBars(expenses: Expense[], budgets: Budgets): MonthView["categor
   });
 }
 
-function payerSplit(expenses: Expense[], total: number, names: Record<string, string>): MonthView["payers"] {
+/** Color slot per person: the allowlist order (first email ochre, second sky). Anyone else gets the third. */
+export function payerColor(key: string, order: string[]): number {
+  const i = order.indexOf(key.toLowerCase());
+  return i >= 0 ? Math.min(i, 2) : 2;
+}
+
+function payerSplit(
+  expenses: Expense[],
+  total: number,
+  names: Record<string, string>,
+  order: string[],
+): MonthView["payers"] {
   const byPayer = new Map<string, number>();
   for (const e of expenses) byPayer.set(e.paidBy, (byPayer.get(e.paidBy) ?? 0) + e.amount);
   return [...byPayer]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([key, v]) => ({ key, name: names[key] ?? firstName(undefined, key), amount: formatShekel(v), share: v / total }));
+    .map(([key, v]) => ({
+      key,
+      name: names[key] ?? firstName(undefined, key),
+      amount: formatShekel(v),
+      share: v / total,
+      color: payerColor(key, order),
+    }));
 }
 
-function dayGroups(expenses: Expense[], today: string, names: Record<string, string>): MonthView["days"] {
+function dayGroups(expenses: Expense[], today: string, names: Record<string, string>): DayGroup[] {
   const sorted = [...expenses].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
   );
-  const days: MonthView["days"] = [];
+  const days: DayGroup[] = [];
   for (const e of sorted) {
     let day = days.at(-1);
     if (day?.date !== e.date) {
@@ -205,7 +216,9 @@ export function buildMonthView(
   names: Record<string, string>,
   today: string,
   budgets: Budgets = {},
+  payerOrder: string[] = [],
 ): MonthView {
+  const days = dayGroups(expenses, today, names);
   const total = sum(expenses);
   return {
     month,
@@ -213,9 +226,51 @@ export function buildMonthView(
     total: formatShekel(total),
     count: expenses.length,
     summary: summaryLine(expenses.length, total, previous, month, today),
-    payers: expenses.length ? payerSplit(expenses, total, names) : [],
+    payers: expenses.length ? payerSplit(expenses, total, names, payerOrder) : [],
     categories: expenses.length ? categoryBars(expenses, budgets) : [],
     budgetLine: budgetLine(expenses, budgets, month, today),
-    days: dayGroups(expenses, today, names),
+    ...splitRecent(days),
   };
+}
+
+/** The newest rows under their days, and the rest. A day cut in two shows its heading once. */
+function splitRecent(days: DayGroup[]): { recent: DayGroup[]; earlier: DayGroup[] } {
+  const recent: DayGroup[] = [];
+  const earlier: DayGroup[] = [];
+  let left = RECENT_COUNT;
+  for (const d of days) {
+    const head = d.items.slice(0, left);
+    const tail = d.items.slice(left);
+    left -= head.length;
+    if (head.length) recent.push({ ...d, items: head });
+    if (tail.length) earlier.push({ ...d, items: tail, continued: head.length > 0 });
+  }
+  return { recent, earlier };
+}
+
+export type CategoryView = { category: string; title: string; count: number; days: DayGroup[] };
+
+/** One category of the month, for the tap from the category list. Undefined if the name is not a category. */
+export function buildCategoryView(
+  expenses: Expense[],
+  category: string | undefined,
+  names: Record<string, string>,
+  today: string,
+): CategoryView | undefined {
+  if (!category || !isCategory(category)) return undefined;
+  const rows = expenses.filter((e) => e.category === category);
+  return {
+    category,
+    title: `${category} · ${formatShekel(sum(rows))}`,
+    count: rows.length,
+    days: dayGroups(rows, today, names),
+  };
+}
+
+/** The link to a month filtered to one category. The current month has no month in the link. */
+export function categoryHref(month: string, category: string, thisMonth: string): string {
+  const params = new URLSearchParams();
+  if (month !== thisMonth) params.set("month", month);
+  params.set("cat", category);
+  return `/expenses?${params}`;
 }

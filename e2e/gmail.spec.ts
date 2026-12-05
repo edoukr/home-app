@@ -3,12 +3,18 @@ import { shot, signIn } from "./helpers";
 
 const FAKE = "http://localhost:3101";
 
+/** "נתק" asks first: tap it, then confirm. */
+async function disconnect(page: Page) {
+  await page.getByRole("button", { name: "נתק", exact: true }).click();
+  await expect(page.getByText("לנתק את המייל? קבלות חדשות לא ייקלטו")).toBeVisible();
+  await page.getByRole("button", { name: "נתק", exact: true }).click();
+}
+
 /** Start from "not connected": state is shared across tests and retries. */
 async function disconnectIfConnected(page: Page) {
   await page.goto("/settings/gmail");
-  const disconnect = page.getByRole("button", { name: "נתק" });
-  if (await disconnect.count()) {
-    await disconnect.click();
+  if (await page.getByRole("button", { name: "נתק", exact: true }).count()) {
+    await disconnect(page);
     await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
   }
 }
@@ -36,8 +42,8 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
 
   // Connect: Google gets the right request, and we come back connected.
   await page.getByRole("button", { name: "חבר Gmail" }).click();
-  await expect(page).toHaveURL(/\/settings\/gmail\?msg=connected$/);
   await expect(page.getByRole("status")).toHaveText("Gmail חובר");
+  await expect(page).toHaveURL(/\/settings\/gmail$/);
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   const state = await (await page.request.get(`${FAKE}/__state`)).json();
   expect(state.authQuery).toMatchObject({
@@ -95,7 +101,13 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   // Disconnect: revoked at Google and gone.
   await page.goto("/settings/gmail");
   const before = (await (await page.request.get(`${FAKE}/__state`)).json()).revoked;
-  await page.getByRole("button", { name: "נתק" }).click();
+  // One tap only asks: still connected, nothing revoked. "ביטול" keeps it.
+  await page.getByRole("button", { name: "נתק", exact: true }).click();
+  await shot(page, "gmail-disconnect-confirm");
+  await page.getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
+  expect((await (await page.request.get(`${FAKE}/__state`)).json()).revoked).toBe(before);
+  await disconnect(page);
   await expect(page.getByRole("status")).toHaveText("Gmail נותק");
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
   expect((await (await page.request.get(`${FAKE}/__state`)).json()).revoked).toBe(before + 1);
@@ -145,7 +157,7 @@ test("Gmail: the 60-day backfill reads 3 pages over 3 runs, then stops", async (
   await page.goto("/settings/syncs?source=gmail");
   await expect(page.getByTestId("sync-list")).toContainText("קריאת 60 ימים אחורה · 6 מיילים");
   await page.goto("/settings/gmail");
-  await page.getByRole("button", { name: "נתק" }).click();
+  await disconnect(page);
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
 });
 
@@ -164,6 +176,8 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "היי Partner" })).toBeVisible();
   await expect(page.getByTestId("gmail-reconnect")).toHaveCount(0);
+  // The history is an admin screen.
+  await signIn(page);
 
   await page.goto("/settings/syncs?source=gmail");
   await expect(page.getByTestId("card-gmail-Test")).toContainText("מייל · Test");
@@ -188,7 +202,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   for (const email of ["partner@example.com", "e2e@example.com"]) {
     await signIn(page, email);
     await page.goto("/settings/gmail");
-    await page.getByRole("button", { name: "נתק" }).click();
+    await disconnect(page);
     await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
   }
 });
@@ -198,8 +212,8 @@ test("Gmail: the callback refuses a missing or forged state", async ({ page, req
   await signIn(page);
   await disconnectIfConnected(page);
   await page.goto("/api/gmail/callback?code=fake-code&state=forged");
-  await expect(page).toHaveURL(/\/settings\/gmail\?msg=failed$/);
   await expect(page.getByRole("status")).toHaveText("החיבור נכשל, נסו שוב");
+  await expect(page).toHaveURL(/\/settings\/gmail$/);
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
 });
 
@@ -253,13 +267,51 @@ test("Home: connecting from the line returns home with a note", async ({ page })
   await addWatchedStore(page, Date.now() + 11);
   await page.goto("/");
   await page.getByTestId("gmail-connect").getByRole("link", { name: /חיבור המייל שלך/ }).click();
-  await expect(page).toHaveURL(/\/\?gmail=connected$/);
   await expect(page.getByRole("status")).toHaveText("המייל חובר");
+  // One-time note: the URL is clean, so reload shows no note.
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await expect(page.getByTestId("home-date")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByTestId("gmail-connect")).toHaveCount(0);
   await page.goto("/settings/gmail");
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
-  await page.getByRole("button", { name: "נתק" }).click();
+  await disconnect(page);
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+});
+
+test("Privacy: a person connects and disconnects their own Gmail there, and finds the page from home", async ({ page }) => {
+  await page.request.post(`${FAKE}/__grant?bad=0`);
+  await signIn(page, "partner@example.com");
+  await disconnectIfConnected(page);
+
+  // Linked from home and from the Gmail page.
+  await page.goto("/");
+  await page.getByRole("link", { name: "פרטיות" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await page.goto("/settings/gmail");
+  await page.getByRole("link", { name: "פרטיות" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByText("בניהול")).toHaveCount(0);
+
+  await expect(page.getByTestId("privacy-gmail-status")).toHaveText("לא מחובר");
+  await page.getByRole("button", { name: "חבר Gmail" }).click();
+  await expect(page.getByRole("status")).toHaveText("Gmail חובר");
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByTestId("privacy-gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
+  await shot(page, "privacy-gmail");
+
+  await disconnect(page);
+  await expect(page.getByRole("status")).toHaveText("Gmail נותק");
+  await expect(page.getByTestId("privacy-gmail-status")).toHaveText("לא מחובר");
+  await expect(page).toHaveURL(/\/privacy/);
+});
+
+test("Privacy: signed out sees the text, no Gmail buttons, and login links to it", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("link", { name: "פרטיות" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByTestId("privacy-gmail")).toHaveCount(0);
 });
 
 test("Gmail: the old ingest routes are gone", async ({ request }) => {

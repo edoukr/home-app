@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { signIn } from "@/auth";
 import { FloorPlan } from "../floor-plan";
 
@@ -24,6 +25,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       >
         <button className="button" type="submit">התחברות עם Google</button>
       </form>
+      <p><Link href="/privacy" className="text-button">פרטיות</Link></p>
     </main>
   );
 }

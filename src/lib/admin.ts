@@ -1,6 +1,7 @@
 import type { Db } from "@/lib/db";
 import { parseAllowlist } from "@/lib/allowlist";
 import { countPending } from "@/lib/bank-inbox";
+import { pendingLine } from "@/lib/manage";
 import { withFrom } from "@/lib/nav";
 import { buildConnections, loadRuns, type ConnectionLine } from "@/lib/sync-history";
 import { accountLabel } from "@/lib/sync-log";
@@ -15,8 +16,10 @@ export function isAdmin(email: string | null | undefined, raw: string | undefine
   return !!email && admins.has(email.trim().toLowerCase());
 }
 
-export function pendingBadge(count: number): string {
-  return count === 1 ? "הוצאה אחת לאישור" : `${count} הוצאות לאישור`;
+/** Where a server check sends someone for an admin-only screen or action. */
+export function adminAccess(email: string | null | undefined, raw: string | undefined): "ok" | "login" | "home" {
+  if (!email) return "login";
+  return isAdmin(email, raw) ? "ok" : "home";
 }
 
 /** One pill next to ניהול on home. It opens the screen that fixes it. */
@@ -44,6 +47,6 @@ export async function loadAdminBadge(db: Db, me = "", now: Date = new Date()): P
   const parts = buildConnections(runs, now)
     .filter((c) => c.streak)
     .map((c) => failingBadge(c, me));
-  if (pending > 0) parts.push({ text: pendingBadge(pending), href: withFrom("/expenses/inbox", "/") });
+  if (pending > 0) parts.push({ text: pendingLine(pending), href: withFrom("/expenses/inbox", "/") });
   return [...new Map(parts.map((p) => [p.text, p])).values()].slice(0, 2);
 }

@@ -62,7 +62,7 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   await expect(page.getByTestId("usage-sources")).toContainText("ידני");
   await expect(page.getByTestId("usage-people")).toContainText("Test");
   await expect(page.getByTestId("usage-syncs")).toContainText("רייזאפ");
-  await expect(page.getByTestId("usage-syncs")).toContainText(/\d+ ריצות, \d+ כשלים/);
+  await expect(page.getByTestId("usage-syncs")).toContainText(/(ריצה אחת|\d+ ריצות), (כשל אחד|\d+ כשלים)/);
   await expect(page.getByTestId("usage-people-seen")).toContainText("Partner");
   await expect(page.getByTestId("usage-people-seen")).toContainText("Test");
   await expect(page.getByTestId("usage")).toContainText("קריאות Gemini");
@@ -76,5 +76,5 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
 test("partner cannot open monitoring", async ({ page }) => {
   await signIn(page, "partner@example.com");
   await page.goto("/settings/monitoring");
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/$/);
 });

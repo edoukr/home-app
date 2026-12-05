@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
+import { inboxHref } from "@/lib/nav";
 import { todayIso } from "@/lib/expenses";
 import { listAccounts } from "@/lib/gmail-accounts";
 import { loadRiseupAccount } from "@/lib/riseup-run";
@@ -211,7 +212,7 @@ export function buildConnections(all: readonly SyncRun[], now: Date): Connection
 }
 
 export type HistoryRow =
-  | { kind: "run"; id: string; time: string; title: string; text: string; manual: boolean; note: string; details: Detail[] }
+  | { kind: "run"; id: string; time: string; title: string; text: string; manual: boolean; note: string; inboxHref: string; details: Detail[] }
   | { kind: "quiet"; id: string; title: string; text: string }
   | { kind: "failure"; id: string; title: string; text: string; open: boolean; hint: string; href: string; linkText: string };
 
@@ -268,6 +269,7 @@ export function buildDays(runs: readonly SyncRun[], now: Date, details: Readonly
         text: countsText(run.counts) || (run.result === "off" ? "כבוי" : ""),
         manual: run.manual,
         note: noteText(run.note),
+        inboxHref: run.counts.added ? inboxHref("/settings/syncs") : "",
         details: details.get(run.id) ?? [],
       });
     }

@@ -9,7 +9,7 @@ export function CostAdd({ projectId }: { projectId: string }) {
   const [state, action, pending] = useActionState<CostFormState, FormData>(addCostAction, {});
   const e = state.errors ?? {};
   return (
-    <form action={action} className="proj-add" key={JSON.stringify(state.values ?? {})}>
+    <form action={action} className="proj-add proj-add-cost" key={JSON.stringify(state.values ?? {})}>
       <input type="hidden" name="projectId" value={projectId} />
       <input
         name="text"
@@ -20,6 +20,7 @@ export function CostAdd({ projectId }: { projectId: string }) {
         aria-label="תיאור העלות"
         aria-invalid={!!e.text}
         autoComplete="off"
+        className="proj-text"
       />
       <input
         name="amount"

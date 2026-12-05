@@ -17,7 +17,9 @@ import {
   type DayData,
   type MealCard,
   type MealTaskDay,
+  type Pause,
 } from "@/lib/chores";
+import { isPaused, loadPause } from "@/lib/chore-pause";
 import type { Db, Doc } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
@@ -237,8 +239,8 @@ export async function openMealTasks(db: Db): Promise<MealTaskDay[]> {
 
 /** The chores data with the meal tasks of today as the first cards. The meals and the seed checks are read together. */
 export async function loadToday(db: Db, now: number = clock()): Promise<ChoresData> {
-  const [meals] = await Promise.all([mealRepo(db).list(), ensureSeeded(db, now)]);
-  return readChores(db, now, cardsOf(meals, now));
+  const [meals, , pause] = await Promise.all([mealRepo(db).list(), ensureSeeded(db, now), loadPause(db, now)]);
+  return readChores(db, now, cardsOf(meals, now), isPaused(pause, dayOf(now)));
 }
 
 /**
@@ -249,16 +251,18 @@ export async function loadServiceDay(
   db: Db,
   day: string,
   now: number = clock(),
-): Promise<{ data: DayData; live?: ChoresData }> {
-  await ensureSeeded(db, now);
+): Promise<{ data: DayData; live?: ChoresData; pause?: Pause }> {
+  const [, pause] = await Promise.all([ensureSeeded(db, now), loadPause(db, now)]);
   const range = weekLogRange(day);
   const [chores, logs, meals] = await Promise.all([
     db.repo<Chore>("chores").list(),
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: Math.min(range.from, now - LOG_WINDOW_MS) }] }),
     mealRepo(db).list(),
   ]);
-  const data = await buildDay(day, now, chores, logs, day > dayOf(now) ? openTasksOf(meals) : [], (emails) => loadFirstNames(db, emails));
-  return data.kind === "today" ? { data, live: buildChores(chores, logs, now, cardsOf(meals, now)) } : { data };
+  const data = await buildDay(day, now, chores, logs, day > dayOf(now) ? openTasksOf(meals) : [], (emails) => loadFirstNames(db, emails), pause);
+  return data.kind === "today"
+    ? { data, live: buildChores(chores, logs, now, cardsOf(meals, now), isPaused(pause, dayOf(now))), pause }
+    : { data, pause };
 }
 
 // ---------- After the meal: what it cost ----------

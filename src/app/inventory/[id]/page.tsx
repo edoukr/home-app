@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import { CATEGORIES, COUNTED_UNITS, getItem, PLACES, priceInputText } from "@/lib/inventory";
-import { loadRates, rateText } from "@/lib/inventory-usage";
+import { loadItemRate, rateText } from "@/lib/inventory-usage";
 import { categoryDefaults, explicitStore, listStores } from "@/lib/stores";
 import { UNITS } from "@/lib/units";
 import { DeleteButton } from "../delete-button";
@@ -19,7 +19,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
   if (!item) notFound();
   const stores = await listStores(db);
   const set = explicitStore(item, stores);
-  const rates = await loadRates(db, new Date(), (await loadSettings(db)).windowDays);
+  const rate = await loadItemRate(db, item.id, new Date(), (await loadSettings(db)).windowDays);
   return (
     <main>
       <BackLink href="/inventory" from={from} />
@@ -49,7 +49,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
         defaults={categoryDefaults(stores)}
         oldStore={set ? "" : item.store}
       />
-      <p className="inv-rate" data-testid="rate">{rateText(rates[item.id], item.unit)}</p>
+      <p className="inv-rate" data-testid="rate">{rateText(rate, item.unit)}</p>
       <div className="danger-zone">
         <DeleteButton id={item.id} from={from} />
       </div>

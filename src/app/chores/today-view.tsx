@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type CSSProperties } from "react";
+import { useState, useTransition } from "react";
 import { orderAction } from "./actions";
-import type { ChoreRow, DayLogRow } from "@/lib/chores";
+import { progressLine, type ChoreRow, type DayLogRow } from "@/lib/chores";
 import { withFrom } from "@/lib/nav";
 import type { OrderInfo } from "@/lib/order-day";
 import { ChoreBar } from "./chore-bar";
@@ -11,23 +11,22 @@ import { DayLogList } from "./day-parts";
 import { OrderSheet } from "./order-sheet";
 import { useDone } from "./use-done";
 
-export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo };
-
-const CONFETTI = [0, 1, 2, 3, 4, 5, 6, 7];
+export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo; skippable?: boolean };
 
 function Card({
   card,
   done,
   onDone,
   onUndo,
-  burst,
+  onSkip,
   testId = "chore-card",
 }: {
   card: ChoreRow;
   done: boolean;
   onDone: () => void;
   onUndo?: () => void;
-  burst: boolean;
+  /** "לא היום": only for a card that is not done yet. */
+  onSkip?: () => void;
   testId?: string;
 }) {
   return (
@@ -36,6 +35,11 @@ function Card({
         <span className="chore-name">{card.name}</span>
         {card.sub && <small className="chore-sub">{card.sub}</small>}
         <ChoreBar tone={card.tone} fill={card.fill} fixed={card.fixed} />
+        {onSkip && !done && (
+          <button type="button" className="text-button chore-skip" aria-label={`לא היום: ${card.name}`} onClick={onSkip}>
+            לא היום
+          </button>
+        )}
       </span>
       <button
         type="button"
@@ -47,11 +51,6 @@ function Card({
       >
         {done ? "✓" : ""}
       </button>
-      {burst && (
-        <span className="confetti" aria-hidden="true">
-          {CONFETTI.map((i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}
-        </span>
-      )}
     </li>
   );
 }
@@ -111,7 +110,7 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
 
 /** The "היום" screen: up to 3 cards, the week row and one quiet link. */
 export function TodayView({
-  cards,
+  cards: allCards,
   doneToday,
   weekLine,
   more,
@@ -131,27 +130,35 @@ export function TodayView({
   empty: boolean;
   bonus?: ChoreRow;
 }) {
-  const { overrides, done, undone, reset, toastView } = useDone();
-  const [burst, setBurst] = useState<string | null>(null);
+  const { overrides, hidden, done, skip, undone, reset, toastView } = useDone();
   const [ordered, setOrdered] = useState<string | null>(null);
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
+  const cards = allCards.filter((c) => !hidden[c.id]);
   const clear = allClear || cards.every(isDone);
 
   function tap(id: string, name: string) {
     done(id, name);
-    setBurst(id);
-    setTimeout(() => setBurst((b) => (b === id ? null : b)), 800);
   }
+
+  const progress = progressLine(cards.filter(isDone).length, cards.length);
 
   return (
     <>
+      {progress && <p className="chore-progress" data-testid="chore-progress">{progress}</p>}
       {cards.length > 0 && (
         <ul className="chore-cards" data-testid="chore-cards">
           {cards.map((c) =>
             c.order ? (
               <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
             ) : (
-            <Card key={c.id} card={c} done={isDone(c)} burst={burst === c.id} onDone={() => tap(c.id, c.name)} onUndo={() => undone(c.id)} />
+            <Card
+              key={c.id}
+              card={c}
+              done={isDone(c)}
+              onDone={() => tap(c.id, c.name)}
+              onUndo={() => undone(c.id)}
+              onSkip={c.skippable ? () => skip(c.id, c.name) : undefined}
+            />
             ),
           )}
         </ul>
@@ -172,7 +179,7 @@ export function TodayView({
         <section aria-label="עוד אחת">
           <h2 className="section-title">עוד אחת (לא חובה)</h2>
           <ul className="chore-cards">
-            <Card testId="chore-bonus" card={bonus} done={false} burst={burst === bonus.id} onDone={() => tap(bonus.id, bonus.name)} />
+            <Card testId="chore-bonus" card={bonus} done={false} onDone={() => tap(bonus.id, bonus.name)} />
           </ul>
         </section>
       )}

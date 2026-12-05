@@ -9,6 +9,7 @@ import {
   buildTimeline,
   costTotal,
   deleteProject,
+  purgeDeletedProjects,
   deleteProjectCost,
   ERRORS,
   getProject,
@@ -57,7 +58,7 @@ describe("validateProject budget and dates", () => {
   it("reports a bad budget and a bad date", () => {
     expect(validateProject({ ...base, budget: "abc", dates: { הושלם: "99/99/2026" } })).toEqual({
       ok: false,
-      errors: { budget: ERRORS.budget, dates: ERRORS.dates },
+      errors: { budget: ERRORS.budget, dates: ERRORS.dates, date2: ERRORS.dates },
     });
   });
 });
@@ -160,6 +161,8 @@ describe("storage", () => {
     await deleteProjectCost(db, id, a.cost.id);
     expect(await listProjectCosts(db, id)).toHaveLength(1);
     await deleteProject(db, id);
+    expect(await listProjectCosts(db, id)).toHaveLength(1);
+    await purgeDeletedProjects(db, new Date(Date.now() + 8 * 86400000));
     expect(await listProjectCosts(db, id)).toHaveLength(0);
   });
 });

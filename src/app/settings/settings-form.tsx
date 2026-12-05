@@ -1,12 +1,20 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { resetSettingsAction, saveSettingsAction, type SettingsFormState } from "./actions";
+
+/** One state for both buttons, so a reset also clears what a save left behind. */
+async function submit(prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  return formData.get("intent") === "reset" ? resetSettingsAction() : saveSettingsAction(prev, formData);
+}
 
 type Props = { soonDays: number; windowDays: number };
 
 export function SettingsForm({ soonDays, windowDays }: Props) {
-  const [state, action, pending] = useActionState<SettingsFormState, FormData>(saveSettingsAction, {});
+  const [state, action, pending] = useActionState<SettingsFormState, FormData>(submit, {});
+  // Kept here, not in the keyed form, so "מתקדם" stays open after a save.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const values = state.values ?? { soonDays: String(soonDays), windowDays: String(windowDays) };
   const errors = state.errors ?? {};
   return (
@@ -18,7 +26,7 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
           <small className="field-hint">למשל 3: מה שצפוי להיגמר בשלושת הימים הקרובים עולה לרשימה. 1 עד 14. ברירת מחדל: 3</small>
           {errors.soonDays && <small className="field-error" role="alert">{errors.soonDays}</small>}
         </label>
-        <details className="more" open={!!errors.windowDays}>
+        <details className="more" open={advancedOpen || !!errors.windowDays} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}>
           <summary>מתקדם</summary>
           <label className="field">
             <span>כמה ימים אחורה להסתכל כדי להבין כמה מהר נגמר</span>
@@ -30,9 +38,17 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
         <button type="submit" className="button" disabled={pending}>שמירה</button>
         {state.saved && <p className="copy-status" role="status">נשמר</p>}
       </form>
-      <form action={resetSettingsAction}>
-        <button type="submit" className="text-button">חזרה לברירות מחדל</button>
-      </form>
+      {asking ? (
+        <form action={(formData) => { setAsking(false); action(formData); }} className="confirm" role="alertdialog" aria-label="אישור איפוס">
+          <input type="hidden" name="intent" value="reset" />
+          <strong>לחזור ל-3 ימים ול-60 ימים? המספרים ששמרתם יימחקו.</strong>
+          <button type="submit" className="button button-danger">כן, לאפס</button>
+          <button type="button" className="text-button" onClick={() => setAsking(false)}>לא, להשאיר</button>
+        </form>
+      ) : (
+        <button type="button" className="text-button" onClick={() => setAsking(true)}>חזרה לברירות מחדל</button>
+      )}
+      {state.reset && <p className="copy-status" role="status">חזר לברירות מחדל</p>}
     </>
   );
 }

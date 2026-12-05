@@ -31,7 +31,16 @@ export type InboxRow = {
   /** "תשלום 2/6", or "". */
   installment: string;
   duplicate: boolean;
+  /** Card/account name from the bank, or "". */
+  account: string;
+  /** Key of the business in the memory ("" when the bank gave no name). */
+  businessKey: string;
 };
+
+/** Same business, however the bank spells the spaces and case. */
+export function businessKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
 
 export function toInboxRow(tx: BankTransaction, today: string): InboxRow {
   return {
@@ -42,6 +51,8 @@ export function toInboxRow(tx: BankTransaction, today: string): InboxRow {
     category: tx.category,
     installment: tx.installment ? `תשלום ${tx.installment}` : "",
     duplicate: tx.likelyDuplicate,
+    account: tx.accountNickname,
+    businessKey: businessKey(tx.businessName),
   };
 }
 
@@ -105,11 +116,41 @@ export async function ignoreTransaction(db: Db, id: string): Promise<DecisionRes
   return (await claim(db, id, "ignored")) ? "ok" : "missing";
 }
 
-/** Approve every pending one with its guessed category. Returns how many became expenses. */
-export async function approveAll(db: Db, paidBy: string, now: Date = new Date()): Promise<number> {
+type AccountPayer = { id: string; paidBy: string };
+const payerRepo = (db: Db) => db.repo<AccountPayer>("bank-account-payers");
+const accountKey = (account: string) => encodeURIComponent(account);
+
+/** Remember who paid for this transaction's card/account, so the next one defaults to them. */
+export async function rememberPayer(db: Db, txId: string, paidBy: string): Promise<void> {
+  const tx = await repoOf(db).get(txId);
+  if (tx?.accountNickname) await payerRepo(db).set(accountKey(tx.accountNickname), { paidBy });
+}
+
+/** Account name -> the last payer chosen for it. */
+export async function loadAccountPayers(db: Db): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const p of await payerRepo(db).list()) out[decodeURIComponent(p.id)] = p.paidBy;
+  return out;
+}
+
+/** The default payer for an account: the remembered one if still a known person, else `me`. */
+export function defaultPayer(account: string, remembered: Record<string, string>, known: string[], me: string): string {
+  const who = remembered[account];
+  return who !== undefined && known.includes(who) ? who : me;
+}
+
+/** Approve every pending one with its guessed category. Each goes to its account's last payer, else `paidBy`. */
+export async function approveAll(
+  db: Db,
+  paidBy: string,
+  now: Date = new Date(),
+  known: string[] = [paidBy],
+): Promise<number> {
   let approved = 0;
+  const remembered = await loadAccountPayers(db);
   for (const tx of await listPending(db)) {
-    if ((await approveTransaction(db, tx.id, paidBy, undefined, now)) === "ok") approved++;
+    const who = defaultPayer(tx.accountNickname, remembered, known, paidBy);
+    if ((await approveTransaction(db, tx.id, who, undefined, now)) === "ok") approved++;
   }
   return approved;
 }

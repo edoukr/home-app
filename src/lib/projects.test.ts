@@ -5,6 +5,8 @@ import {
   addProject,
   addProjectItem,
   buyTotal,
+  plannedText,
+  plannedTotal,
   countActive,
   countItems,
   countsText,
@@ -13,6 +15,7 @@ import {
   ERRORS,
   STATUSES,
   deleteProject,
+  purgeDeletedProjects,
   deleteProjectItem,
   getProject,
   isKind,
@@ -188,6 +191,13 @@ describe("counts and totals", () => {
     expect(buyTotal(all)).toBe(1000);
     expect(buyTotal([])).toBe(0);
   });
+  it("planned spend is null without a priced open to-buy item", () => {
+    expect(plannedTotal(all)).toBe(1000);
+    expect(plannedTotal([])).toBeNull();
+    expect(plannedTotal([item("4", { kind: "buy" }), item("5", { kind: "buy", price: 500, done: true })])).toBeNull();
+    expect(plannedText(125050)).toBe("צפוי ₪1,250.50");
+    expect(plannedText(null)).toBe("");
+  });
   it("writes the texts", () => {
     expect(countsText({ openTasks: 3, toBuy: 2 })).toBe("3 משימות פתוחות · 2 לקנות");
     expect(countsText({ openTasks: 1, toBuy: 1 })).toBe("משימה אחת פתוחה · פריט אחד לקנות");
@@ -292,6 +302,9 @@ describe("storage", () => {
 
     await deleteProject(db, a.project.id);
     expect(await getProject(db, a.project.id)).toBeUndefined();
+    // Soft delete: the content stays until the purge.
+    expect(await listProjectItems(db, a.project.id)).toHaveLength(2);
+    await purgeDeletedProjects(db, new Date(Date.now() + 8 * 86400000));
     expect(await listProjectItems(db, a.project.id)).toEqual([]);
     expect(await listProjectItems(db, b.project.id)).toHaveLength(1);
     expect(await countActive(db)).toBe(0);

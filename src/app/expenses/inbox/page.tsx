@@ -3,11 +3,12 @@ import { auth } from "@/auth";
 import { firstName, loadOtherUsers, type Payer } from "@/lib/users";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { groupByDay, listPending, toInboxRow } from "@/lib/bank-inbox";
+import { defaultPayer, groupByDay, loadAccountPayers, listPending, toInboxRow } from "@/lib/bank-inbox";
+import { knownChoice, loadBusinessChoices } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { CATEGORIES, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
-import { approveAction, approveAllAction, ignoreAction } from "./actions";
+import { approveAction, approveAllAction, approveKnownAction, ignoreAction } from "./actions";
 
 export default async function InboxPage() {
   await connection();
@@ -18,7 +19,13 @@ export default async function InboxPage() {
   const payers: Payer[] = me
     ? [{ email: me, name: firstName(session?.user?.name, me) }, ...(await loadOtherUsers(getDb(), me))]
     : [];
+  const remembered = await loadAccountPayers(getDb());
+  const known = payers.map((p) => p.email);
+  const choices = await loadBusinessChoices(getDb());
+  const choiceOf = (key: string) => knownChoice(key, choices, known);
   const rows = (await listPending(getDb())).map((tx) => toInboxRow(tx, today));
+
+  const knownCount = rows.filter((r) => choiceOf(r.businessKey)).length;
 
   return (
     <main>
@@ -35,6 +42,11 @@ export default async function InboxPage() {
         </div>
       ) : (
         <>
+          {knownCount > 0 && (
+            <form action={approveKnownAction}>
+              <button type="submit" className="button">אישור כל המוכרים ({knownCount})</button>
+            </form>
+          )}
           <form action={approveAllAction}>
             <button type="submit" className="button">אשר הכול ({rows.length})</button>
           </form>
@@ -54,16 +66,21 @@ export default async function InboxPage() {
                             <strong className="expense-amount">{r.amount}</strong>
                           </div>
                           <div className="inbox-meta">
-                            <select name="category" defaultValue={r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
+                            <select name="category" defaultValue={choiceOf(r.businessKey)?.category ?? r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
                               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                             {payers.length > 1 && (
-                              <select name="paidBy" defaultValue={me} className="inbox-chip" aria-label={`מי שילם: ${r.business}`}>
+                              <select
+                                key={choiceOf(r.businessKey)?.paidBy ?? defaultPayer(r.account, remembered, known, me)}
+                                name="paidBy"
+                                defaultValue={choiceOf(r.businessKey)?.paidBy ?? defaultPayer(r.account, remembered, known, me)}
+                                className="inbox-chip" aria-label={`מי שילם: ${r.business}`}>
                                 {payers.map((p) => (
                                   <option key={p.email} value={p.email}>{p.email === me ? "אני" : p.name}</option>
                                 ))}
                               </select>
                             )}
+                            {choiceOf(r.businessKey) && <small>מוכר מהפעם הקודמת</small>}
                             {r.installment &&<small>{r.installment}</small>}
                             {r.duplicate && <small>כנראה כבר נרשם</small>}
                           </div>

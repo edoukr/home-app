@@ -1,24 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect, RedirectType } from "next/navigation";
-import { auth } from "@/auth";
+import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
-import { isAdmin } from "@/lib/admin";
 import { saveDisplayName } from "@/lib/people";
-import { runSync, saveRiseupOwner, syncMessage } from "@/lib/riseup-run";
+import { runSync, saveRiseupOwner, syncOutcome } from "@/lib/riseup-run";
 import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings";
 
 export type SettingsFormState = {
   errors?: SettingsErrors;
   saved?: boolean;
+  /** Set after "back to defaults", so the form can say so. */
+  reset?: boolean;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: { soonDays: string; windowDays: string };
 };
 
 export async function saveSettingsAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
-  const email = (await auth())?.user?.email;
-  if (!email) redirect("/login");
+  const email = await requireAdmin();
   const values = {
     soonDays: String(formData.get("soonDays") ?? ""),
     windowDays: String(formData.get("windowDays") ?? ""),
@@ -29,19 +28,17 @@ export async function saveSettingsAction(_prev: SettingsFormState, formData: For
   return { saved: true, values };
 }
 
-export async function resetSettingsAction() {
-  const email = (await auth())?.user?.email;
-  if (!email) redirect("/login");
+export async function resetSettingsAction(): Promise<SettingsFormState> {
+  const email = await requireAdmin();
   await resetSettings(getDb(), email);
   revalidatePath("/", "layout");
-  redirect("/settings/shopping", RedirectType.replace);
+  return { reset: true };
 }
 
 export type AccountFormState = { error?: string; saved?: boolean; value?: string };
 
 export async function saveRiseupAccountAction(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
-  const email = (await auth())?.user?.email;
-  if (!email) redirect("/login");
+  const email = await requireAdmin();
   const value = String(formData.get("account") ?? "");
   const result = await saveRiseupOwner(getDb(), value, email);
   if (!result.ok) return { error: result.error, value };
@@ -53,9 +50,7 @@ export type NameFormState = { error?: string; saved?: boolean; value?: string };
 
 /** Admin only: set the name shown in the app for one person. */
 export async function saveDisplayNameAction(_prev: NameFormState, formData: FormData): Promise<NameFormState> {
-  const actor = (await auth())?.user?.email;
-  if (!actor) redirect("/login");
-  if (!isAdmin(actor, process.env.ADMIN_EMAILS)) redirect("/settings");
+  const actor = await requireAdmin();
   const value = String(formData.get("displayName") ?? "");
   const result = await saveDisplayName(getDb(), String(formData.get("email") ?? ""), value, actor);
   if (!result.ok) return { error: result.error, value };
@@ -63,9 +58,9 @@ export async function saveDisplayNameAction(_prev: NameFormState, formData: Form
   return { saved: true, value: result.name };
 }
 
-export async function syncNowAction(): Promise<string> {
-  if (!(await auth())?.user?.email) redirect("/login");
-  const text = syncMessage(await runSync(getDb(), process.env, undefined, new Date(), true));
+export async function syncNowAction(): Promise<{ text: string; href: string }> {
+  await requireAdmin();
+  const outcome = syncOutcome(await runSync(getDb(), process.env, undefined, new Date(), true), "/settings/riseup");
   revalidatePath("/", "layout");
-  return text;
+  return outcome;
 }

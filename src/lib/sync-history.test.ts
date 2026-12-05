@@ -171,7 +171,7 @@ describe("buildDays", () => {
     const days = buildDays(runs, NOW);
     expect(days.map((d) => d.label)).toEqual(["היום", "אתמול"]);
     const today = days[0].rows;
-    expect(today[0]).toMatchObject({ kind: "run", id: "news", time: "20:36", title: "רייזאפ · עדו", text: "3 חדשות", manual: true, details: [] });
+    expect(today[0]).toMatchObject({ kind: "run", id: "news", time: "20:36", title: "רייזאפ · עדו", text: "3 חדשות", manual: true, inboxHref: "/expenses/inbox?from=%2Fsettings%2Fsyncs", details: [] });
     expect(today[1]).toMatchObject({ kind: "quiet", text: "3 עדכונים בלי חדש" });
     expect(today[2]).toEqual({
       kind: "failure",
@@ -188,7 +188,7 @@ describe("buildDays", () => {
     expect(yesterday[0]).toMatchObject({ kind: "failure", id: "old1", open: false, hint: "", text: "צריך טוקן חדש · 11:00–12:00 (2 ניסיונות)" });
     expect(yesterday[1]).toMatchObject({ kind: "quiet", text: "עדכון אחד בלי חדש" });
     expect(yesterday[2]).toMatchObject({ kind: "run", title: "מייל · עדו", text: "", note: "קריאת 60 ימים אחורה · 6 מיילים" });
-    expect(yesterday[3]).toMatchObject({ kind: "run", text: "כבוי" });
+    expect(yesterday[3]).toMatchObject({ kind: "run", text: "כבוי", inboxHref: "" });
   });
   it("an open RiseUp streak says where to fix it", () => {
     const [day] = buildDays([at("2026-12-04T19:00:00Z", { result: "expired" })], NOW);

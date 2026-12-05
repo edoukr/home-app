@@ -176,9 +176,8 @@ describe("whenText", () => {
     expect(w({ lastDoneAt: ago(1) })).toBe("נעשה אתמול");
     expect(w({ lastDoneAt: ago(3) })).toBe("נעשה לפני 3 ימים");
     expect(w({ lastDoneAt: ago(7.2) })).toBe("הגיע הזמן");
-    expect(w({ lastDoneAt: ago(8.1) })).toBe("עבר הזמן לפני יום");
-    expect(w({ lastDoneAt: ago(9.1) })).toBe("עבר הזמן לפני יומיים");
-    expect(w({ lastDoneAt: ago(11.1) })).toBe("עבר הזמן לפני 4 ימים");
+    expect(w({ lastDoneAt: ago(8.1) })).toBe("נעשה לפני 8 ימים");
+    expect(w({ lastDoneAt: ago(11.1) })).toBe("נעשה לפני 11 ימים");
   });
   it("a fixed day is never late", () => {
     expect(w({ weekday: 1, lastDoneAt: ago(20) })).toBe("נעשה לפני 20 ימים");
@@ -323,11 +322,13 @@ describe("pickToday", () => {
   it("suggests nothing on Shabbat", () => {
     const shabbat = Date.parse("2026-12-05T10:00:00Z");
     const t = pickToday([chore("a", { lastDoneAt: shabbat - 30 * DAY_MS })], [], shabbat);
-    expect(t).toEqual({ cards: [], more: 0, allClear: true, shabbat: true, empty: false });
+    expect(t).toEqual({ cards: [], more: 0, allClear: true, shabbat: true, paused: false, empty: false });
   });
   it("choresText shows progress, or why there are no cards", () => {
-    const none = { cards: [], more: 0, allClear: true, shabbat: false, empty: false };
+    const none = { cards: [], more: 0, allClear: true, shabbat: false, paused: false, empty: false };
     expect(choresText(none)).toBe("הכול נקי להיום");
+    expect(choresText({ ...none, paused: true })).toBe("הפסקה");
+    expect(idleText({ ...none, paused: true })).toBe("אתם בהפסקה. המטלות חוזרות כשחוזרים");
     expect(choresText({ ...none, shabbat: true })).toBe("שבת");
     expect(choresText({ ...none, empty: true })).toBe("אין מטלות");
     expect(idleText(none)).toBe("הכול נקי להיום");

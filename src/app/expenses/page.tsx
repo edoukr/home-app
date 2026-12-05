@@ -9,10 +9,44 @@ import { FlashToast } from "./flash-toast";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
-import { addExpenseHref, buildMonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
+import { parseAllowlist } from "@/lib/allowlist";
+import { addExpenseHref, buildCategoryView, buildMonthView, categoryHref, type MonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
 import { listMonthExpenses, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
 import { loadFirstNames } from "@/lib/users";
+
+type Item = MonthView["recent"][number]["items"][number];
+
+function ExpenseRow({ item, back }: { item: Item; back: string }) {
+  return (
+    <li>
+      <Link href={withFrom(`/expenses/${item.id}`, back)} className="expense-row">
+        <span className="expense-main">
+          <strong>{item.category}</strong>
+          <small>{item.detail}</small>
+        </span>
+        <strong className="expense-amount">{item.amount}</strong>
+      </Link>
+    </li>
+  );
+}
+
+function DayList({ days, back }: { days: MonthView["recent"]; back: string }) {
+  return (
+    <>
+      {days.map((d) => (
+        <div key={d.date} className="day">
+          {!d.continued && <h3 className="day-title">{d.label}</h3>}
+          <ul className="expense-list">
+            {d.items.map((item) => (
+              <ExpenseRow key={item.id} item={item} back={back} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
 
 export default async function ExpensesPage(props: PageProps<"/expenses">) {
   await connection();
@@ -36,7 +70,9 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
   const pending = riseupConfigured() && admin ? await countPending(db) : 0;
   const names = await loadFirstNames(db, expenses.map((e) => e.paidBy));
-  const view = buildMonthView(month, expenses, previous, names, today, budgets);
+  const view = buildMonthView(month, expenses, previous, names, today, budgets, [...parseAllowlist(process.env.ALLOWED_EMAILS)]);
+  const catRaw = (await props.searchParams).cat;
+  const catView = buildCategoryView(expenses, typeof catRaw === "string" ? catRaw : undefined, names, today);
   const href = (m: string) => (m === thisMonth ? "/expenses" : `/expenses?month=${m}`);
 
   return (
@@ -77,23 +113,23 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           <strong>אין הוצאות בחודש הזה</strong>
           לחצו על ״הוספת הוצאה״ כדי להתחיל.
         </div>
+      ) : catView ? (
+        <section aria-labelledby="cat-title">
+          <h2 id="cat-title" className="section-title" data-testid="cat-title">{catView.title}</h2>
+          <Link href={href(month)} className="cat-clear" data-testid="cat-clear">כל הקטגוריות ✕</Link>
+          {catView.count === 0 ? (
+            <div className="empty">אין הוצאות בקטגוריה הזאת החודש</div>
+          ) : (
+            <DayList days={catView.days} back={categoryHref(month, catView.category, thisMonth)} />
+          )}
+        </section>
       ) : (
         <>
-          <section aria-labelledby="who-paid">
-            <h2 id="who-paid" className="section-title">מי שילם</h2>
-            <div className="split-bar" aria-hidden="true">
-              {view.payers.map((p, i) => (
-                <span key={p.key} className="split-segment" data-i={i} style={{ flexGrow: p.share }} />
-              ))}
+          <section aria-labelledby="recent">
+            <h2 id="recent" className="section-title">אחרונות</h2>
+            <div data-testid="recent-list">
+              <DayList days={view.recent} back={href(month)} />
             </div>
-            <ul className="split-legend">
-              {view.payers.map((p, i) => (
-                <li key={p.key} data-i={i}>
-                  <span className="swatch" data-i={i} aria-hidden="true" />
-                  {p.name} {p.amount}
-                </li>
-              ))}
-            </ul>
           </section>
 
           <section aria-labelledby="by-category">
@@ -101,37 +137,42 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
             <ul className="cat-bars">
               {view.categories.map((c) => (
                 <li key={c.name} data-over={c.over}>
-                  <span className="cat-name">{c.name}</span>
-                  <span className="cat-amount">{c.amount}</span>
-                  <span className="cat-track" aria-hidden="true">
-                    <span className="cat-fill" style={{ width: `${Math.round(c.ratio * 100)}%` }} />
-                  </span>
+                  <Link href={categoryHref(month, c.name, thisMonth)} className="cat-link" aria-label={`${c.name}, ${c.amount}`}>
+                    <span className="cat-name">{c.name}</span>
+                    <span className="cat-amount">{c.amount}</span>
+                    <span className="cat-go" aria-hidden="true">←</span>
+                    <span className="cat-track" aria-hidden="true">
+                      <span className="cat-fill" style={{ width: `${Math.round(c.ratio * 100)}%` }} />
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
           </section>
 
-          <section aria-labelledby="recent">
-            <h2 id="recent" className="section-title">אחרונות</h2>
-            {view.days.map((d) => (
-              <div key={d.date} className="day">
-                <h3 className="day-title">{d.label}</h3>
-                <ul className="expense-list">
-                  {d.items.map((item) => (
-                    <li key={item.id}>
-                      <Link href={withFrom(`/expenses/${item.id}`, href(month))} className="expense-row">
-                        <span className="expense-main">
-                          <strong>{item.category}</strong>
-                          <small>{item.detail}</small>
-                        </span>
-                        <strong className="expense-amount">{item.amount}</strong>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          <section aria-labelledby="who-paid">
+            <h2 id="who-paid" className="section-title">מי שילם</h2>
+            <div className="split-bar" aria-hidden="true">
+              {view.payers.map((p) => (
+                <span key={p.key} className="split-segment" data-i={p.color} style={{ flexGrow: p.share }} />
+              ))}
+            </div>
+            <ul className="split-legend">
+              {view.payers.map((p) => (
+                <li key={p.key} data-i={p.color}>
+                  <span className="swatch" data-i={p.color} aria-hidden="true" />
+                  {p.name} {p.amount}
+                </li>
+              ))}
+            </ul>
           </section>
+
+          {view.earlier.length > 0 && (
+            <section aria-labelledby="all-expenses">
+              <h2 id="all-expenses" className="section-title">שאר ההוצאות</h2>
+              <DayList days={view.earlier} back={href(month)} />
+            </section>
+          )}
         </>
       )}
 

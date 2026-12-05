@@ -13,7 +13,7 @@ test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }
   await page.goto("/");
   const rooms = [
     ["חדר עבודה", "/expenses", "הוצאות · תקציב · מגמות"],
-    ["מטבח", "/inventory", "מלאי · קניות"],
+    ["מטבח", "/inventory", "מלאי · קניות · ארוחות"],
     ["סדנה", "/projects", "פרויקטים"],
     ["שירות", "/chores", "מטלות · תחזוקה"],
   ] as const;

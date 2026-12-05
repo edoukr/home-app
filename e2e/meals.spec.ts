@@ -19,7 +19,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await expect(page.getByRole("heading", { name: "מטבח" })).toBeVisible();
   await expect(page.locator("header.room-header p")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "ארוחות" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "+ ארוחה ←" }).click();
+  await page.getByRole("link", { name: "+ ארוחה", exact: true }).click();
 
   // Create: name, our own date text, time, guests.
   await page.getByLabel("שם הארוחה").fill("ארוחת שישי");
@@ -70,7 +70,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   // The row on the tab.
   await page.goto("/meals");
   const row = page.getByRole("link", { name: /ארוחת שישי/ });
-  await expect(row).toContainText("11/12/2036 · 20:00 · 8 אנשים");
+  await expect(row).toContainText(/, 11\/12 · 20:00 · 8 אנשים/);
   await expect(row).toContainText("3 לקנות");
 
   // Delete (asks first) takes the lines off the list.
@@ -88,4 +88,48 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page).toHaveURL(/\/inventory$/);
+});
+
+test("meals say 'tomorrow', the form shows the weekday, and home shows the next meal", async ({ page }) => {
+  await signIn(page);
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" })
+    .format(new Date(Date.now() + 86_400_000))
+    .split("-");
+
+  await page.goto("/meals");
+  await expect(page.getByRole("heading", { name: "הקרובות" })).toBeVisible();
+  await expect(page.getByText("בקרוב", { exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "+ ארוחה", exact: true }).click();
+
+  await page.getByLabel("שם הארוחה").fill("ארוחת ערב");
+  await page.getByLabel("תאריך", { exact: true }).fill(`${d}/${m}/${y}`);
+  await expect(page.getByTestId("date-weekday")).toHaveText(/^יום /);
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name: "ארוחת ערב" })).toBeVisible();
+  await expect(page.locator(".meal-band")).toContainText("מחר · 20:00");
+  // Selects are as tall as the text fields.
+  const box = await page.locator("select").first().boundingBox();
+  if (box) expect(box.height).toBeGreaterThanOrEqual(44);
+
+  await page.goto("/meals");
+  await expect(page.getByTestId("meals-upcoming")).toContainText("מחר · 20:00 · 4 אנשים");
+
+  // Home: the kitchen tile names the meal; the tap opens it and back returns home.
+  await page.goto("/");
+  const tile = page.getByTestId("home-meal");
+  await expect(tile).toHaveText("ארוחת ערב · מחר · אין מנות");
+  await shot(page, "home-meal");
+  await tile.click();
+  await expect(page.getByRole("heading", { name: "ארוחת ערב" })).toBeVisible();
+  await page.locator("a.back").first().click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Clean up.
+  await page.goto("/meals");
+  await page.getByRole("link", { name: /ארוחת ערב/ }).click();
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await page.goto("/");
+  await expect(page.getByTestId("home-meal")).toHaveCount(0);
 });

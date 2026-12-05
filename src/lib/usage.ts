@@ -121,3 +121,13 @@ export async function loadUsageView(db: Db, period: Period, now: Date = new Date
 export function callsText(n: number): string {
   return n === 1 ? "קריאה אחת" : `${countText(n)} קריאות`;
 }
+
+/** "3 ריצות", "ריצה אחת". */
+export function runsText(n: number): string {
+  return n === 1 ? "ריצה אחת" : `${countText(n)} ריצות`;
+}
+
+/** "2 כשלים", "כשל אחד". */
+export function failuresText(n: number): string {
+  return n === 1 ? "כשל אחד" : `${countText(n)} כשלים`;
+}

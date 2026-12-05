@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "./db/memory";
-import { buildTrendsView, listRangeExpenses, parsePeriod, periodMonths, previousMonths } from "./expense-trends";
+import {
+  buildTrendsView,
+  listRangeExpenses,
+  lookbackStart,
+  parsePeriod,
+  periodMonths,
+  previousMonths,
+  toTrendExpenses,
+  trendsFor,
+} from "./expense-trends";
 import type { Expense } from "./expenses";
 
 let n = 0;
@@ -39,6 +48,29 @@ describe("periods", () => {
   });
 });
 
+describe("one load for every period", () => {
+  it("lookbackStart is 23 months before this month", () => {
+    expect(lookbackStart("2026-12")).toBe("2025-01");
+    expect(lookbackStart("2026-03")).toBe("2024-04");
+  });
+
+  it("toTrendExpenses keeps only what the screen needs", () => {
+    expect(toTrendExpenses([exp("2026-01-05", 100, "רכב")])).toEqual([
+      { date: "2026-01-05", amount: 100, category: "רכב" },
+    ]);
+  });
+
+  it("trendsFor splits the period and the one before it", () => {
+    const all = [exp("2026-12-01", 100), exp("2026-11-30", 300), exp("2026-08-31", 500), exp("2026-09-01", 700)];
+    const v = trendsFor(toTrendExpenses(all), "3", "2026-12-05", "2026-10");
+    expect(v.bars.map((b) => b.month)).toEqual(["2026-10", "2026-11", "2026-12"]);
+    expect(v.total).toBe("₪4");
+    expect(v.bars[0].selected).toBe(true);
+    // Previous period is Jul-Sep, counted from Aug: 1200 over 2 months = 600. Now: (0 + 300) / 2 = 150.
+    expect(v.versus?.text).toBe("75% פחות מהתקופה הקודמת");
+  });
+});
+
 const months = ["2026-01", "2026-02", "2026-03", "2026-04"];
 
 describe("buildTrendsView", () => {
@@ -59,11 +91,23 @@ describe("buildTrendsView", () => {
       { name: "רכב", amount: "₪50" },
     ]);
     expect(v.bars[2].ratio).toBe(1);
-    expect(v.average).toBe("₪216.67");
+    expect(v.average).toBe("₪217");
     expect(v.total).toBe("₪720");
     expect(v.averageRatio).toBeCloseTo(65000 / 3 / 30000);
     expect(v.versus).toBeUndefined();
     expect(v.insight).toBeUndefined();
+    expect(v.empty).toBe(false);
+    expect(v.comparable).toBe(true);
+  });
+
+  it("is empty with no expenses, and not comparable with only the running month", () => {
+    const months = ["2026-03", "2026-04"];
+    const none = buildTrendsView("3", months, [], [], "2026-04-03", undefined);
+    expect(none.empty).toBe(true);
+    expect(none.comparable).toBe(false);
+    const running = buildTrendsView("3", months, [exp("2026-04-02", 5000)], [], "2026-04-03", undefined);
+    expect(running.empty).toBe(false);
+    expect(running.comparable).toBe(false);
   });
 
   it("selects the latest month by default or for an unknown month", () => {
@@ -83,6 +127,23 @@ describe("buildTrendsView", () => {
     const v = buildTrendsView("6", months, e, [], "2026-04-03", undefined);
     expect(v.total).toBe("₪1,280");
     expect(v.average).toBe("₪1,280");
+  });
+
+  it("does not count months before the first expense in the average", () => {
+    const six = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"];
+    const e = [exp("2026-04-05", 130000), exp("2026-05-05", 314200), exp("2026-06-01", 100)];
+    const v = buildTrendsView("6", six, e, [], "2026-06-02", undefined);
+    // April and May only: (1300 + 3142) / 2, whole shekels
+    expect(v.average).toBe("₪2,221");
+    expect(v.averageRatio).toBeCloseTo(222100 / 314200);
+  });
+
+  it("compares with the previous period only from the first month of use", () => {
+    const now = [exp("2026-03-05", 30000), exp("2026-04-05", 30000)];
+    const before = [exp("2026-01-05", 10000)];
+    const v = buildTrendsView("3", ["2026-02", "2026-03", "2026-04"], now, before, "2026-04-20", undefined);
+    // Previous months are Nov, Dec, Jan; only Jan counts (₪100). This period: (0 + 300) / 2 = 150.
+    expect(v.versus).toEqual({ text: "50% יותר מהתקופה הקודמת", up: true });
   });
 
   it("handles a period with no running month and no spending", () => {
