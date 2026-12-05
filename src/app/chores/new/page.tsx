@@ -10,7 +10,7 @@ export default async function NewChorePage({ searchParams }: PageProps<"/chores/
       <header className="room-header" data-paint="rose">
         <h1>מטלה חדשה</h1>
       </header>
-      <ChoreForm initial={{ name: "", intervalDays: "", effort: "small", minutes: "" }} from={from} backHref="/chores/all" />
+      <ChoreForm initial={{ name: "", intervalDays: "7", effort: "small", minutes: "" }} from={from} backHref="/chores/all" />
     </main>
   );
 }

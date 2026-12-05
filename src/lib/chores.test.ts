@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import {
   addChore,
+  CHORE_ERRORS,
   choreSub,
+  doneTodayIds,
+  INTERVAL_MISSING,
+  linkExpenses,
+  markDoneOn,
+  undoLog,
   clock,
   DAY_MS,
   deleteChore,
@@ -18,6 +24,7 @@ import {
   markDone,
   minutesText,
   choresText,
+  idleText,
   pickToday,
   rowOf,
   seedChores,
@@ -164,8 +171,14 @@ describe("groupChores", () => {
       ],
       NOW,
     );
-    expect(groups.map((g) => g.title)).toEqual(["כל יום-יומיים", "כל שבוע", "פעם בכמה זמן"]);
+    expect(groups.map((g) => g.title)).toEqual(["כל יום-יומיים", "פעם בשבוע-שבועיים", "פעם בכמה זמן"]);
     expect(groups[1].chores.map((c) => c.id)).toEqual(["w2", "w1"]);
+    const days = [3, 6, 7, 14, 15].map((d) => chore(`g${d}`, { intervalDays: d }));
+    expect(groupChores(days, NOW).map((g) => [g.title, g.chores.map((c) => c.intervalDays).sort((a, b) => a - b)])).toEqual([
+      ["כמה פעמים בשבוע", [3, 6]],
+      ["פעם בשבוע-שבועיים", [7, 14]],
+      ["פעם בכמה זמן", [15]],
+    ]);
     expect(groupChores([chore("d", { intervalDays: 2 })], NOW).map((g) => g.title)).toEqual(["כל יום-יומיים"]);
   });
   it("breaks ties by name, then id", () => {
@@ -284,12 +297,19 @@ describe("pickToday", () => {
   it("suggests nothing on Shabbat", () => {
     const shabbat = Date.parse("2026-12-05T10:00:00Z");
     const t = pickToday([chore("a", { lastDoneAt: shabbat - 30 * DAY_MS })], [], shabbat);
-    expect(t).toEqual({ cards: [], more: 0, allClear: true });
+    expect(t).toEqual({ cards: [], more: 0, allClear: true, shabbat: true, empty: false });
   });
-  it("choresText shows progress, or all clear without cards", () => {
-    expect(choresText({ cards: [], more: 0, allClear: true })).toBe("הכול נקי להיום");
+  it("choresText shows progress, or why there are no cards", () => {
+    const none = { cards: [], more: 0, allClear: true, shabbat: false, empty: false };
+    expect(choresText(none)).toBe("הכול נקי להיום");
+    expect(choresText({ ...none, shabbat: true })).toBe("שבת");
+    expect(choresText({ ...none, empty: true })).toBe("אין מטלות");
+    expect(idleText(none)).toBe("הכול נקי להיום");
+    expect(idleText({ ...none, shabbat: true })).toBe("שבת. אין מטלות היום");
+    expect(idleText({ ...none, empty: true })).toBe("אין מטלות עדיין");
+    expect(pickToday([], [], NOW).empty).toBe(true);
     const cards = [{ chore: chore("x"), done: true }, { chore: chore("y"), done: false }, { chore: chore("z"), done: false }];
-    expect(choresText({ cards, more: 0, allClear: false })).toBe("1 מתוך 3 היום");
+    expect(choresText({ ...none, cards, allClear: false })).toBe("1 מתוך 3 היום");
   });
 });
 
@@ -393,7 +413,9 @@ describe("storage", () => {
     const db = getDb();
     const first = (await loadChores(db, NOW)).today.cards[0].chore;
     await markDone(db, first.id, "a@x.com", NOW);
-    await markDone(db, first.id, "b@x.com", NOW + 1000);
+    // An old duplicate (from before taps were once per day) is still handled.
+    await db.repo<ChoreLog>("chore-log").create({ choreId: first.id, doneAt: NOW + 1000, by: "b@x.com", card: false, previous: NOW });
+    await db.repo<Chore>("chores").update(first.id, { lastDoneAt: NOW + 1000 });
     // The latest tap goes first.
     expect(await undoToday(db, first.id, NOW + 60_000)).toBe(true);
     expect((await getChore(db, first.id))?.lastDoneAt).toBe(NOW);
@@ -448,9 +470,10 @@ describe("storage", () => {
     await undoDone(db, b.id, first.logId, null);
     await undoDone(db, a.id, "missing", null);
     expect((await getChore(db, a.id))?.lastDoneAt).toBe(NOW);
-    const second = (await markDone(db, a.id, "b@x.com", NOW + 5000))!;
+    const later = NOW + 2 * DAY_MS;
+    const second = (await markDone(db, a.id, "b@x.com", later))!;
     await undoDone(db, a.id, first.logId, first.previous);
-    expect((await getChore(db, a.id))?.lastDoneAt).toBe(NOW + 5000);
+    expect((await getChore(db, a.id))?.lastDoneAt).toBe(later);
     await undoDone(db, a.id, second.logId, second.previous);
     expect((await getChore(db, a.id))?.lastDoneAt).toBe(NOW);
   });
@@ -491,5 +514,83 @@ describe("storage", () => {
     for (const card of before.cards) await markDone(db, card.chore.id, "a@x.com", NOW);
     const after = (await loadChores(db, NOW + 1000)).today;
     expect(choresText(after)).toBe(`${before.cards.length} מתוך ${before.cards.length} היום`);
+  });
+});
+
+describe("once per day", () => {
+  const DAY2 = NOW + DAY_MS;
+
+  it("a second tap, or a second person, on the same day changes nothing", async () => {
+    const db = getDb();
+    const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
+    const first = (await markDone(db, id, "a@x.com", NOW))!;
+    const again = await markDone(db, id, "b@x.com", NOW + 60_000);
+    expect(again).toEqual({ logId: first.logId, previous: first.previous });
+    expect(await db.repo<ChoreLog>("chore-log").list()).toHaveLength(1);
+    expect((await getChore(db, id))?.lastDoneAt).toBe(NOW);
+    expect((await loadChores(db, NOW + 61_000)).weekLine).toBe("השבוע עשיתם דבר אחד ביחד");
+    // The next day it can be done again.
+    expect((await markDone(db, id, "a@x.com", DAY2))!.logId).not.toBe(first.logId);
+  });
+
+  it("a past day takes a chore once", async () => {
+    const db = getDb();
+    const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
+    const day = dayOf(NOW - 2 * DAY_MS);
+    const first = (await markDoneOn(db, id, day, "a@x.com", NOW))!;
+    expect(await markDoneOn(db, id, day, "b@x.com", NOW)).toEqual({ logId: first.logId, previous: first.previous });
+    expect(await db.repo<ChoreLog>("chore-log").list()).toHaveLength(1);
+    expect(await markDoneOn(db, "nope", day, "a@x.com", NOW)).toBeUndefined();
+  });
+
+  it("an old log without previous reads as null", async () => {
+    const db = getDb();
+    const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
+    const old = await db.repo<ChoreLog>("chore-log").create({ choreId: id, doneAt: NOW, by: "a@x.com", card: false });
+    expect(await markDone(db, id, "b@x.com", NOW + 1000)).toEqual({ logId: old.id, previous: null });
+  });
+
+  it("lists the chores done today (that still exist)", async () => {
+    const db = getDb();
+    const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
+    await markDone(db, id, "a@x.com", NOW);
+    await db.repo<ChoreLog>("chore-log").create({ choreId: "gone", doneAt: NOW, by: "a@x.com", card: false });
+    await db.repo<ChoreLog>("chore-log").create({ choreId: id, doneAt: NOW - 3 * DAY_MS, by: "a@x.com", card: false });
+    expect(await doneTodayIds(db, NOW + 1000)).toEqual([id]);
+    expect(await doneTodayIds(db, DAY2 + DAY_MS)).toEqual([]);
+  });
+
+  it("the week line only counts chores that still exist", async () => {
+    const db = getDb();
+    const [a, b] = (await loadChores(db, NOW)).today.cards.map((c) => c.chore);
+    await markDone(db, a.id, "a@x.com", NOW);
+    await markDone(db, b.id, "a@x.com", NOW);
+    await db.repo<ChoreLog>("chore-log").create({ choreId: "meal:x:y", doneAt: NOW, by: "a@x.com", card: true });
+    expect((await loadChores(db, NOW + 1000)).weekLine).toBe("השבוע עשיתם 2 דברים ביחד");
+    await deleteChore(db, a.id);
+    await deleteChore(db, b.id);
+    const after = await loadChores(db, NOW + 2000);
+    expect(after.weekLine).toBe("");
+    expect(after.dots.some((d) => d.filled)).toBe(false);
+  });
+
+  it("undoing a log removes the expenses it created", async () => {
+    const db = getDb();
+    const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
+    const exp = await db.repo<{ id: string; amount: number }>("expenses").create({ amount: 100 });
+    const done = (await markDone(db, id, "a@x.com", NOW))!;
+    await linkExpenses(db, done.logId, []);
+    await linkExpenses(db, done.logId, [exp.id]);
+    expect(await undoLog(db, done.logId, "a@x.com")).toBe(true);
+    expect(await db.repo("expenses").get(exp.id)).toBeUndefined();
+  });
+});
+
+describe("a missing interval", () => {
+  it("asks to pick one; the number message is for a bad number", () => {
+    const base = { name: "x", effort: "small", minutes: "" };
+    expect(validateChore({ ...base, intervalDays: "" })).toEqual({ ok: false, errors: { intervalDays: INTERVAL_MISSING } });
+    expect(validateChore({ ...base })).toEqual({ ok: false, errors: { intervalDays: INTERVAL_MISSING } });
+    expect(validateChore({ ...base, intervalDays: "0" })).toEqual({ ok: false, errors: { intervalDays: CHORE_ERRORS.intervalDays } });
   });
 });

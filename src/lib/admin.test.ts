@@ -37,8 +37,8 @@ describe("badge text", () => {
     expect(pendingBadge(3)).toBe("3 הוצאות לאישור");
   });
   it("failing connections open the screen that fixes them", () => {
-    expect(failingBadge(line({ result: "expired" }))).toEqual({ text: "חיבור ריסאפ פג", href: "/settings/riseup" });
-    expect(failingBadge(line({ result: "rate-limited" }))).toEqual({ text: "עדכון ריסאפ נכשל", href: "/settings/riseup" });
+    expect(failingBadge(line({ result: "expired" }))).toEqual({ text: "חיבור רייזאפ פג", href: "/settings/riseup" });
+    expect(failingBadge(line({ result: "rate-limited" }))).toEqual({ text: "עדכון רייזאפ נכשל", href: "/settings/riseup" });
     const mine = (result: SyncRun["result"]) => failingBadge(line({ source: "gmail", account: "עדו", result }), "עדו");
     expect(mine("expired")).toEqual({ text: "חיבור המייל פג", href: "/settings/gmail" });
     expect(mine("rate-limited")).toEqual({ text: "עדכון המייל נכשל", href: "/settings/syncs" });
@@ -68,7 +68,7 @@ describe("loadAdminBadge", () => {
     await runs.set("b", run({ id: "b", source: "gmail", account: "דפנה", result: "expired" }));
     await db.repo("bank-transactions").set("t1", { status: "pending", date: "2026-12-01" });
     const badge = await loadAdminBadge(db, "עדו", NOW);
-    expect(badge.map((b) => b.text).sort()).toEqual(["המייל של דפנה מנותק", "חיבור ריסאפ פג"]);
+    expect(badge.map((b) => b.text).sort()).toEqual(["המייל של דפנה מנותק", "חיבור רייזאפ פג"]);
   });
   it("pending only, opens the inbox", async () => {
     const db = createMemoryDb();

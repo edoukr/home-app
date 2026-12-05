@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import { useState, useTransition, type CSSProperties } from "react";
+import { orderAction } from "./actions";
 import type { ChoreRow, DayLogRow } from "@/lib/chores";
 import { withFrom } from "@/lib/nav";
 import type { OrderInfo } from "@/lib/order-day";
@@ -59,6 +60,15 @@ function Card({
 function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; onOrdered: () => void }) {
   const [open, setOpen] = useState(false);
   const order = card.order!;
+  const [pending, startTransition] = useTransition();
+  // An empty list has nothing to record: one tap marks the order day done.
+  function tap() {
+    if (order.count > 0) return setOpen(true);
+    startTransition(async () => {
+      const result = await orderAction(card.id, {});
+      if (result.ok) onOrdered();
+    });
+  }
   return (
     <li className="chore-card chore-order" data-done={done} data-testid="order-card">
       <button
@@ -66,8 +76,8 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
         className="chore-done"
         aria-label={`סימון כבוצע: ${card.name}`}
         aria-pressed={done}
-        disabled={done}
-        onClick={() => setOpen(true)}
+        disabled={done || pending}
+        onClick={tap}
       >
         {done ? "✓" : ""}
       </button>
@@ -103,6 +113,8 @@ export function TodayView({
   weekLine,
   more,
   allClear,
+  idleText,
+  empty,
   bonus,
 }: {
   cards: TodayCard[];
@@ -110,6 +122,10 @@ export function TodayView({
   weekLine: string;
   more: number;
   allClear: boolean;
+  /** The line when there are no cards (Shabbat, no chores, or clean). */
+  idleText: string;
+  /** There are no chores at all. */
+  empty: boolean;
   bonus?: ChoreRow;
 }) {
   const { overrides, done, undone, reset, toastView } = useDone();
@@ -138,7 +154,16 @@ export function TodayView({
         </ul>
       )}
 
-      {clear && <p className="chore-clear" data-testid="chore-clear">הכול נקי להיום</p>}
+      {clear && (
+        <p className="chore-clear" data-testid="chore-clear">
+          {cards.length === 0 ? idleText : more > 0 ? "סיימתם את של היום" : "הכול נקי להיום"}
+        </p>
+      )}
+      {cards.length === 0 && empty && (
+        <Link href="/chores/new" className="button" data-testid="chore-new">
+          + מטלה חדשה
+        </Link>
+      )}
 
       {clear && cards.length > 0 && bonus && !overrides[bonus.id] && (
         <section aria-label="עוד אחת">

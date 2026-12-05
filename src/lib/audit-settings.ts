@@ -87,7 +87,12 @@ export async function logDays(db: Db, actor: string, before: Days, after: Days, 
 }
 
 export async function logRiseupAccount(db: Db, actor: string, from: string, to: string, now?: Date): Promise<void> {
-  if (from !== to) await logSetting(db, actor, "edit", "riseup-account", "RiseUp", [{ field: "account", from, to }], now);
+  if (from !== to) await logSetting(db, actor, "edit", "riseup-account", "רייזאפ", [{ field: "account", from, to }], now);
+}
+
+/** A person's name in the app changed. Names only, no email in the label. */
+export async function logDisplayName(db: Db, actor: string, entityId: string, from: string, to: string, now?: Date): Promise<void> {
+  if (from !== to) await logSetting(db, actor, "edit", `person-${entityId}`, "שם באפליקציה", [{ field: "displayName", from, to }], now);
 }
 
 /** Only "connected" / "disconnected", never the token or the address. */

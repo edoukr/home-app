@@ -4,6 +4,8 @@ import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES, getExpense, todayIso } from "@/lib/expenses";
+import { auth } from "@/auth";
+import { firstName, loadOtherUsers } from "@/lib/users";
 import { DeleteButton } from "../delete-button";
 import { ExpenseForm } from "../expense-form";
 
@@ -13,6 +15,9 @@ export default async function EditExpensePage(props: PageProps<"/expenses/[id]">
   const { id } = await props.params;
   const expense = await getExpense(getDb(), id);
   if (!expense) notFound();
+  const session = await auth();
+  const email = session?.user?.email ?? "";
+  const others = email ? await loadOtherUsers(getDb(), email) : [];
   return (
     <main>
       <BackLink href="/expenses" from={from} />
@@ -24,6 +29,8 @@ export default async function EditExpensePage(props: PageProps<"/expenses/[id]">
         id={expense.id}
         categories={CATEGORIES}
         today={todayIso(new Date())}
+        me={email ? { email, name: firstName(session?.user?.name, email) } : undefined}
+        others={others}
         initial={{
           amount: String(expense.amount / 100),
           category: expense.category,

@@ -1,4 +1,6 @@
 import { BackLink } from "@/app/back-link";
+import { auth } from "@/auth";
+import { firstName, loadOtherUsers, type Payer } from "@/lib/users";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { groupByDay, listPending, toInboxRow } from "@/lib/bank-inbox";
@@ -11,6 +13,11 @@ export default async function InboxPage() {
   await connection();
   if (!riseupConfigured()) notFound();
   const today = todayIso(new Date());
+  const session = await auth();
+  const me = session?.user?.email ?? "";
+  const payers: Payer[] = me
+    ? [{ email: me, name: firstName(session?.user?.name, me) }, ...(await loadOtherUsers(getDb(), me))]
+    : [];
   const rows = (await listPending(getDb())).map((tx) => toInboxRow(tx, today));
 
   return (
@@ -50,7 +57,14 @@ export default async function InboxPage() {
                             <select name="category" defaultValue={r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
                               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
-                            {r.installment && <small>{r.installment}</small>}
+                            {payers.length > 1 && (
+                              <select name="paidBy" defaultValue={me} className="inbox-chip" aria-label={`מי שילם: ${r.business}`}>
+                                {payers.map((p) => (
+                                  <option key={p.email} value={p.email}>{p.email === me ? "אני" : p.name}</option>
+                                ))}
+                              </select>
+                            )}
+                            {r.installment &&<small>{r.installment}</small>}
                             {r.duplicate && <small>כנראה כבר נרשם</small>}
                           </div>
                         </div>

@@ -40,7 +40,7 @@ export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | 
   const since = fromText(c.streak.startIso, now);
   const base = { key: c.key, failed: true };
   if (c.source === "riseup" && c.streak.result === "expired") {
-    return { ...base, title: "ריסאפ", text: "צריך טוקן חדש", href: CONNECTION_HREF.riseup };
+    return { ...base, title: "רייזאפ", text: "צריך טוקן חדש", href: CONNECTION_HREF.riseup };
   }
   if (c.source === "gmail" && c.streak.result === "expired") {
     const mine = c.account === me;

@@ -9,7 +9,7 @@ export type RowData = {
   name: string;
   counted: boolean;
   needNow: boolean;
-  /** "1 מתוך 2" or the state. */
+  /** "נשארו 2" or the state. "" hides the chip. */
   chip: string;
   low: boolean;
   /** Small line: place · rate · "חסר 1". */
@@ -44,7 +44,7 @@ export function ItemRow({ item }: { item: RowData }) {
           <Link href={`/inventory/${item.id}`} className="inv-name">{item.name}</Link>
           <span className="inv-sub">{item.sub}</span>
         </div>
-        {item.counted ? (
+        {!item.chip ? null : item.counted ? (
           <button type="button" className={chipClass} aria-label={`כמות: ${item.name}`} aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>
             {item.chip}
           </button>

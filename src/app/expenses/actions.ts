@@ -1,14 +1,19 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { afterSave } from "@/lib/nav";
-import { addExpense, deleteExpense, updateExpense, type ExpenseField } from "@/lib/expenses";
-import { loadOtherUsers, resolvePayer } from "@/lib/users";
+import { deletedFlash, savedFlash } from "@/lib/expense-flash";
+import { afterSave, safeFrom } from "@/lib/nav";
+import { addExpense, deleteExpense, restoreExpense, todayIso, updateExpense, type ExpenseField } from "@/lib/expenses";
+import { setFlash } from "./flash-cookie";
+import { allowedPayer, loadOtherUsers, resolvePayer } from "@/lib/users";
 
 export type FormState = {
   errors?: Partial<Record<ExpenseField, string>>;
+  /** The expense being edited was deleted by the other person meanwhile. */
+  gone?: boolean;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: Record<string, string>;
 };
@@ -20,14 +25,19 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
     ["amount", "category", "note", "date", "paidBy"].map((k) => [k, String(formData.get(k) ?? "")]),
   );
   if (!email) return { errors: { amount: "צריך להתחבר מחדש" }, values };
-  const id = String(formData.get("id") ?? "");
+  // "Save as a new expense" after the old one was deleted: same form, without the id.
+  const id = formData.get("asNew") ? "" : String(formData.get("id") ?? "");
   const db = getDb();
+  const others = await loadOtherUsers(db, email);
   const result = id
-    ? await updateExpense(db, id, values, new Date(), email)
-    : await addExpense(db, resolvePayer(email, values.paidBy, await loadOtherUsers(db, email)), values);
-  const next = afterSave(formData.get("from"), "/expenses");
-  if (result.ok) redirect(next, RedirectType.replace);
-  if ("notFound" in result) redirect(next, RedirectType.replace);
+    ? await updateExpense(db, id, values, new Date(), email, allowedPayer(email, values.paidBy, others))
+    : await addExpense(db, resolvePayer(email, values.paidBy, others), values);
+  const from = safeFrom(formData.get("from"));
+  if (result.ok) {
+    await setFlash(savedFlash(result.expense, from, todayIso(new Date())));
+    redirect(afterSave(from, "/expenses"), RedirectType.replace);
+  }
+  if ("notFound" in result) return { gone: true, values };
   return { errors: result.errors, values };
 }
 
@@ -35,6 +45,14 @@ export async function deleteExpenseAction(formData: FormData) {
   const email = (await auth())?.user?.email;
   if (!email) redirect("/login");
   const id = String(formData.get("id") ?? "");
-  if (id) await deleteExpense(getDb(), id, email);
+  const deleted = id ? await deleteExpense(getDb(), id, email) : undefined;
+  if (deleted) await setFlash(deletedFlash(deleted));
   redirect(afterSave(formData.get("from"), "/expenses"), RedirectType.replace);
+}
+
+/** The toast's "ביטול" after a delete: the same expense comes back. */
+export async function undoDeleteAction(expense: unknown): Promise<void> {
+  const email = (await auth())?.user?.email;
+  if (!email) return;
+  if (await restoreExpense(getDb(), expense, email)) revalidatePath("/expenses", "layout");
 }

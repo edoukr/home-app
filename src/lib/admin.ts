@@ -29,7 +29,7 @@ export type BadgePart = { text: string; href: string };
 export function failingBadge(c: ConnectionLine, me = ""): BadgePart {
   const expired = c.streak?.result === "expired";
   if (c.source === "riseup") {
-    return { text: expired ? "חיבור ריסאפ פג" : "עדכון ריסאפ נכשל", href: "/settings/riseup" };
+    return { text: expired ? "חיבור רייזאפ פג" : "עדכון רייזאפ נכשל", href: "/settings/riseup" };
   }
   if (c.account !== me) {
     const who = accountLabel(c.account);

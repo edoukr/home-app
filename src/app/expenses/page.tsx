@@ -1,10 +1,15 @@
+import { auth } from "@/auth";
+import { isAdmin } from "@/lib/admin";
 import { withFrom } from "@/lib/nav";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
+import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
+import { FlashToast } from "./flash-toast";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
-import { buildMonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
+import { addExpenseHref, buildMonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
 import { listMonthExpenses, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
 import { loadFirstNames } from "@/lib/users";
@@ -18,13 +23,18 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   const prev = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
 
+  const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = parseFlash(flashRaw);
+
   const db = getDb();
   const [expenses, previous, budgets] = await Promise.all([
     listMonthExpenses(db, month),
     listMonthExpenses(db, prev),
     loadBudgets(db),
   ]);
-  const pending = riseupConfigured() ? await countPending(db) : 0;
+  const session = await auth();
+  const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
+  const pending = riseupConfigured() && admin ? await countPending(db) : 0;
   const names = await loadFirstNames(db, expenses.map((e) => e.paidBy));
   const view = buildMonthView(month, expenses, previous, names, today, budgets);
   const href = (m: string) => (m === thisMonth ? "/expenses" : `/expenses?month=${m}`);
@@ -109,7 +119,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
                 <ul className="expense-list">
                   {d.items.map((item) => (
                     <li key={item.id}>
-                      <Link href={`/expenses/${item.id}`} className="expense-row">
+                      <Link href={withFrom(`/expenses/${item.id}`, href(month))} className="expense-row">
                         <span className="expense-main">
                           <strong>{item.category}</strong>
                           <small>{item.detail}</small>
@@ -125,7 +135,8 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
         </>
       )}
 
-      <Link href="/expenses/new" className="button add-fab">+ הוספת הוצאה</Link>
+      {flash && <FlashToast key={flashRaw} flash={flash} />}
+      <Link href={addExpenseHref(month, today)} className="button add-fab">+ הוספת הוצאה</Link>
     </main>
   );
 }

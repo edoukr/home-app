@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { getDb } from "@/lib/db";
-import { loadMealPage, onListText } from "@/lib/meals";
+import { loadMealPage, onListText, statusText } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { costText, costValue, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
@@ -146,7 +146,10 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
           <ul className="inv-list" data-testid="ingredients">
             {rows.map((r) => (
               <li key={r.key} className="meal-ing-row">
-                <span className="meal-name">{r.name}</span>
+                <span className="meal-name">
+                  {r.name}
+                  {r.pantry && <span className="inv-sub" data-testid={`pantry-${r.name}`}> · {r.pantry}</span>}
+                </span>
                 <form action={toggleIngredientAction}>
                   <input type="hidden" name="mealId" value={id} />
                   <input type="hidden" name="key" value={r.key} />
@@ -154,9 +157,9 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
                     type="submit"
                     className="inv-chip"
                     data-testid={`ing-${r.name}`}
-                    aria-label={`${r.name}: ${r.status === "have" ? "יש במזווה" : "לקנות"}`}
+                    aria-label={`${r.name}: ${statusText(r)}`}
                   >
-                    {r.status === "have" ? "יש במזווה" : "לקנות"}
+                    {statusText(r)}
                   </button>
                 </form>
               </li>

@@ -42,20 +42,23 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   await addItem(page, { name: milk, place: "מקרר", category: "מוצרי חלב וביצים", amount: "1", price: "7.9" });
   await addItem(page, { name: soap, place: "ניקיון", category: "ניקיון", amount: "4", want: "2" });
 
-  // One milk when we want one is fine: nothing to buy.
-  await expect(chip(page, milk)).not.toHaveClass(/inv-chip-low/);
-  await expect(chip(page, milk)).toHaveText("1 מתוך 1");
-  await expect(chip(page, soap)).toHaveText("4 מתוך 2");
+  // One milk when we want one is fine: nothing to buy, and the row has just the one button (no "1 of 1").
+  await expect(chip(page, milk)).toHaveCount(0);
+  await expect(cart(page, milk)).toHaveText("נגמר");
+  await expect(row(page, milk)).not.toContainText("מתוך");
+  await expect(chip(page, soap)).toHaveText("נשארו 4");
 
   await page.goto("/");
   await expect(page.locator(".room-kitchen .room-live")).toHaveText("הכול במלאי");
 
+  // "נגמר" means none left: the row says so, and it is on the list.
   await page.goto("/inventory");
-  await chip(page, milk).click();
-  await sheetButton(page, "פחות", milk).click();
+  await cart(page, milk).click();
+  await expect(cart(page, milk)).toHaveText("ברשימה ✓");
+  await expect(chip(page, milk)).toHaveText("נשארו 0");
   await expect(row(page, milk)).toContainText("חסר 1");
-  await expect(chip(page, milk)).toHaveText("0 מתוך 1");
   await expect(chip(page, milk)).toHaveClass(/inv-chip-low/);
+  await shot(page, "kitchen-ran-out");
   // No separate "to buy" section: the item stays in its group, one line links to the shopping list.
   await expect(page.getByRole("heading", { name: "צריך לקנות" })).toHaveCount(0);
   await expect(page.getByTestId("low-link")).toHaveAttribute("href", "/inventory/shopping?from=%2Finventory");
@@ -70,7 +73,8 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   await page.goto("/inventory");
   await chip(page, milk).click();
   await sheetButton(page, "עוד", milk).click();
-  await expect(chip(page, milk)).not.toHaveClass(/inv-chip-low/);
+  // Back to one of one: the count goes away again.
+  await expect(chip(page, milk)).toHaveCount(0);
 
   for (const name of [rice, milk, soap]) await removeItem(page, name);
 });
@@ -79,27 +83,30 @@ test("sheet: have, want and 'we have everything'", async ({ page }) => {
   await signIn(page);
   const name = `שמן ${Date.now()}`;
   await addItem(page, { name, place: "מזווה", amount: "1", want: "2" });
-  await expect(chip(page, name)).toHaveText("1 מתוך 2");
+  await expect(chip(page, name)).toHaveText("נשארו 1");
   await expect(chip(page, name)).toHaveClass(/inv-chip-low/);
 
   await chip(page, name).click();
   await sheetButton(page, "עוד", name).click();
-  await expect(chip(page, name)).toHaveText("2 מתוך 2");
+  await expect(chip(page, name)).toHaveText("נשארו 2");
   await expect(chip(page, name)).not.toHaveClass(/inv-chip-low/);
 
   await sheetButton(page, "עוד צריך", name).click();
-  await expect(chip(page, name)).toHaveText("2 מתוך 3");
+  await expect(chip(page, name)).toHaveText("נשארו 2");
+  await expect(chip(page, name)).toHaveClass(/inv-chip-low/);
+  await expect(page.getByLabel(`צריך שיהיה: ${name}`)).toHaveText("3");
   await sheetButton(page, "פחות צריך", name).click();
   await sheetButton(page, "פחות צריך", name).click();
-  await expect(chip(page, name)).toHaveText("2 מתוך 1");
+  await expect(page.getByLabel(`צריך שיהיה: ${name}`)).toHaveText("1");
 
   await sheetButton(page, "עוד צריך", name).click();
   await sheetButton(page, "עוד צריך", name).click();
   await sheetButton(page, "עוד צריך", name).click();
-  await expect(chip(page, name)).toHaveText("2 מתוך 4");
+  await expect(page.getByLabel(`צריך שיהיה: ${name}`)).toHaveText("4");
   await expect(row(page, name)).toContainText("חסר 2");
   await page.getByRole("button", { name: "יש לנו הכול" }).click();
-  await expect(chip(page, name)).toHaveText("4 מתוך 4");
+  await expect(chip(page, name)).toHaveText("נשארו 4");
+  await expect(page.getByLabel(`יש עכשיו: ${name}`)).toHaveText("4");
   await expect(row(page, name)).not.toContainText("חסר");
 
   await removeItem(page, name);
@@ -112,9 +119,9 @@ test("fast taps are not lost: 5 taps = +5", async ({ page }) => {
   await chip(page, name).click();
   const plus = sheetButton(page, "עוד", name);
   for (let i = 0; i < 5; i++) await plus.click({ delay: 0 });
-  await expect(chip(page, name)).toHaveText("5 מתוך 10");
+  await expect(chip(page, name)).toHaveText("נשארו 5");
   await page.reload();
-  await expect(chip(page, name)).toHaveText("5 מתוך 10");
+  await expect(chip(page, name)).toHaveText("נשארו 5");
   await removeItem(page, name);
 });
 
@@ -184,7 +191,7 @@ test("suggestions: 'אולי נגמר?' can add to the list or hide", async ({ p
     await chip(page, name).click();
     for (const n of [4, 3, 2]) {
       await sheetButton(page, "פחות", name).click();
-      await expect(chip(page, name)).toHaveText(`${n} מתוך 1`);
+      await expect(chip(page, name)).toHaveText(`נשארו ${n}`);
     }
   }
   const maybe = page.getByTestId("maybe-list");
@@ -301,17 +308,19 @@ test("the form: counting follows the unit until you choose, and hides the amount
 test("units: flour in kg steps by 1 and goes on the shopping list with its unit", async ({ page }) => {
   await signIn(page);
   const name = `קמח ${Date.now()}`;
-  await addItem(page, { name, place: "מזווה", unit: "ק״ג", amount: "2", want: "1" });
-  await expect(chip(page, name)).toHaveText("2 מתוך 1 ק״ג");
+  await addItem(page, { name, place: "מזווה", unit: "ק״ג", amount: "3", want: "2" });
+  await expect(chip(page, name)).toHaveText("נשארו 3 ק״ג");
 
   await chip(page, name).click();
   await sheetButton(page, "פחות", name).click();
-  await expect(chip(page, name)).toHaveText("1 מתוך 1 ק״ג");
+  await expect(chip(page, name)).toHaveText("נשארו 2 ק״ג");
   await sheetButton(page, "פחות", name).click();
-  await expect(chip(page, name)).toHaveText("0 מתוך 1 ק״ג");
+  await expect(chip(page, name)).toHaveText("נשארו 1 ק״ג");
+  await sheetButton(page, "פחות", name).click();
+  await expect(chip(page, name)).toHaveText("נשארו 0 ק״ג");
 
   await page.getByRole("button", { name: "קניות", exact: true }).click();
-  await expect(page.getByTestId("shopping-list")).toContainText(`${name} 1 ק״ג`);
+  await expect(page.getByTestId("shopping-list")).toContainText(`${name} 2 ק״ג`);
 
   await removeItem(page, name);
 });
@@ -320,10 +329,10 @@ test("units: counted grams step by 100", async ({ page }) => {
   await signIn(page);
   const name = `סוכר ${Date.now()}`;
   await addItem(page, { name, place: "מזווה", unit: "גרם", counted: true, amount: "250", want: "500" });
-  await expect(chip(page, name)).toHaveText("250 מתוך 500 גרם");
+  await expect(chip(page, name)).toHaveText("נשארו 250 גרם");
   await chip(page, name).click();
   await sheetButton(page, "פחות", name).click();
-  await expect(chip(page, name)).toHaveText("150 מתוך 500 גרם");
+  await expect(chip(page, name)).toHaveText("נשארו 150 גרם");
   await removeItem(page, name);
 });
 
@@ -334,7 +343,7 @@ test("the edit page shows how fast an item is used", async ({ page }) => {
   await chip(page, name).click();
   for (const n of [4, 3, 2]) {
     await sheetButton(page, "פחות", name).click();
-    await expect(chip(page, name)).toHaveText(`${n} מתוך 1`);
+    await expect(chip(page, name)).toHaveText(`נשארו ${n}`);
   }
   // It runs out soon, so it is a suggestion at the top and also in its group.
   await page.getByRole("link", { name, exact: true }).first().click();
@@ -379,7 +388,7 @@ test("categories: guess from the name, group both ways, grouped shopping list", 
   for (const name of [milk, cheese, soap]) {
     await chip(page, name).click();
     await sheetButton(page, "עוד", name).click();
-    await expect(chip(page, name)).toHaveText("1 מתוך 1");
+    await expect(chip(page, name)).toHaveCount(0);
   }
   await expect(page.getByRole("heading", { name: /^מוצרי חלב וביצים \(\d+\)$/, level: 2 })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^ניקיון \(\d+\)$/, level: 2 })).toBeVisible();
@@ -434,4 +443,37 @@ test("adding a name that is already in the pantry opens the existing item", asyn
 
   await page.goto("/inventory");
   await expect(page.getByRole("link", { name: milk, exact: true })).toHaveCount(1);
+});
+
+test("renaming an item to a name already in the pantry is refused", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const milk = `חלב ${id}`;
+  const eggs = `ביצים ${id}`;
+  await addItem(page, { name: milk, place: "מקרר", category: "מוצרי חלב וביצים" });
+  await addItem(page, { name: eggs, place: "מקרר", category: "מוצרי חלב וביצים" });
+
+  await page.getByRole("link", { name: milk, exact: true }).click();
+  await page.getByLabel("שם").fill(eggs);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("duplicate")).toContainText(`${eggs} כבר במלאי`);
+
+  // Saving an item under its own name is fine.
+  await page.getByLabel("שם").fill(milk);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByRole("link", { name: eggs, exact: true })).toHaveCount(1);
+
+  for (const name of [milk, eggs]) await removeItem(page, name);
+});
+
+test("a name over 80 characters is refused, not cut", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill("x".repeat(300));
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "עד 80 תווים" })).toBeVisible();
+  await expect(page.getByLabel("שם")).toHaveValue("x".repeat(300));
 });

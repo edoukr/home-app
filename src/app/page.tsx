@@ -2,9 +2,11 @@ import { auth, signOut } from "@/auth";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
-import { loadFirstNames, touchLastSeen } from "@/lib/users";
+import { loadFirstNames, loadMyName, touchLastSeen } from "@/lib/users";
 import { loadHomeInfo } from "@/lib/home-info";
 import { isAdmin, loadAdminBadge } from "@/lib/admin";
+import { countPending, pendingText } from "@/lib/bank-inbox";
+import { riseupConfigured } from "@/lib/riseup";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
 import { dismissConnectLineAction } from "./gmail-prompt-actions";
 import { FloorPlan } from "./floor-plan";
@@ -22,7 +24,8 @@ export default async function Home({ searchParams }: Props) {
   const email = session?.user?.email;
   const me = admin && email ? (await loadFirstNames(getDb(), [email]))[email] : "";
   const badge = admin ? await loadAdminBadge(getDb(), me) : [];
-  const name = session?.user?.name?.split(" ")[0];
+  const pending = admin && riseupConfigured() ? await countPending(getDb()) : 0;
+  const name = email ? await loadMyName(getDb(), email, session?.user?.name) : undefined;
 
   return (
     <main>
@@ -45,6 +48,12 @@ export default async function Home({ searchParams }: Props) {
       {message && <p className="copy-status" role="status">{message}</p>}
       <p className="lede">לאיזה חדר נכנסים?</p>
       <FloorPlan info={info.rooms} />
+      {pending > 0 && (
+        <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">
+          <span>{pendingText(pending)}</span>
+          <span aria-hidden="true">←</span>
+        </Link>
+      )}
       <div className="home-actions">
         <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>
         <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>

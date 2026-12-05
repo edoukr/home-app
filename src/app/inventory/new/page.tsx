@@ -16,6 +16,8 @@ export default async function NewItemPage(props: PageProps<"/inventory/new">) {
   // "Save to pantry" on a one-off line brings its name along.
   const name = typeof query.name === "string" ? query.name.slice(0, MAX_NAME_LENGTH) : "";
   const added = addedName(query.added);
+  // The one-off line it replaces: the item starts empty, so it is on the list.
+  const oneOff = typeof query.oneOff === "string" ? query.oneOff.slice(0, 64) : "";
   await connection();
   const lastPlace = (await cookies()).get(LAST_PLACE_COOKIE)?.value ?? null;
   const category = guessCategory(name) ?? "";
@@ -31,11 +33,12 @@ export default async function NewItemPage(props: PageProps<"/inventory/new">) {
         key={`${added}-${typeof query.t === "string" ? query.t : ""}`}
         lastPlace={lastPlace}
         from={from}
+        oneOff={oneOff}
         places={PLACES}
         categories={CATEGORIES}
         units={UNITS}
         countedUnits={COUNTED_UNITS}
-        initial={{ name, place: suggestPlace(category, lastPlace), category, amount: "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), counted: "yes", storeId: "", price: "", note: "" }}
+        initial={{ name, place: suggestPlace(category, lastPlace), category, amount: oneOff ? "0" : "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), counted: "yes", storeId: "", price: "", note: "" }}
         stores={stores}
         defaults={categoryDefaults(stores)}
       />

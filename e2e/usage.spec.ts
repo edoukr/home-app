@@ -19,6 +19,11 @@ test("views, taps and backs are recorded and shown in ניטור", async ({ page
     { t: "view", path: "/e2e-b?day=2026-12-01", from: "/e2e-a" },
     { t: "tap", name: "הוספה", href: "/e2e-b" },
     { t: "back", from: "/e2e-b", to: "/e2e-a", after: 1200 },
+    // More quick backs, so /e2e-b stays in the top list next to other tests' backs.
+    { t: "back", from: "/e2e-b", to: "/e2e-a", after: 800 },
+    { t: "back", from: "/e2e-b", to: "/e2e-a", after: 900 },
+    { t: "back", from: "/e2e-b", to: "/e2e-a", after: 1000 },
+    { t: "back", from: "/e2e-b", to: "/e2e-a", after: 1100 },
     { t: "back", from: "/e2e-b", to: "/e2e-a", after: 20000 },
   ];
   const res = await page.request.post("/api/web-metrics", { data: { events } });

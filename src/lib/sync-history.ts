@@ -1,6 +1,7 @@
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
+import { loadFirstNames } from "@/lib/users";
 import {
   BACKFILL_NOTE,
   COLLECTION,
@@ -79,7 +80,7 @@ export function ageText(iso: string, now: Date): string {
 /** What to do about a failure, and where (href is "" when this person cannot do anything). */
 export function fixHint(source: Source, result: RunResult, account: string): { text: string; href: string; linkText: string } {
   if (result === "expired" && source === "riseup") {
-    return { text: "צריך טוקן חדש בריסאפ", href: "/settings/riseup", linkText: "לריסאפ" };
+    return { text: "צריך טוקן חדש ברייזאפ", href: "/settings/riseup", linkText: "לרייזאפ" };
   }
   if (result === "expired") {
     const who = account && account !== "—" ? ` של ${account}` : "";
@@ -158,7 +159,7 @@ export type ConnectionLine = {
   key: string;
   source: Source;
   account: string;
-  /** "ריסאפ · עדו" */
+  /** "רייזאפ · עידו" */
   title: string;
   /** "תקין · היום 21:36" or "מנותק מ-14:34 (10 ניסיונות)". */
   text: string;
@@ -169,8 +170,18 @@ export type ConnectionLine = {
   streak?: Streak;
 };
 
+/**
+ * Drop runs without an owner when the same source has runs with one.
+ * Those are old runs from before runs had an owner. Kept when they are all there is.
+ */
+export function withoutLeftovers<T extends Pick<SyncRun, "source" | "account">>(runs: readonly T[]): T[] {
+  const owned = new Set(runs.filter((r) => r.account).map((r) => r.source));
+  return runs.filter((r) => r.account || !owned.has(r.source));
+}
+
 /** One line per connection and account, failing ones first. `runs` is newest first. */
-export function buildConnections(runs: readonly SyncRun[], now: Date): ConnectionLine[] {
+export function buildConnections(all: readonly SyncRun[], now: Date): ConnectionLine[] {
+  const runs = withoutLeftovers(all);
   const { open } = findStreaks(runs);
   const lines = new Map<string, ConnectionLine>();
   for (const run of runs) {
@@ -281,9 +292,14 @@ export function parsePerson(raw: string | undefined, people: readonly string[]):
   return people.find((p) => p === raw) ?? "";
 }
 
-/** The newest MAX_READ runs only (no composite index needed). */
+/**
+ * The newest MAX_READ runs only (no composite index needed).
+ * A run with an owner shows the owner's current name, so a rename shows on old runs too.
+ */
 export async function loadRuns(db: Db): Promise<SyncRun[]> {
-  return db.repo<SyncRun>(COLLECTION).list({ orderBy: { field: "finishedAt", direction: "desc" }, limit: MAX_READ });
+  const runs = await db.repo<SyncRun>(COLLECTION).list({ orderBy: { field: "finishedAt", direction: "desc" }, limit: MAX_READ });
+  const names = await loadFirstNames(db, runs.map((r) => r.owner).filter((o): o is string => !!o));
+  return runs.map((r) => (r.owner ? { ...r, account: names[r.owner] } : r));
 }
 
 /** What /settings/syncs shows. */
@@ -292,7 +308,7 @@ export async function loadHistoryView(
   query: { source?: string; person?: string } = {},
   now: Date = new Date(),
 ): Promise<HistoryView> {
-  const all = await loadRuns(db);
+  const all = withoutLeftovers(await loadRuns(db));
   const filter = parseFilter(query.source);
   const people = [...new Set(all.map((r) => accountLabel(r.account)))].sort((a, b) => a.localeCompare(b, "he"));
   const person = parsePerson(query.person, people);

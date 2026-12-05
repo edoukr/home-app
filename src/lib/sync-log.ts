@@ -62,6 +62,8 @@ export type SyncRun = {
   manual: boolean;
   /** Whose account the run is for: the app user's first name. Old runs have "". */
   account: string;
+  /** Email of the person it is for. Shown name is looked up at read time. Old runs have none. */
+  owner?: string;
 };
 
 export type RunInput = {
@@ -74,6 +76,7 @@ export type RunInput = {
   note?: string;
   manual?: boolean;
   account?: string;
+  owner?: string;
 };
 
 /** Note of a backfill run. Such runs are always shown, never folded into "no change". */
@@ -139,6 +142,7 @@ export async function logRun(db: Db, input: RunInput): Promise<void> {
       note: (input.note ?? "").slice(0, 100),
       manual: input.manual === true,
       account: cleanAccount(input.account),
+      owner: (input.owner ?? "").slice(0, 100),
     });
     const cutoff = new Date(input.finishedAt.getTime() - KEEP_DAYS * DAY_MS).toISOString();
     const old = await repo.list({
@@ -152,7 +156,7 @@ export async function logRun(db: Db, input: RunInput): Promise<void> {
   }
 }
 
-export const SOURCE_NAMES: Record<Source, string> = { riseup: "ריסאפ", gmail: "מייל" };
+export const SOURCE_NAMES: Record<Source, string> = { riseup: "רייזאפ", gmail: "מייל" };
 
 const timeFormat = new Intl.DateTimeFormat("he-IL", {
   hour: "2-digit",
@@ -205,7 +209,7 @@ export function accountLabel(account: string | undefined): string {
   return account || NO_ACCOUNT;
 }
 
-/** "מייל · דפנה", "ריסאפ · —". */
+/** "מייל · דפנה", "רייזאפ · —". */
 export function sourceText(source: Source, account: string | undefined): string {
   return `${SOURCE_NAMES[source]} · ${accountLabel(account)}`;
 }

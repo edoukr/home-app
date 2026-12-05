@@ -22,7 +22,8 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
-import { firstName } from "@/lib/users";
+import { promoteOneOff } from "@/lib/shopping";
+import { loadMyName } from "@/lib/users";
 
 export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
@@ -41,7 +42,7 @@ async function signedIn(): Promise<boolean> {
 /** First name of the signed-in user, "" when not signed in. */
 async function whoAmI(): Promise<string> {
   const user = (await auth())?.user;
-  return user?.email ? firstName(user.name, user.email) : "";
+  return user?.email ? loadMyName(getDb(), user.email, user.name) : "";
 }
 
 /** Email of the signed-in user, "" when not signed in. Written to the audit log. */
@@ -56,11 +57,14 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   const id = String(formData.get("id") ?? "");
   const db = getDb();
   const actor = await emailOf();
-  if (!id) {
-    const duplicate = await duplicateOf(db, values.name);
-    if (duplicate) return { duplicate, values };
-  }
-  const result = id ? await updateItem(db, id, values, actor) : await addItem(db, values, new Date(), await whoAmI(), actor);
+  // Adding or renaming: the name must not be taken by another item.
+  const duplicate = await duplicateOf(db, values.name, id);
+  if (duplicate) return { duplicate, values };
+  const added = id ? undefined : await addItem(db, values, new Date(), await whoAmI(), actor);
+  const result = added ?? (await updateItem(db, id, values, actor));
+  // Saved from a one-off line on the list: the new item takes the line's place.
+  const oneOffId = String(formData.get("oneOff") ?? "");
+  if (added?.ok && oneOffId) await promoteOneOff(db, oneOffId, added.item.id, await whoAmI(), actor);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
     const from = safeFrom(formData.get("from"));

@@ -129,7 +129,7 @@ describe("account labels", () => {
     expect(accountLabel("")).toBe("—");
     expect(accountLabel(undefined)).toBe("—");
     expect(sourceText("gmail", "דפנה")).toBe("מייל · דפנה");
-    expect(sourceText("riseup", "")).toBe("ריסאפ · —");
+    expect(sourceText("riseup", "")).toBe("רייזאפ · —");
   });
 });
 

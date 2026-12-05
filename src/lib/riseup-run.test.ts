@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import type { FetchFn } from "./riseup";
-import { ACCOUNT_ERROR, loadRiseupAccount, loadRiseupView, saveRiseupAccount, runSync, syncMessage, syncResponse, syncTimeText } from "./riseup-run";
+import { ACCOUNT_ERROR, loadRiseupAccount, loadRiseupView, resolveOwner, saveRiseupOwner, runSync, syncMessage, syncResponse, syncTimeText } from "./riseup-run";
 
 const NOW = new Date("2026-12-04T10:00:00Z");
 afterEach(() => vi.restoreAllMocks());
@@ -72,7 +72,7 @@ describe("syncTimeText / loadRiseupView", () => {
   it("shows never synced, ok, and expired", async () => {
     const db = createMemoryDb();
     const env = { RISEUP_PAT: "t" };
-    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא סונכרן", lastOk: "", account: "עדו" });
+    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא סונכרן", lastOk: "", owner: "", people: [] });
     await db.repo("settings").set("riseup", { status: "ok", lastSyncAt: "2026-12-04T04:00:00Z", lastOkAt: "2026-12-04T04:00:00Z" });
     expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: false, statusText: "הטוקן תקין", lastOk: "עודכן היום · 06:00" });
     await db.repo("settings").set("riseup", { status: "expired", lastSyncAt: "", lastOkAt: "" });
@@ -89,29 +89,52 @@ describe("syncTimeText / loadRiseupView", () => {
   });
 });
 
-describe("RiseUp account", () => {
-  it("defaults to the admin, saves a new name, and logs it", async () => {
+describe("RiseUp owner", () => {
+  const people = [
+    { email: "a@x.com", name: "עידו" },
+    { email: "b@x.com", name: "דנה" },
+  ];
+  async function seed() {
     const db = createMemoryDb();
-    expect(await loadRiseupAccount(db)).toBe("עדו");
-    expect(await saveRiseupAccount(db, "  דפנה ")).toEqual({ ok: true, name: "דפנה" });
-    expect(await loadRiseupAccount(db)).toBe("דפנה");
-    expect(await loadRiseupView(db, { RISEUP_PAT: "t" }, NOW)).toMatchObject({ account: "דפנה" });
-    await runSync(db, {}, undefined, NOW);
-    expect(await db.repo<{ id: string; account: string }>("sync-runs").list()).toMatchObject([{ account: "דפנה" }]);
+    await db.repo("users").set("a@x.com", { name: "Edo Z", displayName: "עידו" });
+    await db.repo("users").set("b@x.com", { name: "Dana K" });
+    return db;
+  }
+  const env = { ADMIN_EMAILS: "B@x.com, a@x.com" };
+
+  it("resolveOwner: saved, legacy name match, admin, first person, nobody", () => {
+    expect(resolveOwner({ id: "x", owner: "a@x.com" }, people, env.ADMIN_EMAILS)).toBe("a@x.com");
+    expect(resolveOwner({ id: "x", owner: "gone@x.com" }, people, env.ADMIN_EMAILS)).toBe("b@x.com");
+    expect(resolveOwner({ id: "x", name: " עידו " }, people, "b@x.com")).toBe("a@x.com");
+    expect(resolveOwner({ id: "x", name: "עדו" }, people, env.ADMIN_EMAILS)).toBe("b@x.com");
+    expect(resolveOwner({ id: "x", name: 5 }, people, "nobody@x.com")).toBe("a@x.com");
+    expect(resolveOwner(undefined, people, undefined)).toBe("a@x.com");
+    expect(resolveOwner(undefined, [], env.ADMIN_EMAILS)).toBe("");
   });
-  it("rejects empty, long and email names", async () => {
-    const db = createMemoryDb();
-    for (const bad of ["", "   ", "x".repeat(21), "a@b.com"]) {
-      expect(await saveRiseupAccount(db, bad)).toEqual({ ok: false, error: ACCOUNT_ERROR });
+  it("defaults to the admin, saves a person, shows their name and logs it", async () => {
+    const db = await seed();
+    expect(await loadRiseupAccount(db, env)).toEqual({ owner: "b@x.com", name: "Dana" });
+    expect(await saveRiseupOwner(db, "a@x.com", "b@x.com", NOW, env)).toEqual({ ok: true, owner: "a@x.com" });
+    expect(await loadRiseupAccount(db, env)).toEqual({ owner: "a@x.com", name: "עידו" });
+    expect(await loadRiseupView(db, { RISEUP_PAT: "t", ...env }, NOW)).toMatchObject({ owner: "a@x.com", people: [{ email: "a@x.com" }, { email: "b@x.com" }] });
+    await runSync(db, env, undefined, NOW);
+    expect(await db.repo<{ id: string; account: string }>("sync-runs").list()).toMatchObject([{ account: "עידו", owner: "a@x.com" }]);
+  });
+  it("migrates an old free-text name to the admin, and keeps it when saving nothing", async () => {
+    const db = await seed();
+    await db.repo("settings").set("riseup-account", { name: "עדו" });
+    expect(await loadRiseupAccount(db, env)).toMatchObject({ owner: "b@x.com" });
+  });
+  it("rejects somebody who is not a person", async () => {
+    const db = await seed();
+    for (const bad of ["", "nobody@x.com"]) {
+      expect(await saveRiseupOwner(db, bad)).toEqual({ ok: false, error: ACCOUNT_ERROR });
     }
-    expect(await loadRiseupAccount(db)).toBe("עדו");
   });
-  it("falls back to the default for a bad stored value", async () => {
-    const db = createMemoryDb();
-    await db.repo("settings").set("riseup-account", { name: 5 });
-    expect(await loadRiseupAccount(db)).toBe("עדו");
-    await db.repo("settings").set("riseup-account", { name: "a@b.com" });
-    expect(await loadRiseupAccount(db)).toBe("עדו");
+  it("reads process.env by default", async () => {
+    const db = await seed();
+    expect(await loadRiseupAccount(db)).toMatchObject({ owner: "a@x.com" });
+    expect(await saveRiseupOwner(db, "b@x.com")).toEqual({ ok: true, owner: "b@x.com" });
   });
 });
 

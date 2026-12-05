@@ -107,10 +107,15 @@ export function ChoreForm({
         </fieldset>
       )}
 
-      <label className="chip">
-        <input type="checkbox" name="heavy" defaultChecked={heavy} />
-        <span>משימה גדולה</span>
-      </label>
+      {id && (
+        <div>
+          <label className="chip">
+            <input type="checkbox" name="heavy" defaultChecked={heavy} />
+            <span>משימה גדולה</span>
+          </label>
+          <small className="chore-sub">לא יותר ממשימה גדולה אחת ביום</small>
+        </div>
+      )}
 
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}

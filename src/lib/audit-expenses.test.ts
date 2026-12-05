@@ -24,7 +24,7 @@ describe("loadAllExpenses", () => {
     expect(view.rows.map((r) => r.title)).toEqual(["קפה", "חלב ולחם", "בית", "דלק"]);
     expect(view.rows[0]).toMatchObject({ date: "היום", amount: "₪10", who: "עדו", source: "ידני" });
     expect(view.rows[2].date).toBe("אתמול");
-    expect(view.rows[3]).toMatchObject({ date: "02/01/2019", who: "b", source: "RiseUp" });
+    expect(view.rows[3]).toMatchObject({ date: "02/01/2019", who: "b", source: "רייזאפ" });
     expect(view.total).toBe("₪1,340.40");
     expect(view.count).toBe(4);
     expect(view.people).toEqual(["b", "עדו"].sort((a, b) => a.localeCompare(b, "he")));

@@ -25,7 +25,7 @@ describe("attentionLine", () => {
   });
   it("RiseUp token", () => {
     const [c] = lines([run({ result: "expired" })]);
-    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "ריסאפ", text: "צריך טוקן חדש", href: "/settings/riseup", failed: true });
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "רייזאפ", text: "צריך טוקן חדש", href: "/settings/riseup", failed: true });
   });
   it("my Gmail links to the connect page, someone else's does not", () => {
     const [c] = lines([run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]);
@@ -34,7 +34,7 @@ describe("attentionLine", () => {
   });
   it("other failures link to the history", () => {
     const [c] = lines([run({ result: "error" })]);
-    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "ריסאפ · עדו", text: "תקלה מאז 21:20", href: "/settings/syncs" });
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "רייזאפ · עדו", text: "תקלה מאז 21:20", href: "/settings/syncs" });
   });
 });
 
@@ -48,7 +48,7 @@ describe("connectionRows", () => {
     );
     expect(rows.map((r) => [r.title, r.text, r.href, r.failed])).toEqual([
       ["מייל · דפנה", "מנותק מאז 13:34", "/settings/gmail", true],
-      ["ריסאפ · עדו", "עודכן לפני 20 דק׳", "/settings/riseup", false],
+      ["רייזאפ · עדו", "עודכן לפני 20 דק׳", "/settings/riseup", false],
     ]);
   });
   it("another person's mail row has no link", () => {
@@ -62,7 +62,7 @@ describe("connectionRows", () => {
   });
   it("shows RiseUp (when set up) and Gmail even if they never ran", () => {
     expect(connectionRows([], "עדו", true, NOW).map((r) => [r.title, r.text])).toEqual([
-      ["ריסאפ", "עוד לא עודכן"],
+      ["רייזאפ", "עוד לא עודכן"],
       ["מייל", "לא מחובר"],
     ]);
     expect(connectionRows([], "עדו", false, NOW).map((r) => r.title)).toEqual(["מייל"]);
@@ -102,7 +102,7 @@ describe("loadManageView", () => {
     await db.repo<SyncRun>("sync-runs").create({ ...run({}), id: undefined } as never);
     const view = await loadManageView(db, "עדו", true, NOW);
     expect(view.attention).toEqual([]);
-    expect(view.connections[0]).toMatchObject({ title: "ריסאפ · עדו", text: "עודכן לפני 20 דק׳" });
+    expect(view.connections[0]).toMatchObject({ title: "רייזאפ · עדו", text: "עודכן לפני 20 דק׳" });
   });
   it("pendingLine", () => {
     expect(pendingLine(1)).toBe("תנועה אחת מהבנק לאישור");
