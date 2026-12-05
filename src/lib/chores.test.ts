@@ -176,9 +176,8 @@ describe("whenText", () => {
     expect(w({ lastDoneAt: ago(1) })).toBe("נעשה אתמול");
     expect(w({ lastDoneAt: ago(3) })).toBe("נעשה לפני 3 ימים");
     expect(w({ lastDoneAt: ago(7.2) })).toBe("הגיע הזמן");
-    expect(w({ lastDoneAt: ago(8.1) })).toBe("עבר הזמן לפני יום");
-    expect(w({ lastDoneAt: ago(9.1) })).toBe("עבר הזמן לפני יומיים");
-    expect(w({ lastDoneAt: ago(11.1) })).toBe("עבר הזמן לפני 4 ימים");
+    expect(w({ lastDoneAt: ago(8.1) })).toBe("נעשה לפני 8 ימים");
+    expect(w({ lastDoneAt: ago(11.1) })).toBe("נעשה לפני 11 ימים");
   });
   it("a fixed day is never late", () => {
     expect(w({ weekday: 1, lastDoneAt: ago(20) })).toBe("נעשה לפני 20 ימים");

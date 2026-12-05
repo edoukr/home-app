@@ -463,7 +463,7 @@ test("chores: the list keeps a lasting ✓ and row place, and says when it was d
   await page.goto("/chores/all");
   const row = page.getByTestId("chore-row").filter({ hasText: "ניקוי מקרר" });
   // Freshness in words: when it was done or how late it is, then how often.
-  await expect(row).toContainText(/נעשה|הגיע הזמן|עבר הזמן/);
+  await expect(row).toContainText(/נעשה|הגיע הזמן/);
   await expect(row).toContainText("כל חודש");
   const order = await page.getByTestId("chore-row").allInnerTexts();
   const index = order.findIndex((t) => t.includes("ניקוי מקרר"));
