@@ -682,6 +682,10 @@ span.month-step { border-color: transparent; }
 }
 .proj-add .field-error { flex-basis: 100%; }
 .confirm-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.todo-items li:has(.confirm-inline) { flex-wrap: wrap; padding-block: 8px; }
+.todo-items li .confirm-inline { flex-basis: 100%; }
+/* Numbers read left-to-right (so -5 is not shown as 5-); the text stays at the inline start. */
+input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-align: end; }
 .confirm-inline .button, .confirm-inline .text-button { min-height: 44px; padding-inline: 12px; }
 .expense-form textarea {
   font: inherit;
@@ -826,10 +830,10 @@ span.month-step { border-color: transparent; }
 .inbox-head { display: flex; justify-content: space-between; gap: 12px; }
 .inbox-business { overflow-wrap: anywhere; }
 .inbox-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--ink-soft); }
-.inbox-chip { width: auto; min-height: 32px; padding: 2px 8px; border-radius: 16px; font-size: 0.85rem; }
+.inbox-chip { width: auto; min-height: 44px; padding: 2px 8px; border-radius: 16px; font-size: 0.85rem; }
 .inbox-approve { width: auto; min-height: 44px; padding: 0 14px; }
 .inbox-more { position: relative; }
-.inbox-more summary { min-width: 32px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
+.inbox-more summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
 .inbox-more[open] .button { position: absolute; inset-inline-end: 0; z-index: 1; width: max-content; }
 .sync-status { margin: 0 0 8px; }
 
@@ -1241,3 +1245,6 @@ details:not(.inbox-more) > summary::after {
   transition: transform 0.15s;
 }
 details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
+
+/* Keep opened confirms and the feedback sheet clear of the fixed bottom nav when scrolled into view. */
+.confirm, .confirm-inline, .feedback-sheet { scroll-margin-bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }

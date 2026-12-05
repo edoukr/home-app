@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { sendFeedbackAction, type FeedbackState } from "./actions";
 
@@ -8,6 +8,15 @@ export function FeedbackButton() {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const [state, action, pending] = useActionState<FeedbackState, FormData>(sendFeedbackAction, {});
+
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  // Opening (and the thank-you note) must be visible above the fixed nav.
+  useEffect(() => {
+    if (!open) return;
+    sheetRef.current?.scrollIntoView({ block: "nearest" });
+    sheetRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [open, state.sent]);
 
   if (!open) {
     return (
@@ -17,7 +26,7 @@ export function FeedbackButton() {
     );
   }
   return (
-    <div className="shop-sheet feedback-sheet" role="dialog" aria-label="משוב">
+    <div ref={sheetRef} className="shop-sheet feedback-sheet" role="dialog" aria-label="משוב">
       {state.sent ? (
         <>
           <p role="status" data-testid="feedback-sent">תודה! קיבלנו.</p>
