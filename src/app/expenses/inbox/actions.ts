@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { approveAll, approveTransaction, rememberPayer, ignoreTransaction, listPending } from "@/lib/bank-inbox";
+import { approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { approvedFlash } from "@/lib/expense-flash";
 import { todayIso } from "@/lib/expenses";
@@ -28,6 +29,7 @@ export async function approveAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if ((await approveTransaction(db, id, paidBy, String(formData.get("category") ?? ""))) === "ok") {
     await rememberPayer(db, id, paidBy);
+    await rememberBusiness(db, id, String(formData.get("category") ?? ""), paidBy);
   }
   done();
 }
@@ -36,6 +38,18 @@ export async function ignoreAction(formData: FormData) {
   await me();
   await ignoreTransaction(getDb(), String(formData.get("id") ?? ""));
   done();
+}
+
+/** Approve only the businesses approved before. */
+export async function approveKnownAction() {
+  const email = await me();
+  const db = getDb();
+  const known = [email, ...(await loadOtherUsers(db, email)).map((p) => p.email)];
+  const dates = (await listKnownPending(db, known)).map((tx) => tx.date);
+  const count = await approveKnown(db, known);
+  const flash = approvedFlash(count, dates, todayIso(new Date()));
+  await setFlash(flash);
+  done(flash ? "/expenses" : "/expenses/inbox");
 }
 
 /** Approve all, then show the month they landed in with a toast. */
