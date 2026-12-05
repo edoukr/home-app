@@ -78,6 +78,18 @@ describe("buildTrendsView", () => {
     expect(v.categories[0].sparkPoints).toBe("0,0");
   });
 
+  it("uses the running month when finished months have no spending", () => {
+    const e = [exp("2026-04-02", 123450), exp("2026-04-03", 4550)];
+    const v = buildTrendsView("6", months, e, [], "2026-04-03", undefined);
+    expect(v.total).toBe("₪1,280");
+    expect(v.average).toBe("₪1,280");
+  });
+
+  it("handles a period with no running month and no spending", () => {
+    const v = buildTrendsView("3", months, [], [], "2026-09-03", undefined);
+    expect(v.average).toBe("₪0");
+  });
+
   it("handles no spending at all", () => {
     const v = buildTrendsView("3", months, [], [], "2026-04-03", undefined);
     expect(v.average).toBe("₪0");
