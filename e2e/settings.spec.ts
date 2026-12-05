@@ -27,7 +27,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
   await page.getByRole("button", { name: `כמות: ${name}`, exact: true }).click();
   for (const n of [29, 28, 27]) {
     await page.getByRole("button", { name: `פחות: ${name}`, exact: true }).click();
-    await expect(page.getByRole("button", { name: `כמות: ${name}`, exact: true })).toHaveText(`${n} מתוך 1`);
+    await expect(page.getByRole("button", { name: `כמות: ${name}`, exact: true })).toHaveText(`נשארו ${n}`);
   }
 
   try {

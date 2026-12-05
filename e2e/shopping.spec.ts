@@ -121,8 +121,8 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await expect(expense).toContainText("מכולת");
 
     await page.goto("/inventory");
-    await expect(chip(page, milk)).toHaveText("3 מתוך 3");
-    await expect(chip(page, eggs)).toHaveText("0 מתוך 1");
+    await expect(chip(page, milk)).toHaveText("נשארו 3");
+    await expect(chip(page, eggs)).toHaveText("נשארו 0");
     await expect(chip(page, eggs)).toHaveClass(/inv-chip-low/);
   } finally {
     await cleanup(page, { items: [milk, eggs], project, store });
@@ -231,7 +231,7 @@ test("shopping: undo within 10 seconds brings stock back and removes the expense
     await page.goto("/expenses");
     await expect(page.getByText(`${store} · קניות`)).toHaveCount(0);
     await page.goto("/inventory");
-    await expect(chip(page, rice)).toHaveText("0 מתוך 2");
+    await expect(chip(page, rice)).toHaveText("נשארו 0");
   } finally {
     await cleanup(page, { items: [rice], store });
   }

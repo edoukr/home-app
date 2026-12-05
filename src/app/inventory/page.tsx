@@ -6,11 +6,11 @@ import { getDb } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import {
   chipLow,
-  chipText,
   groupByCategory,
   listItems,
   lowCountText,
   parseViewMode,
+  rowChipText,
   subText,
   suggestions,
   VIEW_COOKIE,
@@ -32,7 +32,7 @@ function rowData(item: Item, rates: Rates): RowData {
     name: item.name,
     counted: item.counted,
     needNow: item.needNow,
-    chip: chipText(item),
+    chip: rowChipText(item),
     low: chipLow(item),
     sub: subText(item, rates[item.id]),
     have: formatAmount(item.amount, item.unit),

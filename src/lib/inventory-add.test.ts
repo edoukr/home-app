@@ -16,6 +16,7 @@ describe("duplicates", () => {
   it("finds a match ignoring extra spaces", () => {
     expect(findDuplicate(items, " חלב ")?.id).toBe("1");
     expect(findDuplicate(items, "rice")?.id).toBe("2");
+    expect(findDuplicate(items, "חלב", "1")).toBeUndefined();
   });
 
   it("finds nothing for a new or empty name", () => {
@@ -31,6 +32,9 @@ describe("duplicates", () => {
     const added = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "1" });
     if (!added.ok) throw new Error("add failed");
     expect(await duplicateOf(db, " חלב  ")).toEqual({ id: added.item.id, name: "חלב" });
+    // Editing the item itself is fine; another item with the name is not.
+    expect(await duplicateOf(db, "חלב", added.item.id)).toBeUndefined();
+    expect(await duplicateOf(db, "חלב", "other")).toEqual({ id: added.item.id, name: "חלב" });
   });
 
   it("words the message", () => {

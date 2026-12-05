@@ -227,6 +227,19 @@ export function chipText(item: Item): string {
   return `${formatQuantity(item.amount)} מתוך ${formatAmount(item.want, item.unit)}`;
 }
 
+/** Do we show the count on the row? Not for a plain "one of one": that only says we have it. Not counted items show their state. */
+export function showCount(item: Item): boolean {
+  if (!item.counted) return true;
+  return item.want !== DEFAULT_WANT || item.amount !== item.want;
+}
+
+/** The row chip: "נשארו 3" for items we count, the state for the rest, "" when there is nothing useful to show. */
+export function rowChipText(item: Item): string {
+  if (!showCount(item)) return "";
+  if (!item.counted) return STATE_LABELS[item.state];
+  return `נשארו ${formatAmount(item.amount, item.unit)}`;
+}
+
 /** Pink chip: counted and below want, or not counted and not "יש". */
 export function chipLow(item: Item): boolean {
   return item.counted ? isLow(item) : item.state !== "have";
@@ -254,6 +267,16 @@ export function suggestions(items: readonly Item[], rates: Rates, soonDays: numb
   return items
     .filter((i) => i.counted && !needsBuying(i) && runsOutSoon(i, rates[i.id], soonDays) && (i.hiddenUntil === null || Date.parse(i.hiddenUntil) <= t))
     .sort((a, b) => daysLeft(a, rates[a.id]) - daysLeft(b, rates[b.id]) || byName(a, b));
+}
+
+/** Shown on the home tile instead of "all in stock" when nothing is tracked yet. */
+export const EMPTY_PANTRY_TEXT = "להוסיף מה יש במטבח";
+
+/** Empty shopping list: the pantry has items (all in stock) or has none (nothing is known). */
+export function emptyListText(pantryCount: number): { title: string; hint: string } {
+  return pantryCount === 0
+    ? { title: "המלאי ריק", hint: "מוסיפים פריטים כדי שנדע מה חסר." }
+    : { title: "אין מה לקנות", hint: "הכול במלאי." };
 }
 
 /** "דבר אחד לקנות", "3 דברים לקנות", "הכול במלאי". */
@@ -405,8 +428,15 @@ export async function haveAll(db: Db, id: string, actor = "", now: Date = new Da
 
 /** The cart button. Turning it off only clears the flag: low items stay listed. Turning it on remembers who. */
 export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => (item.needNow ? { needNow: false, checked: false } : { needNow: true, addedBy: by, checked: false }));
-  if (result) await log(db, actor, result.after.needNow ? "list" : "unlist", itemEntity(result.after), [], now);
+  const result = await mutateItem(db, id, (item) => {
+    if (item.needNow) return { needNow: false, checked: false };
+    // "נגמר" on a counted item: none left, so the row must not say we have it.
+    return { needNow: true, addedBy: by, checked: false, ...(item.counted ? { amount: 0 } : {}) };
+  });
+  if (!result) return;
+  const { before, after } = result;
+  const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
+  await log(db, actor, after.needNow ? "list" : "unlist", itemEntity(after), changes, now);
 }
 
 /** "הוסף לרשימה" on a suggestion. */
