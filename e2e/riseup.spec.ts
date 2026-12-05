@@ -182,6 +182,7 @@ test("People: a display name shows on home, in connections and in sync history",
   // Only admins see the list of people.
   await signIn(page, "partner@example.com");
   await page.goto("/settings");
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("people")).toHaveCount(0);
   await signIn(page);
 

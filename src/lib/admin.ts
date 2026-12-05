@@ -15,6 +15,12 @@ export function isAdmin(email: string | null | undefined, raw: string | undefine
   return !!email && admins.has(email.trim().toLowerCase());
 }
 
+/** Where a server check sends someone for an admin-only screen or action. */
+export function adminAccess(email: string | null | undefined, raw: string | undefined): "ok" | "login" | "home" {
+  if (!email) return "login";
+  return isAdmin(email, raw) ? "ok" : "home";
+}
+
 export function pendingBadge(count: number): string {
   return count === 1 ? "הוצאה אחת לאישור" : `${count} הוצאות לאישור`;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { failingBadge, isAdmin, loadAdminBadge, pendingBadge } from "./admin";
+import { adminAccess, failingBadge, isAdmin, loadAdminBadge, pendingBadge } from "./admin";
 import { buildConnections } from "./sync-history";
 import type { SyncRun } from "./sync-log";
 
@@ -28,6 +28,15 @@ describe("isAdmin", () => {
   it("everybody while the list is unset", () => {
     expect(isAdmin("partner@example.com", undefined)).toBe(true);
     expect(isAdmin("partner@example.com", " ")).toBe(true);
+  });
+});
+
+describe("adminAccess", () => {
+  it("signed out goes to login, a non-admin home, an admin through", () => {
+    expect(adminAccess(null, "a@x.com")).toBe("login");
+    expect(adminAccess("b@x.com", "a@x.com")).toBe("home");
+    expect(adminAccess("A@x.com", "a@x.com")).toBe("ok");
+    expect(adminAccess("b@x.com", undefined)).toBe("ok");
   });
 });
 

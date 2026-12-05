@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
@@ -9,6 +10,7 @@ import { StoreForm } from "../store-form";
 export default async function NewStorePage(props: PageProps<"/settings/stores/new">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();
+  await requireAdmin();
   const stores = await listStores(getDb());
   return (
     <main>

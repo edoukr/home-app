@@ -1,20 +1,17 @@
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import { loadManageView } from "@/lib/manage";
 import { riseupConfigured } from "@/lib/riseup";
-import { isAdmin } from "@/lib/admin";
 import { loadFirstNames, loadPeople } from "@/lib/users";
 import { ManageRow } from "./manage-row";
 import { PersonForm } from "./person-form";
 
 export default async function SettingsPage() {
   await connection();
-  const email = (await auth())?.user?.email;
-  if (!email) redirect("/login");
+  const email = await requireAdmin();
   const db = getDb();
   const me = (await loadFirstNames(db, [email]))[email];
   const view = await loadManageView(db, me, riseupConfigured(process.env));
@@ -50,28 +47,24 @@ export default async function SettingsPage() {
             <span className="manage-go" aria-hidden="true">←</span>
           </Link>
         </li>
-        {isAdmin(email, process.env.ADMIN_EMAILS) && (
-          <li>
-            <Link href="/settings/monitoring" className="manage-row">
-              <strong>ניטור</strong>
-              <span className="manage-go" aria-hidden="true">←</span>
-            </Link>
-          </li>
-        )}
+        <li>
+          <Link href="/settings/monitoring" className="manage-row">
+            <strong>ניטור</strong>
+            <span className="manage-go" aria-hidden="true">←</span>
+          </Link>
+        </li>
       </ul>
 
-      {isAdmin(email, process.env.ADMIN_EMAILS) && (
-        <section aria-labelledby="people-title" data-testid="people">
-          <h2 id="people-title" className="section-title">אנשים</h2>
-          <ul className="manage-list">
-            {people.map((p) => (
-              <li key={p.email} className="manage-row">
-                <PersonForm email={p.email} name={p.name} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section aria-labelledby="people-title" data-testid="people">
+        <h2 id="people-title" className="section-title">אנשים</h2>
+        <ul className="manage-list">
+          {people.map((p) => (
+            <li key={p.email} className="manage-row">
+              <PersonForm email={p.email} name={p.name} />
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <h2 className="section-title">הגדרות הבית</h2>
       <ul className="manage-list" data-testid="home-settings">

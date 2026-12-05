@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -6,6 +7,7 @@ import { categoriesText, listStores, sendersCount, storeMeta } from "@/lib/store
 
 export default async function StoresPage() {
   await connection();
+  await requireAdmin();
   const stores = await listStores(getDb());
   return (
     <main>

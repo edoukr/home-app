@@ -164,6 +164,8 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "היי Partner" })).toBeVisible();
   await expect(page.getByTestId("gmail-reconnect")).toHaveCount(0);
+  // The history is an admin screen.
+  await signIn(page);
 
   await page.goto("/settings/syncs?source=gmail");
   await expect(page.getByTestId("card-gmail-Test")).toContainText("מייל · Test");
@@ -264,6 +266,40 @@ test("Home: connecting from the line returns home with a note", async ({ page })
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   await page.getByRole("button", { name: "נתק" }).click();
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
+});
+
+test("Privacy: a person connects and disconnects their own Gmail there, and finds the page from home", async ({ page }) => {
+  await page.request.post(`${FAKE}/__grant?bad=0`);
+  await signIn(page, "partner@example.com");
+  await disconnectIfConnected(page);
+
+  // Linked from home and from the Gmail page.
+  await page.goto("/");
+  await page.getByRole("link", { name: "פרטיות" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await page.goto("/settings/gmail");
+  await page.getByRole("link", { name: "פרטיות" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByText("בניהול")).toHaveCount(0);
+
+  await expect(page.getByTestId("privacy-gmail-status")).toHaveText("לא מחובר");
+  await page.getByRole("button", { name: "חבר Gmail" }).click();
+  await expect(page.getByRole("status")).toHaveText("Gmail חובר");
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByTestId("privacy-gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
+  await shot(page, "privacy-gmail");
+
+  await page.getByRole("button", { name: "נתק" }).click();
+  await expect(page.getByRole("status")).toHaveText("Gmail נותק");
+  await expect(page.getByTestId("privacy-gmail-status")).toHaveText("לא מחובר");
+  await expect(page).toHaveURL(/\/privacy/);
+});
+
+test("Privacy: signed out sees the text, no Gmail buttons, and login links to it", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("link", { name: "פרטיות" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByTestId("privacy-gmail")).toHaveCount(0);
 });
 
 test("Gmail: the old ingest routes are gone", async ({ request }) => {

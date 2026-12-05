@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -217,6 +218,7 @@ async function AllProjects({ query }: { query: Query }) {
 
 export default async function AuditPage({ searchParams }: Props) {
   await connection();
+  await requireAdmin();
   const raw = await searchParams;
   const query: Query = {
     tab: text(raw.tab),

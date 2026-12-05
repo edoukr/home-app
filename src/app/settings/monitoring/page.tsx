@@ -1,9 +1,7 @@
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
-import { isAdmin } from "@/lib/admin";
+import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import {
   PERIODS,
@@ -24,9 +22,7 @@ type Props = { searchParams: Promise<{ period?: string }> };
 
 export default async function MonitoringPage({ searchParams }: Props) {
   await connection();
-  const email = (await auth())?.user?.email;
-  if (!email) redirect("/login");
-  if (!isAdmin(email, process.env.ADMIN_EMAILS)) redirect("/settings");
+  await requireAdmin();
   const period = parsePeriod((await searchParams).period);
   const [server, cost, usage, web, appUsage] = await Promise.all([
     loadServerView(cloudMonitoring(), period),
