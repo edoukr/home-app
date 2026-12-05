@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import {
   budgetPercent,
+  budgetParts,
   budgetText,
   buildTimeline,
   buyTotal,
@@ -32,6 +33,8 @@ import { ItemList } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
 import { ItemAdd } from "../item-add";
+import { FirstTaskLink } from "../first-task-link";
+import { SavedToast } from "../saved-toast";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
 function List({
@@ -139,6 +142,7 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
 
 function Budget({ projectId, budget, costs }: { projectId: string; budget: number | null; costs: ProjectCost[] }) {
   const spent = costTotal(costs);
+  const parts = budget === null ? null : budgetParts(budget, spent);
   const text = budgetText(budget, spent);
   const over = overBudget(budget, spent);
   return (
@@ -146,7 +150,10 @@ function Budget({ projectId, budget, costs }: { projectId: string; budget: numbe
       <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
       {text && (
         <p className="proj-total" data-testid="budget-text" data-over={over}>
-          <strong>{text}</strong>{over && " · חריגה מהתקציב"}
+          <strong>
+            {/* <bdi>: each amount keeps its own ₪ side inside the RTL sentence. */}
+            {parts ? <><bdi>{parts.spent}</bdi> מתוך <bdi>{parts.budget}</bdi></> : <bdi>{text}</bdi>}
+          </strong>{over && " · חריגה מהתקציב"}
         </p>
       )}
       {budget !== null && (
@@ -179,6 +186,8 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const db = getDb();
   const id = (await props.params).id;
   const justAdded = (await props.searchParams).added === "1";
+  const savedParam = (await props.searchParams).saved;
+  const saved = Array.isArray(savedParam) ? savedParam[0] : savedParam;
   const project = await getProject(db, id);
   if (!project) notFound();
   const [items, stores, costs, photos] = await Promise.all([
@@ -193,10 +202,11 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   return (
     <main>
       <BackLink href="/projects" />
-      {justAdded && (
+      {saved && <SavedToast key={saved} />}
+      {justAdded && !items.some((i) => i.kind === "task") && (
         <div className="flash" role="status">
           <strong>הפרויקט נוסף</strong>
-          <a className="button" href="#list-task">הוספת משימה ראשונה</a>
+          <FirstTaskLink />
         </div>
       )}
       <header className="room-header" data-paint="sky">
