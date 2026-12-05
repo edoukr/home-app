@@ -51,6 +51,12 @@ export function useDone() {
     });
   }
 
+  /** Forget what a card showed on its own, once the server state was changed elsewhere (the day list). */
+  function reset(id: string) {
+    setOverrides((o) => ({ ...o, [id]: false }));
+    setToast((t) => (t?.id === id ? null : t));
+  }
+
   const toastView = toast && (
     <div className="toast" role="status">
       <span>{toast.name} ✓</span>
@@ -58,5 +64,5 @@ export function useDone() {
     </div>
   );
 
-  return { overrides, done, undone, toastView };
+  return { overrides, done, undone, reset, toastView };
 }
