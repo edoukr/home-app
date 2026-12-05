@@ -1048,19 +1048,23 @@ details.sync-details > summary { flex-wrap: wrap; }
 
 /* ---------- Expenses: trends ---------- */
 
-.period-switch { display: flex; gap: 8px; margin: 16px 0; overflow-x: auto; }
+.period-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .period-chip {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   display: grid;
   place-items: center;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 10px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
   border: 1.5px solid var(--ink);
   border-radius: var(--radius);
   color: var(--ink);
   text-decoration: none;
   font-weight: 700;
 }
+.period-chip { font-weight: 700; }
 .period-chip[aria-current="page"] { background: var(--ochre); color: var(--on-paint); }
 
 .trend-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1071,7 +1075,7 @@ details.sync-details > summary { flex-wrap: wrap; }
 
 .trend-chart { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-bottom: 22px; }
 .trend-avg-line { position: absolute; inset-inline: 0; bottom: calc(22px + (100% - 22px) * var(--ratio, 0)); border-top: 2px dashed var(--ink-soft); pointer-events: none; }
-.trend-bar { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; color: var(--ink); text-decoration: none; }
+.trend-bar { position: relative; flex: 1; height: 100%; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; color: var(--ink); text-decoration: none; }
 .trend-bar small { position: absolute; bottom: -22px; font-size: 0.75rem; }
 .trend-fill { display: block; width: 100%; min-height: 2px; background: var(--ochre); border-radius: var(--radius); }
 .trend-bar[data-selected="true"] .trend-fill { outline: 2px solid var(--ink); }

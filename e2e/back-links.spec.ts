@@ -77,7 +77,7 @@ test("trends: tapping a bar keeps the scroll and adds no history", async ({ page
   await expect(page).toHaveURL(/sel=/);
   await page.getByTestId("trend-bar").nth(1).click();
   await expect(page).toHaveURL(/sel=/);
-  await page.getByRole("link", { name: "3 חודשים" }).click();
+  await page.getByRole("button", { name: "3 חודשים" }).click();
   await expect(page.getByTestId("trend-bar")).toHaveCount(3);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   await page.getByRole("link", { name: "→ חדר עבודה" }).click();
