@@ -5,7 +5,7 @@ test("filter chips do not add history: the back link leaves in one tap", async (
   await signIn(page);
   await page.goto("/settings");
   await page.getByRole("link", { name: "היסטוריית עדכונים" }).click();
-  await page.getByTestId("filters").getByRole("link", { name: "ריסאפ" }).click();
+  await page.getByTestId("filters").getByRole("link", { name: "רייזאפ" }).click();
   await expect(page).toHaveURL(/source=riseup/);
   await page.getByTestId("filters").getByRole("link", { name: "מייל" }).click();
   await expect(page).toHaveURL(/source=gmail/);

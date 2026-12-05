@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { runSync, saveRiseupAccount, syncMessage } from "@/lib/riseup-run";
+import { isAdmin } from "@/lib/admin";
+import { saveDisplayName } from "@/lib/people";
+import { runSync, saveRiseupOwner, syncMessage } from "@/lib/riseup-run";
 import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings";
 
 export type SettingsFormState = {
@@ -41,9 +43,23 @@ export async function saveRiseupAccountAction(_prev: AccountFormState, formData:
   const email = (await auth())?.user?.email;
   if (!email) redirect("/login");
   const value = String(formData.get("account") ?? "");
-  const result = await saveRiseupAccount(getDb(), value, email);
+  const result = await saveRiseupOwner(getDb(), value, email);
   if (!result.ok) return { error: result.error, value };
-  revalidatePath("/settings", "layout");
+  revalidatePath("/", "layout");
+  return { saved: true, value: result.owner };
+}
+
+export type NameFormState = { error?: string; saved?: boolean; value?: string };
+
+/** Admin only: set the name shown in the app for one person. */
+export async function saveDisplayNameAction(_prev: NameFormState, formData: FormData): Promise<NameFormState> {
+  const actor = (await auth())?.user?.email;
+  if (!actor) redirect("/login");
+  if (!isAdmin(actor, process.env.ADMIN_EMAILS)) redirect("/settings");
+  const value = String(formData.get("displayName") ?? "");
+  const result = await saveDisplayName(getDb(), String(formData.get("email") ?? ""), value, actor);
+  if (!result.ok) return { error: result.error, value };
+  revalidatePath("/", "layout");
   return { saved: true, value: result.name };
 }
 

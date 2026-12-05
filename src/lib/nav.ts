@@ -37,7 +37,7 @@ const LABELS: Record<string, string> = {
   "/settings/learned": "מה האפליקציה למדה",
   "/settings/shopping": "רשימת קניות",
   "/settings/monitoring": "ניטור",
-  "/settings/riseup": "ריסאפ",
+  "/settings/riseup": "רייזאפ",
   "/expenses/trends": "מגמות",
   "/settings/gmail": "מייל",
   "/inventory": "מטבח",

@@ -4,7 +4,7 @@ import { formatShekel } from "@/lib/expense-month";
 import { todayIso, type Expense, type ExpenseSource } from "@/lib/expenses";
 import { dayHeading } from "@/lib/sync-history";
 import { clockText } from "@/lib/sync-log";
-import { firstName, type User } from "@/lib/users";
+import { firstName, userName, type User } from "@/lib/users";
 
 export const COLLECTION = "audit";
 export const PAGE_SIZE = 50;
@@ -58,7 +58,7 @@ export const ACTION_TEXT: Record<Action, string> = {
 export type Snapshot = Record<string, string>;
 
 /** Where a change came from. */
-export type Source = "ידני" | "RiseUp" | "Gmail";
+export type Source = "ידני" | "רייזאפ" | "Gmail";
 
 export type Change = { field: string; from: string; to: string };
 
@@ -72,7 +72,7 @@ export type AuditEvent = {
   changes: Change[];
   /** Only on deletes of items: what the item looked like. */
   snapshot?: Snapshot;
-  /** The signed-in user's email, or the system source ("RiseUp"). */
+  /** The signed-in user's email, or the system source ("רייזאפ"). */
   actor: string;
   source: string;
   /** ISO time. */
@@ -154,7 +154,7 @@ export async function recordBatched(db: Db, input: EventInput & { changes: [Chan
 
 /** The source label of an expense. Old ones have no source and count as manual. */
 export function sourceName(source: ExpenseSource | undefined): Source {
-  if (source === "riseup") return "RiseUp";
+  if (source === "riseup") return "רייזאפ";
   if (source === "gmail") return "Gmail";
   return "ידני";
 }
@@ -164,6 +164,7 @@ export const FIELD_NAMES: Record<string, string> = {
   category: "קטגוריה",
   date: "תאריך",
   payer: "משלם",
+  displayName: "שם",
   note: "הערה",
   name: "שם",
   place: "מקום",
@@ -251,6 +252,9 @@ export function changeText(c: Change, name: (actor: string) => string = (a) => a
 
 const isEmail = (actor: string) => actor.includes("@");
 
+/** Old events were written "RiseUp". Show the Hebrew spelling. */
+const spell = (s: string) => (s === "RiseUp" ? "רייזאפ" : s);
+
 /** One page of events (50), newest first, filtered, grouped by day. `cursor` is the `at` of the last event shown. */
 export async function loadHistory(
   db: Db,
@@ -262,15 +266,15 @@ export async function loadHistory(
   const q = (filter.q ?? "").trim().toLowerCase();
 
   const users = await db.repo<User>("users").list();
-  const names = new Map(users.map((u) => [u.id, firstName(u.name, u.id)]));
-  const who = (actor: string) => (isEmail(actor) ? (names.get(actor) ?? firstName("", actor)) : actor);
+  const names = new Map(users.map((u) => [u.id, userName(u)]));
+  const who = (actor: string) => (isEmail(actor) ? (names.get(actor) ?? firstName("", actor)) : spell(actor));
   const people = new Set(names.values());
   const person = filter.person ?? "";
 
   const matches = (e: AuditEvent) =>
     (!section || e.section === section) &&
     (!person || who(e.actor) === person) &&
-    (!q || `${e.label} ${who(e.actor)} ${e.source} ${e.changes.map((c) => changeText(c, who)).join(" ")}`.toLowerCase().includes(q));
+    (!q || `${e.label} ${who(e.actor)} ${spell(e.source)} ${e.changes.map((c) => changeText(c, who)).join(" ")}`.toLowerCase().includes(q));
 
   // Read in batches until the page is full (plus one, to know if there is a next page) or the log ends.
   const picked: AuditEvent[] = [];
@@ -282,7 +286,7 @@ export async function loadHistory(
       limit: BATCH,
     });
     for (const e of batch) {
-      if (!isEmail(e.actor)) people.add(e.actor);
+      if (!isEmail(e.actor)) people.add(spell(e.actor));
       if (picked.length <= PAGE_SIZE && matches(e)) picked.push(e);
     }
     if (batch.length < BATCH || picked.length > PAGE_SIZE) break;
@@ -307,7 +311,7 @@ export async function loadHistory(
       what: ACTION_TEXT[e.action],
       label: e.label,
       changes: e.changes.map((c) => changeText(c, who)),
-      source: e.source,
+      source: spell(e.source),
       section: SECTION_NAMES[e.section],
     });
   }

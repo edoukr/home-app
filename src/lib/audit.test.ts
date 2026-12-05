@@ -46,7 +46,7 @@ describe("expense helpers", () => {
   it("names sources", () => {
     expect(sourceName(undefined)).toBe("ידני");
     expect(sourceName("manual")).toBe("ידני");
-    expect(sourceName("riseup")).toBe("RiseUp");
+    expect(sourceName("riseup")).toBe("רייזאפ");
     expect(sourceName("gmail")).toBe("Gmail");
   });
   it("labels with the note, or the category", () => {
@@ -86,7 +86,7 @@ describe("expense actions write events", () => {
     await deleteExpense(db, id, "b@x.com", NOW);
     const all = (await events(db)).sort((x, y) => x.action.localeCompare(y.action));
     expect(all.map((e) => [e.action, e.actor, e.source])).toEqual([
-      ["add", "a@x.com", "RiseUp"],
+      ["add", "a@x.com", "רייזאפ"],
       ["delete", "b@x.com", "ידני"],
       ["edit", "b@x.com", "ידני"],
     ]);
@@ -132,9 +132,9 @@ describe("loadHistory", () => {
     const view = await loadHistory(db, {}, "", NOW);
     expect(view.days.map((d) => d.label)).toEqual(["היום", "אתמול", "יום שלישי, 1 בדצמבר"]);
     expect(view.days[0].rows[0]).toMatchObject({ who: "עדו", what: "שינה", time: "10:30", section: "הוצאות", changes: ["סכום: ₪240 ← ₪204"] });
-    expect(view.days[1].rows[0].who).toBe("RiseUp");
+    expect(view.days[1].rows[0].who).toBe("רייזאפ"); // old events were written "RiseUp"
     expect(view.days[2].rows[0].who).toBe("zed");
-    expect(view.people).toEqual(["RiseUp", "עדו"].sort((a, b) => a.localeCompare(b, "he")));
+    expect(view.people).toEqual(["רייזאפ", "עדו"].sort((a, b) => a.localeCompare(b, "he")));
     expect(view.next).toBe("");
   });
 
@@ -145,7 +145,7 @@ describe("loadHistory", () => {
     await seed(db, 1, { actor: "RiseUp", source: "RiseUp", label: "בנק", at: "2026-12-05T09:00:00Z" });
     expect((await loadHistory(db, { section: "expenses" }, "", NOW)).days[0].rows).toHaveLength(3);
     expect((await loadHistory(db, { section: "nope" }, "", NOW)).filter.section).toBe("");
-    expect((await loadHistory(db, { person: "RiseUp" }, "", NOW)).days[0].rows).toHaveLength(1);
+    expect((await loadHistory(db, { person: "רייזאפ" }, "", NOW)).days[0].rows).toHaveLength(1);
     expect((await loadHistory(db, { person: "עדו" }, "", NOW)).days[0].rows).toHaveLength(2);
     expect((await loadHistory(db, { q: " בנק " }, "", NOW)).days[0].rows).toHaveLength(1);
     expect((await loadHistory(db, { q: "אין כזה" }, "", NOW)).days).toEqual([]);

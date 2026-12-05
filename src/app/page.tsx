@@ -2,7 +2,7 @@ import { auth, signOut } from "@/auth";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
-import { touchLastSeen } from "@/lib/users";
+import { loadMyName, touchLastSeen } from "@/lib/users";
 import { loadHomeInfo } from "@/lib/home-info";
 import { isAdmin, loadAdminBadge } from "@/lib/admin";
 import { countPending, pendingText } from "@/lib/bank-inbox";
@@ -23,7 +23,8 @@ export default async function Home({ searchParams }: Props) {
   const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
   const badge = admin ? await loadAdminBadge(getDb()) : "";
   const pending = admin && riseupConfigured() ? await countPending(getDb()) : 0;
-  const name = session?.user?.name?.split(" ")[0];
+  const email = session?.user?.email;
+  const name = email ? await loadMyName(getDb(), email, session?.user?.name) : undefined;
 
   return (
     <main>

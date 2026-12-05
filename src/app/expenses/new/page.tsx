@@ -6,7 +6,7 @@ import { buildCategoryHints, loadHintExpenses } from "@/lib/category-hints";
 import { getDb } from "@/lib/db";
 import { CATEGORIES, todayIso } from "@/lib/expenses";
 import { pastMonthDate } from "@/lib/expense-month";
-import { firstName, loadOtherUsers } from "@/lib/users";
+import { loadMyName, loadOtherUsers } from "@/lib/users";
 import { ExpenseForm } from "../expense-form";
 
 export default async function NewExpensePage(props: PageProps<"/expenses/new">) {
@@ -31,7 +31,7 @@ export default async function NewExpensePage(props: PageProps<"/expenses/new">) 
         hints={hints}
         today={today}
         pastDate={pastDate}
-        me={email ? { email, name: firstName(session?.user?.name, email) } : undefined}
+        me={email ? { email, name: await loadMyName(getDb(), email, session?.user?.name) } : undefined}
         others={others}
         initial={{ amount: "", category: "", note: "", date: pastDate ?? today, paidBy: email }}
       />

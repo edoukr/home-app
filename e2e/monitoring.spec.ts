@@ -61,7 +61,7 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   await expect(page.getByRole("heading", { name: "שימוש", exact: true })).toBeVisible();
   await expect(page.getByTestId("usage-sources")).toContainText("ידני");
   await expect(page.getByTestId("usage-people")).toContainText("Test");
-  await expect(page.getByTestId("usage-syncs")).toContainText("ריסאפ");
+  await expect(page.getByTestId("usage-syncs")).toContainText("רייזאפ");
   await expect(page.getByTestId("usage-syncs")).toContainText(/\d+ ריצות, \d+ כשלים/);
   await expect(page.getByTestId("usage-people-seen")).toContainText("Partner");
   await expect(page.getByTestId("usage-people-seen")).toContainText("Test");
