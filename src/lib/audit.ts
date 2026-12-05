@@ -11,9 +11,14 @@ export const PAGE_SIZE = 50;
 /** How many events are read from the database in one go while filtering. */
 export const BATCH = 200;
 
-export const SECTIONS = ["expenses", "inventory", "chores"] as const;
+export const SECTIONS = ["expenses", "inventory", "chores", "projects"] as const;
 export type Section = (typeof SECTIONS)[number];
-export const SECTION_NAMES: Record<Section, string> = { expenses: "הוצאות", inventory: "מלאי וקניות", chores: "מטלות" };
+export const SECTION_NAMES: Record<Section, string> = {
+  expenses: "הוצאות",
+  inventory: "מלאי וקניות",
+  chores: "מטלות",
+  projects: "פרויקטים",
+};
 
 export type Action =
   | "add"
@@ -27,7 +32,8 @@ export type Action =
   | "tick"
   | "untick"
   | "done"
-  | "undone";
+  | "undone"
+  | "stage";
 export const ACTION_TEXT: Record<Action, string> = {
   add: "הוסיף",
   edit: "שינה",
@@ -41,6 +47,7 @@ export const ACTION_TEXT: Record<Action, string> = {
   untick: "ביטל סימון בקניות",
   done: "סימן כבוצע",
   undone: "ביטל ביצוע",
+  stage: "שינה שלב",
 };
 /** What an item looked like when it was deleted, so the full list can still show it. */
 export type Snapshot = Record<string, string>;
@@ -166,6 +173,7 @@ export const FIELD_NAMES: Record<string, string> = {
   effort: "מאמץ",
   minutes: "דקות",
   weekday: "יום קבוע",
+  status: "שלב",
 };
 
 type Fields = Pick<Expense, "amount" | "category" | "date" | "paidBy" | "note">;
