@@ -45,6 +45,19 @@ export function toInboxRow(tx: BankTransaction, today: string): InboxRow {
   };
 }
 
+export type InboxDay = { date: string; rows: InboxRow[] };
+
+/** Group rows under their day text, in the order the days first appear. */
+export function groupByDay(rows: InboxRow[]): InboxDay[] {
+  const days: InboxDay[] = [];
+  for (const row of rows) {
+    const day = days.find((d) => d.date === row.date);
+    if (day) day.rows.push(row);
+    else days.push({ date: row.date, rows: [row] });
+  }
+  return days;
+}
+
 /** Agorot -> "12.50", the text the expense form rules accept. */
 export function agorotText(agorot: number): string {
   return `${Math.floor(agorot / 100)}.${String(agorot % 100).padStart(2, "0")}`;

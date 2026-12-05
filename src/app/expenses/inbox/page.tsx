@@ -1,7 +1,7 @@
 import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { listPending, toInboxRow } from "@/lib/bank-inbox";
+import { groupByDay, listPending, toInboxRow } from "@/lib/bank-inbox";
 import { getDb } from "@/lib/db";
 import { CATEGORIES, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
@@ -31,32 +31,43 @@ export default async function InboxPage() {
           <form action={approveAllAction}>
             <button type="submit" className="button">אשר הכול ({rows.length})</button>
           </form>
-          <ul className="inbox-list" data-testid="inbox">
-            {rows.map((r) => (
-              <li key={r.id} id={`tx-${r.id}`} className="inbox-row">
-                {/* React escapes all text here: the names come from the bank. */}
-                <div className="inbox-head">
-                  <strong className="inbox-business">{r.business}</strong>
-                  <strong className="expense-amount">{r.amount}</strong>
-                </div>
-                <small className="inbox-meta">
-                  {r.date}
-                  {r.installment && ` · ${r.installment}`}
-                  {r.duplicate && " · כנראה כבר נרשם"}
-                </small>
-                <form action={approveAction} className="inbox-actions">
-                  <input type="hidden" name="id" value={r.id} />
-                  <select name="category" defaultValue={r.category} aria-label={`קטגוריה: ${r.business}`}>
-                    {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                  <button type="submit" className="button" aria-label={`אישור: ${r.business}`}>אישור</button>
-                  <button type="submit" formAction={ignoreAction} className="button button-quiet" aria-label={`התעלם: ${r.business}`}>
-                    התעלם
-                  </button>
-                </form>
-              </li>
+          <div data-testid="inbox">
+            {groupByDay(rows).map((day) => (
+              <section key={day.date}>
+                <h2 className="inbox-day">{day.date}</h2>
+                <ul className="inbox-list">
+                  {day.rows.map((r) => (
+                    <li key={r.id} id={`tx-${r.id}`} className="inbox-row">
+                      {/* React escapes all text here: the names come from the bank. */}
+                      <form action={approveAction} className="inbox-line">
+                        <input type="hidden" name="id" value={r.id} />
+                        <div className="inbox-text">
+                          <div className="inbox-head">
+                            <strong className="inbox-business">{r.business}</strong>
+                            <strong className="expense-amount">{r.amount}</strong>
+                          </div>
+                          <div className="inbox-meta">
+                            <select name="category" defaultValue={r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
+                              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            {r.installment && <small>{r.installment}</small>}
+                            {r.duplicate && <small>כנראה כבר נרשם</small>}
+                          </div>
+                        </div>
+                        <button type="submit" className="button inbox-approve" aria-label={`אישור: ${r.business}`}>אישור</button>
+                        <details className="inbox-more">
+                          <summary aria-label={`עוד: ${r.business}`}>⋯</summary>
+                          <button type="submit" formAction={ignoreAction} className="button button-quiet" aria-label={`התעלם: ${r.business}`}>
+                            התעלם
+                          </button>
+                        </details>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         </>
       )}
     </main>

@@ -37,7 +37,7 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   const food = rows.filter({ hasText: "מסעדה" });
   const coffee = rows.filter({ hasText: "קפה" });
   await expect(shop).toContainText("₪77.77");
-  await expect(shop).toContainText(`10/02/${year}`);
+  await expect(page.getByTestId("inbox").getByRole("heading", { name: `10/02/${year}` })).toBeVisible();
   await expect(shop.getByLabel(/קטגוריה/)).toHaveValue("מכולת");
   await expect(food.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
   // Bank text is shown as text, never as HTML.
@@ -47,11 +47,14 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(coffee).toContainText("כנראה כבר נרשם");
   await expect(shop).not.toContainText("כנראה כבר נרשם");
 
+  await shot(page, "inbox");
+
   // Approve one with another category, ignore one.
   await shop.getByLabel(/קטגוריה/).selectOption("בית");
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
-  await rows.filter({ hasText: "מסעדה" }).getByRole("button", { name: /התעלם/ }).click();
+  await food.getByText("⋯").click();
+  await food.getByRole("button", { name: /התעלם/ }).click();
   await expect(rows).toHaveCount(1);
 
   // Approve all.

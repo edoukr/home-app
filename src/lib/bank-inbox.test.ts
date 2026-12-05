@@ -9,6 +9,7 @@ import {
   ignoreTransaction,
   listPending,
   pendingText,
+  groupByDay,
   toInboxRow,
 } from "./bank-inbox";
 import type { BankTransaction } from "./riseup";
@@ -68,6 +69,18 @@ describe("listing", () => {
       installment: "",
       duplicate: false,
     });
+  });
+});
+
+describe("groupByDay", () => {
+  it("groups rows by day, keeping order", () => {
+    const r = (id: string, date: string) => toInboxRow({ id, ...tx({ date }) }, "2026-12-04");
+    const days = groupByDay([r("a", "2026-12-03"), r("b", "2026-12-01"), r("c", "2026-12-03")]);
+    expect(days.map((d) => [d.date, d.rows.map((x) => x.id)])).toEqual([
+      ["אתמול", ["a", "c"]],
+      [days[1].date, ["b"]],
+    ]);
+    expect(groupByDay([])).toEqual([]);
   });
 });
 
