@@ -4,7 +4,7 @@ import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES } from "@/lib/inventory";
-import { categoryDefaults, DEFAULT_KIND, KINDS, listStores } from "@/lib/stores";
+import { categoryDefaults, DEFAULT_KIND, KINDS, listStores, projectDefaultStore } from "@/lib/stores";
 import { StoreForm } from "../store-form";
 
 export default async function NewStorePage(props: PageProps<"/settings/stores/new">) {
@@ -23,6 +23,7 @@ export default async function NewStorePage(props: PageProps<"/settings/stores/ne
         kinds={KINDS}
         categories={CATEGORIES}
         owners={categoryDefaults(stores)}
+        projectOwner={projectDefaultStore(stores)?.name}
         initial={{ name: "", kind: DEFAULT_KIND, website: "", note: "", categories: [], isProjectDefault: false, senders: "" }}
       />
     </main>

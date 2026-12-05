@@ -49,7 +49,7 @@ const LABELS: Record<string, string> = {
   "/inventory/shopping": "מטבח · קניות",
   "/expenses": "חדר עבודה",
   "/expenses/budgets": "תקציב חודשי",
-  "/expenses/inbox": "הוצאות לאישור",
+  "/expenses/inbox": "תנועות מהבנק לאישור",
   "/meals": "מטבח · ארוחות",
   "/projects": "סדנה",
   "/chores": "שירות",

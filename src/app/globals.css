@@ -877,6 +877,17 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .manage-need .section-title { margin-top: 8px; }
 .manage-need .manage-list > li[data-failed="true"] { border-inline-start: 0; padding-inline-start: 0; }
 .manage-version { margin-top: 28px; color: var(--ink-soft); }
+/* Stores list: name and tags on line 1, muted categories on line 2. */
+.store-row { align-items: center; }
+.manage-row span.store-main { flex: 1; min-width: 0; display: grid; gap: 2px; color: var(--ink); }
+.manage-row span.store-name { color: var(--ink); }
+.store-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.store-tag { color: var(--ink-soft); border: 1px solid var(--ink-soft); border-radius: var(--radius); padding: 0 6px; }
+.store-line { color: var(--ink-soft); overflow-wrap: anywhere; }
+/* A chip with a second small line (who owns it now). */
+.chip span.chip-two { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding-block: 4px; text-align: start; }
+.chip span.chip-two small { color: var(--ink-soft); font-size: 0.8rem; font-weight: 400; line-height: 1.2; }
+.chip input:checked + span.chip-two small { color: var(--on-paint); font-weight: 700; }
 .sync-day-title { margin: 20px 0 4px; font-size: 1.05rem; }
 .sync-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
 .sync-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 10px; }

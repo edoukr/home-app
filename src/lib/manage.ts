@@ -1,5 +1,7 @@
 import type { Db } from "@/lib/db";
 import { countPending } from "@/lib/bank-inbox";
+import { loadBudgets, totalBudget } from "@/lib/budgets";
+import { formatShekel } from "@/lib/expense-month";
 import { withFrom } from "@/lib/nav";
 import { loadSettingsPage } from "@/lib/settings-info";
 import type { Store } from "@/lib/stores";
@@ -23,13 +25,24 @@ export type Line = {
 export type ManageView = {
   attention: Line[];
   connections: Line[];
+  /** House settings, each with its current value. */
   home: Line[];
-  learned: Line;
-  version: string;
+  /** Logs: things to look up, not to fix. */
+  logs: Line[];
 };
 
 export function pendingLine(count: number): string {
   return count === 1 ? "תנועה אחת מהבנק לאישור" : `${count} תנועות מהבנק לאישור`;
+}
+
+/** "₪3,800", or "לא הוגדר" when no category has a budget. */
+export function budgetText(totalAgorot: number): string {
+  return totalAgorot > 0 ? formatShekel(totalAgorot) : "לא הוגדר";
+}
+
+/** "מזהירה 3 ימים לפני" */
+export function warnText(soonDays: number): string {
+  return soonDays === 1 ? "מזהירה יום אחד לפני" : `מזהירה ${soonDays} ימים לפני`;
 }
 
 const CONNECTION_HREF: Record<Source, string> = { riseup: "/settings/riseup", gmail: "/settings/gmail" };
@@ -75,11 +88,12 @@ export function connectionRows(lines: readonly ConnectionLine[], me: string, ris
 
 /** Everything ניהול shows, in the order it shows it. `me` is the viewer's first name. */
 export async function loadManageView(db: Db, me: string, riseupOn: boolean, now: Date = new Date()): Promise<ManageView> {
-  const [runs, pending, stores, page] = await Promise.all([
+  const [runs, pending, stores, page, budgets] = await Promise.all([
     loadRuns(db),
     countPending(db),
     db.repo<Store>("stores").list(),
     loadSettingsPage(db, now),
+    loadBudgets(db),
   ]);
   const lines = buildConnections(runs, now);
   const attention: Line[] = [];
@@ -96,16 +110,20 @@ export async function loadManageView(db: Db, me: string, riseupOn: boolean, now:
     connections: connectionRows(lines, me, riseupOn, now),
     home: [
       { key: "stores", title: "מקומות קנייה", text: String(stores.length), href: withFrom("/settings/stores", "/settings"), failed: false },
-      { key: "budgets", title: "תקציב חודשי", text: "", href: withFrom("/expenses/budgets", "/settings"), failed: false },
-      { key: "shopping", title: "רשימת קניות", text: "", href: "/settings/shopping", failed: false },
+      { key: "budgets", title: "תקציב חודשי", text: budgetText(totalBudget(budgets)), href: withFrom("/expenses/budgets", "/settings"), failed: false },
+      { key: "shopping", title: "רשימת קניות", text: warnText(page.settings.soonDays), href: "/settings/shopping", failed: false },
+      {
+        key: "learned",
+        title: "פריטים במלאי",
+        text: `${known.length} ידועים, ${learning.length} עוד לומדים`,
+        href: "/settings/learned",
+        failed: false,
+      },
     ],
-    learned: {
-      key: "learned",
-      title: "פריטים במלאי",
-      text: `${known.length} ידועים, ${learning.length} עוד לומדים`,
-      href: "/settings/learned",
-      failed: false,
-    },
-    version: page.info.version,
+    logs: [
+      { key: "audit", title: "פעולות", text: "", href: "/settings/audit", failed: false },
+      { key: "syncs", title: "היסטוריית עדכונים", text: "", href: "/settings/syncs", failed: false },
+      { key: "monitoring", title: "ניטור", text: "", href: "/settings/monitoring", failed: false },
+    ],
   };
 }

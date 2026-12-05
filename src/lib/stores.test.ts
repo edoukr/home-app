@@ -28,7 +28,9 @@ import {
   releasePatch,
   sortStores,
   storeLabel,
-  storeMeta,
+  storeLine,
+  storeTags,
+  ownerNote,
   sendersCount,
   watchedStores,
   updateStore,
@@ -111,11 +113,25 @@ describe("helpers", () => {
     expect(releasePatch(s, ["קפה ותה"], false)).toBeUndefined();
     expect(releasePatch(store("2"), [], true)).toBeUndefined();
   });
-  it("categoriesText and storeMeta", () => {
+  it("categoriesText", () => {
     expect(categoriesText(store("1"))).toBe("אין קטגוריות");
     expect(categoriesText(store("1", { categories: ["אפייה", "שימורים"] }))).toBe("אפייה, שימורים");
-    expect(storeMeta(store("1"))).toBe("חנות");
-    expect(storeMeta(store("1", { kind: "אונליין", isProjectDefault: true }))).toBe("אונליין · ברירת מחדל לפרויקטים");
+  });
+  it("storeTags show only what is not the default", () => {
+    expect(storeTags(store("1"))).toEqual([]);
+    expect(storeTags(store("1", { kind: "אונליין" }))).toEqual(["אונליין"]);
+    expect(storeTags(store("1", { isProjectDefault: true }))).toEqual(["ברירת מחדל לפרויקטים"]);
+    expect(storeTags(store("1", { kind: "אונליין", isProjectDefault: true }))).toEqual(["אונליין", "ברירת מחדל לפרויקטים"]);
+  });
+  it("storeLine: categories, then senders", () => {
+    expect(storeLine(store("1"))).toBe("אין קטגוריות");
+    expect(storeLine(store("1", { categories: ["אפייה"], senders: ["a@b.com", "c.com"] }))).toBe("אפייה · מייל: 2 שולחים");
+  });
+  it("ownerNote names the owner, and who loses it once ticked", () => {
+    expect(ownerNote(undefined, false)).toBe("");
+    expect(ownerNote(undefined, true)).toBe("");
+    expect(ownerNote("יוחננוף", false)).toBe("עכשיו: יוחננוף");
+    expect(ownerNote("יוחננוף", true)).toBe("יעבור לכאן מיוחננוף");
   });
 });
 

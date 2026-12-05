@@ -35,24 +35,6 @@ export default async function SettingsPage() {
       <h2 className="section-title">חיבורים</h2>
       <ul className="manage-list" data-testid="connections">
         {view.connections.map((l) => <ManageRow key={l.key} line={l} testId={`conn-${l.key}`} />)}
-        <li>
-          <Link href="/settings/syncs" className="manage-row">
-            <strong>היסטוריית עדכונים</strong>
-            <span className="manage-go" aria-hidden="true">←</span>
-          </Link>
-        </li>
-        <li>
-          <Link href="/settings/audit" className="manage-row">
-            <strong>פעולות</strong>
-            <span className="manage-go" aria-hidden="true">←</span>
-          </Link>
-        </li>
-        <li>
-          <Link href="/settings/monitoring" className="manage-row">
-            <strong>ניטור</strong>
-            <span className="manage-go" aria-hidden="true">←</span>
-          </Link>
-        </li>
       </ul>
 
       <section aria-labelledby="people-title" data-testid="people">
@@ -66,17 +48,17 @@ export default async function SettingsPage() {
         </ul>
       </section>
 
-      <h2 className="section-title">הגדרות הבית</h2>
+      <h2 className="section-title">הבית</h2>
       <ul className="manage-list" data-testid="home-settings">
-        {view.home.map((l) => <ManageRow key={l.key} line={l} />)}
+        {view.home.map((l) => <ManageRow key={l.key} line={l} testId={`home-${l.key}`} />)}
       </ul>
 
-      <h2 className="section-title">מה האפליקציה למדה</h2>
-      <ul className="manage-list">
-        <ManageRow line={view.learned} />
+      <h2 className="section-title">יומנים</h2>
+      <ul className="manage-list" data-testid="logs">
+        {view.logs.map((l) => <ManageRow key={l.key} line={l} />)}
       </ul>
 
-      <p className="manage-version"><small dir="ltr">{view.version}</small></p>
+      <p className="manage-version"><Link href="/privacy" className="text-button">פרטיות</Link></p>
     </main>
   );
 }

@@ -12,6 +12,7 @@ import {
   parsePeriod,
   sparkPoints,
 } from "@/lib/monitoring";
+import { versionText } from "@/lib/settings-info";
 import { loadWebView } from "@/lib/web-metrics";
 import { loadUsageSummary } from "@/lib/usage-events";
 import { todayIso } from "@/lib/expenses";
@@ -38,6 +39,8 @@ export default async function MonitoringPage({ searchParams }: Props) {
       <header className="room-header" data-paint="sky">
         <h1>ניטור</h1>
       </header>
+
+      <p className="manage-version" data-testid="version">גרסה: <small dir="ltr">{versionText()}</small></p>
 
       <nav className="sync-chips" aria-label="תקופה" data-testid="periods">
         {PERIODS.map((p) => (

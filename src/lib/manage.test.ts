@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { attentionLine, connectionRows, loadManageView, pendingLine, MAX_ATTENTION } from "./manage";
+import { attentionLine, budgetText, warnText, connectionRows, loadManageView, pendingLine, MAX_ATTENTION } from "./manage";
 import { buildConnections } from "./sync-history";
 import type { SyncRun } from "./sync-log";
 
@@ -76,11 +76,28 @@ describe("loadManageView", () => {
     expect(view.connections.map((r) => r.title)).toEqual(["מייל"]);
     expect(view.home.map((r) => [r.title, r.text, r.href])).toEqual([
       ["מקומות קנייה", "0", "/settings/stores?from=%2Fsettings"],
-      ["תקציב חודשי", "", "/expenses/budgets?from=%2Fsettings"],
-      ["רשימת קניות", "", "/settings/shopping"],
+      ["תקציב חודשי", "לא הוגדר", "/expenses/budgets?from=%2Fsettings"],
+      ["רשימת קניות", "מזהירה 3 ימים לפני", "/settings/shopping"],
+      ["פריטים במלאי", "0 ידועים, 0 עוד לומדים", "/settings/learned"],
     ]);
-    expect(view.learned).toMatchObject({ text: "0 ידועים, 0 עוד לומדים", href: "/settings/learned" });
-    expect(view.version).toBe("מקומי");
+    expect(view.logs.map((r) => [r.title, r.href])).toEqual([
+      ["פעולות", "/settings/audit"],
+      ["היסטוריית עדכונים", "/settings/syncs"],
+      ["ניטור", "/settings/monitoring"],
+    ]);
+  });
+  it("shows the saved budget and warning days", async () => {
+    const db = createMemoryDb();
+    await db.repo("settings").set("household", { soonDays: 1, windowDays: 60 } as never);
+    await db.repo("budgets").set("household", { מכולת: 500000, בית: 300000 } as never);
+    const view = await loadManageView(db, "עדו", false, NOW);
+    expect(view.home.map((r) => r.text).slice(1, 3)).toEqual(["₪8,000", "מזהירה יום אחד לפני"]);
+  });
+  it("budgetText and warnText", () => {
+    expect(budgetText(0)).toBe("לא הוגדר");
+    expect(budgetText(380000)).toBe("₪3,800");
+    expect(warnText(1)).toBe("מזהירה יום אחד לפני");
+    expect(warnText(5)).toBe("מזהירה 5 ימים לפני");
   });
   it("needs attention: bank items first, then broken connections, at most three", async () => {
     const db = createMemoryDb();

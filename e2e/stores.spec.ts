@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 async function addStore(page: Page, f: { name: string; kind?: string; website?: string; categories?: string[]; projectDefault?: boolean }) {
   await page.goto("/settings/stores/new");
@@ -70,6 +70,21 @@ test("stores: add, validate, a category belongs to one store, edit", async ({ pa
     await expect(page).toHaveURL(/\/settings\/stores$/);
     await expect(row(page, b)).toContainText("אלכוהול");
     await expect(row(page, a)).toContainText("אין קטגוריות");
+
+    // List rows: name, a muted line, "←"; the default kind "חנות" is not repeated.
+    await expect(row(page, b)).toContainText("←");
+    await expect(row(page, b)).not.toContainText("חנות");
+    await expect(row(page, b)).toContainText("ברירת מחדל לפרויקטים");
+
+    // The chip shows who owns the category now, and who loses it once ticked, before saving.
+    await row(page, a).click();
+    await expect(page.getByTestId("owner-אלכוהול")).toHaveText(`עכשיו: ${b}`);
+    await expect(page.getByTestId("owner-project")).toHaveText(`עכשיו: ${b}`);
+    await page.getByRole("checkbox", { name: /אלכוהול/ }).check();
+    await page.getByRole("checkbox", { name: /ברירת מחדל לקניות של פרויקטים/ }).check();
+    await expect(page.getByTestId("owner-אלכוהול")).toHaveText(`יעבור לכאן מ${b}`);
+    await expect(page.getByTestId("owner-project")).toHaveText(`יעבור לכאן מ${b}`);
+    await shot(page, "store-chip-owner");
   } finally {
     await deleteStore(page, a);
     await deleteStore(page, b);
