@@ -242,6 +242,21 @@ test("repeat expense: common category first and pre-selected, note picks the cat
   await expect(page.locator(".expense-row").first()).toContainText("₪55");
 });
 
+test("month screen: a long note stays on one line and project costs are noted as separate", async ({ page }) => {
+  await signIn(page);
+  await addExpense(page, { amount: "20", category: "מכולת", note: `הערה ${"ארוכה ".repeat(30)}` });
+  const small = page.locator(".expense-main small").first();
+  const box = await small.boundingBox();
+  expect(box!.height).toBeLessThan(30);
+  await expect(page.getByTestId("projects-note")).toContainText("עלויות של פרויקטים נספרות בנפרד");
+
+  await page.goto("/");
+  const last = page.getByTestId("last-expense");
+  await expect(last).toContainText("אחרונה:");
+  const h = await last.evaluate((el) => el.getBoundingClientRect().height);
+  expect(h).toBeLessThan(40);
+});
+
 test("budgets: start from the average of past months, one tap, save", async ({ page }) => {
   await signIn(page);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
