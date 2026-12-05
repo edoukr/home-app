@@ -15,8 +15,8 @@ async function email(): Promise<string> {
 
 /** Tick or untick one line. */
 export async function checkLineAction(key: string, checked: boolean) {
-  await email();
-  await setLineChecked(getDb(), key, checked);
+  const me = await email();
+  await setLineChecked(getDb(), key, checked, me);
   revalidatePath("/", "layout");
 }
 
@@ -24,7 +24,7 @@ export async function checkLineAction(key: string, checked: boolean) {
 export async function addLineAction(name: string): Promise<AddResult> {
   const user = (await auth())?.user;
   if (!user?.email) redirect("/login");
-  const result = await addToShopping(getDb(), name, firstName(user.name, user.email));
+  const result = await addToShopping(getDb(), name, firstName(user.name, user.email), new Date(), user.email);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

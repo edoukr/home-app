@@ -1,3 +1,4 @@
+import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
 import type { Db, Doc } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
@@ -464,23 +465,25 @@ export async function markDone(db: Db, id: string, by: string, now: number = clo
     return { lastDoneAt: now };
   });
   if (!updated) return undefined;
-  const log = await logRepo(db).create({ choreId: id, doneAt: now, by, card, previous });
-  return { logId: log.id, previous };
+  const entry = await logRepo(db).create({ choreId: id, doneAt: now, by, card, previous });
+  await logEvent(db, by, "done", choreEntity(updated));
+  return { logId: entry.id, previous };
 }
 
 /** Put the chore back as it was. Leaves it alone when it was done again since. */
-export async function undoDone(db: Db, id: string, logId: string, previous: number | null): Promise<void> {
-  const log = await logRepo(db).get(logId);
-  if (!log || log.choreId !== id) return;
-  await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
+export async function undoDone(db: Db, id: string, logId: string, previous: number | null, actor = ""): Promise<void> {
+  const entry = await logRepo(db).get(logId);
+  if (!entry || entry.choreId !== id) return;
+  const chore = await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === entry.doneAt ? { lastDoneAt: previous } : undefined));
   await logRepo(db).delete(logId);
+  if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
 }
 
 /**
  * Untick a chore that was done today: the latest tap today is removed and the
  * chore goes back to when it was last done before. Returns false when there is nothing to untick.
  */
-export async function undoToday(db: Db, id: string, now: number = clock()): Promise<boolean> {
+export async function undoToday(db: Db, id: string, now: number = clock(), actor = ""): Promise<boolean> {
   const today = dayOf(now);
   const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: id }] });
   const todays = logs.filter((l) => dayOf(l.doneAt) === today).sort((a, b) => b.doneAt - a.doneAt);
@@ -488,8 +491,9 @@ export async function undoToday(db: Db, id: string, now: number = clock()): Prom
   if (!log) return false;
   const earlier = logs.filter((l) => l.doneAt < log.doneAt).sort((a, b) => b.doneAt - a.doneAt)[0];
   const previous = log.previous !== undefined ? log.previous : (earlier?.doneAt ?? null);
-  await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
+  const chore = await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === log.doneAt ? { lastDoneAt: previous } : undefined));
   await logRepo(db).delete(log.id);
+  if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
   return true;
 }
 
@@ -499,22 +503,32 @@ export type SaveResult =
   | { ok: false; notFound: true };
 
 /** A new chore starts fresh: the count starts now. */
-export async function addChore(db: Db, input: ChoreInput, now: number = clock()): Promise<SaveResult> {
+export async function addChore(db: Db, input: ChoreInput, now: number = clock(), actor = ""): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
   const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, lastDoneAt: now, createdAt: now });
+  await logEvent(db, actor, "add", choreEntity(chore));
   return { ok: true, chore };
 }
 
-export async function updateChore(db: Db, id: string, input: ChoreInput): Promise<SaveResult> {
+export async function updateChore(db: Db, id: string, input: ChoreInput, actor = ""): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
-  const chore = await choreRepo(db).mutate(id, () => result.value);
-  return chore ? { ok: true, chore } : { ok: false, notFound: true };
+  let before: Chore | undefined;
+  const chore = await choreRepo(db).mutate(id, (c) => {
+    before = c;
+    return result.value;
+  });
+  if (!chore) return { ok: false, notFound: true };
+  const changes = choreChanges(before!, chore);
+  if (changes.length > 0) await logEvent(db, actor, "edit", choreEntity(chore), changes);
+  return { ok: true, chore };
 }
 
-export async function deleteChore(db: Db, id: string): Promise<void> {
+export async function deleteChore(db: Db, id: string, actor = ""): Promise<void> {
+  const before = actor ? await choreRepo(db).get(id) : undefined;
   await choreRepo(db).delete(id);
+  if (before) await logEvent(db, actor, "delete", choreEntity(before));
 }
 
 export async function getChore(db: Db, id: string): Promise<Chore | undefined> {

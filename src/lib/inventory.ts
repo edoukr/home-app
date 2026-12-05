@@ -1,6 +1,8 @@
 import type { Db } from "@/lib/db";
 import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
+import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
+import { listStores, storeLabel } from "@/lib/stores";
 import { DAY_MS, daysLeft, daysLeftText, deleteUses, logUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
@@ -328,17 +330,20 @@ export async function getItem(db: Db, id: string): Promise<Item | undefined> {
 
 export type AddItemResult = { ok: true; item: Item } | { ok: false; errors: ItemErrors };
 
-export async function addItem(db: Db, input: ItemInput, now: Date = new Date(), addedBy = ""): Promise<AddItemResult> {
+export async function addItem(db: Db, input: ItemInput, now: Date = new Date(), addedBy = "", actor = ""): Promise<AddItemResult> {
   const result = validateItem(input);
   if (!result.ok) return result;
   const created = await stored(db).create({ ...result.value, store: "", state: "have", needNow: false, hiddenUntil: null, checked: false, addedBy, createdAt: now.toISOString() });
-  return { ok: true, item: fromStored(created) };
+  const item = fromStored(created);
+  await log(db, actor, "add", itemEntity(item), [], now);
+  return { ok: true, item };
 }
 
 export type SaveItemResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: ItemErrors };
 
-export async function updateItem(db: Db, id: string, input: ItemInput): Promise<SaveItemResult> {
-  if (!(await stored(db).get(id))) return { ok: false, notFound: true };
+export async function updateItem(db: Db, id: string, input: ItemInput, actor = "", now: Date = new Date()): Promise<SaveItemResult> {
+  const before = await getItem(db, id);
+  if (!before) return { ok: false, notFound: true };
   const result = validateItem(input);
   if (!result.ok) return result;
   // Not counted: keep the amounts we had, in case counting is turned back on.
@@ -348,46 +353,66 @@ export async function updateItem(db: Db, id: string, input: ItemInput): Promise<
     delete patch.want;
   }
   await stored(db).update(id, patch);
+  if (actor) {
+    const stores = await listStores(db);
+    const after = { ...before, ...patch };
+    const fields = (i: Item): ItemFields => ({ ...i, store: storeLabel(i, stores) });
+    const changes = itemChanges(fields(before), fields(after));
+    if (changes.length > 0) await log(db, actor, "edit", itemEntity(after), changes, now);
+  }
   return { ok: true };
 }
 
-/** Apply a change to one item atomically. `change` gets the item as we read it and returns the patch, or undefined. */
-async function mutateItem(db: Db, id: string, change: (item: Item) => Partial<Omit<StoredItem, "id">> | undefined): Promise<void> {
-  await stored(db).mutate(id, (s) => change(fromStored(s)));
+/** Apply a change to one item atomically. `change` gets the item as we read it and returns the patch, or undefined. Gives the item before and after. */
+async function mutateItem(
+  db: Db,
+  id: string,
+  change: (item: Item) => Partial<Omit<StoredItem, "id">> | undefined,
+): Promise<{ before: Item; after: Item } | undefined> {
+  let before: Item | undefined;
+  const after = await stored(db).mutate(id, (s) => change((before = fromStored(s))));
+  return after && { before: before!, after: fromStored(after) };
 }
 
 /** The − / + of "יש עכשיו": `direction` is -1 or 1, the size is one step of the unit. Atomic, so fast taps are not lost. A − logs a use. */
-export async function adjustHave(db: Db, id: string, direction: number, now: Date = new Date()): Promise<void> {
-  let changed = false;
-  await mutateItem(db, id, (item) => {
+export async function adjustHave(db: Db, id: string, direction: number, now: Date = new Date(), actor = ""): Promise<void> {
+  const result = await mutateItem(db, id, (item) => {
     const amount = item.counted ? stepAmount(item.amount, direction * stepFor(item.unit)) : item.amount;
-    changed = amount !== item.amount;
-    return changed ? { amount } : undefined;
+    return amount !== item.amount ? { amount } : undefined;
   });
-  if (changed && direction < 0) await logUse(db, id, now);
+  if (!result || result.after.amount === result.before.amount) return;
+  await logTap(db, actor, itemEntity(result.after), "have", result.before.amount, result.after.amount, now);
+  if (direction < 0) await logUse(db, id, now);
 }
 
 /** The − / + of "צריך שיהיה". */
-export async function adjustWant(db: Db, id: string, direction: number): Promise<void> {
-  await mutateItem(db, id, (item) => {
+export async function adjustWant(db: Db, id: string, direction: number, actor = "", now: Date = new Date()): Promise<void> {
+  const result = await mutateItem(db, id, (item) => {
     const want = stepAmount(item.want, direction * stepFor(item.unit));
     return want === item.want ? undefined : { want };
   });
+  if (result) await logTap(db, actor, itemEntity(result.after), "want", result.before.want, result.after.want, now);
 }
 
 /** "יש לנו הכול": amount = want, and it is no longer marked as needed. */
-export async function haveAll(db: Db, id: string): Promise<void> {
-  await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false }));
+export async function haveAll(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false }));
+  if (!result) return;
+  const { before, after } = result;
+  const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
+  await log(db, actor, "restock", itemEntity(after), changes, now);
 }
 
 /** The cart button. Turning it off only clears the flag: low items stay listed. Turning it on remembers who. */
-export async function toggleNeedNow(db: Db, id: string, by = ""): Promise<void> {
-  await mutateItem(db, id, (item) => (item.needNow ? { needNow: false, checked: false } : { needNow: true, addedBy: by, checked: false }));
+export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now: Date = new Date()): Promise<void> {
+  const result = await mutateItem(db, id, (item) => (item.needNow ? { needNow: false, checked: false } : { needNow: true, addedBy: by, checked: false }));
+  if (result) await log(db, actor, result.after.needNow ? "list" : "unlist", itemEntity(result.after), [], now);
 }
 
 /** "הוסף לרשימה" on a suggestion. */
-export async function addToList(db: Db, id: string, by = ""): Promise<void> {
-  await mutateItem(db, id, () => ({ needNow: true, addedBy: by, checked: false }));
+export async function addToList(db: Db, id: string, by = "", actor = "", now: Date = new Date()): Promise<void> {
+  const result = await mutateItem(db, id, () => ({ needNow: true, addedBy: by, checked: false }));
+  if (result) await log(db, actor, "list", itemEntity(result.after), [], now);
 }
 
 /** "לא צריך": hide the suggestion for a week. */
@@ -396,14 +421,19 @@ export async function dismissSuggestion(db: Db, id: string, now: Date = new Date
   await mutateItem(db, id, () => ({ hiddenUntil }));
 }
 
-/** Tap on the chip of an item we do not count. */
-export async function cycleState(db: Db, id: string): Promise<void> {
-  await mutateItem(db, id, (item) => (item.counted ? undefined : { state: nextState(item.state) }));
+/** Tap on the chip of an item we do not count. Going back to "יש" is a restock; the other states mark it low. */
+export async function cycleState(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+  const result = await mutateItem(db, id, (item) => (item.counted ? undefined : { state: nextState(item.state) }));
+  if (!result || result.after.state === result.before.state) return;
+  const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
+  await log(db, actor, result.after.state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
 }
 
-export async function deleteItem(db: Db, id: string): Promise<void> {
+export async function deleteItem(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+  const before = actor ? await getItem(db, id) : undefined;
   await stored(db).delete(id);
   await deleteUses(db, id);
+  if (before) await log(db, actor, "delete", itemEntity(before), [], now, itemSnapshot(before, await listStores(db)));
 }
 
 export async function countLow(db: Db): Promise<number> {

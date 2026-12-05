@@ -2,11 +2,12 @@ import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
 import { loadAllExpenses } from "@/lib/audit-expenses";
+import { loadAllItems, STATUS_NAMES, STATUSES } from "@/lib/audit-items";
 import { loadHistory, SECTIONS, SECTION_NAMES } from "@/lib/audit";
 import { getDb } from "@/lib/db";
 import { withFrom } from "@/lib/nav";
 
-type Query = { tab?: string; section?: string; person?: string; source?: string; category?: string; q?: string; cursor?: string };
+type Query = { tab?: string; section?: string; person?: string; source?: string; category?: string; store?: string; status?: string; q?: string; cursor?: string };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const text = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
@@ -106,6 +107,58 @@ async function AllExpenses({ query }: { query: Query }) {
   );
 }
 
+async function AllItems({ query }: { query: Query }) {
+  const view = await loadAllItems(getDb(), query);
+  const back = hereHref(query);
+  return (
+    <>
+      <form method="get" className="audit-filters" data-testid="items-filters">
+        <input type="hidden" name="tab" value="items" />
+        <input type="search" name="q" defaultValue={view.filter.q} placeholder="חיפוש: שם, קטגוריה, חנות" aria-label="חיפוש" />
+        <select name="category" defaultValue={view.filter.category} aria-label="קטגוריה">
+          <option value="">כל הקטגוריות</option>
+          {view.categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select name="store" defaultValue={view.filter.store} aria-label="חנות">
+          <option value="">כל החנויות</option>
+          {view.stores.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select name="status" defaultValue={view.filter.status} aria-label="מצב">
+          <option value="">כולם</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{STATUS_NAMES[s]}</option>)}
+        </select>
+        <button type="submit" className="button">סינון</button>
+      </form>
+      <p data-testid="items-total">
+        <strong>{view.count === 1 ? "מוצר אחד" : `${view.count} מוצרים`}</strong>
+      </p>
+      {view.rows.length === 0 ? (
+        <div className="empty"><strong>אין מוצרים</strong>אין מוצרים שמתאימים לסינון.</div>
+      ) : (
+        <ul className="sync-list" data-testid="items-list">
+          {view.rows.map((r) => {
+            const body = (
+              <>
+                <strong>{r.name}</strong> <span>{r.quantity}</span>
+                <small>{r.category} · {r.store}{r.removed ? " · הוסר" : ""}</small>
+              </>
+            );
+            return (
+              <li key={r.id}>
+                {r.removed ? (
+                  <div className="sync-row" data-testid="items-row">{body}</div>
+                ) : (
+                  <Link href={withFrom(`/inventory/${r.id}`, back)} className="sync-row" data-testid="items-row">{body}</Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
 export default async function AuditPage({ searchParams }: Props) {
   await connection();
   const raw = await searchParams;
@@ -115,10 +168,12 @@ export default async function AuditPage({ searchParams }: Props) {
     person: text(raw.person),
     source: text(raw.source),
     category: text(raw.category),
+    store: text(raw.store),
+    status: text(raw.status),
     q: text(raw.q),
     cursor: text(raw.cursor),
   };
-  const tab = query.tab === "all" ? "all" : "history";
+  const tab = query.tab === "all" || query.tab === "items" ? query.tab : "history";
   return (
     <main>
       <BackLink href="/settings" />
@@ -129,9 +184,10 @@ export default async function AuditPage({ searchParams }: Props) {
       <nav className="sync-chips" aria-label="תצוגה">
         <Link href="/settings/audit?tab=history" className="sync-chip" aria-current={tab === "history" ? "page" : undefined}>היסטוריה</Link>
         <Link href="/settings/audit?tab=all" className="sync-chip" aria-current={tab === "all" ? "page" : undefined}>כל ההוצאות</Link>
+        <Link href="/settings/audit?tab=items" className="sync-chip" aria-current={tab === "items" ? "page" : undefined}>כל המוצרים</Link>
       </nav>
 
-      {tab === "history" ? <History query={query} /> : <AllExpenses query={query} />}
+      {tab === "history" ? <History query={query} /> : tab === "all" ? <AllExpenses query={query} /> : <AllItems query={query} />}
     </main>
   );
 }

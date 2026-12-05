@@ -11,12 +11,39 @@ export const PAGE_SIZE = 50;
 /** How many events are read from the database in one go while filtering. */
 export const BATCH = 200;
 
-export const SECTIONS = ["expenses"] as const;
+export const SECTIONS = ["expenses", "inventory", "chores"] as const;
 export type Section = (typeof SECTIONS)[number];
-export const SECTION_NAMES: Record<Section, string> = { expenses: "הוצאות" };
+export const SECTION_NAMES: Record<Section, string> = { expenses: "הוצאות", inventory: "מלאי וקניות", chores: "מטלות" };
 
-export type Action = "add" | "edit" | "delete";
-export const ACTION_TEXT: Record<Action, string> = { add: "הוסיף", edit: "שינה", delete: "מחק" };
+export type Action =
+  | "add"
+  | "edit"
+  | "delete"
+  | "quantity"
+  | "low"
+  | "restock"
+  | "list"
+  | "unlist"
+  | "tick"
+  | "untick"
+  | "done"
+  | "undone";
+export const ACTION_TEXT: Record<Action, string> = {
+  add: "הוסיף",
+  edit: "שינה",
+  delete: "מחק",
+  quantity: "שינה כמות",
+  low: "סימן כחסר",
+  restock: "חידש מלאי",
+  list: "הוסיף לרשימת קניות",
+  unlist: "הסיר מרשימת קניות",
+  tick: "סימן בקניות",
+  untick: "ביטל סימון בקניות",
+  done: "סימן כבוצע",
+  undone: "ביטל ביצוע",
+};
+/** What an item looked like when it was deleted, so the full list can still show it. */
+export type Snapshot = Record<string, string>;
 
 /** Where a change came from. */
 export type Source = "ידני" | "RiseUp" | "Gmail";
@@ -31,6 +58,8 @@ export type AuditEvent = {
   /** The item, in words ("חלב · ₪45.90"). */
   label: string;
   changes: Change[];
+  /** Only on deletes of items: what the item looked like. */
+  snapshot?: Snapshot;
   /** The signed-in user's email, or the system source ("RiseUp"). */
   actor: string;
   source: string;
@@ -44,6 +73,7 @@ export type EventInput = {
   entityId: string;
   label: string;
   changes?: Change[];
+  snapshot?: Snapshot;
   actor: string;
   source: string;
 };
@@ -63,10 +93,44 @@ export async function recordEvent(db: Db, input: EventInput, now: Date = new Dat
       entityId: input.entityId,
       label: clip(input.label),
       changes: (input.changes ?? []).map((c) => ({ field: c.field, from: clip(c.from), to: clip(c.to) })),
+      ...(input.snapshot ? { snapshot: Object.fromEntries(Object.entries(input.snapshot).map(([k, v]) => [k, clip(v)])) } : {}),
       actor: input.actor,
       source: input.source,
       at: now.toISOString(),
     });
+    return true;
+  } catch (error) {
+    console.error("audit: could not write event", error);
+    return false;
+  }
+}
+
+/** Taps on the same thing by the same person within this long are one event. */
+export const BATCH_MS = 2 * 60 * 1000;
+
+/**
+ * Like `recordEvent` for one noisy change (a quantity tap). If the same person changed the same field
+ * of the same item in the last 2 minutes, that event is updated: first "before", latest "after".
+ * When the value is back where it started, the event is removed. Never throws.
+ */
+export async function recordBatched(db: Db, input: EventInput & { changes: [Change] }, now: Date = new Date()): Promise<boolean> {
+  try {
+    const repo = db.repo<AuditEvent>(COLLECTION);
+    const since = new Date(now.getTime() - BATCH_MS).toISOString();
+    const recent = await repo.list({ where: [{ field: "at", op: ">=", value: since }], orderBy: { field: "at", direction: "desc" } });
+    const [change] = input.changes;
+    const same = recent.find(
+      (e) =>
+        e.section === input.section &&
+        e.action === input.action &&
+        e.entityId === input.entityId &&
+        e.actor === input.actor &&
+        e.changes.length === 1 &&
+        e.changes[0].field === change.field,
+    );
+    if (!same) return await recordEvent(db, input, now);
+    if (same.changes[0].from === change.to) await repo.delete(same.id);
+    else await repo.update(same.id, { label: clip(input.label), changes: [{ field: change.field, from: same.changes[0].from, to: clip(change.to) }], at: now.toISOString() });
     return true;
   } catch (error) {
     console.error("audit: could not write event", error);
@@ -89,6 +153,19 @@ export const FIELD_NAMES: Record<string, string> = {
   date: "תאריך",
   payer: "משלם",
   note: "הערה",
+  name: "שם",
+  place: "מקום",
+  unit: "יחידה",
+  have: "כמות",
+  want: "כמות רצויה",
+  store: "חנות",
+  price: "מחיר",
+  state: "מצב",
+  counted: "ספירה",
+  interval: "כל כמה ימים",
+  effort: "מאמץ",
+  minutes: "דקות",
+  weekday: "יום קבוע",
 };
 
 type Fields = Pick<Expense, "amount" | "category" | "date" | "paidBy" | "note">;

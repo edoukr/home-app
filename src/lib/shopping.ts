@@ -1,6 +1,7 @@
+import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
 import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expense } from "@/lib/expenses";
-import { CATEGORIES, COLLECTION as INVENTORY, listItems, MAX_NAME_LENGTH, needsBuying, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { CATEGORIES, COLLECTION as INVENTORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
 import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
@@ -183,11 +184,18 @@ export async function loadSections(db: Db): Promise<Section[]> {
 }
 
 /** Tick or untick a line (shared by both phones). */
-export async function setLineChecked(db: Db, key: string, checked: boolean): Promise<void> {
+export async function setLineChecked(db: Db, key: string, checked: boolean, actor = "", now: Date = new Date()): Promise<void> {
   const [kind, id] = [key.slice(0, 2), key.slice(2)];
-  if (kind === "i:") await db.repo<Item>(INVENTORY).mutate(id, () => ({ checked }));
-  else if (kind === "p:") await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ checked }));
-  else if (kind === "o:") await db.repo<OneOff>(ONE_OFFS).mutate(id, () => ({ checked }));
+  let was = null as boolean | null;
+  const set = (doc: { checked: boolean }) => {
+    was = doc.checked;
+    return { checked };
+  };
+  let name: string | undefined;
+  if (kind === "i:") name = (await db.repo<Item>(INVENTORY).mutate(id, set))?.name;
+  else if (kind === "p:") name = (await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, set))?.text;
+  else if (kind === "o:") name = (await db.repo<OneOff>(ONE_OFFS).mutate(id, set))?.name;
+  if (name !== undefined && was !== checked) await log(db, actor, checked ? "tick" : "untick", { section: "inventory", id, name }, [], now);
 }
 
 export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string } | { ok: false; error: string };
@@ -204,18 +212,22 @@ export function findPantryItem(items: readonly Item[], name: string): Item | und
  * The add box on the list. A name that is in the pantry puts that item on the list;
  * anything else becomes a one-off line (no store, no amount). Typing the same one-off twice adds it once.
  */
-export async function addToShopping(db: Db, name: string, addedBy: string, now: Date = new Date()): Promise<AddResult> {
+export async function addToShopping(db: Db, name: string, addedBy: string, now: Date = new Date(), actor = ""): Promise<AddResult> {
   const clean = squash(name);
   if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.name };
   const match = findPantryItem(await listItems(db), clean);
   if (match) {
     await db.repo<Item>(INVENTORY).mutate(match.id, () => ({ needNow: true, addedBy, checked: false }));
+    await log(db, actor, "list", itemEntity(match), [], now);
     return { ok: true, kind: "pantry", name: match.name };
   }
   const repo = db.repo<OneOff>(ONE_OFFS);
   const existing = (await repo.list()).find((o) => !o.mealId && sameName(o.name, clean));
   if (existing) await repo.update(existing.id, { checked: false });
-  else await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
+  else {
+    const created = await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
+    await log(db, actor, "list", itemEntity(created), [], now);
+  }
   return { ok: true, kind: "oneoff", name: clean };
 }
 
@@ -303,7 +315,12 @@ export async function finishShopping(
     }
     const item = stock.find((i) => i.id === id)!;
     undo.items.push({ id, amount: item.amount, state: item.state, needNow: item.needNow, checked: item.checked });
-    await inventory.mutate(id, () => (item.counted ? { amount: Math.max(item.amount, item.want), needNow: false, checked: false } : { state: "have", needNow: false, checked: false }));
+    const restocked = Math.max(item.amount, item.want);
+    await inventory.mutate(id, () => (item.counted ? { amount: restocked, needNow: false, checked: false } : { state: "have", needNow: false, checked: false }));
+    const change = item.counted
+      ? { field: "have", from: formatQuantity(item.amount), to: formatQuantity(restocked) }
+      : { field: "state", from: STATE_LABELS[item.state], to: STATE_LABELS.have };
+    await log(db, input.paidBy, "restock", itemEntity(item), change.from === change.to ? [] : [change], now);
   }
   return { ok: true, count: ticked.length, undo };
 }
