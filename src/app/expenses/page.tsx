@@ -176,6 +176,10 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
         </>
       )}
 
+      <p className="month-projects-note" data-testid="projects-note">
+        עלויות של פרויקטים נספרות בנפרד, ולא נכללות בסכום החודשי.
+      </p>
+
       {flash && <FlashToast key={flashRaw} flash={flash} />}
       <Link href={addExpenseHref(month, today)} className="button add-fab">+ הוספת הוצאה</Link>
     </main>
