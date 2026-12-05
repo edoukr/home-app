@@ -28,6 +28,12 @@ export function orderText(count: number): string {
   return `יום הזמנת סופר. הרשימה מוכנה: ${count === 1 ? "מוצר אחד" : `${count} מוצרים`}`;
 }
 
+/** The label of an amount field: a question when there is one field, else the store ("שאר הדברים" for no store). */
+export function amountLabel(store: Pick<OrderStore, "storeId" | "title">, stores: number): string {
+  if (stores === 1) return "כמה שילמנו? (₪)";
+  return `${store.storeId === "" ? "שאר הדברים" : store.title} (₪)`;
+}
+
 /** The shopping list as the order card and the sheet need it: all stores, nothing ticked off. */
 export async function loadOrder(db: Db): Promise<OrderInfo> {
   const [sections, stores] = await Promise.all([loadSections(db), listStores(db)]);

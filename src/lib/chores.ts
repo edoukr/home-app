@@ -135,11 +135,13 @@ export function rowOf(chore: Chore, now: number): ChoreRow {
 
 export type Group = { title: string; chores: Chore[] };
 
-const GROUP_TITLES = ["כל יום-יומיים", "כל שבוע", "פעם בכמה זמן"] as const;
+/** Every title is true for every chore under it: 1-2 days, 3-6 days, 7-14 days, longer. */
+const GROUP_TITLES = ["כל יום-יומיים", "כמה פעמים בשבוע", "פעם בשבוע-שבועיים", "פעם בכמה זמן"] as const;
 
 function groupIndex(days: number): number {
   if (days <= 2) return 0;
-  return days <= 10 ? 1 : 2;
+  if (days <= 6) return 1;
+  return days <= 14 ? 2 : 3;
 }
 
 function byWear(chores: readonly Chore[], now: number): Chore[] {
@@ -258,6 +260,10 @@ export type Today = {
   bonus?: Chore;
   /** Nothing left to do today. */
   allClear: boolean;
+  /** Shabbat: nothing is suggested. */
+  shabbat: boolean;
+  /** There are no chores at all. */
+  empty: boolean;
 };
 
 /**
@@ -277,7 +283,8 @@ export function pickToday(
   const chores = allChores.filter((c) => !taken.has(c.name.trim()));
   const meal: Card[] = mealCards.slice(0, MAX_CARDS).map((m) => ({ chore: mealChore(m), done: m.done }));
   const mealMore = mealCards.length - meal.length;
-  if (isShabbat(now)) return { cards: meal, more: mealMore, allClear: meal.every((c) => c.done) };
+  const empty = allChores.length === 0;
+  if (isShabbat(now)) return { cards: meal, more: mealMore, allClear: meal.every((c) => c.done), shabbat: true, empty };
   const room = MAX_CARDS - meal.length;
   const today = dayOf(now);
   const todayLogs = logs.filter((l) => dayOf(l.doneAt) === today);
@@ -311,12 +318,18 @@ export function pickToday(
     allClear && cards.length > 0 && !bonusTaken
       ? byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && c.effort !== "heavy"), now)[0]
       : undefined;
-  return { cards, more, bonus, allClear };
+  return { cards, more, bonus, allClear, shabbat: false, empty };
 }
 
-/** Live line of the שירות room: "2 מתוך 3 היום", or "הכול נקי להיום" when there are no cards. */
+/** The line on the chores screen when there are no cards: Shabbat, no chores at all, or really clean. */
+export function idleText(today: Pick<Today, "shabbat" | "empty">): string {
+  if (today.shabbat) return "שבת. אין מטלות היום";
+  return today.empty ? "אין מטלות עדיין" : "הכול נקי להיום";
+}
+
+/** Live line of the שירות room: "2 מתוך 3 היום", or why there are no cards. */
 export function choresText(today: Today): string {
-  if (today.cards.length === 0) return "הכול נקי להיום";
+  if (today.cards.length === 0) return today.shabbat ? "שבת" : today.empty ? "אין מטלות" : "הכול נקי להיום";
   const done = today.cards.filter((c) => c.done).length;
   return `${done} מתוך ${today.cards.length} היום`;
 }

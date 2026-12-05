@@ -24,6 +24,7 @@ import {
   markDone,
   minutesText,
   choresText,
+  idleText,
   pickToday,
   rowOf,
   seedChores,
@@ -170,8 +171,14 @@ describe("groupChores", () => {
       ],
       NOW,
     );
-    expect(groups.map((g) => g.title)).toEqual(["כל יום-יומיים", "כל שבוע", "פעם בכמה זמן"]);
+    expect(groups.map((g) => g.title)).toEqual(["כל יום-יומיים", "פעם בשבוע-שבועיים", "פעם בכמה זמן"]);
     expect(groups[1].chores.map((c) => c.id)).toEqual(["w2", "w1"]);
+    const days = [3, 6, 7, 14, 15].map((d) => chore(`g${d}`, { intervalDays: d }));
+    expect(groupChores(days, NOW).map((g) => [g.title, g.chores.map((c) => c.intervalDays).sort((a, b) => a - b)])).toEqual([
+      ["כמה פעמים בשבוע", [3, 6]],
+      ["פעם בשבוע-שבועיים", [7, 14]],
+      ["פעם בכמה זמן", [15]],
+    ]);
     expect(groupChores([chore("d", { intervalDays: 2 })], NOW).map((g) => g.title)).toEqual(["כל יום-יומיים"]);
   });
   it("breaks ties by name, then id", () => {
@@ -290,12 +297,19 @@ describe("pickToday", () => {
   it("suggests nothing on Shabbat", () => {
     const shabbat = Date.parse("2026-12-05T10:00:00Z");
     const t = pickToday([chore("a", { lastDoneAt: shabbat - 30 * DAY_MS })], [], shabbat);
-    expect(t).toEqual({ cards: [], more: 0, allClear: true });
+    expect(t).toEqual({ cards: [], more: 0, allClear: true, shabbat: true, empty: false });
   });
-  it("choresText shows progress, or all clear without cards", () => {
-    expect(choresText({ cards: [], more: 0, allClear: true })).toBe("הכול נקי להיום");
+  it("choresText shows progress, or why there are no cards", () => {
+    const none = { cards: [], more: 0, allClear: true, shabbat: false, empty: false };
+    expect(choresText(none)).toBe("הכול נקי להיום");
+    expect(choresText({ ...none, shabbat: true })).toBe("שבת");
+    expect(choresText({ ...none, empty: true })).toBe("אין מטלות");
+    expect(idleText(none)).toBe("הכול נקי להיום");
+    expect(idleText({ ...none, shabbat: true })).toBe("שבת. אין מטלות היום");
+    expect(idleText({ ...none, empty: true })).toBe("אין מטלות עדיין");
+    expect(pickToday([], [], NOW).empty).toBe(true);
     const cards = [{ chore: chore("x"), done: true }, { chore: chore("y"), done: false }, { chore: chore("z"), done: false }];
-    expect(choresText({ cards, more: 0, allClear: false })).toBe("1 מתוך 3 היום");
+    expect(choresText({ ...none, cards, allClear: false })).toBe("1 מתוך 3 היום");
   });
 });
 

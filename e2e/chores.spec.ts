@@ -83,7 +83,9 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
     await page.getByRole("button", { name: `סימון כבוצע: ${name}` }).click();
     await expect(page.getByRole("button", { name: `סימון כבוצע: ${name}` })).toHaveAttribute("aria-pressed", "true");
   }
-  await expect(page.getByTestId("chore-clear")).toHaveText("הכול נקי להיום");
+  // More chores are due, so it does not claim the house is clean.
+  await expect(page.getByTestId("chore-clear")).toHaveText("סיימתם את של היום");
+  await expect(page.getByRole("link", { name: /עוד \d+ ←/ })).toBeVisible();
   await expect(page.getByTestId("week-line")).toHaveText("השבוע עשיתם 3 דברים ביחד");
   await expect(cards).toHaveCount(3);
   // One optional bonus chore.
@@ -114,6 +116,9 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page).toHaveURL(/\/chores\/all$/);
   await expect(page.getByRole("heading", { name: "כל יום-יומיים" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "פעם בכמה זמן" })).toBeVisible();
+  // Every group title is true for its rows: "כמה פעמים בשבוע" holds 3-6 days, nothing longer.
+  await expect(page.getByRole("heading", { name: "כל שבוע", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "כמה פעמים בשבוע" })).toBeVisible();
   await expect(page.getByTestId("chore-row")).toHaveCount(15);
   // The circles of the 3 chores done today show as done.
   await expect(page.locator('.chore-done-small[aria-pressed="true"]')).toHaveCount(3);
@@ -125,6 +130,8 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page.getByLabel("כל כמה ימים")).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "קטנה" })).toHaveCount(0);
   await expect(page.getByLabel("דקות (לא חובה)")).toHaveCount(0);
+  // The new form is name, how often and save: no "big task" chip.
+  await expect(page.getByLabel("משימה גדולה")).toHaveCount(0);
   await page.getByRole("button", { name: "אחר..." }).click();
   await page.getByLabel("כל כמה ימים").fill("3");
   await shot(page, "chores-new");
@@ -159,6 +166,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // Edit keeps the big-task toggle: an old heavy chore shows it on.
   await page.getByTestId("chore-row").filter({ hasText: "שואב אבק" }).getByRole("link").click();
   await expect(page.getByLabel("משימה גדולה")).toBeChecked();
+  await expect(page.getByText("לא יותר ממשימה גדולה אחת ביום")).toBeVisible();
   await page.getByRole("link", { name: "ביטול" }).click();
 
   // Delete the extra one.
