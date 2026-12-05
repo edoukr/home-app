@@ -104,11 +104,13 @@ export function backTarget(
   from: string | null | undefined,
   prev: string | null,
   fallback: string,
+  /** True when the browser history can't be trusted (e.g. back from an OAuth round trip): link, never history. */
+  noHistory = false,
 ): { href: string; useHistory: boolean } {
   const path = (p: string) => p.split(/[?#]/)[0];
   const usablePrev = prev && !path(prev).startsWith(`${pathname.replace(/\/$/, "")}/`) ? prev : null;
-  if (from) return { href: from, useHistory: usablePrev !== null && path(from) === path(usablePrev) };
-  if (usablePrev) return { href: usablePrev, useHistory: true };
+  if (from) return { href: from, useHistory: !noHistory && usablePrev !== null && path(from) === path(usablePrev) };
+  if (usablePrev) return { href: usablePrev, useHistory: !noHistory };
   return { href: fallback, useHistory: false };
 }
 

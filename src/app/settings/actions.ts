@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { runSync, saveRiseupAccount, syncMessage } from "@/lib/riseup-run";
@@ -32,7 +32,7 @@ export async function resetSettingsAction() {
   if (!email) redirect("/login");
   await resetSettings(getDb(), email);
   revalidatePath("/", "layout");
-  redirect("/settings/shopping");
+  redirect("/settings/shopping", RedirectType.replace);
 }
 
 export type AccountFormState = { error?: string; saved?: boolean; value?: string };

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { addDish, addMeal, copyDishes, deleteMeal, removeDish, toggleIngredient, updateMeal, type MealErrors } from "@/lib/meals";
@@ -37,14 +37,14 @@ export async function saveMeal(_prev: MealFormState, formData: FormData): Promis
     const result = await updateMeal(db, id, input);
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
-      redirect(result.ok ? afterSave(text(formData, "from"), `/meals/${id}`) : "/meals");
+      redirect(result.ok ? afterSave(text(formData, "from"), `/meals/${id}`) : "/meals", RedirectType.replace);
     }
     return { errors: result.errors, values };
   }
   const added = await addMeal(db, input);
   if (added.ok) {
     revalidatePath("/", "layout");
-    redirect(`/meals/${added.meal.id}`);
+    redirect(`/meals/${added.meal.id}`, RedirectType.replace);
   }
   return { errors: added.errors, values };
 }
@@ -53,7 +53,7 @@ export async function deleteMealAction(formData: FormData) {
   await signedIn();
   await deleteMeal(getDb(), text(formData, "id"));
   revalidatePath("/", "layout");
-  redirect("/meals");
+  redirect("/meals", RedirectType.replace);
 }
 
 export async function addDishAction(_prev: DishFormState, formData: FormData): Promise<DishFormState> {

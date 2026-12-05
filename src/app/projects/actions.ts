@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { deleteAllProjectPhotos, deleteProjectPhoto } from "@/lib/project-photos";
@@ -62,14 +62,14 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
     const result = await updateProject(db, id, input, undefined, await email());
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
-      redirect(result.ok ? `/projects/${id}` : "/projects");
+      redirect(result.ok ? `/projects/${id}` : "/projects", RedirectType.replace);
     }
     return { errors: result.errors, values };
   }
   const added = await addProject(db, input, undefined, await email());
   if (added.ok) {
     revalidatePath("/", "layout");
-    redirect(`/projects/${added.project.id}?added=1`);
+    redirect(`/projects/${added.project.id}?added=1`, RedirectType.replace);
   }
   return { errors: added.errors, values };
 }
@@ -80,7 +80,7 @@ export async function deleteProjectAction(formData: FormData) {
   await deleteAllProjectPhotos(getDb(), getPhotoStore(), id);
   await deleteProject(getDb(), id, await email());
   revalidatePath("/", "layout");
-  redirect("/projects");
+  redirect("/projects", RedirectType.replace);
 }
 
 export async function addItemAction(_prev: ItemFormState, formData: FormData): Promise<ItemFormState> {

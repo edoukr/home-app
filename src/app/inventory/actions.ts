@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { afterSave, safeFrom } from "@/lib/nav";
@@ -68,9 +68,9 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
       // Remember the place for the next new item.
       (await cookies()).set(LAST_PLACE_COOKIE, values.place, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
       // Adding from the list's own button: stay on a fresh form to add another.
-      if (!from) redirect(addAnotherUrl(values.name, new Date()));
+      if (!from) redirect(addAnotherUrl(values.name, new Date()), RedirectType.replace);
     }
-    redirect(afterSave(from, "/inventory"));
+    redirect(afterSave(from, "/inventory"), RedirectType.replace);
   }
   return { errors: result.errors, values };
 }
@@ -119,7 +119,7 @@ export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteItem(getDb(), String(formData.get("id") ?? ""), await emailOf());
   revalidatePath("/", "layout");
-  redirect(afterSave(formData.get("from"), "/inventory"));
+  redirect(afterSave(formData.get("from"), "/inventory"), RedirectType.replace);
 }
 
 /** Remember the list view (by category or by store) for a year. */
