@@ -22,6 +22,7 @@ import { loadSyncedSections } from "@/lib/meals";
 import { allLines } from "@/lib/shopping";
 import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount } from "@/lib/units";
+import { STARTER_TITLE } from "@/lib/starter-pantry";
 import { KitchenTabs } from "@/app/kitchen-tabs";
 import { setViewAction } from "./actions";
 import { SheetProvider, SuggestionRow, type RowData } from "./item-row";
@@ -41,7 +42,7 @@ function rowData(item: Item, rates: Rates): RowData {
   };
 }
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; place?: string }> }) {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; place?: string; starter?: string }> }) {
   await connection();
   const db = getDb();
   const settings = await loadSettings(db);
@@ -71,10 +72,17 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <Link href="/inventory/new" className="button">+ פריט</Link>
       </div>
 
+      {query.starter && (
+        <p className="field-hint" role="status" data-testid="starter-done">{query.starter.slice(0, 80)}</p>
+      )}
+
       {items.length === 0 ? (
         <div className="empty">
           <strong>עוד אין פריטים</strong>
           לחצו על ״+ פריט״ כדי להתחיל.
+          <div className="inv-actions">
+            <Link href="/inventory/starter" className="button button-quiet" data-testid="starter-link">{STARTER_TITLE}</Link>
+          </div>
         </div>
       ) : (
         <SheetProvider>

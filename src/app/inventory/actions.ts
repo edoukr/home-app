@@ -23,6 +23,7 @@ import {
   type ItemField,
 } from "@/lib/inventory";
 import { promoteOneOff } from "@/lib/shopping";
+import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
 
 export type ItemFormState = {
@@ -131,6 +132,15 @@ export async function deleteItemAction(formData: FormData) {
   await deleteItem(getDb(), String(formData.get("id") ?? ""), await emailOf());
   revalidatePath("/", "layout");
   redirect(afterSave(formData.get("from"), "/inventory"), RedirectType.replace);
+}
+
+/** Add the ticked starter basics, then back to the pantry with a note of what happened. */
+export async function addStarterAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  const names = formData.getAll("name").map(String);
+  const result = await addStarterItems(getDb(), names, new Date(), await whoAmI(), await emailOf());
+  revalidatePath("/", "layout");
+  redirect(`/inventory?starter=${encodeURIComponent(starterResultText(result))}`, RedirectType.replace);
 }
 
 /** Remember the list view (by category or by store) for a year. */
