@@ -17,8 +17,11 @@ test("add, edit and delete an expense: three events and the full list", async ({
   await page.goto("/settings");
   await page.getByRole("link", { name: "פעולות" }).click();
   await page.getByRole("link", { name: "כל ההוצאות" }).click();
+  // Wait for the new tab's own form: text typed (or a submit) on the old tab is lost when it swaps in.
+  await expect(page.getByTestId("all-filters")).toBeVisible();
   await page.getByLabel("חיפוש").fill(note);
   await page.getByRole("button", { name: "סינון" }).click();
+  await expect(page).toHaveURL(/tab=all.*q=/);
   await expect(page.getByTestId("all-row")).toHaveCount(1);
   await expect(page.getByTestId("all-row")).toContainText("02/04/2019");
   await expect(page.getByTestId("all-total")).toContainText("₪240");
@@ -97,8 +100,10 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
 
   // The full list has it, with the current quantity.
   await page.goto("/settings/audit?tab=items");
+  await expect(page.getByTestId("items-filters")).toBeVisible();
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();
+  await expect(page).toHaveURL(/tab=items.*q=/);
   await expect(page.getByTestId("items-row")).toHaveCount(1);
   await expect(page.getByTestId("items-row")).toContainText("4 מתוך 6");
   await expect(page.getByTestId("items-row")).toContainText("מוצרי חלב וביצים");
@@ -108,8 +113,10 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await page.goto("/settings/audit?tab=items");
+  await expect(page.getByTestId("items-filters")).toBeVisible();
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();
+  await expect(page).toHaveURL(/tab=items.*q=/);
   await expect(page.getByTestId("items-row")).toHaveCount(1);
   await expect(page.getByTestId("items-row")).toContainText("הוסר");
 
