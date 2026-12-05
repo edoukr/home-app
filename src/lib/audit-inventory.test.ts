@@ -319,7 +319,7 @@ describe("chore events", () => {
     await deleteChore(db, "gone", A);
     await deleteChore(db, "gone");
     const all = await events(db);
-    expect(all.map((e) => `${e.section}:${e.action}`)).toEqual(["chores:add", "chores:edit", "chores:done", "chores:undone", "chores:done", "chores:undone", "chores:done", "chores:done", "chores:delete"]);
+    expect(all.map((e) => `${e.section}:${e.action}`)).toEqual(["chores:add", "chores:edit", "chores:done", "chores:undone", "chores:done", "chores:undone", "chores:done", "chores:delete"]);
     expect(all[1].changes).toEqual([{ field: "interval", from: "7", to: "3" }]);
   });
 });

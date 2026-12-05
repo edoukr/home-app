@@ -2,6 +2,8 @@ import { shiftDay } from "@/lib/dates";
 import type { Db } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
 
+/** Pre-selected when there is no history yet. */
+export const DEFAULT_CATEGORY = "מכולת";
 /** How many common categories are shown first. */
 export const TOP_COUNT = 3;
 /** Days of history used to find the common categories. */
@@ -49,7 +51,7 @@ export function buildCategoryHints(expenses: Hint[], categories: readonly string
     .filter((e) => norm(e.note) !== "")
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((e) => ({ note: e.note, category: e.category }));
-  return { ordered, preselect: top[0] ?? "", notes };
+  return { ordered, preselect: top[0] ?? DEFAULT_CATEGORY, notes };
 }
 
 /** Category of the newest past expense whose note equals (or starts with) the typed note. */

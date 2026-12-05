@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { markBack } from "@/app/usage-tracker";
-import { backLabel, backTarget, parseStack, previousPath, pushPath } from "@/lib/nav";
+import { backLabel, backTarget, parseStack, popPath, previousPath, pushPath } from "@/lib/nav";
 
 export const NAV_KEY = "nav-stack";
 
@@ -55,10 +55,12 @@ export function BackLink({
         markBack();
         if (!target.useHistory || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
+        // We are leaving this page: drop it from the stack now, so the next screen's label is right.
+        sessionStorage.setItem(NAV_KEY, JSON.stringify(popPath(pushPath(parseStack(sessionStorage.getItem(NAV_KEY)), pathname))));
         router.back();
       }}
     >
-      {label ?? backLabel(target.href)}
+      {label ?? backLabel(target.href, href)}
     </Link>
   );
 }

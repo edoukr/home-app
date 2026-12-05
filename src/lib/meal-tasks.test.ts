@@ -199,7 +199,7 @@ describe("cards in שירות", () => {
   });
 
   it("shows on Shabbat too, and is clear once all are done", async () => {
-    expect(pickToday([plain("a")], [], SATURDAY)).toEqual({ cards: [], more: 0, allClear: true });
+    expect(pickToday([plain("a")], [], SATURDAY)).toEqual({ cards: [], more: 0, allClear: true, shabbat: true, empty: false });
     const open = pickToday([plain("a")], [], SATURDAY, [card("m1"), card("m2", true)]);
     expect(open.cards.map((c) => [c.chore.id, c.done])).toEqual([["m1", false], ["m2", true]]);
     expect(open.allClear).toBe(false);

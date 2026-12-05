@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
-import { clock, dayOf, loadDay, parseDay, rowOf } from "@/lib/chores";
+import { clock, dayOf, idleText, loadDay, parseDay, rowOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { loadToday, openMealTasks } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
@@ -22,7 +21,6 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
 
   return (
     <main>
-      <BackLink href="/" />
       <header className="room-header" data-paint="rose">
         <h1>שירות</h1>
       </header>
@@ -49,6 +47,8 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
           weekLine={live.weekLine}
           more={live.today.more}
           allClear={live.today.allClear}
+          idleText={idleText(live.today)}
+          empty={live.today.empty}
           bonus={live.today.bonus && rowOf(live.today.bonus, live.now)}
         />
       )}

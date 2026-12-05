@@ -73,7 +73,7 @@ describe("lastExpenseText", () => {
 
 describe("loadHomeInfo", () => {
   const now = new Date("2026-12-04T08:00:00Z");
-  const serviceLine = expect.stringMatching(/^(הכול נקי להיום|\d+ מתוך \d+ היום)$/);
+  const serviceLine = expect.stringMatching(/^(הכול נקי להיום|שבת|אין מטלות|\d+ מתוך \d+ היום)$/);
 
   it("is empty on a new database", async () => {
     const info = await loadHomeInfo(getDb(), now);
@@ -107,6 +107,14 @@ describe("loadHomeInfo", () => {
       service: serviceLine,
     });
     expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);
+  });
+
+  it("the kitchen line names what is on the shopping list, one-offs too (#333)", async () => {
+    const db = getDb();
+    await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
+    await db.repo("shopping-oneoffs").create({ name: "נורות", checked: false, addedBy: "", createdAt: "x" });
+    await db.repo("shopping-oneoffs").create({ name: "מתנה", checked: false, addedBy: "", createdAt: "x" });
+    expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("חסר: חלב, מתנה ועוד 1");
   });
 
   it("shows the next task of an active project", async () => {

@@ -32,16 +32,30 @@ test("bar is on every room, tabs are 44px+, and the current room is marked", asy
   expect(home.x).toBeGreaterThan(service.x);
 });
 
-test("at 320px every tab stays on one line", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  await signIn(page);
-  await page.goto("/expenses");
-  const nav = page.getByRole("navigation", { name: "חדרים" });
-  const heights = await nav.getByRole("link").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
-  expect(new Set(heights).size).toBe(1);
-  const fits = await nav.getByRole("link", { name: "חדר עבודה" }).evaluate((el) => el.scrollWidth <= el.clientWidth);
-  expect(fits).toBe(true);
-});
+for (const width of [320, 412]) {
+  test(`at ${width}px: icons only, 5 equal cells, the active one is filled`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await signIn(page);
+    await page.goto("/expenses");
+    const nav = page.getByRole("navigation", { name: "חדרים" });
+    expect((await nav.innerText()).trim()).toBe("");
+    const boxes = await nav.getByRole("link").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height) };
+      }),
+    );
+    expect(boxes).toHaveLength(5);
+    for (const b of boxes) {
+      expect(Math.abs(b.w - width / 5)).toBeLessThan(1);
+      expect(b.h).toBeGreaterThanOrEqual(48);
+    }
+    await expect(nav.locator("[data-active=true]")).toHaveCount(1);
+    await expect(nav.getByRole("link", { name: "חדר עבודה" })).toHaveAttribute("data-active", "true");
+    const fills = await nav.locator("a > svg").evaluateAll((els) => els.map((el) => el.getAttribute("fill")));
+    expect(fills.filter((f) => f === "currentColor")).toHaveLength(1);
+  });
+}
 
 test("tap each tab; the active one has aria-current", async ({ page }) => {
   await signIn(page);

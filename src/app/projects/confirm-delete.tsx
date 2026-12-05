@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Delete asks first: one tap shows the question, the second tap deletes. */
 export function ConfirmDelete({
@@ -18,6 +18,10 @@ export function ConfirmDelete({
   compact?: boolean;
 }) {
   const [asking, setAsking] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (asking) formRef.current?.scrollIntoView({ block: "nearest" });
+  }, [asking]);
   if (!asking) {
     return (
       <button
@@ -31,7 +35,7 @@ export function ConfirmDelete({
     );
   }
   return (
-    <form action={action} className={compact ? "confirm-inline" : "confirm"} role="alertdialog" aria-label="אישור מחיקה">
+    <form ref={formRef} action={action} className={compact ? "confirm-inline" : "confirm"} role="alertdialog" aria-label="אישור מחיקה">
       {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <strong>{question}</strong>
       <button type="submit" className="button button-danger">כן, למחוק</button>

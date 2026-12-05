@@ -101,7 +101,9 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await expect(line(page, `${milk} ×3`)).toBeChecked();
 
     await section.getByRole("button", { name: /סיימנו קניות/ }).click();
-    await expect(page.getByText("2 פריטים חוזרים למלאי")).toBeVisible();
+    // Only the pantry item "returns to stock"; the project item says which project it is for (#324).
+    await expect(page.getByText("פריט אחד חוזר למלאי")).toBeVisible();
+    await expect(page.getByText(`פריט אחד לפרויקט ${project}`)).toBeVisible();
     await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("abc");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("הסכום");
@@ -137,9 +139,13 @@ test("shopping: add a one-off with one field, tick it away, it never reaches the
   await box.press("Enter");
   await expect(line(page, bulbs)).toBeVisible();
   await expect(box).toHaveValue("");
-  await expect(page.getByRole("link", { name: "שמירה במלאי" }).first()).toBeVisible();
-  const heading = page.getByRole("heading", { name: /בלי חנות/, level: 2 });
-  await expect(heading).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // No "save to pantry" link on a line in the store.
+  await expect(page.getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
+  // Without any store set up there is no "בלי חנות" heading, only the count.
+  if ((await page.getByRole("heading", { level: 2 }).count()) === 0) {
+    await expect(page.getByRole("heading", { name: /בלי חנות/ })).toHaveCount(0);
+    await expect(page.getByTestId("shop-count")).toContainText(/פריט/);
+  }
   await shot(page, "shopping-one-off");
 
   await page.goto("/inventory");
@@ -149,9 +155,12 @@ test("shopping: add a one-off with one field, tick it away, it never reaches the
   // Tapping the name (not the box) ticks the row.
   await page.getByText(bulbs, { exact: true }).click();
   await expect(line(page, bulbs)).toBeChecked();
-  await page.getByRole("button", { name: /סיימנו קניות · בלי חנות/ }).click();
-  await page.getByRole("button", { name: "שמירה" }).click();
+  await page.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await page.getByRole("button", { name: "שמירה", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
+  // Offered for the pantry; not taking it keeps the pantry clean.
+  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(bulbs);
+  await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(line(page, bulbs)).toHaveCount(0);
   await page.goto("/inventory");
   await expect(page.getByRole("link", { name: bulbs })).toHaveCount(0);
@@ -171,7 +180,8 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
     await box.fill(rice);
     await box.press("Enter");
     await expect(page.getByTestId(`store-${store}`)).toContainText(rice);
-    await expect(page.getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
+    // The pantry item has no "save to pantry" link (other one-offs may be on the list at the same time).
+    await expect(page.locator("li", { has: page.getByRole("checkbox", { name: rice }) }).getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
 
     await box.fill("א".repeat(81));
     await box.press("Enter");
@@ -180,10 +190,18 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
     await box.fill(gift);
     await box.press("Enter");
     await expect(line(page, gift)).toBeVisible();
-    await page.getByRole("link", { name: "שמירה במלאי" }).click();
-    await expect(page.getByLabel("שם")).toHaveValue(gift);
+    await expect(page.getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
+    await line(page, gift).click();
+    await expect(line(page, gift)).toBeChecked();
+    await page.getByTestId("shopping-list").getByRole("button", { name: /סיימנו קניות/ }).first().click();
+    await page.getByRole("button", { name: "שמירה", exact: true }).click();
+    // Save the bought one-off to the pantry in one tap.
+    await page.getByRole("button", { name: "שמירה במלאי", exact: true }).click();
+    await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toHaveCount(0);
+    await page.goto("/inventory");
+    await expect(page.getByRole("link", { name: gift, exact: true }).first()).toBeVisible();
   } finally {
-    await cleanup(page, { items: [rice], store });
+    await cleanup(page, { items: [rice, gift], store });
   }
 });
 

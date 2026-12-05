@@ -22,6 +22,7 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
+import { promoteOneOff } from "@/lib/shopping";
 import { loadMyName } from "@/lib/users";
 
 export type ItemFormState = {
@@ -60,7 +61,11 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
     const duplicate = await duplicateOf(db, values.name);
     if (duplicate) return { duplicate, values };
   }
-  const result = id ? await updateItem(db, id, values, actor) : await addItem(db, values, new Date(), await whoAmI(), actor);
+  const added = id ? undefined : await addItem(db, values, new Date(), await whoAmI(), actor);
+  const result = added ?? (await updateItem(db, id, values, actor));
+  // Saved from a one-off line on the list: the new item takes the line's place.
+  const oneOffId = String(formData.get("oneOff") ?? "");
+  if (added?.ok && oneOffId) await promoteOneOff(db, oneOffId, added.item.id, await whoAmI(), actor);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
     const from = safeFrom(formData.get("from"));

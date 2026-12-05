@@ -44,6 +44,30 @@ test("shows a too-big message for a huge amount", async ({ page }) => {
   await expect(page.locator(".field-error")).toContainText("גדול מדי");
 });
 
+test("add form: a category is pre-selected, so an amount and one tap save", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await expect(page.locator('input[name="category"]:checked')).toHaveCount(1);
+  await page.getByLabel("סכום (₪)").fill("12");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+});
+
+test("add form: today is shown once, the date chip has a readable label", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await expect(page.getByTestId("date-text")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /תאריך אחר/ })).toBeVisible();
+});
+
+test("budgets: a huge amount says too big", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/budgets");
+  await page.locator("main").getByLabel("בית").fill("99999999");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("גדול מדי");
+});
+
 // A month in the past, so other tests (which use today) do not change the numbers.
 test("month screen: totals, split, categories and list update; delete one", async ({ page }) => {
   await signIn(page);
@@ -69,7 +93,7 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
 
-  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page).toHaveURL(/\/expenses\?month=2020-03$/);
   await page.goto("/expenses?month=2020-03");
   await expect(page.getByTestId("month-total")).toHaveText("₪100");
   await expect(page.locator(".cat-bars li")).toHaveCount(1);
@@ -85,7 +109,8 @@ test("edit an expense", async ({ page }, testInfo) => {
   await page.getByRole("link", { name: /נורה/ }).click();
   await page.getByLabel("סכום (₪)").fill("25");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  // Back to the month it was opened from.
+  await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-05$`));
   await page.goto(`/expenses?month=${y}-05`);
   await expect(page.getByTestId("month-total")).toHaveText("₪25");
 });
@@ -102,7 +127,7 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await page.getByRole("radio", { name: "אוכל בחוץ" }).check();
   await page.getByRole("radio", { name: "Partner" }).check();
   await page.getByRole("button", { name: "אתמול" }).click();
-  await expect(page.getByTestId("date-text")).toHaveText("אתמול");
+  await expect(page.getByTestId("date-text")).toHaveCount(0);
 
   // A picked date is shown as DD/MM/YYYY, not in the phone's order.
   await page.getByLabel("תאריך", { exact: true }).fill("2020-12-03");
@@ -149,10 +174,10 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await expect(page).toHaveURL(/\/expenses\/budgets(\?.*)?$/);
   await page.getByLabel("מכולת").fill("100");
   await page.getByLabel("רכב").fill("100");
-  await page.getByLabel("בית").fill("abc");
+  await page.locator("main").getByLabel("בית").fill("abc");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("עד שתי ספרות");
-  await page.getByLabel("בית").fill("");
+  await page.locator("main").getByLabel("בית").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   // The running month says how the budget is going and compares with the same point last month.
@@ -178,7 +203,7 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   // The form shows what was saved.
   await page.goto("/expenses/budgets");
   await expect(page.getByLabel("מכולת")).toHaveValue("100");
-  await expect(page.getByLabel("בית")).toHaveValue("");
+  await expect(page.locator("main").getByLabel("בית")).toHaveValue("");
 
   // Clear the budgets so other tests see none.
   await page.getByLabel("מכולת").fill("");

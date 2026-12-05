@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { addToShopping, finishShopping, setLineChecked, undoFinish, type AddResult, type FinishResult, type Undo } from "@/lib/shopping";
+import { addToShopping, finishShopping, saveBoughtToPantry, setLineChecked, undoFinish, type AddResult, type FinishResult, type Undo } from "@/lib/shopping";
 import { loadMyName } from "@/lib/users";
 
 async function email(): Promise<string> {
@@ -35,6 +35,15 @@ export async function finishAction(storeId: string, amount: string): Promise<Fin
   const result = await finishShopping(getDb(), { storeId, amount, paidBy: me });
   if (result.ok) revalidatePath("/", "layout");
   return result;
+}
+
+/** "לשמור במלאי?" after shopping. */
+export async function saveBoughtAction(names: string[]): Promise<number> {
+  const user = (await auth())?.user;
+  if (!user?.email) redirect("/login");
+  const saved = await saveBoughtToPantry(getDb(), names, await loadMyName(getDb(), user.email, user.name), user.email);
+  revalidatePath("/", "layout");
+  return saved;
 }
 
 /** The undo toast. */

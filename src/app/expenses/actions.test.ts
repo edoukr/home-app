@@ -11,10 +11,15 @@ vi.mock("next/navigation", () => ({
   redirect: (u: string, t?: string) => redirect(u, t),
   RedirectType: { push: "push", replace: "replace" },
 }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("./flash-cookie", () => ({ setFlash: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
+vi.mock("@/lib/expense-flash", () => ({ deletedFlash: (e: unknown) => ({ undo: e }), savedFlash: vi.fn() }));
+vi.mock("@/lib/users", () => ({ allowedPayer: vi.fn(), loadOtherUsers: vi.fn(), resolvePayer: vi.fn() }));
 vi.mock("@/lib/expenses", () => ({ deleteExpense: (...a: unknown[]) => deleteExpense(...a) }));
 
 import { deleteExpenseAction } from "./actions";
+import { setFlash } from "./flash-cookie";
 
 const form = (id: string) => {
   const f = new FormData();
@@ -31,9 +36,18 @@ describe("deleteExpenseAction", () => {
     expect(deleteExpense).not.toHaveBeenCalled();
   });
 
-  it("deletes and returns to /expenses when signed in", async () => {
+  it("deletes, shows the undo toast and returns to /expenses when signed in", async () => {
     auth.mockResolvedValue({ user: { email: "a@b.c" } });
+    deleteExpense.mockResolvedValue({ id: "e1" });
     await expect(deleteExpenseAction(form("e1"))).rejects.toThrow("REDIRECT:/expenses:replace");
     expect(deleteExpense).toHaveBeenCalledWith({}, "e1", "a@b.c");
+    expect(setFlash).toHaveBeenCalledWith({ undo: { id: "e1" } });
+  });
+
+  it("shows no toast when it was already gone", async () => {
+    auth.mockResolvedValue({ user: { email: "a@b.c" } });
+    deleteExpense.mockResolvedValue(undefined);
+    await expect(deleteExpenseAction(form("e1"))).rejects.toThrow("REDIRECT:/expenses:replace");
+    expect(setFlash).not.toHaveBeenCalled();
   });
 });

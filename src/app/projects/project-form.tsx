@@ -23,8 +23,10 @@ export function ProjectForm({
   const e = state.errors ?? {};
 
   return (
-    <form action={action} className="expense-form">
+    // A new `version` (someone else saved first) remounts the form with their values.
+    <form action={action} className="expense-form" key={v.version}>
       {id && <input type="hidden" name="id" value={id} />}
+      {id && <input type="hidden" name="version" defaultValue={v.version ?? ""} />}
 
       <label className="field">
         <span>שם הפרויקט</span>
@@ -70,10 +72,25 @@ export function ProjectForm({
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 
+      {e.version && <small className="field-error" role="alert">{e.version}</small>}
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>
-      <Link href={cancelHref} className="text-button">ביטול</Link>
+      {id ? (
+        // Editing inline: close the section and undo typed changes; stay on the project.
+        <button
+          type="button"
+          className="text-button"
+          onClick={(ev) => {
+            ev.currentTarget.form?.reset();
+            ev.currentTarget.closest("details")?.removeAttribute("open");
+          }}
+        >
+          ביטול
+        </button>
+      ) : (
+        <Link href={cancelHref} className="text-button">ביטול</Link>
+      )}
     </form>
   );
 }

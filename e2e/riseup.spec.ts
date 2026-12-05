@@ -27,6 +27,16 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page.getByTestId("riseup-status")).toContainText("הטוקן תקין");
   await expect(page.getByTestId("riseup-status")).toContainText("עודכן היום");
 
+  // Only the admin sees the strip: on home and on the expenses page.
+  await page.goto("/");
+  await expect(page.getByTestId("home-inbox-strip")).toBeVisible();
+  await signIn(page, "partner@example.com");
+  await page.goto("/");
+  await expect(page.getByTestId("home-inbox-strip")).toHaveCount(0);
+  await page.goto("/expenses");
+  await expect(page.getByTestId("inbox-strip")).toHaveCount(0);
+  await signIn(page);
+
   // The strip on the expenses page leads to the inbox.
   await page.goto("/expenses");
   await page.getByTestId("inbox-strip").click();
@@ -51,21 +61,35 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
 
   // Approve one with another category, ignore one.
   await shop.getByLabel(/קטגוריה/).selectOption("בית");
+  // Who paid: the approver by default, switchable before אישור.
+  await expect(shop.getByLabel(/מי שילם/)).toHaveValue("e2e@example.com");
+  await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
   await food.getByText("⋯").click();
-  await food.getByRole("button", { name: /התעלם/ }).click();
+  // The open menu is in the flow: it does not cover the next row's buttons.
+  const ignore = food.getByRole("button", { name: /התעלם/ });
+  const nextRow = rows.filter({ hasText: "קפה" }).getByRole("button", { name: /אישור/ });
+  const a = (await ignore.boundingBox())!;
+  const b = (await nextRow.boundingBox())!;
+  expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
+  await ignore.click();
   await expect(rows).toHaveCount(1);
 
   // Approve all.
   await page.getByRole("button", { name: /אשר הכול/ }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByTestId("flash-toast")).toHaveText(new RegExp(`נוספה הוצאה אחת · פברואר ${year} ←`));
+  await page.getByTestId("flash-toast").getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${year}-02$`));
+  await page.goto("/expenses/inbox");
   await expect(page.getByText("אין מה לאשר")).toBeVisible();
 
   // 50 (by hand) + 77.77 + 50 (approved). The ignored one is not counted.
   await page.goto(`/expenses?month=${year}-02`);
   await expect(page.getByTestId("month-total")).toHaveText("₪177.77");
   await expect(page.locator(".cat-bars li", { hasText: "בית" })).toContainText("₪77.77");
-  await expect(page.getByText("סופר שכונתי · Test")).toBeVisible();
+  await expect(page.getByText("סופר שכונתי · Partner")).toBeVisible();
   await expect(page.getByText("מסעדה")).toHaveCount(0);
   await page.goto("/expenses");
   await expect(page.getByTestId("inbox-strip")).toHaveCount(0);

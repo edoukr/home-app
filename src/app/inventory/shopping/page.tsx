@@ -2,7 +2,8 @@ import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { loadSections, shoppingText } from "@/lib/shopping";
+import { loadSyncedSections } from "@/lib/meals";
+import { shoppingText } from "@/lib/shopping";
 import { KitchenTabs } from "@/app/kitchen-tabs";
 import { CopyButton } from "../copy-button";
 import { ShoppingList } from "./shopping-list";
@@ -10,7 +11,7 @@ import { ShoppingList } from "./shopping-list";
 export default async function ShoppingPage(props: PageProps<"/inventory/shopping">) {
   await connection();
   const from = safeFrom((await props.searchParams).from);
-  const sections = await loadSections(getDb());
+  const sections = await loadSyncedSections(getDb());
   const text = shoppingText(sections);
   return (
     <main>

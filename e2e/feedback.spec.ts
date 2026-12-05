@@ -21,3 +21,13 @@ test("feedback: send from any screen, issue gets the text, page and sender", asy
   expect(issue.body).toContain("`/inventory`");
   expect(issue.body).toMatch(/שולח\/ת: \S+/);
 });
+
+test("feedback: opening the form scrolls it above the bottom nav and focuses the text", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory");
+  await page.getByRole("button", { name: "משוב" }).click();
+  const box = (await page.getByRole("dialog", { name: "משוב" }).boundingBox())!;
+  const nav = (await page.locator(".bottom-nav").boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(nav.y + 1);
+  await expect(page.getByLabel("מה תרצו לספר לנו?")).toBeFocused();
+});

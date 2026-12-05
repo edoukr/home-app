@@ -1,20 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import {
-  backToStockText,
   checkedCount,
+  countText,
+  finishSummary,
+  lineCount,
   lineLabel,
   lineSub,
+  showStoreHeadings,
   toggleLine,
   UNDO_SECONDS,
   type Line,
   type Section,
   type Undo,
 } from "@/lib/shopping";
-import { addLineAction, checkLineAction, finishAction, undoAction } from "./actions";
+import { addLineAction, checkLineAction, finishAction, saveBoughtAction, undoAction } from "./actions";
 
 function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
   const sub = lineSub(line);
@@ -27,30 +29,24 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
           {sub && <span className="inv-sub">{sub}</span>}
         </span>
       </button>
-      {line.key.startsWith("o:") && (
-        <Link className="shop-save" href={`/inventory/new?name=${encodeURIComponent(line.name)}&from=${encodeURIComponent("/inventory/shopping")}`}>
-          שמירה במלאי
-        </Link>
-      )}
     </li>
   );
 }
 
 /** The sheet of one store: how many go back to stock, what we paid. */
-function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: (undo: Undo) => void; onCancel: () => void }) {
+function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: (undo: Undo, bought: string[]) => void; onCancel: () => void }) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const count = checkedCount(section);
   function submit(form: FormData) {
     startTransition(async () => {
       const result = await finishAction(section.storeId, String(form.get("amount") ?? ""));
-      if (result.ok) onDone(result.undo);
+      if (result.ok) onDone(result.undo, result.bought);
       else setError(result.error);
     });
   }
   return (
     <form action={submit} className="shop-sheet" role="group" aria-label={`סיום קניות: ${section.title}`}>
-      <strong>{backToStockText(count)}</strong>
+      {finishSummary(section).map((text) => <strong key={text}>{text}</strong>)}
       <label className="field">
         <span>כמה שילמנו? (₪, לא חובה)</span>
         <input name="amount" inputMode="decimal" autoComplete="off" aria-invalid={!!error} autoFocus />
@@ -97,6 +93,37 @@ function AddBox() {
   );
 }
 
+/** After shopping: offer to keep the bought one-offs in the pantry (all ticked, one tap to save). */
+function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void }) {
+  const [picked, setPicked] = useState(names);
+  const [pending, startTransition] = useTransition();
+  return (
+    <form
+      className="shop-sheet"
+      role="group"
+      aria-label="לשמור במלאי?"
+      action={() =>
+        startTransition(async () => {
+          await saveBoughtAction(picked);
+          onClose();
+        })
+      }
+    >
+      <strong>לשמור במלאי? {names.join(", ")}</strong>
+      {names.map((n) => (
+        <label key={n} className="check">
+          <input type="checkbox" checked={picked.includes(n)} onChange={(e) => setPicked(e.target.checked ? [...picked, n] : picked.filter((x) => x !== n))} />
+          <span>{n}</span>
+        </label>
+      ))}
+      <div className="sug-actions">
+        <button type="submit" className="button" disabled={pending || picked.length === 0}>{pending ? "שומר…" : "שמירה במלאי"}</button>
+        <button type="button" className="button button-quiet" onClick={onClose}>לא עכשיו</button>
+      </div>
+    </form>
+  );
+}
+
 /** The shopping list: tick in the store, finish per store, undo for a few seconds. */
 export function ShoppingList({ sections }: { sections: Section[] }) {
   const router = useRouter();
@@ -104,6 +131,8 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
   const [, startTransition] = useTransition();
   const [openStore, setOpenStore] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [offer, setOffer] = useState<string[]>([]);
+  const headings = showStoreHeadings(shown);
 
   // Both phones see the same ticks: look again when the app comes back to the front.
   useEffect(() => {
@@ -137,15 +166,23 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
           הכול במלאי.
         </div>
       )}
+      {!headings && shown.length > 0 && <p className="field-hint" data-testid="shop-count">{countText(lineCount(shown))}</p>}
       <div data-testid="shopping-list">
         {shown.map((s) => {
           const ticked = checkedCount(s);
           return (
-            <section key={s.storeId} aria-labelledby={`store-${s.storeId}`} className="shop-store" data-testid={`store-${s.title}`}>
-              <h2 id={`store-${s.storeId}`} className="shop-store-title">
-                <span>{s.title}</span>
-                <span className="shop-store-count">{s.groups.reduce((n, g) => n + g.lines.length, 0)}</span>
-              </h2>
+            <section
+              key={s.storeId}
+              {...(headings ? { "aria-labelledby": `store-${s.storeId}` } : { "aria-label": "רשימת קניות" })}
+              className="shop-store"
+              data-testid={`store-${s.title}`}
+            >
+              {headings && (
+                <h2 id={`store-${s.storeId}`} className="shop-store-title">
+                  <span>{s.title}</span>
+                  <span className="shop-store-count">{s.groups.reduce((n, g) => n + g.lines.length, 0)}</span>
+                </h2>
+              )}
               {s.groups.map((g) => (
                 <div key={g.title} className="shop-group">
                   <h3 className="section-title">{g.title}</h3>
@@ -158,16 +195,17 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
                 <FinishSheet
                   section={s}
                   onCancel={() => setOpenStore(null)}
-                  onDone={(u) => {
+                  onDone={(u, bought) => {
                     setOpenStore(null);
                     setUndo(u);
+                    setOffer(bought);
                   }}
                 />
               ) : (
                 ticked > 0 && (
                   <div className="shop-finish">
                     <button type="button" className="button" onClick={() => setOpenStore(s.storeId)}>
-                      סיימנו קניות · {s.title} ({ticked})
+                      {headings ? `סיימנו קניות · ${s.title} (${ticked})` : `סיימנו קניות (${ticked})`}
                     </button>
                   </div>
                 )
@@ -176,6 +214,7 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
           );
         })}
       </div>
+      {offer.length > 0 && <SaveOffer key={offer.join("|")} names={offer} onClose={() => setOffer([])} />}
       {undo && (
         <div className="toast" role="status">
           <span>הקנייה נשמרה</span>
@@ -185,6 +224,7 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
             onClick={() => {
               const u = undo;
               setUndo(null);
+              setOffer([]);
               startTransition(async () => {
                 await undoAction(u);
               });

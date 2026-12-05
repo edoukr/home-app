@@ -3,9 +3,10 @@ import type { Db } from "@/lib/db";
 import { formatDate } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
 import { isValidDate, todayIso } from "@/lib/expenses";
-import { listItems, MAX_NAME_LENGTH, type Item } from "@/lib/inventory";
+import { chipLow, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, type Item } from "@/lib/inventory";
+import { formatAmount } from "@/lib/units";
 import type { MealTask } from "@/lib/meal-tasks";
-import { ONE_OFFS, type OneOff } from "@/lib/shopping";
+import { loadSections, ONE_OFFS, type OneOff, type Section } from "@/lib/shopping";
 
 export const COLLECTION = "meals";
 export const MAX_GUESTS = 99;
@@ -152,21 +153,67 @@ export function inStock(item: Item): boolean {
   return item.counted ? item.amount > 0 : item.state !== "out";
 }
 
-export type IngredientRow = { key: string; name: string; status: "have" | "buy"; inPantry: boolean };
+export type IngredientRow = {
+  key: string;
+  name: string;
+  status: "have" | "buy";
+  /** In the pantry with enough: stocked and not low. */
+  inPantry: boolean;
+  /** How much the pantry has: "יש 1", "יש", "נגמר בקרוב", "נגמר". "" when it is not a pantry item. */
+  pantry: string;
+  /** The pantry item, when there is one. */
+  itemId: string;
+};
 
-/** Every ingredient of the meal once (by normalized name): "have" when the pantry has it, else "buy". A tap overrides. */
+/** What the pantry has of an item: "יש 3" (counted), "יש", "נגמר בקרוב" or "נגמר". */
+export function pantryText(item: Item): string {
+  if (!item.counted) return STATE_LABELS[item.state];
+  return item.amount > 0 ? `יש ${formatAmount(item.amount, item.unit)}` : "נגמר";
+}
+
+/**
+ * Every ingredient of the meal once (by normalized name): "have" when the pantry has enough, else "buy"
+ * (not in the pantry, out, or low). A tap overrides.
+ */
 export function ingredientRows(meal: Pick<Meal, "dishes" | "overrides">, items: readonly Item[]): IngredientRow[] {
-  const stocked = new Set(items.filter(inStock).map((i) => normalizeName(i.name)));
+  const pantry = new Map<string, Item>();
+  for (const i of items) if (!pantry.has(normalizeName(i.name))) pantry.set(normalizeName(i.name), i);
   const rows = new Map<string, IngredientRow>();
   for (const dish of meal.dishes) {
     for (const name of dish.ingredients) {
       const key = normalizeName(name);
       if (rows.has(key)) continue;
-      const inPantry = stocked.has(key);
-      rows.set(key, { key, name, inPantry, status: meal.overrides[key] ?? (inPantry ? "have" : "buy") });
+      const item = pantry.get(key);
+      const inPantry = !!item && inStock(item) && !chipLow(item);
+      rows.set(key, {
+        key,
+        name,
+        inPantry,
+        pantry: item ? pantryText(item) : "",
+        itemId: item?.id ?? "",
+        status: meal.overrides[key] ?? (inPantry ? "have" : "buy"),
+      });
     }
   }
   return [...rows.values()];
+}
+
+/** Pantry item id -> names of the upcoming meals that need it (the item is on the list as a pantry line). */
+export function pantryMealNames(meals: readonly Meal[], items: readonly Item[], now: Date): Map<string, string[]> {
+  const onList = new Set(items.filter(needsBuying).map((i) => i.id));
+  const out = new Map<string, string[]>();
+  for (const meal of meals.filter((m) => isUpcoming(m, now)).sort(byTime)) {
+    for (const r of ingredientRows(meal, items)) {
+      if (r.status === "buy" && onList.has(r.itemId)) out.set(r.itemId, [...(out.get(r.itemId) ?? []), meal.name]);
+    }
+  }
+  return out;
+}
+
+/** The chip of an ingredient: "יש במזווה", "נקנה" (done, but not from the pantry) or "לקנות". */
+export function statusText(row: Pick<IngredientRow, "status" | "inPantry">): string {
+  if (row.status === "buy") return "לקנות";
+  return row.inPantry ? "יש במזווה" : "נקנה";
 }
 
 /** The chip on a row: "3 לקנות", "הכול מוכן", or "אין מנות" before any dish. */
@@ -193,12 +240,26 @@ export async function getMeal(db: Db, id: string): Promise<Meal | undefined> {
   return repo(db).get(id);
 }
 
-/** Put the meal's "buy" ingredients on the shopping list as one-offs grouped "ארוחה: <name>", and take off the rest. */
+/** Only a meal that is still to come puts lines on the list. */
+export const isUpcoming = (meal: Meal, now: Date): boolean => splitMeals([meal], now).upcoming.length === 1;
+
+/**
+ * Put the meal's "buy" ingredients on the shopping list as one-offs grouped "ארוחה: <name>", and take off the rest.
+ * A meal that is over puts nothing on the list. An ingredient that is a pantry item that is low or ran out
+ * uses the pantry line (it is on the list already), not a second one.
+ */
 export async function syncShopping(db: Db, mealId: string, now: Date = new Date()): Promise<void> {
   const oneOffs = db.repo<OneOff>(ONE_OFFS);
   const mine = (await oneOffs.list()).filter((o) => o.mealId === mealId);
-  const meal = await getMeal(db, mealId);
-  const wanted = meal ? ingredientRows(meal, await listItems(db)).filter((r) => r.status === "buy") : [];
+  const found = await getMeal(db, mealId);
+  const meal = found && isUpcoming(found, now) ? found : undefined;
+  const items = await listItems(db);
+  const pantry = new Map(items.map((i) => [normalizeName(i.name), i]));
+  // A pantry item that is low or out is on the list already as its own line (it shows the meal): no second line.
+  const wanted = (meal ? ingredientRows(meal, items).filter((x) => x.status === "buy") : []).filter((r) => {
+    const item = pantry.get(r.key);
+    return !item || !needsBuying(item);
+  });
   const keys = new Set(wanted.map((r) => r.key));
   for (const o of mine) if (!keys.has(o.mealKey ?? "")) await oneOffs.delete(o.id);
   if (!meal) return;
@@ -213,9 +274,23 @@ export async function syncShopping(db: Db, mealId: string, now: Date = new Date(
   }
 }
 
-/** How many of the meal's ingredients are on the shopping list now. */
-export async function onListCount(db: Db, mealId: string): Promise<number> {
-  return (await db.repo<OneOff>(ONE_OFFS).list()).filter((o) => o.mealId === mealId).length;
+/** Bring every meal and the list in line: upcoming meals, and meals that still have lines (over or deleted). */
+export async function syncAllMeals(db: Db, now: Date = new Date()): Promise<void> {
+  const [meals, oneOffs] = await Promise.all([listMeals(db), db.repo<OneOff>(ONE_OFFS).list()]);
+  const ids = new Set([...splitMeals(meals, now).upcoming.map((m) => m.id), ...oneOffs.flatMap((o) => (o.mealId ? [o.mealId] : []))]);
+  for (const id of ids) await syncShopping(db, id, now);
+}
+
+/** The shopping list, after the meals were brought in line with the pantry and the date. */
+export async function loadSyncedSections(db: Db, now: Date = new Date()): Promise<Section[]> {
+  await syncAllMeals(db, now);
+  const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
+  return loadSections(db, pantryMealNames(meals, items, now));
+}
+
+/** How many of the meal's ingredients are on the shopping list now (none once the meal is over). */
+export function onListCount(meal: Meal, rows: readonly IngredientRow[], now: Date): number {
+  return isUpcoming(meal, now) ? rows.filter((r) => r.status === "buy").length : 0;
 }
 
 export type SaveMealResult = { ok: true; meal: Meal } | { ok: false; errors: MealErrors };
@@ -315,13 +390,15 @@ export type MealPage = {
 };
 
 /** Everything the meal page needs, or undefined for an unknown id. */
-export async function loadMealPage(db: Db, id: string): Promise<MealPage | undefined> {
-  const meal = await getMeal(db, id);
-  if (!meal) return undefined;
-  const [items, all, onList] = await Promise.all([listItems(db), listMeals(db), onListCount(db, id)]);
+export async function loadMealPage(db: Db, id: string, now: Date = new Date()): Promise<MealPage | undefined> {
+  if (!(await getMeal(db, id))) return undefined;
+  // The pantry or the list may have changed since the last meal action.
+  await syncShopping(db, id, now);
+  const [meal, items, all] = await Promise.all([getMeal(db, id), listItems(db), listMeals(db)]);
   const copyFrom = all
     .filter((m) => m.id !== id && m.dishes.length > 0)
     .sort((a, b) => byTime(b, a))
     .map((m) => ({ id: m.id, label: `${m.name} · ${formatDate(m.date)}` }));
-  return { meal, line: mealLine(meal), rows: ingredientRows(meal, items), onList, copyFrom };
+  const rows = ingredientRows(meal!, items);
+  return { meal: meal!, line: mealLine(meal!), rows, onList: onListCount(meal!, rows, now), copyFrom };
 }

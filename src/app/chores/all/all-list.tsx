@@ -8,15 +8,17 @@ import { useDone } from "../use-done";
 
 export type ListGroup = { title: string; rows: ChoreRow[] };
 
-export function AllList({ groups }: { groups: ListGroup[] }) {
-  const { done, toastView } = useDone();
+export function AllList({ groups, doneIds }: { groups: ListGroup[]; doneIds: string[] }) {
+  const { overrides, done, undone, toastView } = useDone();
   return (
     <>
       {groups.map((g) => (
         <section key={g.title} aria-label={g.title}>
           <h2 className="section-title">{g.title}</h2>
           <ul className="chore-rows">
-            {g.rows.map((r) => (
+            {g.rows.map((r) => {
+              const isDone = overrides[r.id] ?? doneIds.includes(r.id);
+              return (
               <li key={r.id} className="chore-row" data-testid="chore-row">
                 <Link href={withFrom(`/chores/${r.id}/edit`, "/chores/all")} className="chore-info">
                   <span className="chore-name">{r.name}</span>
@@ -27,10 +29,14 @@ export function AllList({ groups }: { groups: ListGroup[] }) {
                   type="button"
                   className="chore-done chore-done-small"
                   aria-label={`סימון כבוצע: ${r.name}`}
-                  onClick={() => done(r.id, r.name)}
-                />
+                  aria-pressed={isDone}
+                  onClick={() => (isDone ? undone(r.id) : done(r.id, r.name))}
+                >
+                  {isDone ? "✓" : ""}
+                </button>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       ))}
