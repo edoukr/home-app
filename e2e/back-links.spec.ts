@@ -1,0 +1,132 @@
+import { expect, test } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+test("filter chips do not add history: the back link leaves in one tap", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "היסטוריית עדכונים" }).click();
+  await page.getByTestId("filters").getByRole("link", { name: "ריסאפ" }).click();
+  await expect(page).toHaveURL(/source=riseup/);
+  await page.getByTestId("filters").getByRole("link", { name: "מייל" }).click();
+  await expect(page).toHaveURL(/source=gmail/);
+  await shot(page, "syncs-back-after-chips");
+  await page.getByRole("link", { name: "→ ניהול" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await page.getByRole("link", { name: "ניטור" }).click();
+  await page.getByTestId("periods").getByRole("link", { name: "7 ימים" }).click();
+  await page.getByTestId("periods").getByRole("link", { name: "30 יום" }).click();
+  await expect(page).toHaveURL(/period=30d/);
+  await page.getByRole("link", { name: "→ ניהול" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await page.getByRole("link", { name: "פעולות" }).click();
+  await page.getByRole("link", { name: "כל ההוצאות" }).click();
+  await page.getByRole("link", { name: "כל המוצרים" }).click();
+  await page.getByRole("link", { name: "→ ניהול" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+test("the back link label matches where it goes after returning from a sub-screen", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "מקומות קנייה" }).click();
+  await page.getByRole("link", { name: "→ ניהול" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByRole("link", { name: "ניטור" }).click();
+  await expect(page.getByRole("link", { name: "→ ניהול" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "→ מקומות קנייה" })).toHaveCount(0);
+});
+
+test("room pages have no back link; sub-screens name their parent", async ({ page }) => {
+  await signIn(page);
+  for (const room of ["/chores", "/inventory", "/expenses", "/projects"]) {
+    await page.goto(room);
+    await expect(page.locator("a.back")).toHaveCount(0);
+  }
+  // Switching rooms never leaves a "last room" label behind.
+  await page.goto("/inventory");
+  await page.getByRole("link", { name: "שירות" }).last().click();
+  await expect(page).toHaveURL(/\/chores/);
+  await expect(page.locator("a.back")).toHaveCount(0);
+
+  await page.goto("/chores/all");
+  await expect(page.getByRole("link", { name: "→ שירות" })).toBeVisible();
+  // A fresh tab has no earlier page: the label is the default parent.
+  const fresh = await page.context().newPage();
+  await fresh.goto("/projects/new");
+  await expect(fresh.locator("a.back")).toHaveText("→ סדנה");
+});
+
+test("new project is named on the next screen's back link", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByRole("link", { name: "שירות" }).last().click();
+  await page.goto("/chores/new");
+  await expect(page.locator("a.back")).toHaveText("→ פרויקט חדש");
+});
+
+test("trends: tapping a bar keeps the scroll and adds no history", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses");
+  await page.getByRole("link", { name: "מגמות" }).click();
+  await expect(page).toHaveURL(/\/expenses\/trends$/);
+  await page.getByTestId("trend-detail").scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await page.getByTestId("trend-bar").first().click();
+  await expect(page).toHaveURL(/sel=/);
+  await page.getByTestId("trend-bar").nth(1).click();
+  await expect(page).toHaveURL(/sel=/);
+  await page.getByRole("link", { name: "3 חודשים" }).click();
+  await expect(page.getByTestId("trend-bar")).toHaveCount(3);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await page.getByRole("link", { name: "→ חדר עבודה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+});
+
+test("project edit: ביטול closes the section and stays on the project", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  const name = `ביטול ${Date.now()}`;
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\?added=1$/);
+  const url = page.url();
+
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByLabel("שם הפרויקט").fill("שם אחר");
+  await page.getByRole("button", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await page.getByText("עריכת פרויקט").click();
+  await expect(page.getByLabel("שם הפרויקט")).toHaveValue(name);
+});
+
+test("meal edit: save and ביטול return to the meal", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/meals/new");
+  const name = `ארוחה ${Date.now()}`;
+  await page.getByLabel("שם הארוחה").fill(name);
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/(?!new)[^/?]+/);
+  const meal = new URL(page.url()).pathname;
+
+  // Open from the list, so the meal page carries from=/meals.
+  await page.goto("/meals");
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await expect(page).toHaveURL(new RegExp(`${meal}\\?from=`));
+
+  await page.getByRole("link", { name: "עריכה" }).click();
+  await page.getByRole("button", { name: "עוד אדם" }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(new RegExp(`${meal}`));
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("link", { name: "→ מטבח · ארוחות" })).toBeVisible();
+
+  await page.getByRole("link", { name: "עריכה" }).click();
+  await page.getByRole("link", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(new RegExp(`${meal}`));
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+});

@@ -73,7 +73,21 @@ export function ProjectForm({
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>
-      <Link href={cancelHref} className="text-button">ביטול</Link>
+      {id ? (
+        // Editing inline: close the section and undo typed changes; stay on the project.
+        <button
+          type="button"
+          className="text-button"
+          onClick={(ev) => {
+            ev.currentTarget.form?.reset();
+            ev.currentTarget.closest("details")?.removeAttribute("open");
+          }}
+        >
+          ביטול
+        </button>
+      ) : (
+        <Link href={cancelHref} className="text-button">ביטול</Link>
+      )}
     </form>
   );
 }

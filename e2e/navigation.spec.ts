@@ -79,11 +79,13 @@ test("round trip: מלאי → רשימת קניות → מלאי → back lands
   await expect(page).toHaveURL(/\/inventory\/shopping/);
   await page.getByRole("button", { name: "מלאי", exact: true }).click();
   await expect(page).toHaveURL(/\/inventory$/);
-  await page.getByRole("link", { name: "→ כל החדרים" }).click();
+  // The room page has no back link: the bottom bar's בית goes home.
+  await expect(page.locator("a.back")).toHaveCount(0);
+  await page.getByRole("link", { name: "בית", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   // And the browser's own back button doesn't loop either.
   await page.goto("/inventory/shopping?from=%2Finventory");
   await page.getByRole("link", { name: "→ מטבח" }).click();
   await expect(page).toHaveURL(/\/inventory$/);
-  await expect(page.getByRole("link", { name: "→ כל החדרים" })).toHaveAttribute("href", "/");
+  await expect(page.locator("a.back")).toHaveCount(0);
 });

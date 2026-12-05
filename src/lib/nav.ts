@@ -35,7 +35,10 @@ const LABELS: Record<string, string> = {
   "/settings/syncs": "היסטוריית עדכונים",
   "/settings/audit": "פעולות",
   "/settings/learned": "מה האפליקציה למדה",
+  "/settings/shopping": "רשימת קניות",
+  "/settings/monitoring": "ניטור",
   "/settings/riseup": "ריסאפ",
+  "/expenses/trends": "מגמות",
   "/settings/gmail": "מייל",
   "/inventory": "מטבח",
   "/inventory/shopping": "מטבח · קניות",
@@ -52,15 +55,25 @@ const LABELS: Record<string, string> = {
 export function screenLabel(path: string): string | null {
   const pathname = path.split(/[?#]/)[0];
   if (LABELS[pathname]) return LABELS[pathname];
+  if (pathname === "/projects/new") return "פרויקט חדש";
+  if (pathname === "/meals/new") return "ארוחה חדשה";
   if (/^\/projects\/[^/]+$/.test(pathname)) return "פרויקט";
   if (/^\/meals\/[^/]+$/.test(pathname)) return "ארוחה";
   return null;
 }
 
-/** Back-link text: "→ <screen>" when the target is known, else "→ חזרה". */
-export function backLabel(target: string | null | undefined): string {
-  const name = target ? screenLabel(target) : null;
+/**
+ * Back-link text: "→ <screen>" when the target is known, else the name of
+ * `fallback` (the screen's default parent), else "→ חזרה".
+ */
+export function backLabel(target: string | null | undefined, fallback?: string | null): string {
+  const name = (target ? screenLabel(target) : null) ?? (fallback ? screenLabel(fallback) : null);
   return `→ ${name ?? "חזרה"}`;
+}
+
+/** The stack after a back step: drops the current page so the previous one is last. */
+export function popPath(stack: readonly string[]): string[] {
+  return stack.slice(0, -1);
 }
 
 const MAX_STACK = 30;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSave, backLabel, backTarget, parseStack, previousPath, pushPath, safeFrom, screenLabel, withFrom } from "./nav";
+import { afterSave, backLabel, backTarget, parseStack, popPath, previousPath, pushPath, safeFrom, screenLabel, withFrom } from "./nav";
 
 describe("safeFrom", () => {
   it("accepts same-origin paths", () => {
@@ -61,6 +61,23 @@ describe("labels", () => {
     expect(screenLabel("/meals")).toBe("מטבח · ארוחות");
     expect(screenLabel("/meals/m1")).toBe("ארוחה");
     expect(screenLabel("/nope")).toBeNull();
+  });
+  it("names the new-item forms and every ניהול screen", () => {
+    expect(screenLabel("/projects/new")).toBe("פרויקט חדש");
+    expect(screenLabel("/meals/new")).toBe("ארוחה חדשה");
+    expect(screenLabel("/settings/shopping")).toBe("רשימת קניות");
+    expect(screenLabel("/settings/monitoring")).toBe("ניטור");
+    expect(screenLabel("/expenses/trends")).toBe("מגמות");
+  });
+  it("falls back to the default parent's name", () => {
+    expect(backLabel("/nope", "/chores")).toBe("→ שירות");
+    expect(backLabel(null, "/chores/all")).toBe("→ כל המטלות");
+    expect(backLabel("/settings", "/chores")).toBe("→ ניהול");
+    expect(backLabel("/nope", "/nope2")).toBe("→ חזרה");
+  });
+  it("pops the current page off the stack", () => {
+    expect(popPath(["/a", "/b", "/c"])).toEqual(["/a", "/b"]);
+    expect(popPath([])).toEqual([]);
   });
   it("builds the back text", () => {
     expect(backLabel("/settings")).toBe("→ ניהול");

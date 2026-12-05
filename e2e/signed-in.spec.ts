@@ -137,7 +137,7 @@ test("home: the front door swing does not cover room text", async ({ page }) => 
   expect(overlap).toBe(false);
 });
 
-for (const path of ["/expenses", "/inventory", "/projects", "/expenses/new", "/expenses/budgets", "/inventory/shopping"]) {
+for (const path of ["/chores/all", "/projects/new", "/expenses/new", "/expenses/budgets", "/inventory/shopping"]) {
   test(`back link is at least 44px tall on ${path}`, async ({ page }) => {
     await signIn(page);
     await page.goto(path);
