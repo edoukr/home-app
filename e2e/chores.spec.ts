@@ -604,7 +604,7 @@ test("chores: the away pause stops the cards, shows its end date, and ends", asy
   // A bad date is refused.
   await page.getByLabel("מתי חוזרים").fill("לא תאריך");
   await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "כותבים תאריך" })).toBeVisible();
   // The form keeps what was typed (it is reset first, then refilled), so wait for that before typing again.
   await expect(page.getByLabel("מתי חוזרים")).toHaveValue("לא תאריך");
 
