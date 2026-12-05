@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   ERRORS,
   MAX_NOTE_LENGTH,
+  isTooBigAmount,
   addExpense,
   deleteExpense,
   getExpense,
@@ -31,6 +32,17 @@ describe("parseAmountToAgorot", () => {
     [" 0.01 ", 1],
     ["1000000", 100_000_000],
   ])("accepts %s", (raw, agorot) => expect(parseAmountToAgorot(raw)).toBe(agorot));
+
+  it("tells a too-big amount apart from a bad one", () => {
+    expect(isTooBigAmount("99999999999")).toBe(true);
+    expect(isTooBigAmount("1000000.01")).toBe(true);
+    expect(isTooBigAmount("1000000")).toBe(false);
+    expect(isTooBigAmount("abc")).toBe(false);
+    expect(validateExpense({ amount: "99999999999", category: "בית" })).toMatchObject({
+      ok: false,
+      errors: { amount: ERRORS.amountTooBig },
+    });
+  });
 
   it.each(["", "0", "0.00", "-5", "1.234", "abc", "1.", ".5", "1e3", "1000000.01", "1,2345", ",234", "1,234.567"])("rejects %j", (raw) =>
     expect(parseAmountToAgorot(raw)).toBeUndefined(),

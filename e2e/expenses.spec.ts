@@ -35,6 +35,15 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await expect(page.getByLabel("סכום (₪)")).toHaveValue("1.234");
 });
 
+test("shows a too-big message for a huge amount", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("99999999999");
+  await page.getByRole("radio", { name: "בית" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("גדול מדי");
+});
+
 // A month in the past, so other tests (which use today) do not change the numbers.
 test("month screen: totals, split, categories and list update; delete one", async ({ page }) => {
   await signIn(page);
