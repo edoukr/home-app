@@ -11,8 +11,11 @@ export function StoreForm({
   owners,
   initial,
   id,
+  version,
   from,
 }: {
+  /** The store's version when the form was opened, to refuse a stale save. */
+  version?: string;
   from?: string | null;
   kinds: readonly string[];
   categories: readonly string[];
@@ -37,6 +40,13 @@ export function StoreForm({
   return (
     <form ref={formRef} action={action} className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
+      {id && version !== undefined && <input type="hidden" name="version" value={version} />}
+      {state.message && (
+        <p className="field-error" role="alert">
+          {state.message}{" "}
+          <button type="button" className="text-button" onClick={() => window.location.reload()}>טעינה מחדש</button>
+        </p>
+      )}
       {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">

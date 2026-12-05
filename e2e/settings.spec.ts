@@ -72,7 +72,19 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
 
     // Back to the default: the suggestion goes away.
     await page.goto("/settings/shopping");
+    // "מתקדם" stays open after a save.
+    await page.getByText("מתקדם", { exact: true }).click();
+    await page.getByLabel("כמה ימים אחורה").fill("30");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByRole("status")).toHaveText("נשמר");
+    await expect(page.getByLabel("כמה ימים אחורה")).toBeVisible();
+
+    // Reset asks first; "no" keeps the numbers.
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await page.getByRole("button", { name: "לא, להשאיר" }).click();
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("10");
+    await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await page.getByRole("button", { name: "כן, לאפס" }).click();
     await expect(page).toHaveURL(/\/settings\/shopping$/);
     await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("3");
     await page.goto("/inventory");
@@ -89,6 +101,8 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
   } finally {
     await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    await page.getByRole("button", { name: "כן, לאפס" }).click();
+    await expect(page).toHaveURL(/\/settings\/shopping$/);
     await page.goto("/inventory");
     await page.getByRole("link", { name, exact: true }).click();
     await page.getByRole("button", { name: "מחיקת פריט" }).click();
@@ -111,7 +125,7 @@ test("settings: items without a rate say they are still learning", async ({ page
 
   await page.goto("/settings/learned");
   await openGroup(page, /^עוד לומדים \(\d+\)$/);
-  await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לומדים (0 שימושים)");
+  await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לא היה שימוש");
 
   await page.goto("/inventory");
   await page.getByRole("link", { name }).click();

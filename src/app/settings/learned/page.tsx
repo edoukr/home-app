@@ -10,12 +10,9 @@ function Row({ row }: { row: LearnedRow }) {
     <li>
       <Link href={withFrom(`/settings/items/${row.id}`, "/settings/learned")} className="learn-row">
         <strong>{row.name}</strong>
-        <span>{row.rate}</span>
+        {row.rate && <span>{row.rate}</span>}
         {row.daysLeft && <span>{row.daysLeft}</span>}
-        <small>
-          {row.lastUse ? `שימוש אחרון: ${row.lastUse} · ` : ""}
-          {row.uses} שימושים
-        </small>
+        <small>{row.usage}</small>
       </Link>
     </li>
   );

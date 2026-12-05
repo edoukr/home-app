@@ -29,6 +29,8 @@ export type Store = {
   /** Lowercase sender emails ("a@b.com") or whole domains ("@b.com") of this store's receipt emails. */
   senders: string[];
   createdAt: string;
+  /** Set on every edit. Old stores have none. */
+  updatedAt?: string;
 };
 
 export type StoreInput = {
@@ -62,7 +64,19 @@ export function isKind(value: string): value is StoreKind {
   return (KINDS as readonly string[]).includes(value);
 }
 
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("he") === b.trim().toLocaleLowerCase("he");
+/** Trim and collapse inner whitespace: "  שופרסל  דיל " -> "שופרסל דיל". */
+export function normalizeName(name: string): string {
+  return name.replace(/\s+/g, " ").trim();
+}
+
+const sameName = (a: string, b: string) => normalizeName(a).toLocaleLowerCase("he") === normalizeName(b).toLocaleLowerCase("he");
+
+/** The version of a store a form was opened on. */
+export function storeVersion(store: Pick<Store, "createdAt" | "updatedAt">): string {
+  return store.updatedAt ?? store.createdAt;
+}
+
+export const STALE_MESSAGE = "מישהו שינה את זה בינתיים. טענו מחדש ונסו שוב";
 
 /** "example.com" -> "https://example.com/". undefined when it is not a web address. */
 export function normalizeWebsite(raw: string): string | undefined {
@@ -118,7 +132,7 @@ function withSenders(store: Store): Store {
 export function validateStore(input: StoreInput, others: readonly Store[] = []): StoreValidation {
   const errors: StoreErrors = {};
 
-  const name = (input.name ?? "").trim();
+  const name = normalizeName(input.name ?? "");
   if (!name || name.length > MAX_NAME_LENGTH) errors.name = ERRORS.name;
   else if (others.some((s) => sameName(s.name, name))) errors.name = ERRORS.nameTaken;
 
@@ -251,12 +265,12 @@ export async function getStore(db: Db, id: string): Promise<Store | undefined> {
 }
 
 /** Take the categories and project-default flag away from every store except `ownerId`. */
-async function takeOver(db: Db, ownerId: string, value: ValidStore): Promise<void> {
+async function takeOver(db: Db, ownerId: string, value: ValidStore, now: Date): Promise<void> {
   const others = (await repo(db).list()).filter((s) => s.id !== ownerId);
   await Promise.all(
     others.map(async (s) => {
       const patch = releasePatch(s, value.categories, value.isProjectDefault);
-      if (patch) await repo(db).update(s.id, patch);
+      if (patch) await repo(db).update(s.id, { ...patch, updatedAt: now.toISOString() });
     }),
   );
 }
@@ -267,20 +281,22 @@ export async function addStore(db: Db, input: StoreInput, now: Date = new Date()
   const result = validateStore(input, await repo(db).list());
   if (!result.ok) return result;
   const store = await repo(db).create({ ...result.value, createdAt: now.toISOString() });
-  await takeOver(db, store.id, result.value);
+  await takeOver(db, store.id, result.value, now);
   await logStoreAdded(db, actor, store, now);
   return { ok: true, store };
 }
 
-export type SaveStoreResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: StoreErrors };
+export type SaveStoreResult = { ok: true } | { ok: false; notFound: true } | { ok: false; stale: true } | { ok: false; errors: StoreErrors };
 
-export async function updateStore(db: Db, id: string, input: StoreInput, actor = "", now: Date = new Date()): Promise<SaveStoreResult> {
+/** `version` is the `storeVersion` the form was opened on. A different one means someone saved in between. */
+export async function updateStore(db: Db, id: string, input: StoreInput, actor = "", now: Date = new Date(), version?: string): Promise<SaveStoreResult> {
   const before = await repo(db).get(id);
   if (!before) return { ok: false, notFound: true };
+  if (version !== undefined && version !== storeVersion(before)) return { ok: false, stale: true };
   const result = validateStore(input, (await repo(db).list()).filter((s) => s.id !== id));
   if (!result.ok) return result;
-  await repo(db).update(id, result.value);
-  await takeOver(db, id, result.value);
+  await repo(db).update(id, { ...result.value, updatedAt: now.toISOString() });
+  await takeOver(db, id, result.value, now);
   await logStoreEdited(db, actor, id, withSenders(before), result.value, now);
   return { ok: true };
 }

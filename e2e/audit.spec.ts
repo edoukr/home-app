@@ -52,6 +52,17 @@ test("add, edit and delete an expense: three events and the full list", async ({
   await shot(page, "audit-history");
 });
 
+test("a history search with no results says nothing was found and offers to clear it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/audit?tab=history&q=zzzנאנא");
+  const empty = page.getByTestId("history-empty");
+  await expect(empty).toContainText("לא נמצאו פעולות ל״zzzנאנא״");
+  await expect(empty).not.toContainText("יירשמו כאן");
+  await empty.getByRole("link", { name: "ניקוי סינון" }).click();
+  await expect(page).toHaveURL(/tab=history$/);
+  await expect(page.getByLabel("חיפוש")).toHaveValue("");
+});
+
 test("the audit view is only in ניהול, not on the expenses screen", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses");

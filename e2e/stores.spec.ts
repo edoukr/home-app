@@ -154,6 +154,54 @@ test("stores: item gets the category default, can override it, falls back when t
   }
 });
 
+test("stores: extra spaces in a name count as the same name", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const name = `שופרסל ${id} דיל`;
+  try {
+    await addStore(page, { name, kind: "חנות" });
+    await page.goto("/settings/stores/new");
+    await page.getByLabel("שם", { exact: true }).fill(`  שופרסל  ${id}   דיל `);
+    await page.getByRole("radio", { name: "חנות" }).check();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByText("כבר יש מקום קנייה בשם הזה")).toBeVisible();
+  } finally {
+    await deleteStore(page, name);
+  }
+});
+
+test("stores: an old form cannot undo someone else's change", async ({ page, context }) => {
+  await signIn(page);
+  const name = `ישן ${Date.now()}`;
+  // A second tab stands in for the other phone.
+  const other = await context.newPage();
+  try {
+    await addStore(page, { name, kind: "חנות" });
+    await row(page, name).click();
+    await expect(page).toHaveURL(/\/settings\/stores\/[^/]+/);
+    await expect(page.getByLabel("שם", { exact: true })).toHaveValue(name);
+    const url = page.url();
+
+    // Someone else renames it while this form is open.
+    await other.goto(url);
+    await other.getByLabel("שם", { exact: true }).fill(`${name} חדש`);
+    await other.getByRole("button", { name: "שמירה" }).click();
+    await expect(other).toHaveURL(/\/settings\/stores$/);
+
+    await page.getByRole("checkbox", { name: "קפה ותה" }).check();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "מישהו שינה את זה בינתיים" })).toBeVisible();
+    await expect(page).toHaveURL(url);
+
+    await page.getByRole("button", { name: "טעינה מחדש" }).click();
+    await expect(page.getByLabel("שם", { exact: true })).toHaveValue(`${name} חדש`);
+  } finally {
+    await other.close();
+    await deleteStore(page, `${name} חדש`);
+    await deleteStore(page, name);
+  }
+});
+
 test("stores: edit sender emails", async ({ page }) => {
   await signIn(page);
   const name = `שולחים ${Date.now()}`;
