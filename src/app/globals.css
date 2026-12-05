@@ -14,7 +14,7 @@
   --wall: 4px;
   --outer-wall: 7px;
   --radius: 3px;
-  --nav-h: 52px;
+  --nav-h: 64px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1266,12 +1266,25 @@ details.sync-details > summary { flex-wrap: wrap; }
 }
 .bottom-nav a {
   min-width: 0;
-  min-height: 48px;
+  min-height: 60px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
+  padding-inline: 2px;
   text-decoration: none;
   color: var(--ink);
+  opacity: 0.7;
+}
+.bottom-nav a[data-active="true"] { opacity: 1; font-weight: 700; }
+.bottom-nav span {
+  max-width: 100%;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bottom-nav svg { display: block; flex: none; }
 
