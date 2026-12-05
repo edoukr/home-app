@@ -2,7 +2,7 @@ import { logProject, logProjectSave, projectSnapshot, taskLabel } from "@/lib/au
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { formatDate } from "@/lib/dates";
-import { isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
+import { isTooBigAmount, isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
 
 /** In display order: idea, then in progress, then done. */
 export const STATUSES = ["רעיון", "בעבודה", "הושלם"] as const;
@@ -35,6 +35,8 @@ export type Project = {
   /** Integer agorot, or null when no budget was set. */
   budget: number | null;
   createdAt: string;
+  /** Set on every edit. With createdAt it is the version an edit form was loaded with. */
+  updatedAt?: string;
 };
 
 /** A cost entered on the project. */
@@ -71,6 +73,8 @@ export type ProjectInput = {
   budget?: string;
   /** Per stage, DD/MM/YYYY as typed; "" or missing for none. */
   dates?: Partial<Record<Status, string>>;
+  /** Version the edit form was loaded with (see `projectVersion`). Missing: no stale check. */
+  version?: string;
 };
 export type ProjectField = keyof ProjectInput;
 export type ProjectErrors = Partial<Record<ProjectField, string>>;
@@ -88,11 +92,16 @@ export const ERRORS = {
   status: "צריך לבחור סטטוס",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
   budget: "התקציב צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  budgetTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   dates: "התאריך צריך להיות בצורה יום/חודש/שנה, למשל 03/12/2026",
+  datesOrder: "תאריך של שלב לא יכול להיות לפני התאריך של השלב הקודם",
+  stale: "מישהו שינה את הפרויקט בינתיים. מוצגים הערכים החדשים, בדקו ונסו שוב",
   costText: `צריך תיאור (עד ${MAX_ITEM_LENGTH} תווים)`,
   costAmount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  costTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   text: `צריך טקסט (עד ${MAX_ITEM_LENGTH} תווים)`,
   price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  priceTooBig: "המחיר גדול מדי, המקסימום הוא ₪1,000,000",
 } as const;
 
 export function isStatus(value: string): value is Status {
@@ -112,24 +121,32 @@ export function validateProject(input: ProjectInput): ProjectValidation {
   const status = (input.status ?? "").trim();
   if (!isStatus(status)) errors.status = ERRORS.status;
 
-  const note = (input.note ?? "").trim();
+  // Browsers send a line break as CRLF; count it as one character, like the textarea does.
+  const note = (input.note ?? "").replace(/\r\n?/g, "\n").trim();
   if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;
 
   let budget: number | null = null;
   const budgetRaw = (input.budget ?? "").trim();
   if (budgetRaw !== "") {
     const parsed = parseAmountToAgorot(budgetRaw);
-    if (parsed === undefined) errors.budget = ERRORS.budget;
+    if (parsed === undefined) errors.budget = isTooBigAmount(budgetRaw) ? ERRORS.budgetTooBig : ERRORS.budget;
     else budget = parsed;
   }
 
+  // Dates of stages after the current one are dropped: moving back clears the later stages.
   const stageDates: Partial<Record<Status, string>> = {};
-  for (const stage of STATUSES) {
+  let before = "";
+  const last = isStatus(status) ? STATUSES.indexOf(status) : STATUSES.length - 1;
+  for (const [i, stage] of STATUSES.entries()) {
     const raw = (input.dates?.[stage] ?? "").trim();
     if (raw === "") continue;
     const iso = parseDisplayDate(raw);
     if (iso === undefined) errors.dates = ERRORS.dates;
-    else stageDates[stage] = iso;
+    else if (i <= last) {
+      if (iso < before) errors.dates ??= ERRORS.datesOrder;
+      before = iso;
+      stageDates[stage] = iso;
+    }
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -155,8 +172,9 @@ export function validateCost(input: CostInput): CostValidation {
   const errors: CostErrors = {};
   const text = (input.text ?? "").trim();
   if (!text || text.length > MAX_ITEM_LENGTH) errors.text = ERRORS.costText;
-  const amount = parseAmountToAgorot((input.amount ?? "").trim());
-  if (amount === undefined) errors.amount = ERRORS.costAmount;
+  const amountRaw = (input.amount ?? "").trim();
+  const amount = parseAmountToAgorot(amountRaw);
+  if (amount === undefined) errors.amount = isTooBigAmount(amountRaw) ? ERRORS.costTooBig : ERRORS.costAmount;
   if (errors.text || amount === undefined) return { ok: false, errors };
   return { ok: true, value: { text, amount } };
 }
@@ -193,6 +211,23 @@ export function mergeStageDates(
   return dates;
 }
 
+/** What an edit form was loaded with, to notice that someone else saved in between. */
+export function projectVersion(project: Pick<Project, "createdAt" | "updatedAt">): string {
+  return project.updatedAt ?? project.createdAt;
+}
+
+/** Edit form values (text as shown to the user) for a project. */
+export function projectFormValues(project: Project): Record<string, string> {
+  return {
+    name: project.name,
+    status: project.status,
+    note: project.note,
+    budget: project.budget === null ? "" : String(project.budget / 100),
+    version: projectVersion(project),
+    ...Object.fromEntries(STATUSES.map((s, i) => [`date${i}`, project.stageDates[s] ? formatDate(project.stageDates[s]) : ""])),
+  };
+}
+
 export function costTotal(list: readonly Pick<ProjectCost, "amount">[]): number {
   return list.reduce((sum, c) => sum + c.amount, 0);
 }
@@ -225,7 +260,7 @@ export function validateItem(kind: Kind, input: ItemInput): ItemValidation {
   const priceRaw = (input.price ?? "").trim();
   if (kind === "buy" && priceRaw !== "") {
     const parsed = parseAmountToAgorot(priceRaw);
-    if (parsed === undefined) errors.price = ERRORS.price;
+    if (parsed === undefined) errors.price = isTooBigAmount(priceRaw) ? ERRORS.priceTooBig : ERRORS.price;
     else price = parsed;
   }
 
@@ -263,6 +298,20 @@ export function sortItems(items: readonly ProjectItem[]): ProjectItem[] {
   return [...items].sort(
     (a, b) =>
       Number(a.done) - Number(b.done) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
+}
+
+/**
+ * Like `sortItems`, but a row stays where it was when its `done` flag changes: it sorts by the
+ * flag it had when first seen (`seen`; new ids use their current flag). Fast taps never move the next row.
+ */
+export function sortItemsStable<T extends Pick<ProjectItem, "id" | "done" | "createdAt">>(
+  items: readonly T[],
+  seen: ReadonlyMap<string, boolean>,
+): T[] {
+  const flag = (i: T) => seen.get(i.id) ?? i.done;
+  return [...items].sort(
+    (a, b) => Number(flag(a)) - Number(flag(b)) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
   );
 }
 
@@ -373,7 +422,10 @@ function projects(db: Db) {
       return p && withDefaults(p);
     },
     create: async (data: Omit<Project, "id">) => withDefaults(await repo.create(data)),
-    update: (id: string, data: Partial<Omit<Project, "id">>) => repo.update(id, data),
+    mutate: async (id: string, change: Parameters<typeof repo.mutate>[1]) => {
+      const p = await repo.mutate(id, change);
+      return p && withDefaults(p);
+    },
     delete: (id: string) => repo.delete(id),
   };
 }
@@ -445,7 +497,8 @@ export async function addProject(db: Db, input: ProjectInput, now: Date = new Da
 export type SaveProjectResult =
   | { ok: true }
   | { ok: false; notFound: true }
-  | { ok: false; errors: ProjectErrors };
+  /** `stale` is set when someone saved after the form was loaded: the current project. */
+  | { ok: false; errors: ProjectErrors; stale?: Project };
 
 export async function updateProject(
   db: Db,
@@ -459,7 +512,13 @@ export async function updateProject(
   const result = validateProject(input);
   if (!result.ok) return result;
   const stageDates = mergeStageDates(previous, result.value, todayIso(now));
-  await projects(db).update(id, { ...result.value, stageDates });
+  let stale = false;
+  const saved = await projects(db).mutate(id, (doc) => {
+    stale = input.version !== undefined && input.version !== projectVersion(doc);
+    return stale ? undefined : { ...result.value, stageDates, updatedAt: now.toISOString() };
+  });
+  if (!saved) return { ok: false, notFound: true };
+  if (stale) return { ok: false, errors: { version: ERRORS.stale }, stale: saved };
   await logProjectSave(db, actor, previous, result.value, now);
   return { ok: true };
 }

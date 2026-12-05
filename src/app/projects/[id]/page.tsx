@@ -16,6 +16,7 @@ import {
   listProjectItems,
   overBudget,
   pastText,
+  projectFormValues,
   STATUSES,
   type ProjectCost,
   type StageRow,
@@ -26,36 +27,12 @@ import { listStores, projectDefaultStore, projectItemStore, type Store } from "@
 import { formatDate } from "@/lib/dates";
 import { listProjectPhotos, photosForStage, photoStages, photoUrl, type ProjectPhoto } from "@/lib/project-photos";
 import { PhotoAdd } from "../photo-add";
-import { deletePhotoAction, deleteCostAction, deleteItemAction, deleteProjectAction, toggleItemAction } from "../actions";
+import { deletePhotoAction, deleteCostAction, deleteProjectAction } from "../actions";
+import { ItemList } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
 import { ItemAdd } from "../item-add";
-import { ProjectForm } from "../project-form";
-
-function ItemRow({ item, store }: { item: ProjectItem; store: string }) {
-  const line = itemLine(item);
-  return (
-    <li data-done={item.done}>
-      <form action={toggleItemAction}>
-        <input type="hidden" name="projectId" value={item.projectId} />
-        <input type="hidden" name="id" value={item.id} />
-        <input type="hidden" name="done" value={String(!item.done)} />
-        <button type="submit" className="todo-check" role="checkbox" aria-checked={item.done} aria-label={line}>
-          {item.done ? "✓" : ""}
-        </button>
-      </form>
-      <span className="todo-text">{line}</span>
-      {store && <small className="todo-store">{store}</small>}
-      <ConfirmDelete
-        compact
-        action={deleteItemAction}
-        fields={{ projectId: item.projectId, id: item.id }}
-        label={`מחיקה: ${line}`}
-        question="למחוק?"
-      />
-    </li>
-  );
-}
+import { ProjectForm, type ProjectValues } from "../project-form";
 
 function List({
   projectId,
@@ -82,9 +59,16 @@ function List({
       {items.length === 0 ? (
         <p className="todo-empty">{kind === "buy" ? "אין מה לקנות." : "אין משימות."}</p>
       ) : (
-        <ul className="todo-items">
-          {items.map((i) => <ItemRow key={i.id} item={i} store={i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : ""} />)}
-        </ul>
+        <ItemList
+          items={items.map((i) => ({
+            id: i.id,
+            projectId: i.projectId,
+            done: i.done,
+            createdAt: i.createdAt,
+            line: itemLine(i),
+            store: i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : "",
+          }))}
+        />
       )}
     </section>
   );
@@ -241,13 +225,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         <ProjectForm
           id={id}
           statuses={STATUSES}
-          initial={{
-            name: project.name,
-            status: project.status,
-            note: project.note,
-            budget: project.budget === null ? "" : String(project.budget / 100),
-            ...Object.fromEntries(STATUSES.map((s, i) => [`date${i}`, project.stageDates[s] ? formatDate(project.stageDates[s]) : ""])),
-          }}
+          initial={projectFormValues(project) as ProjectValues}
           cancelHref="/projects"
         />
       </details>
