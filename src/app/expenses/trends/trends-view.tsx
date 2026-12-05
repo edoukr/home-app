@@ -1,0 +1,139 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { monthTitle } from "@/lib/expense-month";
+import { PERIODS, PERIOD_LABELS, trendsFor, type Period, type TrendExpense } from "@/lib/expense-trends";
+
+/**
+ * The trends screen. The server loads 24 months once; switching period or month happens here,
+ * with no request. The URL is kept in sync so a link opens the same view.
+ */
+export function TrendsView(props: {
+  expenses: TrendExpense[];
+  today: string;
+  initialPeriod: Period;
+  initialSelected?: string;
+}) {
+  const [period, setPeriod] = useState(props.initialPeriod);
+  const [selected, setSelected] = useState(props.initialSelected);
+  const view = useMemo(
+    () => trendsFor(props.expenses, period, props.today, selected),
+    [props.expenses, period, props.today, selected],
+  );
+  const chosen = view.bars.find((b) => b.selected)!;
+  const thisMonth = props.today.slice(0, 7);
+
+  function go(nextPeriod: Period, nextSelected: string | undefined) {
+    setPeriod(nextPeriod);
+    setSelected(nextSelected);
+    const query = `?period=${nextPeriod}${nextSelected ? `&sel=${nextSelected}` : ""}`;
+    window.history.replaceState(null, "", `/expenses/trends${query}`);
+  }
+
+  return (
+    <>
+      <nav className="period-switch" aria-label="תקופה">
+        {PERIODS.map((p) => (
+          <button
+            type="button"
+            key={p}
+            onClick={() => go(p, undefined)}
+            aria-current={p === period ? "page" : undefined}
+            className="period-chip"
+          >
+            {PERIOD_LABELS[p]}
+          </button>
+        ))}
+      </nav>
+
+      <section className="trend-stats" aria-label="סיכום">
+        <div>
+          <strong data-testid="trend-total">{view.total}</strong>
+          <small>סך הכול</small>
+        </div>
+        <div>
+          <strong data-testid="trend-average">{view.average}</strong>
+          <small>ממוצע לחודש</small>
+        </div>
+        <div>
+          <strong data-testid="trend-versus" data-up={view.versus?.up}>
+            {view.versus ? view.versus.text.split(" ")[0] : "—"}
+          </strong>
+          <small>{view.versus ? view.versus.text.split(" ").slice(1).join(" ") : "אין תקופה להשוואה"}</small>
+        </div>
+      </section>
+
+      <section aria-labelledby="by-month">
+        <h2 id="by-month" className="section-title">לפי חודש</h2>
+        <div className="trend-chart" dir="ltr">
+          <span className="trend-avg-line" style={{ "--ratio": Math.min(1, Math.max(0, view.averageRatio)) } as CSSProperties} aria-hidden="true" />
+          {view.bars.map((b) => (
+            <button
+              type="button"
+              key={b.month}
+              onClick={() => go(period, b.month)}
+              className="trend-bar"
+              data-selected={b.selected}
+              data-partial={b.partial}
+              data-testid="trend-bar"
+              aria-label={`${monthTitle(b.month)}: ${b.amount}${b.partial ? " (חודש לא גמור)" : ""}`}
+            >
+              <span className="trend-fill" style={{ height: `${Math.round(b.ratio * 100)}%` }} />
+              <small>{b.label}</small>
+            </button>
+          ))}
+        </div>
+        <p className="trend-legend">קו מקווקו: ממוצע לחודש · פסים: החודש הנוכחי, עוד לא נגמר</p>
+
+        <div className="trend-detail" data-testid="trend-detail">
+          <h3>{monthTitle(chosen.month)} · {chosen.amount}</h3>
+          {chosen.top.length === 0 ? (
+            <p>אין הוצאות בחודש הזה</p>
+          ) : (
+            <ul>
+              {chosen.top.map((t) => (
+                <li key={t.name}><span>{t.name}</span><strong>{t.amount}</strong></li>
+              ))}
+            </ul>
+          )}
+          <Link href={chosen.month === thisMonth ? "/expenses" : `/expenses?month=${chosen.month}`}>
+            לכל ההוצאות של החודש ←
+          </Link>
+        </div>
+      </section>
+
+      {view.insight && <p className="trend-insight" data-testid="trend-insight">{view.insight}</p>}
+
+      <section aria-labelledby="by-cat">
+        <h2 id="by-cat" className="section-title">קטגוריות</h2>
+        {view.categories.length === 0 ? (
+          <div className="empty"><strong>אין הוצאות בתקופה הזאת</strong></div>
+        ) : (
+          <>
+            <ul className="trend-cats">
+              {view.categories.map((c) => (
+                <li key={c.name} data-testid="trend-cat">
+                  <span className="cat-name">{c.name}</span>
+                  <svg className="spark" viewBox="0 0 60 20" aria-hidden="true">
+                    <polyline points={c.sparkPoints} fill="none" stroke="currentColor" strokeWidth="2" />
+                  </svg>
+                  <span className="cat-amount">{c.total}</span>
+                  {c.chip ? (
+                    <span className="trend-chip" data-up={c.chip.up}>
+                      <bdi dir="ltr">{c.chip.text}</bdi>
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="trend-legend">האחוז: שינוי בחודש האחרון שנגמר מול הממוצע של החודשים שלפניו</p>
+          </>
+        )}
+      </section>
+    </>
+  );
+}

@@ -17,6 +17,18 @@ async function addExpense(page: Page, f: { amount: string; category: string; dat
   await expect(page).toHaveURL(/\/expenses$/);
 }
 
+test("trends: period buttons fit a 320px screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  await page.goto("/expenses/trends?period=12");
+
+  for (const name of ["3 חודשים", "6 חודשים", "12 חודשים", "השנה"]) {
+    const box = (await page.getByRole("button", { name }).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+});
+
 test("trends screen: periods, bars, month detail and categories", async ({ page }) => {
   await signIn(page);
   await addExpense(page, { amount: "400", category: "מכולת", date: monthsAgo(2) });
@@ -34,10 +46,18 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await expect(page.getByTestId("trend-bar").last()).toHaveAttribute("data-partial", "true");
 
   // 3 months: the two finished months are 600 and 400, so the average is 500.
-  await page.getByRole("link", { name: "3 חודשים" }).click();
+  // Switching period is client state: no request, and the URL follows.
+  let requests = 0;
+  page.on("request", (r) => {
+    if (r.url().includes("/expenses/trends")) requests += 1;
+  });
+  await page.getByRole("button", { name: "3 חודשים" }).click();
+  await expect(page).toHaveURL(/\/expenses\/trends\?period=3$/);
   await expect(page.getByTestId("trend-bar")).toHaveCount(3);
   await expect(page.getByTestId("trend-average")).toHaveText("₪500");
   await expect(page.getByTestId("trend-cat").first()).toContainText("מכולת");
+  // The change chip says what it compares, with the sign in front.
+  await expect(page.getByText("שינוי בחודש האחרון שנגמר")).toBeVisible();
 
   // The average line stays inside the chart and never touches the heading.
   const chartBox = (await page.locator(".trend-chart").boundingBox())!;
@@ -47,6 +67,8 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
 
   // Tapping the oldest bar shows its top categories and links to the month.
   await page.getByTestId("trend-bar").first().click();
+  await expect(page).toHaveURL(/period=3&sel=\d{4}-\d{2}$/);
+  expect(requests).toBe(0);
   const detail = page.getByTestId("trend-detail");
   await expect(detail).toContainText("מכולת");
   await expect(detail).toContainText("₪400");
@@ -57,8 +79,11 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await monthLink.click();
   await expect(page).toHaveURL(/\/expenses\?month=\d{4}-\d{2}$/);
 
+  // Reloading a link shows the same selection.
+  await page.goto("/expenses/trends?period=12");
+  await expect(page.getByTestId("trend-bar")).toHaveCount(12);
   await page.goto("/expenses/trends?period=year");
-  await expect(page.getByRole("link", { name: "השנה" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "השנה" })).toHaveAttribute("aria-current", "page");
   await page.goto("/expenses/trends?period=bogus");
   await expect(page.getByTestId("trend-bar")).toHaveCount(6);
 });
