@@ -72,6 +72,19 @@ supermarket, we're out of milk", "Edo closes the month", "planning Friday dinner
 - Narrow screen: resize to 320px wide and repeat the main screen.
 - Phone back gesture from every screen: must go where you came from.
 
+## Market research (before any product or design proposal)
+Smart people already solved most of this. Before you judge a screen, look how leading apps
+do the same job (WebSearch / WebFetch: help docs, reviews, design write-ups, store pages).
+- Pick 4-6 leading apps for your room. Examples: kitchen: AnyList, Bring!, OurGroceries,
+  Paprika, Mealime. work: RiseUp, YNAB, Monarch, Copilot, Splitwise/Honeydue (couples).
+  workshop: Houzz, HomeZada, Todoist, Things. service: Tody, Sweepy, OurHome, Flatastic.
+  admin/home: Apple Home, Google Home, Cozi, iOS/Android settings, Monarch connections.
+- Check the standards: Apple HIG, Material 3 (incl. bidirectionality/RTL), WCAG 2.2 AA.
+- Write short notes to `/tmp/qa-shots/research.md` (patterns, with links).
+- Every product or design proposal must cite what it is based on (which apps, which
+  standard) and say how it is adapted to Edo and Dafna. No source, no proposal.
+- If research says our way is already good, say so in the report; do not invent changes.
+
 ## Product review (as you go, then one pass at the end)
 Read `.claude/agents/ux.md` (who the users are, what to ask) and `PLAN.md`. For each screen:
 - What question did the user open it for? Is the answer at the top?
@@ -111,7 +124,8 @@ Short English title. Do NOT add `agent:build`. One issue per finding:
   Each: the problem in one line from the user's view, why it matters, a concrete proposal
   (what the screen, flow or code should be), and how to tell it worked. Add `question` if
   it is a real product decision (changes scope or costs money).
-- No vague taste notes. Every proposal must say exactly what to change and where.
+- No vague taste notes. Every proposal must say exactly what to change and where, and
+  include a `Based on:` line (apps / standard, with links).
 - Up to 10 proposals per run, most valuable first. Bugs have no limit.
 
 ## Coverage report (last step, required)
@@ -124,6 +138,7 @@ Write it in English. Then add a short Hebrew summary at the end (5 lines) for Ed
    - Screens visited (each, as Edo / Dafna).
    - Buttons, links and forms tried, per screen (count and list).
    - Edge cases tried, per form.
+   - Market research: apps and standards checked, and the main patterns found.
    - Skipped or impossible, and why.
    - Issues filed (numbers and titles), split into bugs / product / design / dev.
    - Top 3 changes that would most improve this room, in one line each.
