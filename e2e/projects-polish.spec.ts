@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+test("project page: first-task focus, banner gone after a task, saved toast on edit, long task, budget line", async ({ page }) => {
+  await signIn(page);
+  const name = `סידורים ${Date.now()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByLabel("תקציב (₪, לא חובה)").fill("5000");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\?added=1$/);
+
+  // One tap on "הוספת משימה ראשונה" puts the cursor in the task field.
+  await page.getByRole("link", { name: "הוספת משימה ראשונה" }).click();
+  const tasks = page.getByTestId("list-task");
+  await expect(tasks.getByLabel("משימה חדשה")).toBeFocused();
+
+  // A 200-character task is kept whole; at the limit a hint shows.
+  const long = "א".repeat(200);
+  await tasks.getByLabel("משימה חדשה").fill(long);
+  await expect(tasks.getByText("הגעתם למקסימום: 200 תווים")).toBeVisible();
+  await tasks.getByRole("button", { name: "הוספה" }).click();
+  await expect(tasks.getByText(long)).toBeVisible();
+
+  // The "added" banner is gone once there is a task.
+  await expect(page.getByText("הפרויקט נוסף")).toHaveCount(0);
+
+  // The budget line keeps ₪ on the same side for both amounts.
+  await expect(page.getByTestId("budget-text").locator("bdi")).toHaveText(["₪0", "₪5,000"]);
+
+  // Saving an edit: toast, section closes, page is at the top.
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("saved-toast")).toHaveText("נשמר");
+  await expect(page.locator(".proj-edit")).not.toHaveAttribute("open", "");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.locator(".room-header p")).toHaveText("בעבודה");
+  await shot(page, "project-saved");
+});

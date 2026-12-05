@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { MAX_ITEM_LENGTH } from "@/lib/projects";
 import { addItemAction, type ItemFormState } from "./actions";
 
 /** Inline add for one list: a task (text) or a to-buy item (text + optional price). */
@@ -12,6 +13,7 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
   const e = stale ? {} : (state.errors ?? {});
   const dismiss = () => { if (!seen.dismissed) setSeen({ ...seen, dismissed: true }); };
   const buy = kind === "buy";
+  const [full, setFull] = useState(false);
   return (
     <form action={action} className="proj-add" onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
       <input type="hidden" name="projectId" value={projectId} />
@@ -20,7 +22,8 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
         name="text"
         defaultValue={state.values?.text}
         required
-        maxLength={120}
+        maxLength={MAX_ITEM_LENGTH}
+        onInput={(ev) => setFull(ev.currentTarget.value.length >= MAX_ITEM_LENGTH)}
         placeholder={buy ? "מה לקנות?" : "מה צריך לעשות?"}
         aria-label={buy ? "פריט לקנייה" : "משימה חדשה"}
         aria-invalid={!!e.text}
@@ -45,7 +48,8 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
         </select>
       )}
       <button type="submit" disabled={pending}>הוספה</button>
-      {(e.text || e.price) && <small className="field-error" role="alert">{e.text ?? e.price}</small>}
+      {full && !e.text && <small className="field-hint" role="status">הגעתם למקסימום: {MAX_ITEM_LENGTH} תווים</small>}
+      {(e.text || e.price) &&<small className="field-error" role="alert">{e.text ?? e.price}</small>}
     </form>
   );
 }

@@ -132,7 +132,7 @@ describe("validateItem", () => {
   });
   it("rejects bad input", () => {
     expect(validateItem("task", {})).toMatchObject({ ok: false, errors: { text: expect.any(String) } });
-    expect(validateItem("task", { text: "x".repeat(121) })).toMatchObject({ ok: false });
+    expect(validateItem("task", { text: "x".repeat(201) })).toMatchObject({ ok: false });
     expect(validateItem("buy", { text: "צבע", price: "abc" })).toMatchObject({
       ok: false,
       errors: { price: expect.any(String) },

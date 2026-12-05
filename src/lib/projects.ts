@@ -15,7 +15,7 @@ export const ACTIVE_STATUS: Status = "בעבודה";
 
 export const MAX_NAME_LENGTH = 80;
 export const MAX_NOTE_LENGTH = 500;
-export const MAX_ITEM_LENGTH = 120;
+export const MAX_ITEM_LENGTH = 200;
 
 export const KINDS = ["task", "buy"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -235,7 +235,13 @@ export function costTotal(list: readonly Pick<ProjectCost, "amount">[]): number 
 /** "₪300 מתוך ₪1,000", "₪300" when no budget, "" when nothing to show. */
 export function budgetText(budget: number | null, spent: number): string {
   if (budget === null) return spent > 0 ? formatShekel(spent) : "";
-  return `${formatShekel(spent)} מתוך ${formatShekel(budget)}`;
+  const p = budgetParts(budget, spent);
+  return `${p.spent} מתוך ${p.budget}`;
+}
+
+/** The two amounts of the budget line, each on its own: "₪300" and "₪1,000". */
+export function budgetParts(budget: number, spent: number): { spent: string; budget: string } {
+  return { spent: formatShekel(spent), budget: formatShekel(budget) };
 }
 
 /** True when costs pass the budget. */

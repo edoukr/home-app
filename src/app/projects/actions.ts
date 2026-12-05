@@ -63,7 +63,7 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
     const result = await updateProject(db, id, { ...input, version: values.version }, undefined, await email());
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
-      redirect(result.ok ? `/projects/${id}` : "/projects", RedirectType.replace);
+      redirect(result.ok ? `/projects/${id}?saved=${Date.now()}` : "/projects", RedirectType.replace);
     }
     // Someone saved first: show their values (and the new version) instead of the old form.
     if (result.stale) {

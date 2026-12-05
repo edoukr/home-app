@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { MAX_ITEM_LENGTH } from "@/lib/projects";
 import { addCostAction, type CostFormState } from "./actions";
 
 /** Inline add for a cost entered on the project: what it was and how much. */
@@ -14,7 +15,7 @@ export function CostAdd({ projectId }: { projectId: string }) {
         name="text"
         defaultValue={state.values?.text}
         required
-        maxLength={120}
+        maxLength={MAX_ITEM_LENGTH}
         placeholder="על מה שילמנו?"
         aria-label="תיאור העלות"
         aria-invalid={!!e.text}
