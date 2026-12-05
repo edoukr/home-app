@@ -36,13 +36,17 @@ test("monitoring without access says so", async ({ page, request }) => {
   await expect(page.getByTestId("server-empty")).toContainText("אין גישה למדדים עדיין");
 });
 
-test("monitoring shows usage: expenses, syncs, last opened", async ({ page }) => {
+test("monitoring shows usage: expenses, syncs, last opened", async ({ page, browser, baseURL }) => {
   await page.request.post(`${FAKE}/__expired?on=0`);
 
-  // The partner opens the app.
-  await signIn(page, "partner@example.com");
-  await page.goto("/");
-  await expect(page.getByTestId("home-date")).toBeVisible();
+  // The partner opens the app in their own browser context. Sharing the admin's
+  // page let the partner's session cookie overwrite the admin's now and then.
+  const partnerContext = await browser.newContext({ baseURL });
+  const partner = await partnerContext.newPage();
+  await signIn(partner, "partner@example.com");
+  await partner.goto("/");
+  await expect(partner.getByTestId("home-date")).toBeVisible();
+  await partnerContext.close();
 
   // The admin adds an expense by hand.
   await signIn(page);
