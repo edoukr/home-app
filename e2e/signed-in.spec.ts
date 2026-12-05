@@ -5,7 +5,7 @@ test("signed-in user sees the floor plan", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "היי Test" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /חדר עבודה/ })).toBeVisible();
+  await expect(page.locator(".plan").getByRole("link", { name: /חדר עבודה/ })).toBeVisible();
 });
 
 test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }) => {
@@ -48,7 +48,7 @@ test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }
 test("signed-in user can open a room", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  await page.getByRole("link", { name: /חדר עבודה/ }).click();
+  await page.locator(".plan").getByRole("link", { name: /חדר עבודה/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.getByRole("heading", { name: "חדר עבודה", level: 1 })).toBeVisible();
 });
