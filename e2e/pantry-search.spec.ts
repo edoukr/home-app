@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 async function addItem(page: Page, name: string, place: string, category: string) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: place }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: category }).check();
+  await pickCategory(page, category);
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("1");
   await page.getByRole("button", { name: "שמירה" }).click();

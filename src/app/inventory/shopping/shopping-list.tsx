@@ -10,6 +10,7 @@ import {
   lineLabel,
   lineSub,
   showStoreHeadings,
+  suggestNames,
   toggleLine,
   UNDO_SECONDS,
   type Line,
@@ -60,13 +61,12 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
 }
 
 /** One text field: type a name, Enter. No other setup. */
-function AddBox() {
+function AddBox({ suggestions }: { suggestions: string[] }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const text = name;
+  const matches = suggestNames(name, suggestions);
+  function add(text: string) {
     startTransition(async () => {
       const result = await addLineAction(text);
       if (result.ok) {
@@ -75,8 +75,21 @@ function AddBox() {
       } else setError(result.error);
     });
   }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    add(name);
+  }
   return (
     <form onSubmit={submit} className="field" role="search" aria-label="הוספה לרשימה">
+      {matches.length > 0 && (
+        <div className="chips" role="group" aria-label="הצעות">
+          {matches.map((n) => (
+            <button key={n} type="button" className="chip-btn" aria-label={`להוסיף לרשימה: ${n}`} onClick={() => add(n)}>
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -94,7 +107,8 @@ function AddBox() {
 
 /** After shopping: offer to keep the bought one-offs in the pantry (all ticked, one tap to save). */
 function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void }) {
-  const [picked, setPicked] = useState(names);
+  // Nothing is pre-ticked: the user chooses what to keep.
+  const [picked, setPicked] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   return (
     <form
@@ -124,7 +138,7 @@ function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void })
 }
 
 /** The shopping list: tick in the store, finish per store, undo for a few seconds. */
-export function ShoppingList({ sections, empty, recent = [] }: { sections: Section[]; /** Names bought lately, not on the list. */ recent?: string[]; /** What to say when the list is empty. */ empty: { title: string; hint: string } }) {
+export function ShoppingList({ sections, empty, recent = [], suggestions = [] }: { sections: Section[]; /** Pantry and recent names for the add box. */ suggestions?: string[]; /** Names bought lately, not on the list. */ recent?: string[]; /** What to say when the list is empty. */ empty: { title: string; hint: string } }) {
   const router = useRouter();
   const [shown, tickNow] = useOptimistic(sections, (current, key: string) => toggleLine(current, key));
   const [, startTransition] = useTransition();
@@ -158,7 +172,7 @@ export function ShoppingList({ sections, empty, recent = [] }: { sections: Secti
 
   return (
     <>
-      <AddBox />
+      <AddBox suggestions={suggestions} />
       {recent.length > 0 && (
         <div className="chips" role="group" aria-label="נקנו לאחרונה">
           {recent.map((n) => (
@@ -232,7 +246,8 @@ export function ShoppingList({ sections, empty, recent = [] }: { sections: Secti
           );
         })}
       </div>
-      {offer.length > 0 && <SaveOffer key={offer.join("|")} names={offer} onClose={() => setOffer([])} />}
+      {/* One prompt at a time: the save offer waits until the undo toast is gone. */}
+      {offer.length > 0 && !undo && <SaveOffer key={offer.join("|")} names={offer} onClose={() => setOffer([])} />}
       {undo && (
         <div className="toast" role="status">
           <span>הקנייה נשמרה</span>

@@ -611,7 +611,8 @@ span.month-step { border-color: transparent; }
   min-height: 44px;
   min-width: 44px;
   padding: 0 14px;
-  border: 1.5px solid var(--ink);
+  /* A button, not a label: a clear border (3:1) and a small arrow say "tap me". */
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);

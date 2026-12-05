@@ -50,7 +50,7 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   await page.getByRole("button", { name: "שמירה", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
   // The bought one-offs are offered for the pantry once; skip it here.
-  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(lemon);
+  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(lemon, { timeout: 20_000 });
   await shot(page, "shopping-save-offer");
   await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toHaveCount(0);

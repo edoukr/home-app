@@ -112,7 +112,7 @@ export function combineMealLines(oneOffs: readonly OneOff[]): Line[] {
   return [...groups.values()].map((same) => {
     const first = oneOffLine(same[0]);
     if (same.length === 1) return first;
-    const meals = new Set(same.map((o) => o.group ?? o.id)).size;
+    const meals = new Set(same.map((o) => o.mealId)).size;
     return { ...first, key: `o:${same.map((o) => o.id).join(",")}`, note: mealsText(meals), checked: same.every((o) => o.checked) };
   });
 }
@@ -276,7 +276,9 @@ export async function setLineChecked(db: Db, key: string, checked: boolean, acto
   let name: string | undefined;
   if (kind === "i:") name = (await db.repo<Item>(INVENTORY).mutate(id, set))?.name;
   else if (kind === "p:") name = (await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, set))?.text;
-  else if (kind === "o:") for (const one of oneOffIds(key)) name = (await db.repo<OneOff>(ONE_OFFS).mutate(one, set))?.name ?? name;
+  else if (kind === "o:") {
+    for (const one of oneOffIds(key)) name = (await db.repo<OneOff>(ONE_OFFS).mutate(one, set))?.name;
+  }
   if (name !== undefined && was !== checked) await log(db, actor, checked ? "tick" : "untick", { section: "inventory", id, name }, [], now);
 }
 

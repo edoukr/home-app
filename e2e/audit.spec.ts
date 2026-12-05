@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 test("add, edit and delete an expense: three events and the full list", async ({ page }, testInfo) => {
   await signIn(page);
@@ -78,7 +78,7 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מקרר" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "מוצרי חלב וביצים" }).check();
+  await pickCategory(page, "מוצרי חלב וביצים");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("1");
   await page.getByLabel("כמה צריך שיהיה בבית").fill("6");
