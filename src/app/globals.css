@@ -330,7 +330,7 @@ a.button:visited {
 .amount-box input { font-size: 1.6rem; font-weight: 700; }
 .field input[aria-invalid="true"] { border-color: var(--rose); border-width: var(--wall); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; }
 .chip span {
