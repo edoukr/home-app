@@ -13,8 +13,12 @@ export type StoreFormState = {
   input?: StoreInput;
 };
 
+async function email(): Promise<string> {
+  return (await auth())?.user?.email ?? "";
+}
+
 async function signedIn(): Promise<boolean> {
-  return !!(await auth())?.user?.email;
+  return !!(await email());
 }
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
@@ -33,7 +37,7 @@ export async function saveStore(_prev: StoreFormState, formData: FormData): Prom
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, input };
   const id = text(formData, "id");
   const db = getDb();
-  const result = id ? await updateStore(db, id, input) : await addStore(db, input);
+  const result = id ? await updateStore(db, id, input, await email()) : await addStore(db, input, undefined, await email());
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
     redirect(afterSave(formData.get("from"), "/settings/stores"));
@@ -43,7 +47,7 @@ export async function saveStore(_prev: StoreFormState, formData: FormData): Prom
 
 export async function deleteStoreAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteStore(getDb(), text(formData, "id"));
+  await deleteStore(getDb(), text(formData, "id"), await email());
   revalidatePath("/", "layout");
   redirect(afterSave(formData.get("from"), "/settings/stores"));
 }

@@ -11,13 +11,14 @@ export const PAGE_SIZE = 50;
 /** How many events are read from the database in one go while filtering. */
 export const BATCH = 200;
 
-export const SECTIONS = ["expenses", "inventory", "chores", "projects"] as const;
+export const SECTIONS = ["expenses", "inventory", "chores", "projects", "settings"] as const;
 export type Section = (typeof SECTIONS)[number];
 export const SECTION_NAMES: Record<Section, string> = {
   expenses: "הוצאות",
   inventory: "מלאי וקניות",
   chores: "מטלות",
   projects: "פרויקטים",
+  settings: "הגדרות",
 };
 
 export type Action =
@@ -33,7 +34,9 @@ export type Action =
   | "untick"
   | "done"
   | "undone"
-  | "stage";
+  | "stage"
+  | "connect"
+  | "disconnect";
 export const ACTION_TEXT: Record<Action, string> = {
   add: "הוסיף",
   edit: "שינה",
@@ -48,6 +51,8 @@ export const ACTION_TEXT: Record<Action, string> = {
   done: "סימן כבוצע",
   undone: "ביטל ביצוע",
   stage: "שינה שלב",
+  connect: "חיבר",
+  disconnect: "ניתק",
 };
 /** What an item looked like when it was deleted, so the full list can still show it. */
 export type Snapshot = Record<string, string>;
@@ -174,6 +179,16 @@ export const FIELD_NAMES: Record<string, string> = {
   minutes: "דקות",
   weekday: "יום קבוע",
   status: "שלב",
+  budget: "תקציב",
+  kind: "סוג",
+  website: "אתר",
+  categories: "קטגוריות",
+  projectDefault: "ברירת מחדל לפרויקטים",
+  senders: "שולחי מייל",
+  soonDays: "ימים להתראה",
+  windowDays: "ימים לחישוב",
+  account: "חשבון",
+  connection: "חיבור",
 };
 
 type Fields = Pick<Expense, "amount" | "category" | "date" | "paidBy" | "note">;

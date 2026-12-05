@@ -1,3 +1,4 @@
+import { logBudgets } from "@/lib/audit-settings";
 import type { Db, Doc } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { CATEGORIES, isCategory, parseAmountToAgorot, type Expense } from "@/lib/expenses";
@@ -42,10 +43,12 @@ export async function loadBudgets(db: Db): Promise<Budgets> {
 export type SaveBudgetsResult = { ok: true } | { ok: false; errors: Record<string, string> };
 
 /** Validate and replace the household budgets. */
-export async function saveBudgets(db: Db, input: Record<string, string>): Promise<SaveBudgetsResult> {
+export async function saveBudgets(db: Db, input: Record<string, string>, actor = "", now: Date = new Date()): Promise<SaveBudgetsResult> {
   const result = validateBudgets(input);
   if (!result.ok) return result;
+  const before = actor ? await loadBudgets(db) : {};
   await db.repo<BudgetDoc>("budgets").set(BUDGET_DOC, result.value);
+  if (actor) await logBudgets(db, actor, before, result.value, now);
   return { ok: true };
 }
 

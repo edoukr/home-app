@@ -17,7 +17,7 @@ export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormDa
   const email = (await auth())?.user?.email;
   const values = Object.fromEntries(CATEGORIES.map((c) => [c, String(formData.get(c) ?? "")]));
   if (!email) redirect("/login");
-  const result = await saveBudgets(getDb(), values);
+  const result = await saveBudgets(getDb(), values, email);
   if (result.ok) redirect(afterSave(formData.get("from"), "/expenses"));
   return { errors: result.errors, values };
 }
