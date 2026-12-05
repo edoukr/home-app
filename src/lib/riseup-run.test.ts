@@ -52,7 +52,7 @@ describe("syncResponse / syncMessage", () => {
   it("messages in Hebrew", () => {
     expect(syncMessage({ ok: true, fetched: 1, added: 2, updated: 0, items: [] })).toBe("נוספו 2 תנועות חדשות");
     expect(syncMessage({ ok: true, fetched: 1, added: 0, updated: 0, items: [] })).toBe("אין תנועות חדשות");
-    expect(syncMessage({ ok: false, reason: "expired" })).toBe("צריך לחדש טוקן ברייזאפ");
+    expect(syncMessage({ ok: false, reason: "expired" })).toBe("הסנכרון לא עבד");
     expect(syncMessage({ ok: false, reason: "rate-limited" })).toContain("יותר מדי בקשות");
     expect(syncMessage({ ok: false, reason: "off" })).toContain("לא מוגדר");
     expect(syncMessage({ ok: false, reason: "error" })).toContain("נכשל");
@@ -72,11 +72,20 @@ describe("syncTimeText / loadRiseupView", () => {
   it("shows never synced, ok, and expired", async () => {
     const db = createMemoryDb();
     const env = { RISEUP_PAT: "t" };
-    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא סונכרן", lastSync: "", owner: "", people: [] });
-    await db.repo("settings").set("riseup", { status: "ok", lastSyncAt: "2026-12-04T04:00:00Z" });
-    expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: false, statusText: "הטוקן תקין", lastSync: "היום · 06:00" });
-    await db.repo("settings").set("riseup", { status: "expired", lastSyncAt: "" });
-    expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: true, statusText: "צריך לחדש טוקן ברייזאפ", lastSync: "" });
+    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא סונכרן", lastOk: "", owner: "", people: [] });
+    await db.repo("settings").set("riseup", { status: "ok", lastSyncAt: "2026-12-04T04:00:00Z", lastOkAt: "2026-12-04T04:00:00Z" });
+    expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: false, statusText: "הטוקן תקין", lastOk: "עודכן היום · 06:00" });
+    await db.repo("settings").set("riseup", { status: "expired", lastSyncAt: "", lastOkAt: "" });
+    expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: true, statusText: "הטוקן פג", lastOk: "" });
+  });
+  it("an expired try is a try, not an update", async () => {
+    const db = createMemoryDb();
+    await db.repo("settings").set("riseup", { status: "expired", lastSyncAt: "2026-12-04T09:05:00Z", lastOkAt: "2026-12-03T19:30:00Z" });
+    expect(await loadRiseupView(db, { RISEUP_PAT: "t" }, NOW)).toMatchObject({
+      expired: true,
+      statusText: "הטוקן פג · ניסיון אחרון היום · 11:05",
+      lastOk: "עדכון אחרון שהצליח: אתמול · 21:30",
+    });
   });
 });
 

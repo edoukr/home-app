@@ -1,7 +1,7 @@
 "use client";
 
 import { BackLink } from "@/app/back-link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { saveStore, type StoreFormState } from "./actions";
 import type { StoreInput } from "@/lib/stores";
 
@@ -24,9 +24,18 @@ export function StoreForm({
   const [state, action, pending] = useActionState<StoreFormState, FormData>(saveStore, {});
   const v = { ...initial, ...state.input };
   const e = state.errors ?? {};
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // After a failed save the form is long and the errors are above the button: go to the first one.
+  useEffect(() => {
+    if (!state.errors || Object.keys(state.errors).length === 0) return;
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (field) field.focus();
+    else formRef.current?.querySelector(".field-error")?.scrollIntoView({ block: "center" });
+  }, [state]);
 
   return (
-    <form action={action} className="expense-form">
+    <form ref={formRef} action={action} className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
 

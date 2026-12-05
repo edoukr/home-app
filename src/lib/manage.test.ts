@@ -42,6 +42,7 @@ describe("connectionRows", () => {
   it("fresh and failing", () => {
     const rows = connectionRows(
       lines([run({}), run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]),
+      "דפנה",
       true,
       NOW,
     );
@@ -50,12 +51,21 @@ describe("connectionRows", () => {
       ["רייזאפ · עדו", "עודכן לפני 20 דק׳", "/settings/riseup", false],
     ]);
   });
+  it("another person's mail row has no link", () => {
+    const rows = connectionRows(
+      lines([run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]),
+      "עדו",
+      false,
+      NOW,
+    );
+    expect(rows.map((r) => [r.title, r.href])).toEqual([["מייל · דפנה", ""]]);
+  });
   it("shows RiseUp (when set up) and Gmail even if they never ran", () => {
-    expect(connectionRows([], true, NOW).map((r) => [r.title, r.text])).toEqual([
+    expect(connectionRows([], "עדו", true, NOW).map((r) => [r.title, r.text])).toEqual([
       ["רייזאפ", "עוד לא עודכן"],
       ["מייל", "לא מחובר"],
     ]);
-    expect(connectionRows([], false, NOW).map((r) => r.title)).toEqual(["מייל"]);
+    expect(connectionRows([], "עדו", false, NOW).map((r) => r.title)).toEqual(["מייל"]);
   });
 });
 

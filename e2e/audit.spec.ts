@@ -116,3 +116,24 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await expect(rows.nth(2)).toContainText("הוסיף");
   await shot(page, "audit-inventory");
 });
+
+test("the full products tab fits the phone even with a very long store name", async ({ page }, testInfo) => {
+  await signIn(page);
+  const name = `קפה לנדוור — פולים טריים מהקלייה השכונתית של רחוב דיזנגוף ${testInfo.retry}`.slice(0, 60);
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+  try {
+    await page.goto("/settings/audit?tab=items");
+    await expect(page.getByTestId("items-filters")).toBeVisible();
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(wide).toBeLessThanOrEqual(0);
+  } finally {
+    await page.goto("/settings/stores");
+    await page.getByRole("link", { name }).first().click();
+    await page.getByRole("button", { name: "מחיקת מקום קנייה" }).click();
+    await page.getByRole("button", { name: "כן, למחוק" }).click();
+    await expect(page).toHaveURL(/\/settings\/stores$/);
+  }
+});
