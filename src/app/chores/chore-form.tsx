@@ -23,9 +23,11 @@ export function ChoreForm({
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [days, setDays] = useState(v.intervalDays);
-  const [other, setOther] = useState(v.intervalDays !== "" && !isPreset(v.intervalDays));
+  const [fixed, setFixed] = useState(v.weekday !== undefined);
+  const [other, setOther] = useState(v.weekday === undefined && v.intervalDays !== "" && !isPreset(v.intervalDays));
   const heavy = state.values ? state.values.heavy === "on" : v.effort === "heavy";
-  const fixed = initial.weekday !== undefined;
+  /** A chore with its own day still keeps a number of days, for the list order. */
+  const fixedDays = /^\d+$/.test(days) ? days : "7";
 
   return (
     <form action={action} className="expense-form">
@@ -41,11 +43,52 @@ export function ChoreForm({
       <input type="hidden" name="effort" value={v.effort} />
       <input type="hidden" name="minutes" value={v.minutes} />
 
-      {fixed ? (
-        <>
-          <input type="hidden" name="intervalDays" value={days} />
-          <fieldset className="field">
-            <legend>יום בשבוע</legend>
+      <fieldset className="field">
+        <legend>כל כמה זמן</legend>
+        <div className="chips">
+          {PRESETS.map((p) => (
+            <button
+              key={p.days}
+              type="button"
+              className="chip-btn"
+              aria-pressed={!fixed && !other && days === String(p.days)}
+              onClick={() => {
+                setFixed(false);
+                setOther(false);
+                setDays(String(p.days));
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="chip-btn"
+            aria-pressed={fixed}
+            onClick={() => {
+              setFixed(true);
+              setOther(false);
+              setDays(fixedDays);
+            }}
+          >
+            ביום קבוע
+          </button>
+          <button
+            type="button"
+            className="chip-btn"
+            aria-pressed={!fixed && other}
+            onClick={() => {
+              if (fixed || !other) setDays("");
+              setFixed(false);
+              setOther(true);
+            }}
+          >
+            אחר...
+          </button>
+        </div>
+        {fixed && (
+          <div className="field">
+            <span>יום בשבוע</span>
             <div className="chips">
               {PICKABLE_WEEKDAYS.map((d) => (
                 <label key={d} className="chip">
@@ -55,57 +98,26 @@ export function ChoreForm({
               ))}
             </div>
             {e.weekday && <small className="field-error" role="alert">{e.weekday}</small>}
-          </fieldset>
-        </>
-      ) : (
-        <fieldset className="field">
-          <legend>כל כמה זמן</legend>
-          <div className="chips">
-            {PRESETS.map((p) => (
-              <button
-                key={p.days}
-                type="button"
-                className="chip-btn"
-                aria-pressed={!other && days === String(p.days)}
-                onClick={() => {
-                  setOther(false);
-                  setDays(String(p.days));
-                }}
-              >
-                {p.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="chip-btn"
-              aria-pressed={other}
-              onClick={() => {
-                if (!other) setDays("");
-                setOther(true);
-              }}
-            >
-              אחר...
-            </button>
           </div>
-          {other ? (
-            <label className="field">
-              <span>כל כמה ימים</span>
-              <input
-                name="intervalDays"
-                inputMode="numeric"
-                autoComplete="off"
-                autoFocus
-                value={days}
-                onChange={(ev) => setDays(ev.target.value)}
-                aria-invalid={!!e.intervalDays}
-              />
-            </label>
-          ) : (
-            <input type="hidden" name="intervalDays" value={days} />
-          )}
-          {e.intervalDays && <small className="field-error" role="alert">{e.intervalDays}</small>}
-        </fieldset>
-      )}
+        )}
+        {!fixed && other ? (
+          <label className="field">
+            <span>כל כמה ימים</span>
+            <input
+              name="intervalDays"
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              value={days}
+              onChange={(ev) => setDays(ev.target.value)}
+              aria-invalid={!!e.intervalDays}
+            />
+          </label>
+        ) : (
+          <input type="hidden" name="intervalDays" value={fixed ? fixedDays : days} />
+        )}
+        {e.intervalDays && <small className="field-error" role="alert">{e.intervalDays}</small>}
+      </fieldset>
 
       {id && (
         <div>

@@ -4,7 +4,7 @@ import {
   addChore,
   CHORE_ERRORS,
   choreSub,
-  doneTodayIds,
+  doneTodayBy,
   INTERVAL_MISSING,
   linkExpenses,
   markDoneOn,
@@ -12,6 +12,7 @@ import {
   clock,
   DAY_MS,
   deleteChore,
+  whenText,
   fillOf,
   getChore,
   groupChores,
@@ -92,9 +93,12 @@ describe("freshness", () => {
     expect(toneOf(1.99)).toBe("time");
     expect(toneOf(2)).toBe("past");
   });
-  it("fill is capped at 100", () => {
-    expect(fillOf(0.456)).toBe(46);
-    expect(fillOf(3)).toBe(100);
+  it("fill is full when fresh, empties as it gets due, and keeps a short bar", () => {
+    expect(fillOf(0)).toBe(100);
+    expect(fillOf(0.456)).toBe(54);
+    expect(fillOf(0.95)).toBe(8);
+    expect(fillOf(1)).toBe(8);
+    expect(fillOf(3)).toBe(8);
   });
 });
 
@@ -152,11 +156,33 @@ describe("rowOf", () => {
     expect(rowOf(chore("a", { name: "כלים", intervalDays: 1, lastDoneAt: ago(1.5), minutes: 10 }), NOW)).toEqual({
       id: "a",
       name: "כלים",
-      sub: "כל יום · 10 דק׳",
+      sub: "הגיע הזמן · כל יום · 10 דק׳",
       tone: "time",
-      fill: 100,
+      fill: 8,
+      fixed: false,
     });
-    expect(rowOf(chore("b", { lastDoneAt: ago(1.75) }), NOW)).toMatchObject({ tone: "fresh", fill: 25 });
+    expect(rowOf(chore("b", { lastDoneAt: ago(1.75) }), NOW)).toMatchObject({ tone: "fresh", fill: 75, sub: "נעשה לפני 2 ימים · כל שבוע" });
+  });
+  it("a meal task card keeps only the meal name", () => {
+    expect(rowOf(chore("m", { mealName: "ארוחת שבת" }), NOW).sub).toBe("ארוחת שבת");
+  });
+});
+
+describe("whenText", () => {
+  const w = (o: Partial<Chore>) => whenText(chore("a", o), NOW);
+  it("says when it was done, or how late it is", () => {
+    expect(w({ lastDoneAt: null })).toBe("עוד לא נעשה");
+    expect(w({ lastDoneAt: NOW - 1000 })).toBe("נעשה היום");
+    expect(w({ lastDoneAt: ago(1) })).toBe("נעשה אתמול");
+    expect(w({ lastDoneAt: ago(3) })).toBe("נעשה לפני 3 ימים");
+    expect(w({ lastDoneAt: ago(7.2) })).toBe("הגיע הזמן");
+    expect(w({ lastDoneAt: ago(8.1) })).toBe("עבר הזמן לפני יום");
+    expect(w({ lastDoneAt: ago(9.1) })).toBe("עבר הזמן לפני יומיים");
+    expect(w({ lastDoneAt: ago(11.1) })).toBe("עבר הזמן לפני 4 ימים");
+  });
+  it("a fixed day is never late", () => {
+    expect(w({ weekday: 1, lastDoneAt: ago(20) })).toBe("נעשה לפני 20 ימים");
+    expect(w({ weekday: 1, lastDoneAt: null })).toBe("עוד לא נעשה");
   });
 });
 
@@ -556,8 +582,11 @@ describe("once per day", () => {
     await markDone(db, id, "a@x.com", NOW);
     await db.repo<ChoreLog>("chore-log").create({ choreId: "gone", doneAt: NOW, by: "a@x.com", card: false });
     await db.repo<ChoreLog>("chore-log").create({ choreId: id, doneAt: NOW - 3 * DAY_MS, by: "a@x.com", card: false });
-    expect(await doneTodayIds(db, NOW + 1000)).toEqual([id]);
-    expect(await doneTodayIds(db, DAY2 + DAY_MS)).toEqual([]);
+    expect(await doneTodayBy(db, NOW + 1000)).toEqual({ [id]: "a" });
+    const other = (await loadChores(db, NOW)).chores.find((c) => c.id !== id)!;
+    await db.repo<ChoreLog>("chore-log").create({ choreId: other.id, doneAt: NOW + 500, by: "b@x.com", card: false });
+    expect(await doneTodayBy(db, NOW + 1000)).toEqual({ [id]: "a", [other.id]: "b" });
+    expect(await doneTodayBy(db, DAY2 + DAY_MS)).toEqual({});
   });
 
   it("the week line only counts chores that still exist", async () => {
