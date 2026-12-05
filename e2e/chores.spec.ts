@@ -161,10 +161,18 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page.getByLabel("משימה גדולה")).toBeChecked();
   await page.getByRole("link", { name: "ביטול" }).click();
 
-  // Delete the extra one.
+  // Delete the extra one. The other phone deletes it first: saving a rename says so, instead of looking saved.
   await page.getByTestId("chore-row").filter({ hasText: "להשקות עציצים" }).getByRole("link").click();
-  await page.getByRole("button", { name: "מחיקת מטלה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await page.getByLabel("שם המטלה").fill("להשקות עציצים בבוקר");
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.getByRole("button", { name: "מחיקת מטלה" }).click();
+  await other.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(other).toHaveURL(/\/chores\/all$/);
+  await other.close();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toHaveText("המטלה נמחקה בינתיים");
+  await page.goto("/chores/all");
   await expect(page.getByTestId("chore-row")).toHaveCount(16);
 
   // Edit, then delete (only inside edit, at the bottom). Save and delete return to the list.

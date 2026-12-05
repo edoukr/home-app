@@ -93,7 +93,7 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
 
-  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page).toHaveURL(/\/expenses\?month=2020-03$/);
   await page.goto("/expenses?month=2020-03");
   await expect(page.getByTestId("month-total")).toHaveText("₪100");
   await expect(page.locator(".cat-bars li")).toHaveCount(1);
@@ -109,7 +109,8 @@ test("edit an expense", async ({ page }, testInfo) => {
   await page.getByRole("link", { name: /נורה/ }).click();
   await page.getByLabel("סכום (₪)").fill("25");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  // Back to the month it was opened from.
+  await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-05$`));
   await page.goto(`/expenses?month=${y}-05`);
   await expect(page.getByTestId("month-total")).toHaveText("₪25");
 });

@@ -58,6 +58,11 @@ export async function loadOtherUsers(db: Db, me: string): Promise<Payer[]> {
     .map((u) => ({ email: u.id, name: firstName(u.name, u.id) }));
 }
 
+/** An edit's requested payer if it is me or a known user, else "" (leave the payer as it was). */
+export function allowedPayer(me: string, requested: string, others: Payer[]): string {
+  return requested === me || others.some((o) => o.email === requested) ? requested : "";
+}
+
 /** Who paid: the requested user if it is me or a known user, else me. */
 export function resolvePayer(me: string, requested: string, others: Payer[]): string {
   return others.some((o) => o.email === requested) ? requested : me;

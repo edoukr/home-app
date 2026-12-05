@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { SEEN_EVERY_MINUTES, firstName, loadFirstNames, loadOtherUsers, recordSignIn, resolvePayer, touchLastSeen, type User } from "./users";
+import { SEEN_EVERY_MINUTES, allowedPayer, firstName, loadFirstNames, loadOtherUsers, recordSignIn, resolvePayer, touchLastSeen, type User } from "./users";
 
 describe("firstName", () => {
   it("takes the first word", () => expect(firstName("  דנה  כהן ", "d@x.com")).toBe("דנה"));
@@ -53,6 +53,13 @@ describe("loadOtherUsers / resolvePayer", () => {
     expect(resolvePayer("me@x.com", "b@x.com", others)).toBe("b@x.com");
     expect(resolvePayer("me@x.com", "evil@x.com", others)).toBe("me@x.com");
     expect(resolvePayer("me@x.com", "", others)).toBe("me@x.com");
+  });
+  it("on an edit, keeps the old payer unless the request is me or a known user", () => {
+    const others = [{ email: "b@x.com", name: "Bob" }];
+    expect(allowedPayer("me@x.com", "b@x.com", others)).toBe("b@x.com");
+    expect(allowedPayer("me@x.com", "me@x.com", others)).toBe("me@x.com");
+    expect(allowedPayer("me@x.com", "evil@x.com", others)).toBe("");
+    expect(allowedPayer("me@x.com", "", others)).toBe("");
   });
 });
 

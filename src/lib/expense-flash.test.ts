@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import {
+  approvedFlash,
+  deletedFlash,
+  encodeFlash,
+  monthHref,
+  parseFlash,
+  savedFlash,
+  shownMonth,
+} from "./expense-flash";
+import type { Expense } from "./expenses";
+
+const TODAY = "2026-12-05";
+const exp: Expense = {
+  id: "e1",
+  amount: 2500,
+  category: "אוכל בחוץ",
+  note: "",
+  date: "2026-12-01",
+  paidBy: "a@x.com",
+  createdAt: "2026-12-01T10:00:00.000Z",
+};
+
+describe("shownMonth / monthHref", () => {
+  it("reads the month from the return path, else the current month", () => {
+    expect(shownMonth("/expenses?month=2026-11", TODAY)).toBe("2026-11");
+    expect(shownMonth("/expenses?month=junk", TODAY)).toBe("2026-12");
+    expect(shownMonth("/expenses?x=1", TODAY)).toBe("2026-12");
+    expect(shownMonth("/expenses", TODAY)).toBe("2026-12");
+    expect(shownMonth(null, TODAY)).toBe("2026-12");
+    expect(shownMonth(undefined, TODAY)).toBe("2026-12");
+  });
+  it("links the current month without a query", () => {
+    expect(monthHref("2026-12", TODAY)).toBe("/expenses");
+    expect(monthHref("2026-11", TODAY)).toBe("/expenses?month=2026-11");
+  });
+});
+
+describe("savedFlash", () => {
+  it("says what was saved when it is in the month on screen", () => {
+    expect(savedFlash(exp, null, TODAY)).toEqual({ text: "נשמר · ₪25 אוכל בחוץ" });
+    expect(savedFlash({ ...exp, date: "2026-11-30", amount: 1250 }, "/expenses?month=2026-11", TODAY)).toEqual({
+      text: "נשמר · ₪12.50 אוכל בחוץ",
+    });
+  });
+  it("links to the other month when it moved", () => {
+    expect(savedFlash({ ...exp, date: "2026-11-30" }, "/expenses", TODAY)).toEqual({
+      text: "נשמר בנובמבר ←",
+      href: "/expenses?month=2026-11",
+    });
+    expect(savedFlash(exp, "/expenses?month=2026-11", TODAY)).toEqual({ text: "נשמר בדצמבר ←", href: "/expenses" });
+  });
+});
+
+describe("deletedFlash / approvedFlash", () => {
+  it("offers undo with the deleted expense", () => {
+    expect(deletedFlash(exp)).toEqual({ text: "ההוצאה נמחקה", undo: exp });
+  });
+  it("counts approved items and links their month", () => {
+    expect(approvedFlash(0, [], TODAY)).toBeUndefined();
+    expect(approvedFlash(3, ["2026-02-01", "2026-02-20", "2026-02-21"], TODAY)).toEqual({
+      text: "נוספו 3 הוצאות · פברואר 2026 ←",
+      href: "/expenses?month=2026-02",
+    });
+    expect(approvedFlash(1, ["2026-12-02"], TODAY)).toEqual({
+      text: "נוספה הוצאה אחת · דצמבר 2026 ←",
+      href: "/expenses",
+    });
+    expect(approvedFlash(2, ["2026-02-01", "2026-03-01"], TODAY)).toEqual({ text: "נוספו 2 הוצאות" });
+  });
+});
+
+describe("encodeFlash / parseFlash", () => {
+  it("round-trips, including Hebrew and an undo", () => {
+    for (const f of [{ text: "נשמר" }, { text: "x", href: "/expenses?month=2026-11" }, deletedFlash(exp)]) {
+      expect(parseFlash(encodeFlash(f))).toEqual(f);
+    }
+  });
+  it("ignores anything odd", () => {
+    const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+    expect(parseFlash(undefined)).toBeUndefined();
+    expect(parseFlash("")).toBeUndefined();
+    expect(parseFlash("%%%")).toBeUndefined();
+    expect(parseFlash(enc(5))).toBeUndefined();
+    expect(parseFlash(enc(null))).toBeUndefined();
+    expect(parseFlash(enc({ text: "" }))).toBeUndefined();
+    expect(parseFlash(enc({ text: "x".repeat(201) }))).toBeUndefined();
+    expect(parseFlash(enc({ text: "x", href: "https://evil.example" }))).toBeUndefined();
+    expect(parseFlash(enc({ text: "x", undo: { id: "" } }))).toBeUndefined();
+  });
+});
