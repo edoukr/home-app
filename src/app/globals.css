@@ -1331,3 +1331,14 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 
 .pause-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 8px; padding: 8px 12px; border-radius: var(--radius); background: var(--ochre-bg, var(--card, #f3ead7)); font-weight: 700; }
 .chore-skip { align-self: flex-start; font-size: 0.85rem; padding-inline: 0; justify-content: flex-start; }
+
+/* ---------- Inventory dashboard ---------- */
+.inv-tiles { display: grid; gap: 8px; margin-top: 8px; }
+.inv-tile { display: block; padding: 12px; border-radius: var(--radius); background: var(--card, transparent); border: 1px solid var(--line, currentColor); color: var(--ink); }
+.inv-tile-title { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 1rem; font-weight: 700; }
+.inv-tile-names { display: block; margin-top: 4px; color: var(--ink-soft); }
+.inv-tile-places { list-style: none; margin: 4px 0 0; padding: 0; }
+.inv-tile-link { text-decoration: none; }
+.inv-tile-places .inv-tile-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.inv-filter { margin: 8px 0 0; }
+.inv-filter a { display: inline-flex; align-items: center; min-height: 44px; }
