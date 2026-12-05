@@ -5,14 +5,23 @@ export const TEST_EMAIL = "e2e@example.com";
 
 /** Sign in through the test-only "e2e" provider (see src/lib/e2e-login.ts). */
 export async function signIn(page: Page, email = TEST_EMAIL) {
-  // A second sign-in does not replace an existing session, so start clean.
-  await page.context().clearCookies();
-  const { csrfToken } = await (await page.request.get("/api/auth/csrf")).json();
-  const res = await page.request.post("/api/auth/callback/e2e", {
-    form: { email, csrfToken, callbackUrl: "/" },
-    maxRedirects: 0,
-  });
-  if (res.status() >= 400) throw new Error(`e2e sign-in failed: ${res.status()}`);
+  // Switching users: leave the page and let its last requests finish (link prefetch and the
+  // usage beacon sent on pagehide). Their responses refresh the old user's session cookie.
+  await page.goto("about:blank");
+  await page.waitForTimeout(300);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.context().clearCookies();
+    const { csrfToken } = await (await page.request.get("/api/auth/csrf")).json();
+    const res = await page.request.post("/api/auth/callback/e2e", {
+      form: { email, csrfToken, callbackUrl: "/" },
+      maxRedirects: 0,
+    });
+    if (res.status() >= 400) throw new Error(`e2e sign-in failed: ${res.status()}`);
+    const session = await (await page.request.get("/api/auth/session")).json();
+    if (session?.user?.email === email) return;
+    await page.waitForTimeout(300);
+  }
+  throw new Error(`e2e sign-in did not switch to ${email}`);
 }
 
 /**
