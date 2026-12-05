@@ -253,7 +253,7 @@ export async function runGmail(
       }
       // A connection that is already known to be dead is not logged again every run.
       if (account.status !== "reauth") {
-        const log = (r: AccountRun) => logRun(db, { source: "gmail", startedAt, finishedAt: new Date(), ...r, manual, account: names[account.id] });
+        const log = (r: AccountRun) => logRun(db, { source: "gmail", startedAt, finishedAt: new Date(), ...r, manual, account: names[account.id], owner: account.id });
         await log(regular);
         if (backfill) await log(backfill);
       }

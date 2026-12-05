@@ -37,8 +37,8 @@ describe("badge text", () => {
     expect(pendingBadge(3)).toBe("3 הוצאות לאישור");
   });
   it("failing connections", () => {
-    expect(failingBadge(line({ result: "expired" }))).toBe("חיבור RiseUp פג");
-    expect(failingBadge(line({ result: "rate-limited" }))).toBe("עדכון RiseUp נכשל");
+    expect(failingBadge(line({ result: "expired" }))).toBe("חיבור רייזאפ פג");
+    expect(failingBadge(line({ result: "rate-limited" }))).toBe("עדכון רייזאפ נכשל");
     expect(failingBadge(line({ source: "gmail", result: "expired" }))).toBe("חיבור המייל פג");
     expect(failingBadge(line({ source: "gmail", result: "rate-limited" }))).toBe("עדכון המייל נכשל");
   });
@@ -56,7 +56,7 @@ describe("loadAdminBadge", () => {
     await db.repo("bank-transactions").set("t1", { status: "pending", date: "2026-12-01" });
     const badge = await loadAdminBadge(db, NOW);
     expect(badge.split(" · ")).toHaveLength(2);
-    expect(badge).toContain("חיבור RiseUp פג");
+    expect(badge).toContain("חיבור רייזאפ פג");
     expect(badge).toContain("חיבור המייל פג");
   });
   it("pending only", async () => {

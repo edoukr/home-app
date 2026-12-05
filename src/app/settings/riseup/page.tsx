@@ -12,7 +12,7 @@ export default async function RiseupPage() {
     <main>
       <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
-        <h1>ריסאפ</h1>
+        <h1>רייזאפ</h1>
         <p>תנועות מהבנק, כל שעה</p>
       </header>
 
@@ -23,14 +23,14 @@ export default async function RiseupPage() {
             {riseup.lastSync && ` · עודכן ${riseup.lastSync}`}
           </p>
           <SyncButton />
-          <RiseupAccountForm account={riseup.account} />
+          <RiseupAccountForm owner={riseup.owner} people={riseup.people} />
           {riseup.expired && (
             <p><small>הטוקן פג. מחליפים אותו בהגדרות של השרת, ואז לוחצים &quot;עדכן עכשיו&quot;.</small></p>
           )}
         </>
       ) : (
         <div className="empty">
-          <strong>ריסאפ לא מוגדר</strong>
+          <strong>רייזאפ לא מוגדר</strong>
           עוד אין טוקן לחיבור.
         </div>
       )}

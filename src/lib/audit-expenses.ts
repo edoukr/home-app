@@ -3,7 +3,7 @@ import { dateText } from "@/lib/dates";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { CATEGORIES, todayIso, type Expense } from "@/lib/expenses";
-import { firstName, type User } from "@/lib/users";
+import { firstName, userName, type User } from "@/lib/users";
 
 export type AllFilter = { q?: string; person?: string; source?: string; category?: string };
 
@@ -29,7 +29,7 @@ export type AllView = {
   filter: { q: string; person: string; source: string; category: string };
 };
 
-export const SOURCE_LABELS = ["ידני", "RiseUp", "Gmail"] as const;
+export const SOURCE_LABELS = ["ידני", "רייזאפ", "Gmail"] as const;
 
 /** "1,234.5" or "₪12.50" -> "1234.5" / "12.50", to match against an amount. */
 function plain(text: string): string {
@@ -42,7 +42,7 @@ export async function loadAllExpenses(db: Db, filter: AllFilter = {}, now: Date 
     db.repo<Expense>("expenses").list({ orderBy: { field: "date", direction: "desc" } }),
     db.repo<User>("users").list(),
   ]);
-  const names = new Map(users.map((u) => [u.id, firstName(u.name, u.id)]));
+  const names = new Map(users.map((u) => [u.id, userName(u)]));
   const who = (email: string) => names.get(email) ?? firstName("", email);
   const people = [...new Set([...names.values(), ...all.map((e) => who(e.paidBy))])].sort((a, b) => a.localeCompare(b, "he"));
 
