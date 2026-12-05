@@ -12,6 +12,7 @@ const summary = (p: Project): ProjectSummary => ({
   counts: { openTasks: 0, toBuy: 0 },
   progress: { done: 0, total: 0 },
   next: undefined,
+  planned: null,
 });
 
 describe("parseGroup", () => {
