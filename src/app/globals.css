@@ -984,7 +984,7 @@ span.month-step { border-color: transparent; }
 .trend-detail h3 { margin: 0 0 8px; font-size: 1rem; }
 .trend-detail ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
 .trend-detail li { display: flex; justify-content: space-between; }
-.trend-detail a { color: var(--ink); font-weight: 700; }
+.trend-detail a { color: var(--ink); font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
 
 .trend-insight { margin: 20px 0 0; padding: 12px; background: var(--ochre); color: var(--on-paint); border-radius: var(--radius); font-weight: 700; }
 

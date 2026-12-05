@@ -46,7 +46,9 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await expect(detail).toContainText("₪400");
   await expect(detail).toContainText("רכב");
   await shot(page, "expense-trends");
-  await detail.getByRole("link", { name: /לכל ההוצאות/ }).click();
+  const monthLink = detail.getByRole("link", { name: /לכל ההוצאות/ });
+  expect((await monthLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await monthLink.click();
   await expect(page).toHaveURL(/\/expenses\?month=\d{4}-\d{2}$/);
 
   await page.goto("/expenses/trends?period=year");
