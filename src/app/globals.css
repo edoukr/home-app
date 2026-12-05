@@ -404,7 +404,8 @@ a.button:visited {
 
 /* ---------- Expenses: month screen ---------- */
 
-.month-screen { padding-bottom: 104px; }
+/* Room for the add button (and the bottom nav under it) so no row hides behind them. */
+.month-screen { padding-bottom: calc(150px + var(--nav-h) + env(safe-area-inset-bottom)); }
 
 .month-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
 .month-title { margin: 0; font-size: 1.3rem; font-weight: 700; }
@@ -426,14 +427,37 @@ span.month-step { border-color: transparent; }
 .section-title { margin: 28px 0 10px; font-size: 1.15rem; font-weight: 700; }
 
 .split-bar { display: flex; gap: 3px; height: 16px; }
-.split-segment { flex-basis: 0; min-width: 4px; background: var(--ochre); border-radius: var(--radius); }
+/* Ochre and sky are light on paper: an ink outline keeps them above 3:1. Names always sit beside the color. */
+.split-segment { flex-basis: 0; min-width: 4px; background: var(--ochre); border: 1.5px solid var(--ink); border-radius: var(--radius); }
 .split-segment[data-i="1"], .swatch[data-i="1"] { background: var(--sky); }
 .split-segment[data-i="2"], .swatch[data-i="2"] { background: var(--sage); }
 .split-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 700; }
-.swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; background: var(--ochre); border-radius: var(--radius); }
+.swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; background: var(--ochre); border: 1.5px solid var(--ink); border-radius: var(--radius); }
 
 .cat-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.cat-bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.cat-link {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.cat-go { color: var(--ink-soft); font-weight: 700; }
+.cat-clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  margin-bottom: 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
 .cat-name { font-weight: 700; }
 .cat-amount { color: var(--ink-soft); }
 .cat-track { grid-column: 1 / -1; display: block; height: 10px; }

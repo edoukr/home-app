@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { firstName, loadOtherUsers, type Payer } from "@/lib/users";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { groupByDay, listPending, toInboxRow } from "@/lib/bank-inbox";
+import { defaultPayer, groupByDay, loadAccountPayers, listPending, toInboxRow } from "@/lib/bank-inbox";
 import { getDb } from "@/lib/db";
 import { CATEGORIES, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
@@ -18,6 +18,8 @@ export default async function InboxPage() {
   const payers: Payer[] = me
     ? [{ email: me, name: firstName(session?.user?.name, me) }, ...(await loadOtherUsers(getDb(), me))]
     : [];
+  const remembered = await loadAccountPayers(getDb());
+  const known = payers.map((p) => p.email);
   const rows = (await listPending(getDb())).map((tx) => toInboxRow(tx, today));
 
   return (
@@ -58,7 +60,11 @@ export default async function InboxPage() {
                               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                             {payers.length > 1 && (
-                              <select name="paidBy" defaultValue={me} className="inbox-chip" aria-label={`מי שילם: ${r.business}`}>
+                              <select
+                                key={defaultPayer(r.account, remembered, known, me)}
+                                name="paidBy"
+                                defaultValue={defaultPayer(r.account, remembered, known, me)}
+                                className="inbox-chip" aria-label={`מי שילם: ${r.business}`}>
                                 {payers.map((p) => (
                                   <option key={p.email} value={p.email}>{p.email === me ? "אני" : p.name}</option>
                                 ))}
