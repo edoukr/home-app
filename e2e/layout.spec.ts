@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { signIn } from "./helpers";
 import { checkLayout } from "./layout";
 
@@ -92,12 +93,69 @@ const STATIC_PAGES = [
   "/no-such-page",
 ];
 
-for (const width of [360, 412]) {
+// LAYOUT_FULL=1 is the daily visual check (.github/workflows/visual-daily.yml): more widths,
+// a heavy seed, a screenshot of every page, and the failures written to a file.
+const FULL = process.env.LAYOUT_FULL === "1";
+const WIDTHS = FULL ? [320, 360, 390, 430] : [360, 412];
+const SHOTS_DIR = "layout-shots";
+const BIG_AMOUNT = "1234567.5";
+
+/** Many rows, long text and big amounts, so lists and totals are stressed. */
+async function seedHeavy(page: Page, tag: string) {
+  for (let i = 0; i < 12; i++) {
+    await page.goto("/expenses/new");
+    await page.getByLabel("סכום (₪)").fill(i % 3 === 0 ? BIG_AMOUNT : String(100 + i * 37.25));
+    await page.getByRole("radio", { name: "מכולת" }).check();
+    await page.getByLabel("הערה (לא חובה)").fill(`${LONG_NOTE} ${LONG_NOTE} ${tag}-${i}`);
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/expenses$/);
+  }
+  for (let i = 0; i < 12; i++) {
+    await page.goto("/inventory/new");
+    await page.getByLabel("שם").fill(`${LONG_ITEM} ${tag}-${i}`);
+    await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+    await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  }
+}
+
+const slug = (path: string) =>
+  (path === "/" ? "home" : path.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "-")).slice(0, 60);
+
+/** Visit each path, check the layout, and (in full mode) save a screenshot. Returns the failures. */
+async function visit(page: Page, paths: string[], width: number, prefix = ""): Promise<string[]> {
+  const failures: string[] = [];
+  for (const path of paths) {
+    await page.goto(path);
+    if (FULL) await page.screenshot({ path: `${SHOTS_DIR}/${width}/${prefix}${slug(path)}.png`, fullPage: true });
+    try {
+      await checkLayout(page);
+    } catch (e) {
+      failures.push(`${width}px ${prefix}${path}: ${(e as Error).message}`);
+    }
+  }
+  return failures;
+}
+
+function report(failures: string[], width: number) {
+  if (!FULL) return;
+  mkdirSync(SHOTS_DIR, { recursive: true });
+  writeFileSync(`${SHOTS_DIR}/failures-${width}.txt`, failures.join("\n\n"));
+}
+
+for (const [index, width] of WIDTHS.entries()) {
   test(`layout is clean on every page at ${width}px`, async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(FULL ? 900_000 : 240_000);
     await page.setViewportSize({ width, height: 800 });
     await signIn(page);
+
+    const failures: string[] = [];
+    // Empty states: only the first width runs before any data exists.
+    if (FULL && index === 0) failures.push(...(await visit(page, STATIC_PAGES, width, "empty-")));
+
     await seed(page, `${width}-${Date.now() % 1000}`);
+    if (FULL) await seedHeavy(page, String(width));
 
     const detail = [
       await firstHref(page, "/expenses", /^\/expenses\/[^/]+$/),
@@ -109,15 +167,8 @@ for (const width of [360, 412]) {
     ];
     const paths = [...STATIC_PAGES, ...detail, ...detail.filter((d) => /^\/meals\//.test(d)).map((d) => `${d}/edit`)];
 
-    const failures: string[] = [];
-    for (const path of paths) {
-      await page.goto(path);
-      try {
-        await checkLayout(page);
-      } catch (e) {
-        failures.push(`${path}: ${(e as Error).message}`);
-      }
-    }
+    failures.push(...(await visit(page, paths, width)));
+    report(failures, width);
     expect(failures, failures.join("\n\n")).toEqual([]);
   });
 }
