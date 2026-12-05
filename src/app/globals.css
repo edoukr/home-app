@@ -495,6 +495,8 @@ span.month-step { border-color: transparent; }
 }
 .header-links { position: absolute; inset-block-start: 12px; inset-inline-end: 20px; display: flex; gap: 8px; }
 .header-links .header-link { position: static; }
+/* The buttons sit above the title: leave room (12px + 44px + gap) so they never cover it. */
+.room-header:has(.header-links) { padding-block-start: 72px; }
 .budget-line { font-weight: 700; opacity: 1 !important; }
 .budget-line[data-over="true"] { text-decoration: underline wavy var(--ink); text-underline-offset: 4px; }
 .cat-bars li[data-over="true"] .cat-fill { background: var(--rose); }
@@ -721,6 +723,8 @@ span.month-step { border-color: transparent; }
 .todo-store { color: var(--ink-soft); }
 .proj-add select.proj-store {
   flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 48px;
   padding: 0 12px;
   font: inherit;
@@ -1025,12 +1029,9 @@ span.month-step { border-color: transparent; }
   object-fit: cover;
   border-radius: var(--radius);
 }
-.photo-strip .todo-delete, .photo-strip .confirm-inline {
-  position: absolute;
-  inset-block-start: 4px;
-  inset-inline-start: 4px;
-  background: var(--paper);
-}
+/* The delete button sits under the photo, never on top of the photo link. */
+.photo-strip li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-inline-size: 7.5rem; }
+.photo-strip .confirm-inline { background: var(--paper); }
 .photo-add-button {
   display: inline-flex;
   align-items: center;
