@@ -153,12 +153,17 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   await page.request.post(`${FAKE}/__grant?bad=0`);
   await page.request.post(`${FAKE}/__gmail?n=${Date.now() + 2}&sender=nobody@shop-e2e.com`);
   for (const email of ["e2e@example.com", "partner@example.com"]) {
+    // Leave the old page first: its late requests can set the previous user's cookie again.
+    await page.goto("about:blank");
     await signIn(page, email);
     await disconnectIfConnected(page);
     await page.getByRole("button", { name: "חבר Gmail" }).click();
     await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
   }
-  await page.request.post("/api/sync?source=gmail");
+  await page.goto("about:blank");
+  await signIn(page, "partner@example.com");
+  const sync = await (await page.request.post("/api/sync?source=gmail")).json();
+  expect(sync.gmail).toMatchObject({ accounts: 2, ok: true });
 
   // Healthy connection: no reconnect line on home.
   await page.goto("/");
@@ -182,6 +187,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
 
   // Clean up: disconnect both.
   for (const email of ["partner@example.com", "e2e@example.com"]) {
+    await page.goto("about:blank");
     await signIn(page, email);
     await page.goto("/settings/gmail");
     await page.getByRole("button", { name: "נתק" }).click();
