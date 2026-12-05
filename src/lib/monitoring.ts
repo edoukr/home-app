@@ -134,10 +134,10 @@ export function percentText(share: number): string {
   return `${new Intl.NumberFormat("he-IL", { maximumFractionDigits: p < 10 ? 1 : 0 }).format(p)}%`;
 }
 
-/** "85 ms", "1.2 שנ׳". null = no data. */
+/** "85 מ״ש", "1.2 שנ׳". null = no data. */
 export function latencyText(ms: number | null): string {
   if (ms === null) return "—";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 1000) return `${Math.round(ms)} מ״ש`;
   return `${new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 }).format(ms / 1000)} שנ׳`;
 }
 

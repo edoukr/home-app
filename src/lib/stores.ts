@@ -54,7 +54,8 @@ export const ERRORS = {
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
   categories: "יש קטגוריה לא מוכרת",
   sendersTooMany: `אפשר עד ${MAX_SENDERS} שולחים`,
-  sendersInvalid: "כתובת שולח לא תקינה. אפשר name@example.com או @example.com",
+  // Each address sits in an LTR isolate (U+2066 ... U+2069) so "@example.com" keeps its "@" on the left.
+  sendersInvalid: "כתובת שולח לא תקינה. אפשר ⁦name@example.com⁩ או ⁦@example.com⁩",
 } as const;
 
 export function isKind(value: string): value is StoreKind {

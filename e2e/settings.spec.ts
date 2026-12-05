@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import type { Page } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+/** Open a collapsible group by its title, unless it is already open (a lone group opens by itself). */
+async function openGroup(page: Page, title: RegExp) {
+  const group = page.locator("details", { has: page.locator("summary", { hasText: title }) });
+  if (!(await group.evaluate((el: HTMLDetailsElement) => el.open))) await group.locator("summary").click();
+}
 
 test("settings: days ahead moves an item on and off the shopping list, item history", async ({ page }) => {
   await signIn(page);
@@ -34,11 +41,13 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page.getByRole("link", { name: /^תקציב חודשי/ })).toHaveAttribute("href", "/expenses/budgets?from=%2Fsettings");
     await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveCount(0);
 
-    // The learned items are on their own page. Closed by default, open on tap.
+    // The learned items are on their own page. Every collapsible line shows a chevron.
     await page.getByRole("link", { name: /^פריטים במלאי/ }).click();
     await expect(page).toHaveURL(/\/settings\/learned$/);
-    await expect(page.getByTestId("learned")).toBeHidden();
-    await page.getByText(/^יודעים כמה מהר נגמר \(\d+\)$/).click();
+    const marker = await page.locator("summary").first().evaluate((el) => getComputedStyle(el, "::after").content);
+    expect(marker).toContain("‹");
+    await openGroup(page, /^יודעים כמה מהר נגמר \(\d+\)$/);
+    await shot(page, "learned-open");
     const row = page.getByTestId("learned").getByRole("link", { name });
     await expect(row).toContainText("בשבוע");
     await expect(row).toContainText("ייגמר בעוד ~9 ימים");
@@ -71,7 +80,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
 
     // History: newest first, 24h time.
     await page.goto("/settings/learned");
-    await page.getByText(/^יודעים כמה מהר נגמר/).click();
+    await openGroup(page, /^יודעים כמה מהר נגמר/);
     await page.getByTestId("learned").getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     const uses = page.getByTestId("history").getByRole("listitem");
@@ -101,8 +110,7 @@ test("settings: items without a rate say they are still learning", async ({ page
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 
   await page.goto("/settings/learned");
-  await expect(page.getByTestId("learning")).toBeHidden();
-  await page.getByText(/^עוד לומדים \(\d+\)$/).click();
+  await openGroup(page, /^עוד לומדים \(\d+\)$/);
   await expect(page.getByTestId("learning").getByRole("link", { name })).toContainText("עוד לומדים (0 שימושים)");
 
   await page.goto("/inventory");

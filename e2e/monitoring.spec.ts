@@ -15,7 +15,7 @@ test("ניהול → ניטור shows server numbers and switches period", async
 
   await expect(page.getByTestId("tile-requests")).toContainText("2,400");
   await expect(page.getByTestId("tile-errors")).toContainText("0%");
-  await expect(page.getByTestId("tile-p50")).toContainText("85 ms");
+  await expect(page.getByTestId("tile-p50")).toContainText("85 מ״ש");
   await expect(page.getByTestId("tile-p95")).toContainText("1.2 שנ׳");
   await expect(page.getByTestId("tile-starts")).toContainText("2");
   await expect(page.getByTestId("server-tiles").locator("svg polyline")).toHaveCount(5);
@@ -65,7 +65,7 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   await expect(page.getByTestId("usage-syncs")).toContainText(/\d+ ריצות, \d+ כשלים/);
   await expect(page.getByTestId("usage-people-seen")).toContainText("Partner");
   await expect(page.getByTestId("usage-people-seen")).toContainText("Test");
-  await expect(page.getByTestId("usage")).toContainText("קריאות ל-Vertex");
+  await expect(page.getByTestId("usage")).toContainText("קריאות Gemini");
   await page.getByTestId("usage").scrollIntoViewIfNeeded();
   await shot(page, "monitoring-usage");
 

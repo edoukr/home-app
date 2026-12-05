@@ -151,9 +151,9 @@ export function p75(values: readonly number[]): number {
   return sorted[Math.ceil(sorted.length * 0.75) - 1];
 }
 
-/** "1.8 שנ׳" or "850 ms". */
+/** "1.8 שנ׳" or "850 מ״ש". */
 export function loadTimeText(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 1000) return `${Math.round(ms)} מ״ש`;
   return `${new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 }).format(ms / 1000)} שנ׳`;
 }
 

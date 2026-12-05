@@ -46,7 +46,7 @@ describe("missingItemsText", () => {
     expect(missingItemsText([])).toBe("הכול במלאי");
     expect(missingItemsText([{ name: "חלב" }])).toBe("חסר: חלב");
     expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }])).toBe("חסר: חלב, יוגורט");
-    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }, { name: "ביצים" }])).toBe("חסר: חלב, יוגורט +1");
+    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }, { name: "ביצים" }])).toBe("חסר: חלב, יוגורט ועוד 1");
   });
 });
 

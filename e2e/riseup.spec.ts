@@ -145,7 +145,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   // One line per connection at the top, the failing one says since when.
   const line = page.getByTestId("card-riseup-עדו");
   await expect(line).toContainText("ריסאפ · עדו");
-  await expect(line).toContainText(/צריך טוקן חדש מ-\d\d:\d\d \(ניסיון אחד\)/);
+  await expect(line).toContainText(/צריך טוקן חדש מאז \d\d:\d\d \(ניסיון אחד\)/);
 
   // Day header, then the failure (with what to do), quiet runs folded, and the run with news.
   await expect(page.getByRole("heading", { name: "היום" })).toBeVisible();

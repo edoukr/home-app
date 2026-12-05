@@ -39,7 +39,7 @@ export function StoreForm({
       <label className="field">
         <span>שולחי חשבוניות במייל (לא חובה)</span>
         <textarea name="senders" defaultValue={v.senders} rows={3} dir="ltr" autoComplete="off" aria-invalid={!!e.senders} />
-        <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. עד 10.</small>
+        <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. אפשר עד 10 שולחים.</small>
         {e.senders && <small className="field-error" role="alert">{e.senders}</small>}
       </label>
 

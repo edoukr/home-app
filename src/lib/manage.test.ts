@@ -29,12 +29,12 @@ describe("attentionLine", () => {
   });
   it("my Gmail links to the connect page, someone else's does not", () => {
     const [c] = lines([run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]);
-    expect(attentionLine(c, "דפנה", NOW)).toMatchObject({ title: "המייל של דפנה", text: "מנותק מ-13:34", href: "/settings/gmail" });
-    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ text: "מנותק מ-13:34 · רק דפנה יכול לחבר", href: "" });
+    expect(attentionLine(c, "דפנה", NOW)).toMatchObject({ title: "המייל של דפנה", text: "מנותק מאז 13:34", href: "/settings/gmail" });
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ text: "מנותק מאז 13:34 · רק דפנה יכול לחבר", href: "" });
   });
   it("other failures link to the history", () => {
     const [c] = lines([run({ result: "error" })]);
-    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "ריסאפ · עדו", text: "תקלה מ-21:20", href: "/settings/syncs" });
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "ריסאפ · עדו", text: "תקלה מאז 21:20", href: "/settings/syncs" });
   });
 });
 
@@ -46,7 +46,7 @@ describe("connectionRows", () => {
       NOW,
     );
     expect(rows.map((r) => [r.title, r.text, r.href, r.failed])).toEqual([
-      ["מייל · דפנה", "מנותק מ-13:34", "/settings/gmail", true],
+      ["מייל · דפנה", "מנותק מאז 13:34", "/settings/gmail", true],
       ["ריסאפ · עדו", "עודכן לפני 20 דק׳", "/settings/riseup", false],
     ]);
   });

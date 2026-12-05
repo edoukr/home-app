@@ -83,8 +83,8 @@ export async function loadGmailView(db: Db, email: string): Promise<GmailView> {
   const account = await repoOf(db).get(email.toLowerCase());
   if (!account) return { state: "none", text: "לא מחובר", gmail: "", backfill: "" };
   if (account.status === "reauth") return { state: "reauth", text: "צריך לחבר מחדש", gmail: account.gmail, backfill: "" };
-  const backfill = account.backfilledAt ? "" : `מייבא הזמנות מ-60 הימים האחרונים… (${account.backfillCount ?? 0} עד עכשיו)`;
-  return { state: "connected", text: `מחובר כ-${account.gmail}`, gmail: account.gmail, backfill };
+  const backfill = account.backfilledAt ? "" : `מייבא הזמנות של 60 הימים האחרונים… (${account.backfillCount ?? 0} עד עכשיו)`;
+  return { state: "connected", text: `מחובר: ${account.gmail}`, gmail: account.gmail, backfill };
 }
 
 export const RECONNECT_LINE = { text: "המייל שלך התנתק", linkText: "חיבור מחדש", href: "/api/gmail/connect" };
