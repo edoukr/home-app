@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { orderAction } from "./actions";
-import type { ChoreRow, DayLogRow } from "@/lib/chores";
+import { progressLine, type ChoreRow, type DayLogRow } from "@/lib/chores";
 import { withFrom } from "@/lib/nav";
 import type { OrderInfo } from "@/lib/order-day";
 import { ChoreBar } from "./chore-bar";
@@ -140,8 +140,11 @@ export function TodayView({
     done(id, name);
   }
 
+  const progress = progressLine(cards.filter(isDone).length, cards.length);
+
   return (
     <>
+      {progress && <p className="chore-progress" data-testid="chore-progress">{progress}</p>}
       {cards.length > 0 && (
         <ul className="chore-cards" data-testid="chore-cards">
           {cards.map((c) =>
