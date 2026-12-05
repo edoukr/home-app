@@ -76,7 +76,9 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
   const db = getDb();
   const actor = (await email()) ?? "";
   const result = id ? await updateChore(db, id, values, actor) : await addChore(db, values, undefined, actor);
-  if (result.ok || "notFound" in result) {
+  // Not revalidated when gone: that would re-render this edit page, which no longer exists.
+  if ("notFound" in result) return { errors: { name: "המטלה נמחקה בינתיים" }, values };
+  if (result.ok) {
     revalidatePath("/", "layout");
     redirect(to, RedirectType.replace);
   }

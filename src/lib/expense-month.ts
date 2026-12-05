@@ -21,7 +21,24 @@ export function shiftMonth(month: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-const monthFormat = new Intl.DateTimeFormat("he-IL", { month: "long", timeZone: "UTC" });
+/** Last day (YYYY-MM-DD) of a month (YYYY-MM). */
+export function lastDayOf(month: string): string {
+  return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+}
+
+/** The date a new expense starts on when added from a past month: its last day. Undefined for this month, the future or junk. */
+export function pastMonthDate(raw: unknown, today: string): string | undefined {
+  const month = parseMonth(typeof raw === "string" ? raw : undefined);
+  return month && month < monthOf(today) ? lastDayOf(month) : undefined;
+}
+
+/** The "+ הוספת הוצאה" link: from a past month it carries the month and returns to it. */
+export function addExpenseHref(month: string, today: string): string {
+  if (month >= monthOf(today)) return "/expenses/new";
+  return `/expenses/new?month=${month}&from=${encodeURIComponent(`/expenses?month=${month}`)}`;
+}
+
+const monthFormat =new Intl.DateTimeFormat("he-IL", { month: "long", timeZone: "UTC" });
 const dayFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", timeZone: "UTC" });
 const dayYearFormat = new Intl.DateTimeFormat("he-IL", {
   day: "numeric",

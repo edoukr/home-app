@@ -3,8 +3,11 @@ import { createMemoryDb } from "@/lib/db/memory";
 import {
   CATEGORIES,
   ERRORS,
+  MAX_AMOUNT_AGOROT,
   MAX_NOTE_LENGTH,
   isTooBigAmount,
+  parseExpense,
+  restoreExpense,
   addExpense,
   deleteExpense,
   getExpense,
@@ -149,7 +152,7 @@ describe("month, edit and delete", () => {
     const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" }, NOW);
     if (!added.ok) throw new Error("setup");
     const res = await updateExpense(db, added.expense.id, { amount: "9.5", category: "רכב", note: "דלק" }, NOW);
-    expect(res).toEqual({ ok: true });
+    expect(res).toMatchObject({ ok: true, expense: { amount: 950, paidBy: "a@x.com" } });
     expect(await getExpense(db, added.expense.id)).toMatchObject({
       amount: 950,
       category: "רכב",
@@ -175,14 +178,81 @@ describe("month, edit and delete", () => {
     const db = createMemoryDb();
     const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" });
     if (!added.ok) throw new Error("setup");
-    expect(await updateExpense(db, added.expense.id, { amount: "2", category: "בית" })).toEqual({ ok: true });
+    expect(await updateExpense(db, added.expense.id, { amount: "2", category: "בית" })).toMatchObject({ ok: true });
   });
 
-  it("deletes", async () => {
+  it("changes who paid only when asked", async () => {
     const db = createMemoryDb();
     const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" }, NOW);
     if (!added.ok) throw new Error("setup");
-    await deleteExpense(db, added.expense.id);
+    const input = { amount: "1", category: "בית" };
+    await updateExpense(db, added.expense.id, input, NOW, "a@x.com", "");
+    expect((await getExpense(db, added.expense.id))?.paidBy).toBe("a@x.com");
+    const res = await updateExpense(db, added.expense.id, input, NOW, "a@x.com", "b@x.com");
+    expect(res).toMatchObject({ ok: true, expense: { paidBy: "b@x.com" } });
+    expect((await getExpense(db, added.expense.id))?.paidBy).toBe("b@x.com");
+  });
+
+  it("deletes and returns what was deleted", async () => {
+    const db = createMemoryDb();
+    const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" }, NOW);
+    if (!added.ok) throw new Error("setup");
+    expect(await deleteExpense(db, added.expense.id)).toEqual(added.expense);
     expect(await getExpense(db, added.expense.id)).toBeUndefined();
+    expect(await deleteExpense(db, added.expense.id)).toBeUndefined();
+  });
+});
+
+describe("parseExpense / restoreExpense", () => {
+  const good: Expense = {
+    id: "e1",
+    amount: 2500,
+    category: "אוכל בחוץ",
+    note: "פלאפל",
+    date: "2026-03-01",
+    paidBy: "b@x.com",
+    createdAt: NOW.toISOString(),
+    source: "riseup",
+  };
+
+  it("accepts a full expense, with or without source", () => {
+    expect(parseExpense(good)).toEqual(good);
+    const plain: Partial<Expense> = { ...good };
+    delete plain.source;
+    expect(parseExpense({ ...plain, extra: 1 })).toEqual(plain);
+  });
+
+  it("rejects anything off", () => {
+    const bad: unknown[] = [
+      null,
+      "x",
+      { ...good, id: "" },
+      { ...good, id: "a/b" },
+      { ...good, id: 5 },
+      { ...good, amount: 0 },
+      { ...good, amount: 1.5 },
+      { ...good, amount: "5" },
+      { ...good, amount: MAX_AMOUNT_AGOROT + 1 },
+      { ...good, category: "nope" },
+      { ...good, category: 3 },
+      { ...good, note: "x".repeat(MAX_NOTE_LENGTH + 1) },
+      { ...good, note: 1 },
+      { ...good, date: "2026-02-30" },
+      { ...good, date: 1 },
+      { ...good, paidBy: "" },
+      { ...good, paidBy: 1 },
+      { ...good, createdAt: 1 },
+      { ...good, source: "bank" },
+    ];
+    for (const b of bad) expect(parseExpense(b)).toBeUndefined();
+  });
+
+  it("puts a deleted expense back with the same id and data, once", async () => {
+    const db = createMemoryDb();
+    expect(await restoreExpense(db, good, "a@x.com", NOW)).toBe(true);
+    expect(await getExpense(db, "e1")).toEqual(good);
+    expect(await restoreExpense(db, good, "a@x.com")).toBe(false);
+    expect(await restoreExpense(db, { ...good, id: "e2", amount: -1 })).toBe(false);
+    expect(await getExpense(db, "e2")).toBeUndefined();
   });
 });

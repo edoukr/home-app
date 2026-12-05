@@ -130,7 +130,7 @@ export async function addExpense(
 }
 
 export type SaveResult =
-  | { ok: true }
+  | { ok: true; expense: Expense }
   | { ok: false; notFound: true }
   | { ok: false; errors: Partial<Record<ExpenseField, string>> };
 
@@ -148,21 +148,23 @@ export async function getExpense(db: Db, id: string): Promise<Expense | undefine
   return db.repo<Expense>("expenses").get(id);
 }
 
-/** Validate and change an expense. Who paid and when it was created stay as they were. */
+/** Validate and change an expense. Who paid changes only when `paidBy` is given; creation time never does. */
 export async function updateExpense(
   db: Db,
   id: string,
   input: ExpenseInput,
   now: Date = new Date(),
   actor = "",
+  paidBy = "",
 ): Promise<SaveResult> {
   const repo = db.repo<Expense>("expenses");
   const before = await repo.get(id);
   if (!before) return { ok: false, notFound: true };
   const result = validateExpense(input, now);
   if (!result.ok) return result;
-  await repo.update(id, result.value);
-  const after = { ...before, ...result.value };
+  const patch = paidBy ? { ...result.value, paidBy } : result.value;
+  await repo.update(id, patch);
+  const after = { ...before, ...patch };
   const changes = expenseChanges(before, after);
   if (changes.length > 0) {
     await recordEvent(
@@ -171,11 +173,11 @@ export async function updateExpense(
       now,
     );
   }
-  return { ok: true };
+  return { ok: true, expense: after };
 }
 
-/** Delete an expense. `actor` (email) is written to the audit log. */
-export async function deleteExpense(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+/** Delete an expense and return what was deleted (undefined if it was already gone). `actor` (email) goes to the audit log. */
+export async function deleteExpense(db: Db, id: string, actor = "", now: Date = new Date()): Promise<Expense | undefined> {
   const repo = db.repo<Expense>("expenses");
   const before = await repo.get(id);
   await repo.delete(id);
@@ -186,4 +188,36 @@ export async function deleteExpense(db: Db, id: string, actor = "", now: Date = 
       now,
     );
   }
+  return before;
+}
+
+/** An expense read back from untrusted input (the undo toast). Undefined when anything is off. */
+export function parseExpense(value: unknown): Expense | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { id, amount, category, note, date, paidBy, createdAt, source } = value as Record<string, unknown>;
+  if (typeof id !== "string" || !id || id.includes("/")) return undefined;
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT_AGOROT) return undefined;
+  if (typeof category !== "string" || !isCategory(category)) return undefined;
+  if (typeof note !== "string" || note.length > MAX_NOTE_LENGTH) return undefined;
+  if (typeof date !== "string" || !isValidDate(date)) return undefined;
+  if (typeof paidBy !== "string" || !paidBy) return undefined;
+  if (typeof createdAt !== "string") return undefined;
+  if (source !== undefined && !(EXPENSE_SOURCES as readonly unknown[]).includes(source)) return undefined;
+  return { id, amount, category, note, date, paidBy, createdAt, ...(source ? { source: source as ExpenseSource } : {}) };
+}
+
+/** Undo a delete: put the same expense back under the same id. False when the input is bad or the id is in use again. */
+export async function restoreExpense(db: Db, value: unknown, actor = "", now: Date = new Date()): Promise<boolean> {
+  const expense = parseExpense(value);
+  if (!expense) return false;
+  const repo = db.repo<Expense>("expenses");
+  if (await repo.get(expense.id)) return false;
+  const { id, ...data } = expense;
+  await repo.set(id, data);
+  await recordEvent(
+    db,
+    { section: "expenses", action: "add", entityId: id, label: expenseLabel(expense), actor, source: "ידני" },
+    now,
+  );
+  return true;
 }

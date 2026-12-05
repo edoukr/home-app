@@ -3,7 +3,7 @@
 import { BackLink } from "@/app/back-link";
 import { useRef, useState } from "react";
 import { useActionState } from "react";
-import { dateText, shiftDay } from "@/lib/dates";
+import { dateText, formatDate, shiftDay } from "@/lib/dates";
 import type { CategoryHints } from "@/lib/category-hints";
 import { categoryForNote } from "@/lib/category-hints";
 import type { Payer } from "@/lib/users";
@@ -20,7 +20,10 @@ export function ExpenseForm({
   id,
   hints,
   from,
+  pastDate,
 }: {
+  /** New expense from a past month: its last day is the starting date and replaces היום/אתמול. */
+  pastDate?: string;
   /** Where to return after saving (validated). */
   from?: string | null;
   categories: readonly string[];
@@ -44,11 +47,19 @@ export function ExpenseForm({
   const picked = useRef(!!v.category); // true once the user chose a category by hand
   const picker = useRef<HTMLInputElement>(null);
   const yesterday = shiftDay(today, -1);
-  const other = date !== today && date !== yesterday;
+  const other = pastDate ? date !== pastDate : date !== today && date !== yesterday;
   const payers = me && others.length > 0 ? [me, ...others] : [];
 
   return (
     <form action={action} className="expense-form" noValidate>
+      {state.gone && (
+        <div className="confirm" role="alert" data-testid="gone">
+          <p><strong>ההוצאה נמחקה בינתיים</strong></p>
+          <button className="button" type="submit" name="asNew" value="1" disabled={pending}>
+            לשמור כהוצאה חדשה
+          </button>
+        </div>
+      )}
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
 
@@ -114,12 +125,20 @@ export function ExpenseForm({
         <legend>מתי</legend>
         <input type="hidden" name="date" value={date} />
         <div className="chips">
-          <button type="button" className="chip-btn" aria-pressed={date === today} onClick={() => setDate(today)}>
-            היום
-          </button>
-          <button type="button" className="chip-btn" aria-pressed={date === yesterday} onClick={() => setDate(yesterday)}>
-            אתמול
-          </button>
+          {pastDate ? (
+            <button type="button" className="chip-btn" aria-pressed={date === pastDate} onClick={() => setDate(pastDate)}>
+              {formatDate(pastDate).slice(0, 5)}
+            </button>
+          ) : (
+            <>
+              <button type="button" className="chip-btn" aria-pressed={date === today} onClick={() => setDate(today)}>
+                היום
+              </button>
+              <button type="button" className="chip-btn" aria-pressed={date === yesterday} onClick={() => setDate(yesterday)}>
+                אתמול
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="chip-btn"

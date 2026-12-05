@@ -8,6 +8,9 @@ import {
   monthTitle,
   parseMonth,
   shiftMonth,
+  addExpenseHref,
+  lastDayOf,
+  pastMonthDate,
 } from "./expense-month";
 import type { Expense } from "./expenses";
 
@@ -42,6 +45,28 @@ describe("months", () => {
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
     expect(shiftMonth("2025-12", 1)).toBe("2026-01");
     expect(shiftMonth("2026-03", 0)).toBe("2026-03");
+  });
+});
+
+describe("adding from a past month", () => {
+  it("finds the last day of a month", () => {
+    expect(lastDayOf("2026-11")).toBe("2026-11-30");
+    expect(lastDayOf("2026-12")).toBe("2026-12-31");
+    expect(lastDayOf("2028-02")).toBe("2028-02-29");
+  });
+  it("starts on the last day only for a past month", () => {
+    expect(pastMonthDate("2026-11", "2026-12-05")).toBe("2026-11-30");
+    expect(pastMonthDate("2026-12", "2026-12-05")).toBeUndefined();
+    expect(pastMonthDate("2027-01", "2026-12-05")).toBeUndefined();
+    expect(pastMonthDate("junk", "2026-12-05")).toBeUndefined();
+    expect(pastMonthDate(undefined, "2026-12-05")).toBeUndefined();
+    expect(pastMonthDate(["2026-11"], "2026-12-05")).toBeUndefined();
+  });
+  it("links the add button with the month and the way back", () => {
+    expect(addExpenseHref("2026-12", "2026-12-05")).toBe("/expenses/new");
+    expect(addExpenseHref("2026-11", "2026-12-05")).toBe(
+      "/expenses/new?month=2026-11&from=%2Fexpenses%3Fmonth%3D2026-11",
+    );
   });
 });
 

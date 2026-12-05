@@ -61,6 +61,9 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
 
   // Approve one with another category, ignore one.
   await shop.getByLabel(/קטגוריה/).selectOption("בית");
+  // Who paid: the approver by default, switchable before אישור.
+  await expect(shop.getByLabel(/מי שילם/)).toHaveValue("e2e@example.com");
+  await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
   await food.getByText("⋯").click();
@@ -75,13 +78,18 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
 
   // Approve all.
   await page.getByRole("button", { name: /אשר הכול/ }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByTestId("flash-toast")).toHaveText(new RegExp(`נוספה הוצאה אחת · פברואר ${year} ←`));
+  await page.getByTestId("flash-toast").getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${year}-02$`));
+  await page.goto("/expenses/inbox");
   await expect(page.getByText("אין מה לאשר")).toBeVisible();
 
   // 50 (by hand) + 77.77 + 50 (approved). The ignored one is not counted.
   await page.goto(`/expenses?month=${year}-02`);
   await expect(page.getByTestId("month-total")).toHaveText("₪177.77");
   await expect(page.locator(".cat-bars li", { hasText: "בית" })).toContainText("₪77.77");
-  await expect(page.getByText("סופר שכונתי · Test")).toBeVisible();
+  await expect(page.getByText("סופר שכונתי · Partner")).toBeVisible();
   await expect(page.getByText("מסעדה")).toHaveCount(0);
   await page.goto("/expenses");
   await expect(page.getByTestId("inbox-strip")).toHaveCount(0);

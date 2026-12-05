@@ -807,6 +807,9 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
   color: var(--paper);
   border-radius: var(--radius);
 }
+/* On the month screen the add button sits at the bottom: the toast goes just above it. */
+.month-screen .toast { bottom: calc(88px + var(--nav-h) + env(safe-area-inset-bottom)); }
+.toast-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); font-weight: 700; text-decoration: none; }
 .toast-btn { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--paper); border-radius: var(--radius); background: transparent; color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
 
 /* ---------- Bank inbox ---------- */
