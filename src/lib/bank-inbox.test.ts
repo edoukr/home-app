@@ -67,6 +67,7 @@ describe("listing", () => {
       installment: "תשלום 2/6",
       duplicate: true,
       account: "",
+      businessKey: "שופרסל",
     });
     expect(toInboxRow({ id: "b", ...tx({ businessName: "" }) }, "2026-12-04")).toMatchObject({
       business: "ללא שם",

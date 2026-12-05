@@ -33,7 +33,14 @@ export type InboxRow = {
   duplicate: boolean;
   /** Card/account name from the bank, or "". */
   account: string;
+  /** Key of the business in the memory ("" when the bank gave no name). */
+  businessKey: string;
 };
+
+/** Same business, however the bank spells the spaces and case. */
+export function businessKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
 
 export function toInboxRow(tx: BankTransaction, today: string): InboxRow {
   return {
@@ -45,6 +52,7 @@ export function toInboxRow(tx: BankTransaction, today: string): InboxRow {
     installment: tx.installment ? `תשלום ${tx.installment}` : "",
     duplicate: tx.likelyDuplicate,
     account: tx.accountNickname,
+    businessKey: businessKey(tx.businessName),
   };
 }
 
