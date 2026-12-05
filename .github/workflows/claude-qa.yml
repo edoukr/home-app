@@ -1,16 +1,49 @@
-# QA + UX agents. Twice a week (or on demand): build the app, run it with test data,
-# uses it like a person on a phone and files `qa` issues. Never touches real data.
+# QA + UX agents. Build the app, run it with test data, use it like a person on a phone.
+# QA uses a real browser (Playwright MCP) and goes deep on one room a day, rotating.
+# `room: all` runs every room in parallel. Never touches real data.
 name: claude-qa
 
 on:
   schedule:
-    - cron: "0 5 * * 0,3" # Sunday and Wednesday 05:00 UTC
+    - cron: "0 5 * * *" # daily 05:00 UTC: QA on one room (ux only Sun/Wed)
   workflow_dispatch:
+    inputs:
+      room:
+        description: Which room
+        type: choice
+        options: [rotate, all, kitchen, work, workshop, service, admin]
+        default: rotate
 
 jobs:
-  qa:
+  rooms:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+      ux: ${{ steps.pick.outputs.ux }}
+    steps:
+      - id: pick
+        env:
+          ROOM: ${{ inputs.room || 'rotate' }}
+        run: |
+          all='["kitchen","work","workshop","service","admin"]'
+          names=(kitchen work workshop service admin)
+          case "$ROOM" in
+            all) list="$all" ;;
+            rotate) list="[\"${names[$(( $(date -u +%j | sed 's/^0*//') % 5 ))]}\"]" ;;
+            *) list="[\"$ROOM\"]" ;;
+          esac
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+          dow=$(date -u +%u)
+          if [ "${{ github.event_name }}" != schedule ] || [ "$dow" = 7 ] || [ "$dow" = 3 ]; then echo "ux=true" >> "$GITHUB_OUTPUT"; else echo "ux=false" >> "$GITHUB_OUTPUT"; fi
+
+  qa:
+    needs: rooms
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        room: ${{ fromJSON(needs.rooms.outputs.list) }}
     permissions:
       contents: read
       issues: write
@@ -22,21 +55,35 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - run: npm run build
+      # Browser tool for the agent, pinned, installed outside the project.
+      - run: |
+          npm i --prefix /tmp/pwmcp @playwright/mcp@0.0.86
+          /tmp/pwmcp/node_modules/.bin/playwright install --with-deps chromium
+          echo '{"mcpServers":{"playwright":{"command":"/tmp/pwmcp/node_modules/.bin/playwright-mcp","args":["--config","${{ github.workspace }}/.github/qa-browser.json"]}}}' > /tmp/mcp.json
       - uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          prompt: Test the app like a real user. Follow your QA instructions.
+          prompt: "Your room today: ${{ matrix.room }}. Use the app like a real user in the browser. Follow your QA instructions."
           claude_args: >-
             --agent qa
-            --max-turns 80
-            --allowedTools "Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(gh issue:*),Bash(gh label:*)"
+            --max-turns 150
+            --mcp-config /tmp/mcp.json
+            --allowedTools "mcp__playwright,Read,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(curl:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(sleep:*),Bash(gh issue:*),Bash(gh label:*)"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: qa-shots-${{ matrix.room }}
+          path: /tmp/qa-shots
+          retention-days: 7
+          if-no-files-found: ignore
 
   # Product/usability review: same setup, different questions. Files `ux` issues.
   ux:
+    needs: rooms
+    if: needs.rooms.outputs.ux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
