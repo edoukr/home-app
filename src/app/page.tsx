@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db";
 import { touchLastSeen } from "@/lib/users";
 import { loadHomeInfo } from "@/lib/home-info";
 import { isAdmin, loadAdminBadge } from "@/lib/admin";
+import { countPending, pendingText } from "@/lib/bank-inbox";
+import { riseupConfigured } from "@/lib/riseup";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
 import { dismissConnectLineAction } from "./gmail-prompt-actions";
 import { FloorPlan } from "./floor-plan";
@@ -20,6 +22,7 @@ export default async function Home({ searchParams }: Props) {
   const message = HOME_MESSAGES[(await searchParams).gmail ?? ""];
   const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
   const badge = admin ? await loadAdminBadge(getDb()) : "";
+  const pending = admin && riseupConfigured() ? await countPending(getDb()) : 0;
   const name = session?.user?.name?.split(" ")[0];
 
   return (
@@ -43,6 +46,12 @@ export default async function Home({ searchParams }: Props) {
       {message && <p className="copy-status" role="status">{message}</p>}
       <p className="lede">לאיזה חדר נכנסים?</p>
       <FloorPlan info={info.rooms} />
+      {pending > 0 && (
+        <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">
+          <span>{pendingText(pending)}</span>
+          <span aria-hidden="true">←</span>
+        </Link>
+      )}
       <div className="home-actions">
         <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>
         <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>

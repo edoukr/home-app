@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import {
   BUDGET_ERROR,
+  BUDGET_TOO_BIG,
   budgetInputText,
   categoryStatus,
   loadBudgets,
@@ -24,6 +25,9 @@ describe("validateBudgets", () => {
       value: { מכולת: 120000, רכב: 5050 },
     });
     expect(validateBudgets({})).toEqual({ ok: true, value: {} });
+  });
+  it("says too big for a huge amount", () => {
+    expect(validateBudgets({ בית: "99999999" })).toEqual({ ok: false, errors: { בית: BUDGET_TOO_BIG } });
   });
   it("reports bad inputs per category", () => {
     expect(validateBudgets({ מכולת: "abc", רכב: "0", בית: "10" })).toEqual({

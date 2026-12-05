@@ -27,6 +27,16 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page.getByTestId("riseup-status")).toContainText("הטוקן תקין");
   await expect(page.getByTestId("riseup-status")).toContainText("עודכן היום");
 
+  // Only the admin sees the strip: on home and on the expenses page.
+  await page.goto("/");
+  await expect(page.getByTestId("home-inbox-strip")).toBeVisible();
+  await signIn(page, "partner@example.com");
+  await page.goto("/");
+  await expect(page.getByTestId("home-inbox-strip")).toHaveCount(0);
+  await page.goto("/expenses");
+  await expect(page.getByTestId("inbox-strip")).toHaveCount(0);
+  await signIn(page);
+
   // The strip on the expenses page leads to the inbox.
   await page.goto("/expenses");
   await page.getByTestId("inbox-strip").click();
@@ -54,7 +64,13 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
   await food.getByText("⋯").click();
-  await food.getByRole("button", { name: /התעלם/ }).click();
+  // The open menu is in the flow: it does not cover the next row's buttons.
+  const ignore = food.getByRole("button", { name: /התעלם/ });
+  const nextRow = rows.filter({ hasText: "קפה" }).getByRole("button", { name: /אישור/ });
+  const a = (await ignore.boundingBox())!;
+  const b = (await nextRow.boundingBox())!;
+  expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
+  await ignore.click();
   await expect(rows).toHaveCount(1);
 
   // Approve all.

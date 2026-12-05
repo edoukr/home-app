@@ -1,7 +1,7 @@
 import { logBudgets } from "@/lib/audit-settings";
 import type { Db, Doc } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
-import { CATEGORIES, isCategory, parseAmountToAgorot, type Expense } from "@/lib/expenses";
+import { CATEGORIES, isCategory, isTooBigAmount, parseAmountToAgorot, type Expense } from "@/lib/expenses";
 
 /** Monthly budget per category, in agorot. A missing category has no budget. */
 export type Budgets = Partial<Record<string, number>>;
@@ -9,6 +9,7 @@ export type Budgets = Partial<Record<string, number>>;
 export const BUDGET_DOC = "household";
 
 export const BUDGET_ERROR = "צריך סכום גדול מאפס, עד שתי ספרות אחרי הנקודה";
+export const BUDGET_TOO_BIG = "הסכום גדול מדי, המקסימום הוא ₪1,000,000";
 
 export type BudgetResult =
   | { ok: true; value: Budgets }
@@ -22,7 +23,7 @@ export function validateBudgets(input: Record<string, string>): BudgetResult {
     const raw = (input[category] ?? "").trim();
     if (raw === "") continue;
     const agorot = parseAmountToAgorot(raw);
-    if (agorot === undefined) errors[category] = BUDGET_ERROR;
+    if (agorot === undefined) errors[category] = isTooBigAmount(raw) ? BUDGET_TOO_BIG : BUDGET_ERROR;
     else value[category] = agorot;
   }
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };
