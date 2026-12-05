@@ -23,8 +23,7 @@ export default async function LearnedPage() {
   await connection();
   await requireAdmin();
   const { learned } = await loadSettingsPage(getDb());
-  // One group alone opens at once, so the page never looks empty.
-  const onlyOne = (learned.known.length > 0) !== (learned.learning.length > 0);
+  // The known group is always open. Only "still learning" folds, and only when there is something above it.
   return (
     <main>
       <BackLink href="/settings" />
@@ -41,7 +40,7 @@ export default async function LearnedPage() {
       ) : (
         <>
           {learned.known.length > 0 && (
-            <details className="learn-group" open={onlyOne}>
+            <details className="learn-group" open>
               <summary>יודעים כמה מהר נגמר ({learned.known.length})</summary>
               <ul className="learn-list" data-testid="learned">
                 {learned.known.map((r) => <Row key={r.id} row={r} />)}
@@ -49,7 +48,7 @@ export default async function LearnedPage() {
             </details>
           )}
           {learned.learning.length > 0 && (
-            <details className="learn-group" open={onlyOne}>
+            <details className="learn-group" open={learned.known.length === 0}>
               <summary>עוד לומדים ({learned.learning.length})</summary>
               <ul className="learn-list" data-testid="learning">
                 {learned.learning.map((r) => <Row key={r.id} row={r} />)}

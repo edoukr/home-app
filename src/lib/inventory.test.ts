@@ -363,6 +363,38 @@ describe("storage", () => {
     expect((await getItem(db, id))?.hiddenUntil).toBe("2026-12-11T08:00:00.000Z");
     await dismissSuggestion(db, "nope");
   });
+  it("נגמר teaches the rate: one use on, none after undo, nothing for addToList", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "5" });
+    const id = a.ok ? a.item.id : "";
+    const uses = () => db.repo("inventory-uses").list();
+    await addToList(db, id);
+    expect(await uses()).toHaveLength(0);
+    await toggleNeedNow(db, id); // already on the list: this turns it off
+    expect(await uses()).toHaveLength(0);
+    await toggleNeedNow(db, id, "", "", new Date("2026-12-01T08:00:00Z"));
+    expect(await uses()).toHaveLength(1);
+    await adjustHave(db, id, 1); // "נגמר" left none; buy one
+    await adjustHave(db, id, -1, new Date("2026-12-02T08:00:00Z"));
+    expect(await uses()).toHaveLength(2);
+    // The undo removes the "נגמר" use only; the "−" use stays.
+    await toggleNeedNow(db, id);
+    expect(await uses()).toHaveLength(1);
+    expect((await uses())[0]).not.toHaveProperty("kind");
+    await toggleNeedNow(db, "nope");
+  });
+  it("cycleState into נגמר logs one use; leaving it undoes it", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, counted: "no" });
+    const id = a.ok ? a.item.id : "";
+    const uses = () => db.repo("inventory-uses").list();
+    await cycleState(db, id); // soon
+    expect(await uses()).toHaveLength(0);
+    await cycleState(db, id); // out
+    expect(await uses()).toHaveLength(1);
+    await cycleState(db, id); // have
+    expect(await uses()).toHaveLength(0);
+  });
   it("cycleState goes יש -> נגמר בקרוב -> נגמר -> יש, only when not counted", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, counted: "no" });

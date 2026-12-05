@@ -14,7 +14,7 @@ const COLLECTION = "inventory-uses";
 export const DAY_MS = 86_400_000;
 
 /** One "−" tap on an item. */
-export type Use = { id: string; itemId: string; at: string };
+export type Use = { id: string; itemId: string; at: string; kind?: "out" };
 /** Uses per day, by item id. Items without a rate are missing. */
 export type Rates = Record<string, number>;
 
@@ -22,6 +22,19 @@ const number = new Intl.NumberFormat("he-IL", { maximumSignificantDigits: 2 });
 
 export async function logUse(db: Db, itemId: string, now: Date = new Date()): Promise<void> {
   await db.repo<Use>(COLLECTION).create({ itemId, at: now.toISOString() });
+}
+
+/** One use for an item that went to "נגמר" (not from a "−" tap). */
+export async function logOutUse(db: Db, itemId: string, now: Date = new Date()): Promise<void> {
+  await db.repo<Use>(COLLECTION).create({ itemId, at: now.toISOString(), kind: "out" });
+}
+
+/** Undo of "נגמר": remove the latest use that came from it. "−" uses stay. */
+export async function removeOutUse(db: Db, itemId: string): Promise<void> {
+  const repo = db.repo<Use>(COLLECTION);
+  const uses = await repo.list({ where: [{ field: "itemId", op: "==", value: itemId }] });
+  const last = uses.filter((u) => u.kind === "out").sort((a, b) => b.at.localeCompare(a.at))[0];
+  if (last) await repo.delete(last.id);
 }
 
 export async function deleteUses(db: Db, itemId: string): Promise<void> {

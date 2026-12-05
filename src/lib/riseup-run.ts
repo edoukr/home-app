@@ -3,6 +3,7 @@ import { logRiseupAccount } from "@/lib/audit-settings";
 import { loadPeople, type Payer } from "@/lib/users";
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
+import { inboxHref } from "@/lib/nav";
 import { monthOf } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
 import { logRun } from "@/lib/sync-log";
@@ -109,7 +110,15 @@ export function syncMessage(result: Awaited<ReturnType<typeof runSync>>): string
   return "הסנכרון נכשל, נסו שוב מאוחר יותר";
 }
 
-const timeFormat = new Intl.DateTimeFormat("he-IL", {
+/** What the sync button shows: the text, and a link to the approvals when something was added. */
+export function syncOutcome(result: Awaited<ReturnType<typeof runSync>>, from: string): { text: string; href: string } {
+  const text = syncMessage(result);
+  if (!result.ok || result.added === 0) return { text, href: "" };
+  const count = result.added === 1 ? "נוספה תנועה אחת" : `נוספו ${result.added} תנועות`;
+  return { text: `${count} — לאישור`, href: inboxHref(from) };
+}
+
+const timeFormat =new Intl.DateTimeFormat("he-IL", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",

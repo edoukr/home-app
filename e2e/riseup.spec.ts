@@ -23,7 +23,15 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page).toHaveURL(/\/settings\/riseup$/);
   await expect(page.getByTestId("riseup-status")).toContainText(/עוד לא סונכרן|הטוקן תקין/);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status")).toHaveText(/תנועות חדשות|אין תנועות חדשות/);
+  // New ones link straight to the approvals; back returns here.
+  const added = page.getByRole("status").getByRole("link", { name: /^נוספו \d+ תנועות — לאישור ←$/ });
+  await expect(added).toBeVisible();
+  await expect(added).toHaveAttribute("href", "/expenses/inbox?from=%2Fsettings%2Friseup");
+  await added.click();
+  await expect(page).toHaveURL(/\/expenses\/inbox\?from=/);
+  await expect(page.getByTestId("inbox").getByRole("listitem")).toHaveCount(3);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/riseup$/);
   await expect(page.getByTestId("riseup-status")).toContainText("הטוקן תקין");
   await expect(page.getByTestId("riseup-status")).toContainText("עודכן היום");
 
@@ -140,7 +148,7 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   // The next update is logged for the new owner.
   await page.request.post(`${FAKE}/__reset?year=2016`);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /תנועות חדשות/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
   await page.goto("/settings/syncs");
   await expect(page.getByTestId("card-riseup-Partner")).toContainText("רייזאפ · Partner");
 
@@ -156,7 +164,7 @@ test("People: a display name shows on home, in connections and in sync history",
   await page.request.post(`${FAKE}/__reset?year=2015`);
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /תנועות חדשות/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
 
   await page.goto("/settings");
   const people = page.getByTestId("people");
@@ -210,7 +218,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
 
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status")).toHaveText("נוספו 3 תנועות חדשות");
+  await expect(page.getByRole("status")).toHaveText("נוספו 3 תנועות — לאישור ←");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
   await expect(page.getByRole("status")).toHaveText("אין תנועות חדשות");
   await page.request.post(`${FAKE}/__expired?on=1`);

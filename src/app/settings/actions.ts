@@ -5,7 +5,7 @@ import { redirect, RedirectType } from "next/navigation";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import { saveDisplayName } from "@/lib/people";
-import { runSync, saveRiseupOwner, syncMessage } from "@/lib/riseup-run";
+import { runSync, saveRiseupOwner, syncOutcome } from "@/lib/riseup-run";
 import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings";
 
 export type SettingsFormState = {
@@ -57,9 +57,9 @@ export async function saveDisplayNameAction(_prev: NameFormState, formData: Form
   return { saved: true, value: result.name };
 }
 
-export async function syncNowAction(): Promise<string> {
+export async function syncNowAction(): Promise<{ text: string; href: string }> {
   await requireAdmin();
-  const text = syncMessage(await runSync(getDb(), process.env, undefined, new Date(), true));
+  const outcome = syncOutcome(await runSync(getDb(), process.env, undefined, new Date(), true), "/settings/riseup");
   revalidatePath("/", "layout");
-  return text;
+  return outcome;
 }

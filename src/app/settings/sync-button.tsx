@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { syncNowAction } from "./actions";
 
 export function SyncButton() {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState({ text: "", href: "" });
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
@@ -23,7 +24,11 @@ export function SyncButton() {
       >
         {pending ? "מעדכן…" : "עדכן עכשיו"}
       </button>
-      {message && <p className="copy-status" role="status">{message}</p>}
+      {message.text && (
+        <p className="copy-status" role="status">
+          {message.href ? <Link href={message.href}>{message.text} ←</Link> : message.text}
+        </p>
+      )}
     </>
   );
 }

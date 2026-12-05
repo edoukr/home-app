@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import type { FetchFn } from "./riseup";
-import { ACCOUNT_ERROR, loadRiseupAccount, loadRiseupView, resolveOwner, saveRiseupOwner, runSync, syncMessage, syncResponse, syncTimeText } from "./riseup-run";
+import { ACCOUNT_ERROR, loadRiseupAccount, loadRiseupView, resolveOwner, saveRiseupOwner, runSync, syncMessage, syncOutcome, syncResponse, syncTimeText } from "./riseup-run";
 
 const NOW = new Date("2026-12-04T10:00:00Z");
 afterEach(() => vi.restoreAllMocks());
@@ -56,6 +56,20 @@ describe("syncResponse / syncMessage", () => {
     expect(syncMessage({ ok: false, reason: "rate-limited" })).toContain("יותר מדי בקשות");
     expect(syncMessage({ ok: false, reason: "off" })).toContain("לא מוגדר");
     expect(syncMessage({ ok: false, reason: "error" })).toContain("נכשל");
+  });
+});
+
+describe("syncOutcome", () => {
+  it("links to the approvals when something was added", () => {
+    expect(syncOutcome({ ok: true, fetched: 9, added: 5, updated: 0, items: [] }, "/settings/riseup")).toEqual({
+      text: "נוספו 5 תנועות — לאישור",
+      href: "/expenses/inbox?from=%2Fsettings%2Friseup",
+    });
+    expect(syncOutcome({ ok: true, fetched: 9, added: 1, updated: 0, items: [] }, "/x").text).toBe("נוספה תנועה אחת — לאישור");
+  });
+  it("no link when nothing was added or the sync failed", () => {
+    expect(syncOutcome({ ok: true, fetched: 1, added: 0, updated: 0, items: [] }, "/x")).toEqual({ text: "אין תנועות חדשות", href: "" });
+    expect(syncOutcome({ ok: false, reason: "expired" }, "/x")).toEqual({ text: "הסנכרון לא עבד", href: "" });
   });
 });
 

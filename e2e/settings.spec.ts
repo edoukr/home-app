@@ -46,7 +46,8 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page).toHaveURL(/\/settings\/learned$/);
     const marker = await page.locator("summary").first().evaluate((el) => getComputedStyle(el, "::after").content);
     expect(marker).toContain("‹");
-    await openGroup(page, /^יודעים כמה מהר נגמר \(\d+\)$/);
+    // The known group is open at once, no tap needed.
+    await expect(page.getByTestId("learned").getByRole("link", { name })).toBeVisible();
     await shot(page, "learned-open");
     const row = page.getByTestId("learned").getByRole("link", { name });
     await expect(row).toContainText("בשבוע");
@@ -92,9 +93,12 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
 
     // History: newest first, 24h time.
     await page.goto("/settings/learned");
-    await openGroup(page, /^יודעים כמה מהר נגמר/);
     await page.getByTestId("learned").getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    // Back: the known rows are still open.
+    await page.goBack();
+    await expect(page.getByTestId("learned").getByRole("link", { name })).toBeVisible();
+    await page.getByTestId("learned").getByRole("link", { name }).click();
     const uses = page.getByTestId("history").getByRole("listitem");
     await expect(uses).toHaveCount(3);
     await expect(uses.first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · ([01]\d|2[0-3]):[0-5]\d$/);

@@ -28,6 +28,11 @@ export function withFrom(href: string, from: string): string {
   return `${href}${href.includes("?") ? "&" : "?"}from=${encodeURIComponent(safe)}`;
 }
 
+/** The approvals inbox, with a way back to `from`. */
+export function inboxHref(from: string): string {
+  return withFrom("/expenses/inbox", from);
+}
+
 const LABELS: Record<string, string> = {
   "/": "כל החדרים",
   "/settings": "ניהול",

@@ -6,7 +6,9 @@ import {
   deleteUses,
   loadRates,
   loadItemRate,
+  logOutUse,
   logUse,
+  removeOutUse,
   ratesFor,
   rateText,
   unitsPerDay,
@@ -100,6 +102,23 @@ describe("storage", () => {
     await deleteUses(db, "a");
     expect(await loadRates(db, now)).toEqual({});
     expect(await db.repo<Use>("inventory-uses").list()).toHaveLength(1);
+  });
+  it("removeOutUse drops the latest נגמר use only", async () => {
+    const db = getDb();
+    await logOutUse(db, "a", new Date(ago(4)));
+    await logOutUse(db, "a", new Date(ago(2)));
+    await logUse(db, "a", now);
+    await logOutUse(db, "b", now);
+    await removeOutUse(db, "a");
+    const left = (await db.repo<Use>("inventory-uses").list()).filter((u) => u.itemId === "a");
+    expect(left.map((u) => [u.kind, u.at])).toEqual(expect.arrayContaining([["out", new Date(ago(4)).toISOString()]]));
+    expect(left).toHaveLength(2);
+    await removeOutUse(db, "none");
+    expect(await db.repo<Use>("inventory-uses").list()).toHaveLength(3);
+  });
+  it("logOutUse defaults to now", async () => {
+    await logOutUse(getDb(), "a");
+    expect(await getDb().repo<Use>("inventory-uses").list()).toMatchObject([{ itemId: "a", kind: "out" }]);
   });
   it("logUse defaults to now", async () => {
     await logUse(getDb(), "a");
