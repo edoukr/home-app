@@ -11,7 +11,6 @@ import {
   lineSub,
   showStoreHeadings,
   toggleLine,
-  UNDO_SECONDS,
   type Line,
   type Section,
   type Undo,
@@ -145,12 +144,6 @@ export function ShoppingList({ sections, empty }: { sections: Section[]; /** Wha
     };
   }, [router]);
 
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), UNDO_SECONDS * 1000);
-    return () => clearTimeout(timer);
-  }, [undo]);
-
   const tick = (line: Line) =>
     startTransition(async () => {
       tickNow(line.key);
@@ -232,6 +225,7 @@ export function ShoppingList({ sections, empty }: { sections: Section[]; /** Wha
           >
             ביטול
           </button>
+          <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setUndo(null)}>✕</button>
         </div>
       )}
     </>

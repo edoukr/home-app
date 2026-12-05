@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { FLASH_COOKIE, FLASH_SECONDS, type Flash } from "@/lib/expense-flash";
 import { undoDeleteAction } from "./actions";
 
-/** The dark toast after save, delete or approve. Gone after 10 seconds. Mount it with a new `key` per message. */
+/** The dark toast after save, delete or approve. Gone after 10 seconds, unless it has undo: then it stays until tapped or closed. Mount it with a new `key` per message. */
 export function FlashToast({ flash }: { flash: Flash }) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
@@ -14,9 +14,11 @@ export function FlashToast({ flash }: { flash: Flash }) {
   useEffect(() => {
     // Shown once: a reload must not show it again.
     document.cookie = `${FLASH_COOKIE}=; path=/expenses; max-age=0`;
+    // A toast with undo stays until tapped, closed or the page is left (WCAG 2.2.1).
+    if (flash.undo) return;
     const timer = setTimeout(() => setOpen(false), FLASH_SECONDS * 1000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [flash.undo]);
 
   if (!open) return null;
   const { undo } = flash;
@@ -39,6 +41,9 @@ export function FlashToast({ flash }: { flash: Flash }) {
         >
           ביטול
         </button>
+      )}
+      {undo && (
+        <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setOpen(false)}>✕</button>
       )}
     </div>
   );

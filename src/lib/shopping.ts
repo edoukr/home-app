@@ -12,8 +12,6 @@ import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units
 export const NO_STORE_TITLE = "בלי חנות";
 export const GROCERIES = "מכולת";
 export const HOME = "בית";
-/** How long the undo toast stays. */
-export const UNDO_SECONDS = 10;
 
 /** One-off lines (light bulbs, a gift): not pantry items, gone when bought. */
 export const ONE_OFFS = "shopping-oneoffs";

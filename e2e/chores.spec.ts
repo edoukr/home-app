@@ -74,6 +74,15 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await button.click();
   await expect(page.getByRole("status")).toContainText("כלים ✓");
   await expect(page.getByTestId("week-line")).toHaveText("השבוע עשיתם דבר אחד ביחד");
+  // The toast stays (no timeout) until closed.
+  await page.waitForTimeout(6_000);
+  await expect(page.getByRole("status")).toContainText("כלים ✓");
+  await page.getByRole("button", { name: "סגירה" }).click();
+  await expect(page.getByRole("status")).toHaveCount(0);
+  // Untick via the card, then tick again to bring back the toast and use בטל.
+  await button.click();
+  await expect(page.getByRole("button", { name: "סימון כבוצע: כלים" })).toHaveAttribute("aria-pressed", "false");
+  await button.click();
   await page.getByRole("button", { name: "בטל" }).click();
   await expect(page.getByRole("button", { name: "סימון כבוצע: כלים" })).toBeEnabled();
   await expect(page.getByTestId("week-line")).toHaveCount(0);
