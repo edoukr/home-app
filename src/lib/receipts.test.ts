@@ -205,6 +205,15 @@ describe("lookups", () => {
     expect(await receiptForExpense(db, "nope")).toBeUndefined();
     expect(await receiptForTransaction(db, "nope")).toBeUndefined();
   });
+  it("a match is written to the audit log", async () => {
+    const { db, send, bank } = await setup();
+    await send("1");
+    await bank("t1", { status: "pending" });
+    await processReceipts(db, async () => good);
+    const events = await db.repo<{ id: string; actor: string; label: string }>("audit").list();
+    expect(events.map((e) => e.actor)).toEqual(["Gmail"]);
+    expect(events[0].label).toContain("קבלה צורפה");
+  });
   it("matchReceipts with nothing open returns 0", async () => {
     expect(await matchReceipts(createMemoryDb())).toBe(0);
   });

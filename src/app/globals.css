@@ -1097,3 +1097,8 @@ span.month-step { border-color: transparent; }
 .meal-date input[type="text"] { flex: 1; }
 .meal-date input[type="date"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
 .meal-ing-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; border-bottom: 1.5px solid var(--ink-soft); }
+
+.audit-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.audit-filters input[type="search"] { grid-column: 1 / -1; min-height: 44px; }
+.audit-filters select, .audit-filters .button { min-height: 44px; }
+.sync-row[href] { color: inherit; text-decoration: none; }

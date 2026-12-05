@@ -1,3 +1,4 @@
+import { recordEvent } from "@/lib/audit";
 import type { Db } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
 import { isValidDate, MAX_AMOUNT_AGOROT, todayIso } from "@/lib/expenses";
@@ -207,6 +208,14 @@ export async function matchReceipts(db: Db): Promise<number> {
     taken.add(tx.id);
     await repoOf(db).update(r.id, { status: "matched", txId: tx.id });
     matched++;
+    await recordEvent(db, {
+      section: "expenses",
+      action: "edit",
+      entityId: tx.id,
+      label: `קבלה צורפה לתנועה: ${tx.businessName}`,
+      actor: "Gmail",
+      source: "Gmail",
+    });
   }
   return matched;
 }

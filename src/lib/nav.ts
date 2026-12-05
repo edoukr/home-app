@@ -33,6 +33,7 @@ const LABELS: Record<string, string> = {
   "/settings": "ניהול",
   "/settings/stores": "מקומות קנייה",
   "/settings/syncs": "היסטוריית עדכונים",
+  "/settings/audit": "פעולות",
   "/settings/learned": "מה האפליקציה למדה",
   "/settings/riseup": "ריסאפ",
   "/settings/gmail": "מייל",

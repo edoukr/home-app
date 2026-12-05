@@ -23,7 +23,7 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
   const id = String(formData.get("id") ?? "");
   const db = getDb();
   const result = id
-    ? await updateExpense(db, id, values)
+    ? await updateExpense(db, id, values, new Date(), email)
     : await addExpense(db, resolvePayer(email, values.paidBy, await loadOtherUsers(db, email)), values);
   const next = afterSave(formData.get("from"), "/expenses");
   if (result.ok) redirect(next);
@@ -35,6 +35,6 @@ export async function deleteExpenseAction(formData: FormData) {
   const email = (await auth())?.user?.email;
   if (!email) redirect("/login");
   const id = String(formData.get("id") ?? "");
-  if (id) await deleteExpense(getDb(), id);
+  if (id) await deleteExpense(getDb(), id, email);
   redirect(afterSave(formData.get("from"), "/expenses"));
 }

@@ -1,3 +1,4 @@
+import { expenseChanges, expenseLabel, recordEvent, sourceName } from "@/lib/audit";
 import type { Db } from "@/lib/db";
 
 export const CATEGORIES = ["מכולת", "חשבונות", "בית", "רכב", "אוכל בחוץ", "בריאות", "בילויים", "אחר"] as const;
@@ -108,6 +109,11 @@ export async function addExpense(
   const expense = await db
     .repo<Expense>("expenses")
     .create({ ...result.value, paidBy, createdAt: now.toISOString(), source });
+  await recordEvent(
+    db,
+    { section: "expenses", action: "add", entityId: expense.id, label: expenseLabel(expense), actor: paidBy, source: sourceName(source) },
+    now,
+  );
   return { ok: true, expense };
 }
 
@@ -136,15 +142,36 @@ export async function updateExpense(
   id: string,
   input: ExpenseInput,
   now: Date = new Date(),
+  actor = "",
 ): Promise<SaveResult> {
   const repo = db.repo<Expense>("expenses");
-  if (!(await repo.get(id))) return { ok: false, notFound: true };
+  const before = await repo.get(id);
+  if (!before) return { ok: false, notFound: true };
   const result = validateExpense(input, now);
   if (!result.ok) return result;
   await repo.update(id, result.value);
+  const after = { ...before, ...result.value };
+  const changes = expenseChanges(before, after);
+  if (changes.length > 0) {
+    await recordEvent(
+      db,
+      { section: "expenses", action: "edit", entityId: id, label: expenseLabel(after), changes, actor, source: "ידני" },
+      now,
+    );
+  }
   return { ok: true };
 }
 
-export async function deleteExpense(db: Db, id: string): Promise<void> {
-  await db.repo<Expense>("expenses").delete(id);
+/** Delete an expense. `actor` (email) is written to the audit log. */
+export async function deleteExpense(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+  const repo = db.repo<Expense>("expenses");
+  const before = await repo.get(id);
+  await repo.delete(id);
+  if (before) {
+    await recordEvent(
+      db,
+      { section: "expenses", action: "delete", entityId: id, label: expenseLabel(before), actor, source: "ידני" },
+      now,
+    );
+  }
 }
