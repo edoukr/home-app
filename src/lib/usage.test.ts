@@ -57,7 +57,7 @@ describe("loadUsageView", () => {
       bySource: [],
       byPerson: [],
       syncs: [
-        { key: "riseup", label: "ריסאפ", runs: 0, failures: 0, lastSuccess: "עוד לא הצליח" },
+        { key: "riseup", label: "רייזאפ", runs: 0, failures: 0, lastSuccess: "עוד לא הצליח" },
         { key: "gmail", label: "מייל", runs: 0, failures: 0, lastSuccess: "עוד לא הצליח" },
       ],
       vertex: { total: 0, days: [] },
@@ -79,7 +79,7 @@ describe("loadUsageView", () => {
     expect(view.expenseTotal).toBe(5);
     expect(view.bySource).toEqual([
       { key: "manual", label: "ידני", count: 2 },
-      { key: "riseup", label: "ריסאפ", count: 2 },
+      { key: "riseup", label: "רייזאפ", count: 2 },
       { key: "gmail", label: "מייל", count: 1 },
     ]);
     expect(view.byPerson).toEqual([
@@ -99,7 +99,7 @@ describe("loadUsageView", () => {
     await run("gmail", 30, "ok");
     const view = await loadUsageView(db, "24h", NOW);
     expect(view.syncs).toEqual([
-      { key: "riseup", label: "ריסאפ", runs: 2, failures: 1, lastSuccess: "לפני 2 שעות" },
+      { key: "riseup", label: "רייזאפ", runs: 2, failures: 1, lastSuccess: "לפני 2 שעות" },
       { key: "gmail", label: "מייל", runs: 0, failures: 0, lastSuccess: "אתמול 06:00" },
     ]);
   });

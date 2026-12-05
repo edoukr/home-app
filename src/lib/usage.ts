@@ -23,8 +23,8 @@ export async function countVertexCall(db: Db, now: Date = new Date()): Promise<v
   }
 }
 
-export const SOURCE_NAMES: Record<ExpenseSource, string> = { manual: "ידני", riseup: "ריסאפ", gmail: "מייל" };
-const SYNC_NAMES: Record<Source, string> = { riseup: "ריסאפ", gmail: "מייל" };
+export const SOURCE_NAMES: Record<ExpenseSource, string> = { manual: "ידני", riseup: "רייזאפ", gmail: "מייל" };
+const SYNC_NAMES: Record<Source, string> = { riseup: "רייזאפ", gmail: "מייל" };
 
 /** ISO time the period starts. */
 export function periodStart(period: Period, now: Date): string {

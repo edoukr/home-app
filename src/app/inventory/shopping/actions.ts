@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { addToShopping, finishShopping, setLineChecked, undoFinish, type AddResult, type FinishResult, type Undo } from "@/lib/shopping";
-import { firstName } from "@/lib/users";
+import { loadMyName } from "@/lib/users";
 
 async function email(): Promise<string> {
   const me = (await auth())?.user?.email;
@@ -24,7 +24,7 @@ export async function checkLineAction(key: string, checked: boolean) {
 export async function addLineAction(name: string): Promise<AddResult> {
   const user = (await auth())?.user;
   if (!user?.email) redirect("/login");
-  const result = await addToShopping(getDb(), name, firstName(user.name, user.email), new Date(), user.email);
+  const result = await addToShopping(getDb(), name, await loadMyName(getDb(), user.email, user.name), new Date(), user.email);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

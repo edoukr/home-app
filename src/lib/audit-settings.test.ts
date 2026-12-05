@@ -4,7 +4,8 @@ import { logBudgets, logDays, logGmail, logRiseupAccount, logSetting, logStoreEd
 import { loadBudgets, saveBudgets } from "@/lib/budgets";
 import { createMemoryDb } from "@/lib/db/memory";
 import { disconnectAccount, saveAccount } from "@/lib/gmail-accounts";
-import { saveRiseupAccount } from "@/lib/riseup-run";
+import { saveDisplayName } from "@/lib/people";
+import { saveRiseupOwner } from "@/lib/riseup-run";
 import { DEFAULT_SETTINGS, resetSettings, saveSettings } from "@/lib/settings";
 import { addStore, deleteStore, updateStore } from "@/lib/stores";
 
@@ -115,16 +116,31 @@ describe("inventory days", () => {
 });
 
 describe("RiseUp account", () => {
-  it("logs a changed name, never a token", async () => {
+  it("logs a changed owner, never a token", async () => {
     const db = createMemoryDb();
-    await saveRiseupAccount(db, "דנה", A, NOW);
-    await saveRiseupAccount(db, "דנה", A, NOW);
-    await saveRiseupAccount(db, "@", A, NOW);
-    await saveRiseupAccount(db, "נועה");
+    await db.repo("users").set(A, { name: "Edo", displayName: "עידו" });
+    await db.repo("users").set("b@x.com", { name: "Dana K" });
+    const e = { ADMIN_EMAILS: A };
+    await saveRiseupOwner(db, "b@x.com", A, NOW, e);
+    await saveRiseupOwner(db, "b@x.com", A, NOW, e);
+    await saveRiseupOwner(db, "nobody@x.com", A, NOW, e);
+    await saveRiseupOwner(db, A, "", NOW, e);
     await logRiseupAccount(db, A, "a", "a");
     const list = await events(db);
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ label: "RiseUp", changes: [{ field: "account", from: "עדו", to: "דנה" }] });
+    expect(list[0]).toMatchObject({ label: "רייזאפ", changes: [{ field: "account", from: "עידו", to: "Dana" }] });
+  });
+});
+
+describe("display name", () => {
+  it("logs a changed name, once", async () => {
+    const db = createMemoryDb();
+    await db.repo("users").set("b@x.com", { name: "Dana K" });
+    await saveDisplayName(db, "b@x.com", "דנה", A, NOW);
+    await saveDisplayName(db, "b@x.com", "דנה", A, NOW);
+    const list = await events(db);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ label: "שם באפליקציה", changes: [{ field: "displayName", from: "Dana", to: "דנה" }] });
   });
 });
 

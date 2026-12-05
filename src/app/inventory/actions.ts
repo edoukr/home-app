@@ -22,7 +22,7 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
-import { firstName } from "@/lib/users";
+import { loadMyName } from "@/lib/users";
 
 export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
@@ -41,7 +41,7 @@ async function signedIn(): Promise<boolean> {
 /** First name of the signed-in user, "" when not signed in. */
 async function whoAmI(): Promise<string> {
   const user = (await auth())?.user;
-  return user?.email ? firstName(user.name, user.email) : "";
+  return user?.email ? loadMyName(getDb(), user.email, user.name) : "";
 }
 
 /** Email of the signed-in user, "" when not signed in. Written to the audit log. */

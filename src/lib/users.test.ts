@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { SEEN_EVERY_MINUTES, firstName, loadFirstNames, loadOtherUsers, recordSignIn, resolvePayer, touchLastSeen, type User } from "./users";
+import { SEEN_EVERY_MINUTES, cleanDisplayName, firstName, loadFirstNames, loadMyName, loadOtherUsers, loadPeople, recordSignIn, resolvePayer, touchLastSeen, userName, type User } from "./users";
 
 describe("firstName", () => {
   it("takes the first word", () => expect(firstName("  דנה  כהן ", "d@x.com")).toBe("דנה"));
@@ -87,5 +87,38 @@ describe("touchLastSeen", () => {
       }),
     } as never;
     await expect(touchLastSeen(broken, "a@x.com", t0)).resolves.toBeUndefined();
+  });
+});
+
+describe("display name", () => {
+  it("wins over the Google name, empty falls back", () => {
+    expect(firstName("Edo Z", "e@x.com", " עידו ")).toBe("עידו");
+    expect(firstName("Edo Z", "e@x.com", "  ")).toBe("Edo");
+    expect(firstName("Edo Z", "e@x.com", null)).toBe("Edo");
+    expect(userName({ id: "e@x.com", name: "", displayName: "עידו" })).toBe("עידו");
+  });
+  it("sign-in never overwrites it", async () => {
+    const db = createMemoryDb();
+    await recordSignIn(db, "a@x.com", "Edo Z");
+    await db.repo<User>("users").update("a@x.com", { displayName: "עידו" });
+    await recordSignIn(db, "a@x.com", "Edo Zed");
+    expect(await db.repo<User>("users").get("a@x.com")).toMatchObject({ name: "Edo Zed", displayName: "עידו" });
+  });
+  it("loadFirstNames, loadOtherUsers, loadPeople and loadMyName use it", async () => {
+    const db = createMemoryDb();
+    await recordSignIn(db, "a@x.com", "Edo Z");
+    await recordSignIn(db, "b@x.com", "Dana K");
+    await db.repo<User>("users").update("a@x.com", { displayName: "עידו" });
+    expect(await loadFirstNames(db, ["a@x.com", "b@x.com"])).toEqual({ "a@x.com": "עידו", "b@x.com": "Dana" });
+    expect(await loadPeople(db)).toEqual([{ email: "a@x.com", name: "עידו" }, { email: "b@x.com", name: "Dana" }]);
+    expect(await loadOtherUsers(db, "b@x.com")).toEqual([{ email: "a@x.com", name: "עידו" }]);
+    expect(await loadMyName(db, "a@x.com", "Edo Z")).toBe("עידו");
+    expect(await loadMyName(db, "b@x.com", "Dana K")).toBe("Dana");
+    expect(await loadMyName(db, "b@x.com", undefined)).toBe("Dana");
+    expect(await loadMyName(db, "new@x.com", undefined)).toBe("new");
+  });
+  it("cleanDisplayName: short, not empty, no @", () => {
+    expect(cleanDisplayName("  עידו ")).toBe("עידו");
+    for (const bad of ["", "  ", "x".repeat(21), "a@b.com"]) expect(cleanDisplayName(bad)).toBeUndefined();
   });
 });

@@ -6,8 +6,10 @@ import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { loadManageView } from "@/lib/manage";
 import { riseupConfigured } from "@/lib/riseup";
-import { loadFirstNames } from "@/lib/users";
+import { isAdmin } from "@/lib/admin";
+import { loadFirstNames, loadPeople } from "@/lib/users";
 import { ManageRow } from "./manage-row";
+import { PersonForm } from "./person-form";
 
 export default async function SettingsPage() {
   await connection();
@@ -16,6 +18,7 @@ export default async function SettingsPage() {
   const db = getDb();
   const me = (await loadFirstNames(db, [email]))[email];
   const view = await loadManageView(db, me, riseupConfigured(process.env));
+  const people = await loadPeople(db);
   return (
     <main>
       <BackLink href="/" />
@@ -54,6 +57,19 @@ export default async function SettingsPage() {
           </Link>
         </li>
       </ul>
+
+      {isAdmin(email, process.env.ADMIN_EMAILS) && (
+        <section aria-labelledby="people-title" data-testid="people">
+          <h2 id="people-title" className="section-title">אנשים</h2>
+          <ul className="manage-list">
+            {people.map((p) => (
+              <li key={p.email} className="manage-row">
+                <PersonForm email={p.email} name={p.name} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <h2 className="section-title">הגדרות הבית</h2>
       <ul className="manage-list" data-testid="home-settings">

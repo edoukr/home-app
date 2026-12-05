@@ -18,6 +18,7 @@ import {
   parsePerson,
   quietFoldText,
   rangeText,
+  withoutLeftovers,
 } from "./sync-history";
 import type { SyncRun } from "./sync-log";
 
@@ -85,7 +86,7 @@ describe("words", () => {
     expect(rangeText("2026-12-03T18:34:00Z", "2026-12-04T05:34:00Z", NOW)).toBe("אתמול 20:34–07:34");
   });
   it("fixHint says what to do and where", () => {
-    expect(fixHint("riseup", "expired", "עדו")).toEqual({ text: "צריך טוקן חדש בריסאפ", href: "/settings/riseup", linkText: "לריסאפ" });
+    expect(fixHint("riseup", "expired", "עדו")).toEqual({ text: "צריך טוקן חדש ברייזאפ", href: "/settings/riseup", linkText: "לרייזאפ" });
     expect(fixHint("gmail", "expired", "דפנה").text).toBe("צריך לחבר מחדש את המייל של דפנה");
     expect(fixHint("gmail", "expired", "—").text).toBe("צריך לחבר מחדש את המייל");
     expect(fixHint("gmail", "expired", "").text).toBe("צריך לחבר מחדש את המייל");
@@ -128,11 +129,18 @@ describe("buildConnections", () => {
     expect(lines.map((l) => [l.title, l.text, l.failed])).toEqual([
       ["מייל · דפנה", "מנותק מאז 20:20 (2 ניסיונות)", true],
       ["מייל · עדו", "תקין · היום 21:30", false],
-      ["ריסאפ · —", "כבוי", false],
-      ["ריסאפ · עדו", "תקין · היום 21:10", false],
+      ["רייזאפ · עדו", "תקין · היום 21:10", false],
     ]);
     expect(lines[0].streak?.count).toBe(2);
     expect(lines[1].lastAt).toBe("2026-12-04T19:30:00Z");
+  });
+  it("drops the no-owner group when the source has an owned one, keeps it when alone", () => {
+    const old = at("2026-12-04T19:00:00Z", { source: "riseup", account: "", result: "off" });
+    const owned = at("2026-12-04T19:10:00Z", { source: "riseup", account: "עדו" });
+    const mail = at("2026-12-04T19:05:00Z", { source: "gmail", account: "" });
+    expect(buildConnections([owned, old, mail], NOW).map((l) => l.title)).toEqual(["מייל · —", "רייזאפ · עדו"]);
+    expect(buildConnections([old], NOW).map((l) => l.title)).toEqual(["רייזאפ · —"]);
+    expect(withoutLeftovers([owned, old, mail])).toEqual([owned, mail]);
   });
   it("a failure that was fixed is not a line of its own", () => {
     const lines = buildConnections([at("2026-12-04T19:00:00Z"), at("2026-12-04T18:00:00Z", { result: "error" })], NOW);
@@ -162,7 +170,7 @@ describe("buildDays", () => {
     const days = buildDays(runs, NOW);
     expect(days.map((d) => d.label)).toEqual(["היום", "אתמול"]);
     const today = days[0].rows;
-    expect(today[0]).toMatchObject({ kind: "run", id: "news", time: "20:36", title: "ריסאפ · עדו", text: "3 חדשות", manual: true, details: [] });
+    expect(today[0]).toMatchObject({ kind: "run", id: "news", time: "20:36", title: "רייזאפ · עדו", text: "3 חדשות", manual: true, details: [] });
     expect(today[1]).toMatchObject({ kind: "quiet", text: "3 עדכונים בלי חדש" });
     expect(today[2]).toEqual({
       kind: "failure",
@@ -183,7 +191,7 @@ describe("buildDays", () => {
   });
   it("an open RiseUp streak says where to fix it", () => {
     const [day] = buildDays([at("2026-12-04T19:00:00Z", { result: "expired" })], NOW);
-    expect(day.rows[0]).toMatchObject({ hint: "צריך טוקן חדש בריסאפ", href: "/settings/riseup", linkText: "לריסאפ" });
+    expect(day.rows[0]).toMatchObject({ hint: "צריך טוקן חדש ברייזאפ", href: "/settings/riseup", linkText: "לרייזאפ" });
   });
   it("a streak over two days sits on its newest day, with both ends", () => {
     const [day] = buildDays(
@@ -242,8 +250,8 @@ describe("loadHistoryView", () => {
     const view = await loadHistoryView(await seed(), {}, NOW);
     expect(view.filter).toBe("");
     expect(view.person).toBe("");
-    expect(view.people).toEqual(["דפנה", "עדו", "—"].sort((a, b) => a.localeCompare(b, "he")));
-    expect(view.connections.map((c) => c.title)).toEqual(["מייל · דפנה", "מייל · עדו", "ריסאפ · —", "ריסאפ · עדו"]);
+    expect(view.people).toEqual(["דפנה", "עדו"].sort((a, b) => a.localeCompare(b, "he")));
+    expect(view.connections.map((c) => c.title)).toEqual(["מייל · דפנה", "מייל · עדו", "רייזאפ · עדו"]);
     const rows = view.days[0].rows;
     expect(rows.find((r) => r.kind === "run")).toMatchObject({
       details: [expect.objectContaining({ key: "t1", title: "שופרסל", href: "/expenses/inbox#tx-t1" })],
@@ -257,9 +265,16 @@ describe("loadHistoryView", () => {
     const ado = await loadHistoryView(db, { source: "gmail", person: "עדו" }, NOW);
     expect(ado.person).toBe("עדו");
     expect(ado.connections.map((c) => c.title)).toEqual(["מייל · עדו"]);
-    const old = await loadHistoryView(db, { person: "—" }, NOW);
-    expect(old.connections.map((c) => c.title)).toEqual(["ריסאפ · —"]);
-    expect((await loadHistoryView(db, { person: "nobody" }, NOW)).connections).toHaveLength(4);
+    expect((await loadHistoryView(db, { person: "—" }, NOW)).connections).toHaveLength(3);
+    expect((await loadHistoryView(db, { person: "nobody" }, NOW)).connections).toHaveLength(3);
+  });
+  it("shows the owner's current name, also on old runs", async () => {
+    const db = createMemoryDb();
+    await db.repo("users").set("a@x.com", { name: "Edo Z", displayName: "עידו" });
+    await db.repo<SyncRun>("sync-runs").create({ ...run({ account: "עדו", source: "riseup", finishedAt: "2026-12-04T19:10:00Z" }), owner: "a@x.com", id: undefined } as never);
+    const view = await loadHistoryView(db, {}, NOW);
+    expect(view.connections.map((c) => c.title)).toEqual(["רייזאפ · עידו"]);
+    expect(view.people).toEqual(["עידו"]);
   });
   it("works without a query or now, and when empty", async () => {
     const view = await loadHistoryView(createMemoryDb());

@@ -20,7 +20,7 @@ export function pendingBadge(count: number): string {
 /** Short badge text for one failing connection. */
 export function failingBadge(c: ConnectionLine): string {
   const expired = c.streak?.result === "expired";
-  if (c.source === "riseup") return expired ? "חיבור RiseUp פג" : "עדכון RiseUp נכשל";
+  if (c.source === "riseup") return expired ? "חיבור רייזאפ פג" : "עדכון רייזאפ נכשל";
   return expired ? "חיבור המייל פג" : "עדכון המייל נכשל";
 }
 
