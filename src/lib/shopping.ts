@@ -5,7 +5,7 @@ import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expens
 import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, toBuy, type Item, type StockState } from "@/lib/inventory";
 import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
-import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
+import { DONE_STATUS, ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
 
@@ -234,7 +234,8 @@ export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map())
     listStores(db),
     db.repo<OneOff>(ONE_OFFS).list(),
   ]);
-  const names = new Map(projects.map((p) => [p.id, p.name]));
+  // A finished project's open items are not on the list either.
+  const names = new Map(projects.filter((p) => p.status !== DONE_STATUS).map((p) => [p.id, p.name]));
   // Items of a deleted project are not on the list.
   const shown = projectItems.filter((p) => names.has(p.projectId)).map((p) => ({ ...p, projectName: names.get(p.projectId)! }));
   return buildSections(items, shown, stores, oneOffs, pantryMeals);
