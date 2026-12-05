@@ -193,7 +193,7 @@ test("The Hebrew spelling is רייזאפ everywhere", async ({ page }) => {
   for (const path of ["/", "/settings", "/settings/riseup", "/settings/syncs", "/settings/audit", "/settings/monitoring", "/privacy"]) {
     await page.goto(path);
     const text = await page.locator("body").innerText();
-    expect(text, path).not.toContain("ריסאפ");
+    expect(text, path).not.toContain("רייזאפ");
     expect(text, path).not.toContain("RiseUp");
   }
 });
