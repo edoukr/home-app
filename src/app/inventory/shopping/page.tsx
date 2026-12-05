@@ -2,6 +2,7 @@ import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { emptyListText, listItems } from "@/lib/inventory";
 import { loadSyncedSections } from "@/lib/meals";
 import { shoppingText } from "@/lib/shopping";
 import { KitchenTabs } from "@/app/kitchen-tabs";
@@ -11,7 +12,9 @@ import { ShoppingList } from "./shopping-list";
 export default async function ShoppingPage(props: PageProps<"/inventory/shopping">) {
   await connection();
   const from = safeFrom((await props.searchParams).from);
-  const sections = await loadSyncedSections(getDb());
+  const db = getDb();
+  const sections = await loadSyncedSections(db);
+  const pantryCount = (await listItems(db)).length;
   const text = shoppingText(sections);
   return (
     <main>
@@ -20,7 +23,7 @@ export default async function ShoppingPage(props: PageProps<"/inventory/shopping
         <h1>מטבח</h1>
       </header>
       <KitchenTabs current="shopping" />
-      <ShoppingList sections={sections} />
+      <ShoppingList sections={sections} empty={emptyListText(pantryCount)} />
       {text && <CopyButton text={text} />}
     </main>
   );

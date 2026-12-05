@@ -55,7 +55,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
 
       <label className="field">
         <span>שם</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={80} aria-invalid={!!e.name} onChange={(ev) => guess(ev.target.value)} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} onChange={(ev) => guess(ev.target.value)} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
         {state.duplicate && (
           <small className="field-error" role="alert" data-testid="duplicate">

@@ -44,6 +44,8 @@ describe("monthTotalText", () => {
 describe("missingItemsText", () => {
   it("lists up to two names and counts the rest", () => {
     expect(missingItemsText([])).toBe("הכול במלאי");
+    expect(missingItemsText([], 0)).toBe("להוסיף מה יש במטבח");
+    expect(missingItemsText([{ name: "חלב" }], 0)).toBe("חסר: חלב");
     expect(missingItemsText([{ name: "חלב" }])).toBe("חסר: חלב");
     expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }])).toBe("חסר: חלב, יוגורט");
     expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }, { name: "ביצים" }])).toBe("חסר: חלב, יוגורט ועוד 1");
@@ -81,7 +83,7 @@ describe("loadHomeInfo", () => {
       date: "יום שישי, 4 בדצמבר",
       rooms: {
         work: "₪0 החודש",
-        kitchen: "הכול במלאי",
+        kitchen: "להוסיף מה יש במטבח",
         workshop: "אין פרויקט פעיל",
         service: serviceLine,
       },
