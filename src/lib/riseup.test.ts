@@ -160,7 +160,7 @@ describe("syncRiseup", () => {
       "http://fake/api/external/transactions?cashflowMonth=2026-12",
     ]);
     expect(fetchFn.mock.calls[0][1].headers.Authorization).toBe("Bearer secret-token");
-    expect(await loadRiseupState(db)).toEqual({ status: "ok", lastSyncAt: NOW.toISOString() });
+    expect(await loadRiseupState(db)).toEqual({ status: "ok", lastSyncAt: NOW.toISOString(), lastOkAt: NOW.toISOString() });
   });
 
   it("uses the default server and fetch when not injected", async () => {
@@ -235,7 +235,7 @@ describe("syncRiseup", () => {
     const fetchFn = vi.fn<FetchFn>(async () => reply(401));
     expect(await run(fetchFn)).toEqual({ ok: false, reason: "expired" });
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(await loadRiseupState(db)).toEqual({ status: "expired", lastSyncAt: NOW.toISOString() });
+    expect(await loadRiseupState(db)).toEqual({ status: "expired", lastSyncAt: NOW.toISOString(), lastOkAt: "" });
     expect(JSON.stringify(log.mock.calls)).not.toContain("secret-token");
   });
 
@@ -263,6 +263,17 @@ describe("syncRiseup", () => {
 
   it("reads a saved state back, treating odd values as ok", async () => {
     await db.repo("settings").set("riseup", { status: "weird" });
-    expect(await loadRiseupState(db)).toEqual({ status: "ok", lastSyncAt: "" });
+    expect(await loadRiseupState(db)).toEqual({ status: "ok", lastSyncAt: "", lastOkAt: "" });
+  });
+
+  it("keeps the last good time when a later try expires, and reads old docs", async () => {
+    await run(async () => reply(200, { transactions: [] }));
+    const later = new Date(NOW.getTime() + 3600_000);
+    await syncRiseup(db, { month: "2026-12", token: "secret-token", fetchFn: async () => reply(401), now: later });
+    expect(await loadRiseupState(db)).toEqual({ status: "expired", lastSyncAt: later.toISOString(), lastOkAt: NOW.toISOString() });
+    await db.repo("settings").set("riseup", { status: "ok", lastSyncAt: "2026-12-01T00:00:00Z" });
+    expect((await loadRiseupState(db))?.lastOkAt).toBe("2026-12-01T00:00:00Z");
+    await db.repo("settings").set("riseup", { status: "expired", lastSyncAt: "2026-12-01T00:00:00Z" });
+    expect((await loadRiseupState(db))?.lastOkAt).toBe("");
   });
 });

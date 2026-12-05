@@ -78,7 +78,7 @@ export function syncResponse(result: Awaited<ReturnType<typeof runSync>>): { sta
 /** Text for the settings page and the sync button. */
 export function syncMessage(result: Awaited<ReturnType<typeof runSync>>): string {
   if (result.ok) return result.added > 0 ? `נוספו ${result.added} תנועות חדשות` : "אין תנועות חדשות";
-  if (result.reason === "expired") return "צריך לחדש טוקן בריסאפ";
+  if (result.reason === "expired") return "הסנכרון לא עבד";
   if (result.reason === "rate-limited") return "יותר מדי בקשות, נסו שוב עוד כמה דקות";
   if (result.reason === "off") return "החיבור לריסאפ לא מוגדר";
   return "הסנכרון נכשל, נסו שוב מאוחר יותר";
@@ -98,18 +98,21 @@ export function syncTimeText(iso: string, now: Date): string {
 
 export type RiseupView =
   | { configured: false }
-  | { configured: true; expired: boolean; statusText: string; lastSync: string; account: string };
+  | { configured: true; expired: boolean; statusText: string; lastOk: string; account: string };
 
-/** What the settings page shows. */
+/** What the settings page shows. A failed try is never shown as an update. */
 export async function loadRiseupView(db: Db, env: Env = process.env, now: Date = new Date()): Promise<RiseupView> {
   if (!riseupConfigured(env)) return { configured: false };
   const state = await loadRiseupState(db);
   const expired = state?.status === "expired";
+  const okTime = state?.lastOkAt ? syncTimeText(state.lastOkAt, now) : "";
+  const tryTime = state?.lastSyncAt ? syncTimeText(state.lastSyncAt, now) : "";
+  const expiredText = tryTime ? `הטוקן פג · ניסיון אחרון ${tryTime}` : "הטוקן פג";
   return {
     configured: true,
     expired,
-    statusText: expired ? "צריך לחדש טוקן בריסאפ" : state ? "הטוקן תקין" : "עוד לא סונכרן",
-    lastSync: state?.lastSyncAt ? syncTimeText(state.lastSyncAt, now) : "",
+    statusText: expired ? expiredText : state ? "הטוקן תקין" : "עוד לא סונכרן",
+    lastOk: okTime ? (expired ? `עדכון אחרון שהצליח: ${okTime}` : `עודכן ${okTime}`) : "",
     account: await loadRiseupAccount(db),
   };
 }

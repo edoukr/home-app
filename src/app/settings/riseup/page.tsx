@@ -20,12 +20,12 @@ export default async function RiseupPage() {
         <>
           <p className="sync-status" data-testid="riseup-status" data-expired={riseup.expired}>
             {riseup.statusText}
-            {riseup.lastSync && ` · עודכן ${riseup.lastSync}`}
+            {riseup.lastOk && <small data-testid="riseup-last-ok" style={{ display: "block" }}>{riseup.lastOk}</small>}
           </p>
           <SyncButton />
           <RiseupAccountForm account={riseup.account} />
           {riseup.expired && (
-            <p><small>הטוקן פג. מחליפים אותו בהגדרות של השרת, ואז לוחצים &quot;עדכן עכשיו&quot;.</small></p>
+            <p><small>מחליפים את הטוקן בהגדרות של השרת, ואז לוחצים &quot;עדכן עכשיו&quot;.</small></p>
           )}
         </>
       ) : (

@@ -480,7 +480,18 @@ span.month-step { border-color: transparent; }
 .home-actions { display: flex; gap: 10px; margin-top: 16px; }
 .home-actions .button { flex: 1; }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
-.admin-badge { margin-inline-start: 8px; padding: 2px 8px; border-radius: 999px; background: var(--ink-soft); color: var(--paper); font-size: 0.8rem; }
+.admin-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--ink-soft);
+  color: var(--paper);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
 
 /* ---------- Budgets ---------- */
 .room-header { position: relative; }
@@ -1193,7 +1204,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .meal-date input[type="date"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
 .meal-ing-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; border-bottom: 1.5px solid var(--ink-soft); }
 
-.audit-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.audit-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.audit-filters select { width: 100%; min-width: 0; }
 .audit-filters input[type="search"] { grid-column: 1 / -1; min-height: 44px; }
 .audit-filters select, .audit-filters .button { min-height: 44px; }
 .sync-row[href] { color: inherit; text-decoration: none; }
