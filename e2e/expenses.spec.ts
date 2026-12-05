@@ -63,7 +63,7 @@ test("add form: today is shown once, the date chip has a readable label", async 
 test("budgets: a huge amount says too big", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/budgets");
-  await page.getByLabel("בית").fill("99999999");
+  await page.locator("main").getByLabel("בית").fill("99999999");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("גדול מדי");
 });
@@ -173,10 +173,10 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await expect(page).toHaveURL(/\/expenses\/budgets(\?.*)?$/);
   await page.getByLabel("מכולת").fill("100");
   await page.getByLabel("רכב").fill("100");
-  await page.getByLabel("בית").fill("abc");
+  await page.locator("main").getByLabel("בית").fill("abc");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("עד שתי ספרות");
-  await page.getByLabel("בית").fill("");
+  await page.locator("main").getByLabel("בית").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   // The running month says how the budget is going and compares with the same point last month.
@@ -202,7 +202,7 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   // The form shows what was saved.
   await page.goto("/expenses/budgets");
   await expect(page.getByLabel("מכולת")).toHaveValue("100");
-  await expect(page.getByLabel("בית")).toHaveValue("");
+  await expect(page.locator("main").getByLabel("בית")).toHaveValue("");
 
   // Clear the budgets so other tests see none.
   await page.getByLabel("מכולת").fill("");
