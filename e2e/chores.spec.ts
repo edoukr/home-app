@@ -365,7 +365,8 @@ test("chores: day view with the week strip, past days and future days", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByTestId("week-prev").click();
   await expect(page).toHaveURL(/\/chores\?day=2026-11-25$/);
-  await expect(page.getByTestId("day-title")).toHaveText("25/11/2026");
+  await expect(page.getByTestId("day-title")).toHaveText("יום רביעי");
+  await expect(page.getByTestId("chores-date")).toHaveText("25 בנובמבר");
   await expect(days.first()).toContainText("22");
   await expect(page.getByTestId("to-today")).toBeVisible();
   await page.getByTestId("week-next").click();
@@ -409,6 +410,12 @@ test("chores: day view with the week strip, past days and future days", async ({
   await expect(page.getByRole("heading", { name: "צפוי" })).toBeVisible();
   expect(await page.getByTestId("expected-row").count()).toBeGreaterThan(0);
   expect(await page.getByTestId("expected-row").count()).toBeLessThanOrEqual(3);
+  // Expected chores are a quiet list: no border, so they do not look tappable.
+  await expect(page.getByTestId("expected-row").first()).toHaveCSS("border-top-width", "0px");
+  await page.goto("/chores?day=2026-12-08");
+  await expect(page.getByTestId("day-title")).toHaveText("יום שלישי");
+  await expect(page.getByTestId("chores-date")).toHaveText("8 בדצמבר");
+  await page.goto("/chores?day=2026-12-03");
   await expect(page.getByRole("button", { name: /סימון כבוצע/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "נעשה עוד משהו ביום הזה" })).toHaveCount(0);
   await shot(page, "chores-expected");
@@ -420,7 +427,8 @@ test("chores: day view with the week strip, past days and future days", async ({
   await page.goto("/chores?day=2026-11-28");
   await page.reload();
   await expect(page).toHaveURL(/day=2026-11-28$/);
-  await expect(page.getByTestId("day-title")).toHaveText("28/11/2026");
+  await expect(page.getByTestId("day-title")).toHaveText("יום שבת");
+  await expect(page.getByTestId("chores-date")).toHaveText("28 בנובמבר");
   await page.goto("/chores?day=nope");
   await expect(page.getByTestId("day-title")).toHaveText("היום");
 });
@@ -440,4 +448,76 @@ test("chores: today lists what was done and can undo it", async ({ page }) => {
   await expect(log).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" })).toHaveCount(0);
+});
+
+test("chores: the list keeps a lasting ✓ and row place, and says when it was done", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chores/all");
+  const row = page.getByTestId("chore-row").filter({ hasText: "ניקוי מקרר" });
+  // Freshness in words: when it was done or how late it is, then how often.
+  await expect(row).toContainText(/נעשה|הגיע הזמן|עבר הזמן/);
+  await expect(row).toContainText("כל חודש");
+  const order = await page.getByTestId("chore-row").allInnerTexts();
+  const index = order.findIndex((t) => t.includes("ניקוי מקרר"));
+
+  const circle = row.getByRole("button", { name: "סימון כבוצע: ניקוי מקרר" });
+  await circle.click();
+  await expect(circle).toHaveAttribute("aria-pressed", "true");
+  await expect(circle).toHaveText("✓");
+  await expect(row.getByTestId("done-line")).toContainText("היום");
+  await shot(page, "chores-all-done");
+  // The row stays where it was.
+  await expect.poll(async () => (await page.getByTestId("chore-row").allInnerTexts()).findIndex((t) => t.includes("ניקוי מקרר"))).toBe(index);
+
+  // It survives a reload with ✓, and there is one line in "נעשה היום". A second tap unticks it.
+  await page.reload();
+  await expect(circle).toHaveAttribute("aria-pressed", "true");
+  await expect(row.getByTestId("done-line")).toContainText("היום");
+  await page.goto("/chores");
+  await expect(page.getByTestId("day-log").filter({ hasText: "ניקוי מקרר" })).toHaveCount(1);
+  await page.goto("/chores/all");
+  await circle.click();
+  await expect(circle).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(circle).toHaveAttribute("aria-pressed", "false");
+});
+
+test("chores: a chore can have a fixed weekday, and switch back", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chores/new");
+  await page.getByLabel("שם המטלה").fill("זבל לרחוב");
+  await page.getByRole("button", { name: "ביום קבוע" }).click();
+  await page.getByRole("radio", { name: "שלישי" }).check();
+  await shot(page, "chores-fixed-day");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/chores\/all$/);
+  const row = page.getByTestId("chore-row").filter({ hasText: "זבל לרחוב" });
+  await expect(row).toContainText("כל יום שלישי");
+  // No freshness bar for a fixed day.
+  await expect(row.locator(".chore-bar")).toHaveCount(0);
+
+  // The next Tuesday lists it as expected.
+  await page.goto("/chores?day=2026-12-08");
+  await expect(page.getByTestId("expected-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
+
+  // Edit: it opens on "ביום קבוע · שלישי" and can go back to every N days.
+  await page.goto("/chores/all");
+  await row.getByRole("link").click();
+  await expect(page.getByRole("button", { name: "ביום קבוע" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "שלישי" })).toBeChecked();
+  await page.getByRole("button", { name: "כל שבוע", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "שלישי" })).toHaveCount(0);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(row).toContainText("כל שבוע");
+  await expect(row).not.toContainText("יום שלישי");
+  await expect(row.locator(".chore-bar")).toHaveCount(1);
+
+  // And the other way: any chore can become a fixed day.
+  await row.getByRole("link").click();
+  await page.getByRole("button", { name: "ביום קבוע" }).click();
+  await page.getByRole("radio", { name: "ראשון" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(row).toContainText("כל יום ראשון");
+
+  await remove(page, "/chores/all", "זבל לרחוב", "מחיקת מטלה");
 });
