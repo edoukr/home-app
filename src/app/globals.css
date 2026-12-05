@@ -741,7 +741,8 @@ span.month-step { border-color: transparent; }
   color: var(--ink);
 }
 .shop-store { margin-top: 20px; }
-.shop-store-title { margin: 0; padding: 8px 12px; background: var(--sage); color: var(--on-paint); font-size: 1.1rem; border-radius: var(--radius); }
+.shop-store-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; padding: 0 0 6px; border-bottom: 2px solid var(--ink); color: var(--ink); font-size: 1.15rem; font-weight: 700; }
+.shop-store-count { color: var(--ink-soft); font-size: 0.95rem; font-weight: 400; }
 .shop-line {
   display: flex;
   align-items: center;

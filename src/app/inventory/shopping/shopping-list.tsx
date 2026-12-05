@@ -142,7 +142,10 @@ export function ShoppingList({ sections }: { sections: Section[] }) {
           const ticked = checkedCount(s);
           return (
             <section key={s.storeId} aria-labelledby={`store-${s.storeId}`} className="shop-store" data-testid={`store-${s.title}`}>
-              <h2 id={`store-${s.storeId}`} className="shop-store-title">{s.title}</h2>
+              <h2 id={`store-${s.storeId}`} className="shop-store-title">
+                <span>{s.title}</span>
+                <span className="shop-store-count">{s.groups.reduce((n, g) => n + g.lines.length, 0)}</span>
+              </h2>
               {s.groups.map((g) => (
                 <div key={g.title} className="shop-group">
                   <h3 className="section-title">{g.title}</h3>

@@ -138,13 +138,16 @@ test("shopping: add a one-off with one field, tick it away, it never reaches the
   await expect(line(page, bulbs)).toBeVisible();
   await expect(box).toHaveValue("");
   await expect(page.getByRole("link", { name: "שמירה במלאי" }).first()).toBeVisible();
+  const heading = page.getByRole("heading", { name: /בלי חנות/, level: 2 });
+  await expect(heading).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await shot(page, "shopping-one-off");
 
   await page.goto("/inventory");
   await expect(page.getByRole("link", { name: bulbs })).toHaveCount(0);
 
   await page.goto("/inventory/shopping");
-  await line(page, bulbs).click();
+  // Tapping the name (not the box) ticks the row.
+  await page.getByText(bulbs, { exact: true }).click();
   await expect(line(page, bulbs)).toBeChecked();
   await page.getByRole("button", { name: /סיימנו קניות · בלי חנות/ }).click();
   await page.getByRole("button", { name: "שמירה" }).click();
