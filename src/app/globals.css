@@ -1031,24 +1031,6 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 }
 .room-tab[aria-pressed="true"] { background: var(--sage); color: var(--on-paint); font-weight: 700; }
 .room-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-.confetti { position: absolute; inset-inline-start: 40px; inset-block-start: 50%; inline-size: 0; block-size: 0; pointer-events: none; }
-.confetti i {
-  position: absolute;
-  inline-size: 8px;
-  block-size: 8px;
-  background: var(--ochre);
-  animation: confetti 700ms ease-out forwards;
-  transform: rotate(calc(var(--i) * 45deg)) translateY(0);
-}
-.confetti i:nth-child(3n) { background: var(--sage); }
-.confetti i:nth-child(3n + 1) { background: var(--rose); }
-.confetti i:nth-child(4n) { background: var(--sky); }
-@keyframes confetti {
-  to { transform: rotate(calc(var(--i) * 45deg)) translateY(-46px); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .confetti { display: none; }
-}
 
 /* ---------- Expenses: trends ---------- */
 

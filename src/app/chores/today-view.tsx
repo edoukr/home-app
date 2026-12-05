@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type CSSProperties } from "react";
+import { useState, useTransition } from "react";
 import { orderAction } from "./actions";
 import type { ChoreRow, DayLogRow } from "@/lib/chores";
 import { withFrom } from "@/lib/nav";
@@ -13,21 +13,17 @@ import { useDone } from "./use-done";
 
 export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo };
 
-const CONFETTI = [0, 1, 2, 3, 4, 5, 6, 7];
-
 function Card({
   card,
   done,
   onDone,
   onUndo,
-  burst,
   testId = "chore-card",
 }: {
   card: ChoreRow;
   done: boolean;
   onDone: () => void;
   onUndo?: () => void;
-  burst: boolean;
   testId?: string;
 }) {
   return (
@@ -47,11 +43,6 @@ function Card({
       >
         {done ? "✓" : ""}
       </button>
-      {burst && (
-        <span className="confetti" aria-hidden="true">
-          {CONFETTI.map((i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}
-        </span>
-      )}
     </li>
   );
 }
@@ -132,15 +123,12 @@ export function TodayView({
   bonus?: ChoreRow;
 }) {
   const { overrides, done, undone, reset, toastView } = useDone();
-  const [burst, setBurst] = useState<string | null>(null);
   const [ordered, setOrdered] = useState<string | null>(null);
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
   const clear = allClear || cards.every(isDone);
 
   function tap(id: string, name: string) {
     done(id, name);
-    setBurst(id);
-    setTimeout(() => setBurst((b) => (b === id ? null : b)), 800);
   }
 
   return (
@@ -151,7 +139,7 @@ export function TodayView({
             c.order ? (
               <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
             ) : (
-            <Card key={c.id} card={c} done={isDone(c)} burst={burst === c.id} onDone={() => tap(c.id, c.name)} onUndo={() => undone(c.id)} />
+            <Card key={c.id} card={c} done={isDone(c)} onDone={() => tap(c.id, c.name)} onUndo={() => undone(c.id)} />
             ),
           )}
         </ul>
@@ -172,7 +160,7 @@ export function TodayView({
         <section aria-label="עוד אחת">
           <h2 className="section-title">עוד אחת (לא חובה)</h2>
           <ul className="chore-cards">
-            <Card testId="chore-bonus" card={bonus} done={false} burst={burst === bonus.id} onDone={() => tap(bonus.id, bonus.name)} />
+            <Card testId="chore-bonus" card={bonus} done={false} onDone={() => tap(bonus.id, bonus.name)} />
           </ul>
         </section>
       )}

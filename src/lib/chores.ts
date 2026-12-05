@@ -136,21 +136,17 @@ function daysBetween(from: number, to: number): number {
   return Math.round((Date.parse(`${dayOf(to)}T00:00:00Z`) - Date.parse(`${dayOf(from)}T00:00:00Z`)) / DAY_MS);
 }
 
-function daysText(n: number): string {
-  if (n === 1) return "יום";
-  return n === 2 ? "יומיים" : `${n} ימים`;
-}
-
-/** When it was last done, or how late it is: "נעשה לפני 3 ימים", "הגיע הזמן", "עבר הזמן לפני 4 ימים", "עוד לא נעשה". */
+/** When it was last done, or how late it is: "נעשה לפני 3 ימים", "הגיע הזמן", "עוד לא נעשה". */
 export function whenText(chore: Pick<Chore, "lastDoneAt" | "intervalDays"> & { weekday?: number | null }, now: number): string {
   if (chore.lastDoneAt === null) return "עוד לא נעשה";
   const ago = daysBetween(chore.lastDoneAt, now);
-  if (isFixed(chore) || !isDue(chore, now)) {
-    if (ago <= 0) return "נעשה היום";
-    return ago === 1 ? "נעשה אתמול" : `נעשה לפני ${ago} ימים`;
+  if (!isFixed(chore) && isDue(chore, now)) {
+    const late = Math.floor((now - chore.lastDoneAt) / DAY_MS) - chore.intervalDays;
+    if (late < 1) return "הגיע הזמן";
   }
-  const late = Math.floor((now - chore.lastDoneAt) / DAY_MS) - chore.intervalDays;
-  return late < 1 ? "הגיע הזמן" : `עבר הזמן לפני ${daysText(late)}`;
+  // Late or not, the line states the plain fact; the bar colour shows lateness.
+  if (ago <= 0) return "נעשה היום";
+  return ago === 1 ? "נעשה אתמול" : `נעשה לפני ${ago} ימים`;
 }
 
 export function rowOf(chore: Chore, now: number): ChoreRow {
