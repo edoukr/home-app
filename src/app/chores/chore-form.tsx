@@ -5,7 +5,7 @@ import { BackLink } from "@/app/back-link";
 import { PICKABLE_WEEKDAYS, PRESETS, WEEKDAY_NAMES, isPreset } from "@/lib/chores";
 import { saveChore, type ChoreFormState } from "./actions";
 
-/** `weekday` is set (even as "") only for a chore with its own day. */
+/** `weekday` is set (even as "") only for a chore with its own days: a list like "0,3". */
 export type ChoreFormValues = { name: string; intervalDays: string; effort: string; minutes: string; weekday?: string };
 
 export function ChoreForm({
@@ -88,11 +88,13 @@ export function ChoreForm({
         </div>
         {fixed && (
           <div className="field">
-            <span>יום בשבוע</span>
-            <div className="chips">
+            <span>ימים בשבוע (אפשר כמה)</span>
+            {/* Sent even when no day is ticked, so the server can say "pick a day". */}
+            <input type="hidden" name="weekday" value="" />
+            <div className="chips" role="group" aria-label="ימים בשבוע">
               {PICKABLE_WEEKDAYS.map((d) => (
                 <label key={d} className="chip">
-                  <input type="radio" name="weekday" value={d} defaultChecked={v.weekday === String(d)} required />
+                  <input type="checkbox" name="weekday" value={d} defaultChecked={(v.weekday ?? "").split(",").includes(String(d))} />
                   <span>{WEEKDAY_NAMES[d]}</span>
                 </label>
               ))}

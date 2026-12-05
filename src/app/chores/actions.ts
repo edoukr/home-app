@@ -3,7 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
-import { addChore, deleteChore, markDone, markDoneOn, undoDone, undoLog, undoToday, updateChore, type ChoreField } from "@/lib/chores";
+import { endPause, savePause, type PauseErrors } from "@/lib/chore-pause";
+import {
+  addChore,
+  deleteChore,
+  markDone,
+  markDoneOn,
+  skipToday,
+  undoDone,
+  undoLog,
+  undoToday,
+  unskip,
+  updateChore,
+  type ChoreField,
+} from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { parseCardId, tickTask, untickTask } from "@/lib/meal-tasks";
 import { afterSave } from "@/lib/nav";
@@ -74,7 +87,7 @@ export async function doneOnAction(choreId: string, day: string): Promise<void> 
 export async function saveChore(_prev: ChoreFormState, formData: FormData): Promise<ChoreFormState> {
   const values = Object.fromEntries(["name", "intervalDays", "effort", "minutes"].map((k) => [k, text(formData, k)]));
   values.heavy = formData.has("heavy") ? "on" : "";
-  if (formData.has("weekday")) values.weekday = text(formData, "weekday");
+  if (formData.has("weekday")) values.weekday = formData.getAll("weekday").map(String).filter(Boolean).join(",");
   if (!(await email())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = text(formData, "id");
   const to = afterSave(text(formData, "from"), "/chores/all");
@@ -103,6 +116,40 @@ export async function orderAction(choreId: string, amounts: Record<string, strin
     return { ok: true };
   }
   return { ok: false, errors: result.errors };
+}
+
+/** "לא היום": hide a chore card for today. Returns false when it is not a chore. */
+export async function skipAction(id: string): Promise<boolean> {
+  if (!(await email()) || parseCardId(id)) return false;
+  const ok = await skipToday(getDb(), id);
+  revalidatePath("/", "layout");
+  return ok;
+}
+
+export async function unskipAction(id: string): Promise<void> {
+  if (!(await email())) return;
+  await unskip(getDb(), id);
+  revalidatePath("/", "layout");
+}
+
+export type PauseFormState = { errors?: PauseErrors; values?: { from: string; to: string } };
+
+/** Start the "we're away" pause, or change it. */
+export async function savePauseAction(_prev: PauseFormState, formData: FormData): Promise<PauseFormState> {
+  const values = { from: text(formData, "from"), to: text(formData, "to") };
+  if (!(await email())) return { errors: { from: "צריך להתחבר מחדש" }, values };
+  const result = await savePause(getDb(), values);
+  if (!result.ok) return { errors: result.errors, values };
+  revalidatePath("/", "layout");
+  redirect("/chores", RedirectType.replace);
+}
+
+/** "חזרנו": end the pause today. */
+export async function endPauseAction(): Promise<void> {
+  if (!(await email())) redirect("/login");
+  await endPause(getDb());
+  revalidatePath("/", "layout");
+  redirect("/chores", RedirectType.replace);
 }
 
 export async function deleteChoreAction(formData: FormData): Promise<void> {

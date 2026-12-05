@@ -11,19 +11,22 @@ import { DayLogList } from "./day-parts";
 import { OrderSheet } from "./order-sheet";
 import { useDone } from "./use-done";
 
-export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo };
+export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo; skippable?: boolean };
 
 function Card({
   card,
   done,
   onDone,
   onUndo,
+  onSkip,
   testId = "chore-card",
 }: {
   card: ChoreRow;
   done: boolean;
   onDone: () => void;
   onUndo?: () => void;
+  /** "לא היום": only for a card that is not done yet. */
+  onSkip?: () => void;
   testId?: string;
 }) {
   return (
@@ -32,6 +35,11 @@ function Card({
         <span className="chore-name">{card.name}</span>
         {card.sub && <small className="chore-sub">{card.sub}</small>}
         <ChoreBar tone={card.tone} fill={card.fill} fixed={card.fixed} />
+        {onSkip && !done && (
+          <button type="button" className="text-button chore-skip" aria-label={`לא היום: ${card.name}`} onClick={onSkip}>
+            לא היום
+          </button>
+        )}
       </span>
       <button
         type="button"
@@ -102,7 +110,7 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
 
 /** The "היום" screen: up to 3 cards, the week row and one quiet link. */
 export function TodayView({
-  cards,
+  cards: allCards,
   doneToday,
   weekLine,
   more,
@@ -122,9 +130,10 @@ export function TodayView({
   empty: boolean;
   bonus?: ChoreRow;
 }) {
-  const { overrides, done, undone, reset, toastView } = useDone();
+  const { overrides, hidden, done, skip, undone, reset, toastView } = useDone();
   const [ordered, setOrdered] = useState<string | null>(null);
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
+  const cards = allCards.filter((c) => !hidden[c.id]);
   const clear = allClear || cards.every(isDone);
 
   function tap(id: string, name: string) {
@@ -139,7 +148,14 @@ export function TodayView({
             c.order ? (
               <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
             ) : (
-            <Card key={c.id} card={c} done={isDone(c)} onDone={() => tap(c.id, c.name)} onUndo={() => undone(c.id)} />
+            <Card
+              key={c.id}
+              card={c}
+              done={isDone(c)}
+              onDone={() => tap(c.id, c.name)}
+              onUndo={() => undone(c.id)}
+              onSkip={c.skippable ? () => skip(c.id, c.name) : undefined}
+            />
             ),
           )}
         </ul>

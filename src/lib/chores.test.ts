@@ -322,11 +322,13 @@ describe("pickToday", () => {
   it("suggests nothing on Shabbat", () => {
     const shabbat = Date.parse("2026-12-05T10:00:00Z");
     const t = pickToday([chore("a", { lastDoneAt: shabbat - 30 * DAY_MS })], [], shabbat);
-    expect(t).toEqual({ cards: [], more: 0, allClear: true, shabbat: true, empty: false });
+    expect(t).toEqual({ cards: [], more: 0, allClear: true, shabbat: true, paused: false, empty: false });
   });
   it("choresText shows progress, or why there are no cards", () => {
-    const none = { cards: [], more: 0, allClear: true, shabbat: false, empty: false };
+    const none = { cards: [], more: 0, allClear: true, shabbat: false, paused: false, empty: false };
     expect(choresText(none)).toBe("הכול נקי להיום");
+    expect(choresText({ ...none, paused: true })).toBe("הפסקה");
+    expect(idleText({ ...none, paused: true })).toBe("אתם בהפסקה. המטלות חוזרות כשחוזרים");
     expect(choresText({ ...none, shabbat: true })).toBe("שבת");
     expect(choresText({ ...none, empty: true })).toBe("אין מטלות");
     expect(idleText(none)).toBe("הכול נקי להיום");
