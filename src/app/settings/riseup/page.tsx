@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -7,6 +8,7 @@ import { SyncButton } from "../sync-button";
 
 export default async function RiseupPage() {
   await connection();
+  await requireAdmin();
   const riseup = await loadRiseupView(getDb());
   return (
     <main>

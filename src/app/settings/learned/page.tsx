@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -20,6 +21,7 @@ function Row({ row }: { row: LearnedRow }) {
 
 export default async function LearnedPage() {
   await connection();
+  await requireAdmin();
   const { learned } = await loadSettingsPage(getDb());
   // One group alone opens at once, so the page never looks empty.
   const onlyOne = (learned.known.length > 0) !== (learned.learning.length > 0);

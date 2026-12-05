@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -9,6 +10,7 @@ type Props = { searchParams: Promise<{ source?: string; person?: string }> };
 
 export default async function SyncsPage({ searchParams }: Props) {
   await connection();
+  await requireAdmin();
   const view = await loadHistoryView(getDb(), await searchParams);
   const href = (source: string, person: string) => {
     const q = new URLSearchParams();

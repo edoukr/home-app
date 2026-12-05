@@ -75,9 +75,6 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
 
 test("partner cannot open monitoring", async ({ page }) => {
   await signIn(page, "partner@example.com");
-  await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "ניהול" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "ניטור" })).toHaveCount(0);
   await page.goto("/settings/monitoring");
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/$/);
 });
