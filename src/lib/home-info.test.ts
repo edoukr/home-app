@@ -119,6 +119,20 @@ describe("loadHomeInfo", () => {
     expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("חסר: חלב, מתנה ועוד 1");
   });
 
+  it("carries the next meal for the kitchen tile (#373)", async () => {
+    const db = getDb();
+    const meal = await db.repo("meals").create({
+      name: "ארוחת שישי",
+      date: "2026-12-05",
+      time: "20:00",
+      guests: 4,
+      dishes: [],
+      overrides: {},
+      createdAt: "x",
+    });
+    expect((await loadHomeInfo(db, now)).meal).toEqual({ text: "ארוחת שישי · מחר · אין מנות", href: `/meals/${meal.id}` });
+  });
+
   it("shows the next task of an active project", async () => {
     const db = getDb();
     const p = await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });

@@ -32,13 +32,11 @@ export default async function MealsPage() {
       </header>
       <KitchenTabs current="meals" />
 
-      <div className="section-head">
-        <h2 className="section-title">בקרוב</h2>
-        <Link href={withFrom("/meals/new", "/meals")} className="text-button">+ ארוחה ←</Link>
-      </div>
+      <Link href={withFrom("/meals/new", "/meals")} className="button">+ ארוחה</Link>
+      <h2 className="section-title">הקרובות</h2>
       {upcoming.length === 0 ? (
         <div className="empty">
-          <strong>אין ארוחות מתוכננות</strong>
+          <strong>עוד לא תכננתם ארוחה</strong>
           לחצו על ״+ ארוחה״ כדי להתחיל.
         </div>
       ) : (

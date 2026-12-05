@@ -2,7 +2,7 @@ import { budgetedSpent, loadBudgets, totalStatus, type Budgets } from "@/lib/bud
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { EMPTY_PANTRY_TEXT, listItems, lowCountText, type Item } from "@/lib/inventory";
-import { loadSyncedSections } from "@/lib/meals";
+import { loadHomeMeal, loadSyncedSections } from "@/lib/meals";
 import { allLines } from "@/lib/shopping";
 import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
@@ -60,13 +60,15 @@ export type HomeInfo = {
   /** Section slug -> the bold live line under the room title. */
   rooms: Record<string, string>;
   lastExpense?: string;
+  /** The next meal within a week, shown on the kitchen tile. */
+  meal?: { text: string; href: string };
 };
 
 /** Everything the home screen shows besides the plan itself. */
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, budgets, sections, projects, tasks, chores, pantry, users] = await Promise.all([
+  const [monthExpenses, budgets, sections, projects, tasks, chores, pantry, users, meal] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
     loadSyncedSections(db, now),
@@ -76,6 +78,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     listItems(db),
     // A tiny collection: list it once with the rest instead of a round trip after them.
     db.repo<User>("users").list(),
+    loadHomeMeal(db, now),
   ]);
 
   // The newest expense may be from an earlier month.
@@ -97,5 +100,6 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
       service: choresText(chores.today),
     },
     lastExpense: lastExpenseText(recent, names, today),
+    meal,
   };
 }
