@@ -19,6 +19,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       AUTH_SECRET: "e2e-only-secret-not-used-anywhere-else",
+      WEB_METRICS_RATE_LIMIT: "100000",
       AUTH_GOOGLE_ID: "e2e",
       AUTH_GOOGLE_SECRET: "e2e",
       AUTH_TRUST_HOST: "true",
