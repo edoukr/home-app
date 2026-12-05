@@ -7,6 +7,7 @@ import {
   COLLECTION,
   PAGE_SIZE,
   changeText,
+  emptyHistory,
   expenseChanges,
   expenseLabel,
   loadHistory,
@@ -100,6 +101,17 @@ describe("expense actions write events", () => {
     };
     expect((await addExpense(db, "a@x.com", { amount: "5", category: "בית" }, NOW)).ok).toBe(true);
     log.mockRestore();
+  });
+});
+
+describe("emptyHistory", () => {
+  it("says nothing was found when a filter is on", () => {
+    expect(emptyHistory({ section: "", person: "", q: " zzz " })).toMatchObject({ title: "לא נמצאו פעולות ל״zzz״", filtered: true });
+    expect(emptyHistory({ section: "expenses", person: "", q: "" })).toMatchObject({ title: "לא נמצאו פעולות", filtered: true });
+    expect(emptyHistory({ section: "", person: "Edo", q: "" })).toMatchObject({ filtered: true });
+  });
+  it("says nothing was logged yet when there is no filter", () => {
+    expect(emptyHistory({ section: "", person: "", q: "  " })).toEqual({ title: "אין פעולות", hint: "כל הוספה, שינוי ומחיקה יירשמו כאן.", filtered: false });
   });
 });
 

@@ -6,7 +6,7 @@ import { addProject } from "@/lib/projects";
 import { saveSettings } from "@/lib/settings";
 import {
   learnedTable,
-  learningText,
+  usageLine,
   loadItemHistory,
   loadSettingsPage,
   LOCAL_VERSION,
@@ -49,7 +49,10 @@ describe("texts", () => {
   it("usesText / learningText", () => {
     expect(usesText(1)).toBe("שימוש אחד");
     expect(usesText(0)).toBe("0 שימושים");
-    expect(learningText(2)).toBe("עוד לומדים (2 שימושים)");
+    expect(usageLine("היום", 1)).toBe("שימוש אחרון: היום · שימוש אחד");
+    expect(usageLine("היום", 3)).toBe("שימוש אחרון: היום · 3 שימושים");
+    expect(usageLine("", 0)).toBe("עוד לא היה שימוש");
+    expect(usageLine("", 2)).toBe("2 שימושים");
   });
   it("useTimeText is Jerusalem time, 24h", () => {
     expect(useTimeText("2026-12-04T08:05:00Z")).toBe("04/12/2026 · 10:05");
@@ -84,8 +87,8 @@ describe("learnedTable", () => {
     expect(known[0]).toMatchObject({ uses: 4, rate: "~3.5 בשבוע", lastUse: "04/12/2026".replace("04", "02") });
     expect(known[0].daysLeft).toMatch(/^ייגמר בעוד/);
     expect(learning.map((r) => r.id)).toEqual(["one", "none", "old", "future"]);
-    expect(learning[0]).toMatchObject({ rate: "עוד לומדים (שימוש אחד)", daysLeft: "", lastUse: "אתמול", uses: 1 });
-    expect(learning[1]).toMatchObject({ rate: "עוד לומדים (0 שימושים)", lastUse: "" });
+    expect(learning[0]).toMatchObject({ rate: "", usage: "שימוש אחרון: אתמול · שימוש אחד", daysLeft: "", lastUse: "אתמול", uses: 1 });
+    expect(learning[1]).toMatchObject({ rate: "", usage: "עוד לא היה שימוש", lastUse: "" });
     expect(learning[2]).toMatchObject({ uses: 0, lastUse: "26/08/2026" });
   });
   it("breaks ties by name then id and shows היום", () => {

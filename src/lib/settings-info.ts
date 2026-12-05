@@ -18,8 +18,10 @@ import { loadSettings, type Settings } from "@/lib/settings";
 export type LearnedRow = {
   id: string;
   name: string;
-  /** "~1 ליטר בשבוע", or "עוד לומדים (N שימושים)". */
+  /** "~1 ליטר בשבוע". Empty while we still learn: the group title says so. */
   rate: string;
+  /** The small line: last use and one count, in the right plural. */
+  usage: string;
   /** Empty while we still learn. */
   daysLeft: string;
   /** "היום", "אתמול" or DD/MM/YYYY. Empty when never used. */
@@ -35,9 +37,10 @@ export function usesText(n: number): string {
   return n === 1 ? "שימוש אחד" : `${n} שימושים`;
 }
 
-/** "עוד לומדים (2 שימושים)". */
-export function learningText(n: number): string {
-  return `עוד לומדים (${usesText(n)})`;
+/** The small line of a row: "שימוש אחרון: היום · 3 שימושים", "שימוש אחד", or "עוד לא היה שימוש". */
+export function usageLine(lastUse: string, uses: number): string {
+  if (lastUse) return `שימוש אחרון: ${lastUse} · ${usesText(uses)}`;
+  return uses === 0 ? "עוד לא היה שימוש" : usesText(uses);
 }
 
 /** Inventory items split into the ones with a rate (soonest to run out first) and the ones still learning. */
@@ -55,12 +58,14 @@ export function learnedTable(
     const inWindow = mine.filter((u) => Date.parse(u.at) >= from && Date.parse(u.at) <= now.getTime()).length;
     const last = mine.map((u) => u.at).sort().at(-1);
     const rate = rates[item.id];
+    const lastUse = last === undefined ? "" : dateText(todayIso(new Date(last)), today);
     const row: LearnedRow = {
       id: item.id,
       name: item.name,
-      rate: rate === undefined ? learningText(inWindow) : weeklyRateText(rate, item.unit),
+      rate: rate === undefined ? "" : weeklyRateText(rate, item.unit),
+      usage: usageLine(lastUse, inWindow),
       daysLeft: rate === undefined ? "" : daysLeftText(daysLeft(item, rate)),
-      lastUse: last === undefined ? "" : dateText(todayIso(new Date(last)), today),
+      lastUse,
       uses: inWindow,
     };
     return { row, days: rate === undefined ? undefined : daysLeft(item, rate) };

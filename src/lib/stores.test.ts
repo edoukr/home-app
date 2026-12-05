@@ -15,7 +15,9 @@ import {
   ERRORS,
   isKind,
   isSender,
+  normalizeName,
   parseSenders,
+  storeVersion,
   senderAddress,
   sendersText,
   storeForSender,
@@ -198,6 +200,37 @@ describe("storage", () => {
     expect(await updateStore(db, a.store.id, { name: "א", kind: "חנות", categories: ["אפייה", "שימורים"] })).toEqual({ ok: true });
     expect(await getStore(db, a.store.id)).toMatchObject({ categories: ["אפייה", "שימורים"], isProjectDefault: false });
     expect(await getStore(db, b.store.id)).toMatchObject({ categories: [], isProjectDefault: true });
+  });
+
+  it("names are normalized: inner spaces collapse and count as the same name", async () => {
+    const db = getDb();
+    expect(normalizeName("  שופרסל \n  דיל ")).toBe("שופרסל דיל");
+    expect(validateStore({ name: "  שופרסל   דיל ", kind: "חנות" })).toMatchObject({ ok: true, value: { name: "שופרסל דיל" } });
+    const a = await addStore(db, { name: "שופרסל   דיל", kind: "חנות" });
+    expect(a).toMatchObject({ ok: true, store: { name: "שופרסל דיל" } });
+    expect(await addStore(db, { name: " שופרסל  דיל ", kind: "חנות" })).toMatchObject({ ok: false, errors: { name: ERRORS.nameTaken } });
+  });
+
+  it("refuses a save from a form opened before someone else saved", async () => {
+    const db = getDb();
+    const a = await addStore(db, { name: "א", kind: "חנות" }, new Date("2026-12-04T08:00:00Z"));
+    if (!a.ok) throw new Error("expected ok");
+    const opened = storeVersion(a.store);
+    expect(opened).toBe(a.store.createdAt);
+    expect(await updateStore(db, a.store.id, { name: "א חדש", kind: "חנות" }, "", new Date("2026-12-04T09:00:00Z"), opened)).toEqual({ ok: true });
+    const after = (await getStore(db, a.store.id))!;
+    expect(storeVersion(after)).toBe("2026-12-04T09:00:00.000Z");
+    expect(await updateStore(db, a.store.id, { name: "א", kind: "חנות", note: "n" }, "", new Date(), opened)).toEqual({ ok: false, stale: true });
+    expect((await getStore(db, a.store.id))!.name).toBe("א חדש");
+    expect(await updateStore(db, a.store.id, { name: "א", kind: "חנות" }, "", new Date(), storeVersion(after))).toEqual({ ok: true });
+  });
+
+  it("taking a category over bumps the version of the store that lost it", async () => {
+    const db = getDb();
+    const a = await addStore(db, { name: "א", kind: "חנות", categories: ["אפייה"] }, new Date("2026-12-04T08:00:00Z"));
+    if (!a.ok) throw new Error("expected ok");
+    await addStore(db, { name: "ב", kind: "חנות", categories: ["אפייה"] }, new Date("2026-12-04T10:00:00Z"));
+    expect(storeVersion((await getStore(db, a.store.id))!)).toBe("2026-12-04T10:00:00.000Z");
   });
 
   it("updates, keeping its own name, and reports problems", async () => {

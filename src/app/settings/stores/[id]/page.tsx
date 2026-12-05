@@ -4,7 +4,7 @@ import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES } from "@/lib/inventory";
-import { categoryDefaults, KINDS, listStores, sendersText } from "@/lib/stores";
+import { categoryDefaults, KINDS, listStores, sendersText, storeVersion } from "@/lib/stores";
 import { ConfirmDelete } from "../../../projects/confirm-delete";
 import { deleteStoreAction } from "../actions";
 import { StoreForm } from "../store-form";
@@ -27,6 +27,7 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
       <StoreForm
         from={from}
         id={store.id}
+        version={storeVersion(store)}
         kinds={KINDS}
         categories={CATEGORIES}
         owners={owners}
