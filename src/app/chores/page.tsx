@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { clock, dayOf, idleText, loadDay, parseDay, rowOf } from "@/lib/chores";
+import { clock, dayOf, idleText, parseDay, rowOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
-import { loadToday, openMealTasks } from "@/lib/meal-tasks";
+import { loadServiceDay } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
 import { FutureView, PastView } from "./day-parts";
 import { TodayView } from "./today-view";
@@ -15,8 +15,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
   const today = dayOf(now);
   const raw = (await props.searchParams).day;
   const day = parseDay(typeof raw === "string" ? raw : undefined, today);
-  const data = await loadDay(db, day, now, day > today ? await openMealTasks(db) : []);
-  const live = data.kind === "today" ? await loadToday(db, now) : undefined;
+  const { data, live } = await loadServiceDay(db, day, now);
   const order = live?.today.cards.some((c) => c.chore.kind === "order") ? await loadOrder(db) : undefined;
 
   return (

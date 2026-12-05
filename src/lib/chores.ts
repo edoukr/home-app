@@ -43,7 +43,7 @@ export const DAY_MS = 86_400_000;
 export const MAX_CARDS = 3;
 export const UNDO_SECONDS = 5;
 /** Logs older than this are never needed (the week row is 7 days). */
-const LOG_WINDOW_MS = 8 * DAY_MS;
+export const LOG_WINDOW_MS = 8 * DAY_MS;
 
 /** How often, as the chips in the form. Anything else is "אחר...", with its own number of days. */
 export const PRESETS = [
@@ -599,17 +599,31 @@ const dateFormat = new Intl.DateTimeFormat("he-IL", {
   timeZone: "Asia/Jerusalem",
 });
 
-/** Everything the "היום" screen shows (seeds the starter chores on first open). */
-export async function loadChores(db: Db, now: number = clock(), mealCards: readonly MealCard[] = []): Promise<ChoresData> {
-  await seedChores(db, now);
-  await ensureOrderChore(db, now);
+/** Both seed checks in one round trip. */
+export async function ensureSeeded(db: Db, now: number): Promise<void> {
+  await Promise.all([seedChores(db, now), ensureOrderChore(db, now)]);
+}
+
+/** Read the "היום" data without the seed checks: the chores list once, the logs once. */
+export async function readChores(db: Db, now: number, mealCards: readonly MealCard[] = []): Promise<ChoresData> {
   const [all, logs] = await Promise.all([
     choreRepo(db).list(),
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - LOG_WINDOW_MS }] }),
   ]);
+  return buildChores(all, logs, now, mealCards);
+}
+
+/** Everything the "היום" screen shows (seeds the starter chores on first open). */
+export async function loadChores(db: Db, now: number = clock(), mealCards: readonly MealCard[] = []): Promise<ChoresData> {
+  await ensureSeeded(db, now);
+  return readChores(db, now, mealCards);
+}
+
+/** The "היום" screen from chores and logs already read. */
+export function buildChores(all: Chore[], logs: readonly ChoreLog[], now: number, mealCards: readonly MealCard[] = []): ChoresData {
   // Only logs of chores that still exist (deleted chores and meal task ticks are not counted), like the day list.
   const ids = new Set(all.map((c) => c.id));
-  const recent = logs.filter((l) => ids.has(l.choreId));
+  const recent = logs.filter((l) => l.doneAt >= now - LOG_WINDOW_MS && ids.has(l.choreId));
   return {
     now,
     chores: all,
@@ -658,7 +672,7 @@ export async function markDone(db: Db, id: string, by: string, now: number = clo
   const again = await alreadyDone(db, id, dayOf(now));
   if (again) return again;
   let previous = null as number | null;
-  const card = (await loadChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
+  const card = (await readChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
   const updated = await choreRepo(db).mutate(id, (c) => {
     previous = c.lastDoneAt;
     return { lastDoneAt: now };
@@ -792,6 +806,11 @@ export async function logsForDay(db: Db, day: string): Promise<(ChoreLog & { nam
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: noon - DAY_MS }, { field: "doneAt", op: "<=", value: noon + DAY_MS }] }),
     choreRepo(db).list(),
   ]);
+  return dayLogsOf(logs, chores, day);
+}
+
+/** The logs of one day, oldest first, from logs and chores already read. */
+export function dayLogsOf(logs: readonly ChoreLog[], chores: readonly Chore[], day: string): (ChoreLog & { name: string })[] {
   const names = new Map(chores.map((c) => [c.id, c.name]));
   return logs
     .filter((l) => dayOf(l.doneAt) === day && names.has(l.choreId))
@@ -799,25 +818,39 @@ export async function logsForDay(db: Db, day: string): Promise<(ChoreLog & { nam
     .map((l) => ({ ...l, name: names.get(l.choreId)! }));
 }
 
+/** The time range of logs the strip of a day's week needs (a day of slack on both sides for the time zone). */
+export function weekLogRange(day: string): { from: number; to: number } {
+  const sunday = shiftDay(day, -weekdayOf(day));
+  return { from: noonOf(sunday) - DAY_MS, to: noonOf(shiftDay(sunday, 6)) + DAY_MS };
+}
+
 /** Everything the screen needs for one day: the week strip, the header, that day's logs and what is expected. */
 export async function loadDay(db: Db, day: string, now: number = clock(), meals: readonly MealTaskDay[] = []): Promise<DayData> {
-  await seedChores(db, now);
-  await ensureOrderChore(db, now);
-  const today = dayOf(now);
-  const sunday = shiftDay(day, -weekdayOf(day));
-  const [dayLogs, weekLogs, chores] = await Promise.all([
-    logsForDay(db, day),
-    logRepo(db).list({
-      where: [
-        { field: "doneAt", op: ">=", value: noonOf(sunday) - DAY_MS },
-        { field: "doneAt", op: "<=", value: noonOf(shiftDay(sunday, 6)) + DAY_MS },
-      ],
-    }),
+  await ensureSeeded(db, now);
+  const range = weekLogRange(day);
+  const [logs, chores] = await Promise.all([
+    logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: range.from }, { field: "doneAt", op: "<=", value: range.to }] }),
     choreRepo(db).list(),
   ]);
+  return buildDay(day, now, chores, logs, meals, (emails) => loadFirstNames(db, emails));
+}
+
+/** One day on the screen from what was read: chores, logs around its week, and a first-name lookup. */
+export async function buildDay(
+  day: string,
+  now: number,
+  chores: readonly Chore[],
+  logs: readonly ChoreLog[],
+  meals: readonly MealTaskDay[],
+  firstNames: (emails: string[]) => Promise<Record<string, string>>,
+): Promise<DayData> {
+  const today = dayOf(now);
+  const range = weekLogRange(day);
+  const weekLogs = logs.filter((l) => l.doneAt >= range.from && l.doneAt <= range.to);
+  const dayLogs = dayLogsOf(weekLogs, chores, day);
   const ids = new Set(chores.map((c) => c.id));
   const doneDays = new Set(weekLogs.filter((l) => ids.has(l.choreId)).map((l) => dayOf(l.doneAt)));
-  const first = await loadFirstNames(db, dayLogs.map((l) => l.by));
+  const first = await firstNames(dayLogs.map((l) => l.by));
   const kind: DayKind = day === today ? "today" : day < today ? "past" : "future";
   return {
     day,
@@ -828,7 +861,7 @@ export async function loadDay(db: Db, day: string, now: number = clock(), meals:
     prevWeek: shiftDay(day, -7),
     nextWeek: shiftDay(day, 7),
     logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name, who: first[l.by] })),
-    expected: kind === "future" ? expectedFor(chores, day, now, meals).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
+    expected: kind === "future" ? expectedFor([...chores], day, now, meals).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
     shabbat: weekdayOf(day) === 6,
     choices: [...chores].filter((c) => !dayLogs.some((l) => l.choreId === c.id)).sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),
   };
