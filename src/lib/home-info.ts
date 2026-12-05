@@ -8,7 +8,7 @@ import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import { choresText } from "@/lib/chores";
 import { loadToday } from "@/lib/meal-tasks";
-import { firstName, loadFirstNames } from "@/lib/users";
+import { firstName, type User } from "@/lib/users";
 
 const dateFormat = new Intl.DateTimeFormat("he-IL", {
   weekday: "long",
@@ -66,7 +66,7 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, budgets, sections, projects, tasks, chores, pantry] = await Promise.all([
+  const [monthExpenses, budgets, sections, projects, tasks, chores, pantry, users] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
     loadSyncedSections(db, now),
@@ -74,6 +74,8 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     listOpenTasks(db),
     loadToday(db),
     listItems(db),
+    // A tiny collection: list it once with the rest instead of a round trip after them.
+    db.repo<User>("users").list(),
   ]);
 
   // The newest expense may be from an earlier month.
@@ -81,7 +83,10 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
   if (recent.length === 0) {
     recent = await db.repo<Expense>("expenses").list({ orderBy: { field: "date", direction: "desc" }, limit: 1 });
   }
-  const names = await loadFirstNames(db, recent.map((e) => e.paidBy));
+  const byEmail = new Map(users.map((u) => [u.id, u]));
+  const names = Object.fromEntries(
+    recent.map((e) => [e.paidBy, firstName(byEmail.get(e.paidBy)?.name, e.paidBy, byEmail.get(e.paidBy)?.displayName)]),
+  );
 
   return {
     date: dateLine(now),

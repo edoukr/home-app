@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { addItem, toggleNeedNow, type Item } from "@/lib/inventory";
 import type { Use } from "@/lib/inventory-usage";
-import { addProject } from "@/lib/projects";
 import { saveSettings } from "@/lib/settings";
 import {
   learnedTable,
@@ -142,10 +141,6 @@ describe("loadSettingsPage", () => {
     await repo.create({ itemId: old.id, at: ago(100) });
     await repo.create({ itemId: old.id, at: ago(120) });
     await toggleNeedNow(db, rice.id);
-    await addProject(db, { name: "צבע", status: "בעבודה" }, now);
-    const exp = db.repo("expenses");
-    await exp.create({ date: "2026-12-01" });
-    await exp.create({ date: "2026-11-30" });
     await saveSettings(db, { soonDays: "5", windowDays: "90" });
 
     const data = await loadSettingsPage(db, now);
@@ -153,7 +148,21 @@ describe("loadSettingsPage", () => {
     expect(data.learned.known.map((r) => r.name)).toEqual(["אורז"]);
     expect(data.learned.learning.map((r) => r.name)).toEqual(["מלח", "סוכר"]);
     expect(data.learned.learning[1].lastUse).toBe("26/08/2026");
-    expect(data.info.counts).toEqual({ monthExpenses: 1, totalExpenses: 2, items: 3, toBuy: 1, projects: 1 });
     expect(data.info.version).toBeTypeOf("string");
+  });
+
+  it("never touches expenses or projects", async () => {
+    const real = getDb();
+    const opened: string[] = [];
+    const db = {
+      repo: <T extends { id: string }>(name: string) => {
+        opened.push(name);
+        return real.repo<T>(name);
+      },
+    };
+    await real.repo("expenses").create({ date: "2026-12-01" });
+    await loadSettingsPage(db, now);
+    expect(opened).not.toContain("expenses");
+    expect(opened).not.toContain("projects");
   });
 });

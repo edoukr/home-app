@@ -1,7 +1,8 @@
 import { auth, signOut } from "@/auth";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
-import { getDb } from "@/lib/db";
+import { after } from "next/server";
+import { getDb, type Db } from "@/lib/db";
 import { loadFirstNames, loadMyName, touchLastSeen } from "@/lib/users";
 import { loadHomeInfo } from "@/lib/home-info";
 import { isAdmin, loadAdminBadge } from "@/lib/admin";
@@ -14,19 +15,36 @@ import { OneTimeNote } from "./one-time-note";
 
 type Props = { searchParams: Promise<{ gmail?: string }> };
 
+/** The reconnect line wins; the connect prompt only shows when there is nothing to reconnect. */
+async function loadGmailLine(db: Db, email: string | null | undefined) {
+  const reconnect = await loadReconnectLine(db, email);
+  return { reconnect, connect: reconnect ? undefined : await loadConnectLine(db, email) };
+}
+
+async function loadAdminPart(db: Db, email: string) {
+  const me = (await loadFirstNames(db, [email]))[email];
+  return { badge: await loadAdminBadge(db, me) };
+}
+
 export default async function Home({ searchParams }: Props) {
   const session = await auth();
-  await touchLastSeen(getDb(), session?.user?.email);
-  const info = await loadHomeInfo(getDb());
-  const reconnect = await loadReconnectLine(getDb(), session?.user?.email);
-  const connect = reconnect ? undefined : await loadConnectLine(getDb(), session?.user?.email);
-  const message = HOME_MESSAGES[(await searchParams).gmail ?? ""];
-  const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
   const email = session?.user?.email;
-  const me = admin && email ? (await loadFirstNames(getDb(), [email]))[email] : "";
-  const badge = admin ? await loadAdminBadge(getDb(), me) : [];
-  const pending = admin && riseupConfigured() ? await countPending(getDb()) : 0;
-  const name = email ? await loadMyName(getDb(), email, session?.user?.name) : undefined;
+  const db = getDb();
+  // Nothing on screen needs it: write it after the page is sent.
+  after(() => touchLastSeen(db, email));
+  const admin = isAdmin(email, process.env.ADMIN_EMAILS);
+  // Independent loads start together, so the page waits for the slowest one only.
+  const [info, gmailLine, adminPart, pending, name, params] = await Promise.all([
+    loadHomeInfo(db),
+    loadGmailLine(db, email),
+    admin && email ? loadAdminPart(db, email) : { badge: [] },
+    admin && riseupConfigured() ? countPending(db) : 0,
+    email ? loadMyName(db, email, session?.user?.name) : undefined,
+    searchParams,
+  ]);
+  const { reconnect, connect } = gmailLine;
+  const badge = adminPart.badge;
+  const message = HOME_MESSAGES[params.gmail ?? ""];
 
   return (
     <main>

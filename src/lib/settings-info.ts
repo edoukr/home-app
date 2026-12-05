@@ -1,8 +1,7 @@
 import type { Db } from "@/lib/db";
 import { dateText, formatDate } from "@/lib/dates";
-import { monthOf } from "@/lib/expense-month";
-import { todayIso, type Expense } from "@/lib/expenses";
-import { listItems, lowItems, type Item } from "@/lib/inventory";
+import { todayIso } from "@/lib/expenses";
+import { listItems, type Item } from "@/lib/inventory";
 import {
   daysLeft,
   daysLeftText,
@@ -12,7 +11,6 @@ import {
   weeklyRateText,
   type Use,
 } from "@/lib/inventory-usage";
-import { listProjects } from "@/lib/projects";
 import { loadSettings, type Settings } from "@/lib/settings";
 
 export type LearnedRow = {
@@ -101,10 +99,7 @@ export async function loadItemHistory(db: Db, id: string): Promise<ItemHistory |
   return { name: item.name, uses: uses.map((u) => ({ id: u.id, text: useTimeText(u.at) })) };
 }
 
-export type Counts = { monthExpenses: number; totalExpenses: number; items: number; toBuy: number; projects: number };
-
 export type Info = {
-  counts: Counts;
   /** Cloud Run revision, or "מקומי" when not on Cloud Run. */
   version: string;
 };
@@ -119,31 +114,13 @@ export type SettingsPageData = { settings: Settings; learned: Learned; info: Inf
 
 /** Everything the settings page shows. */
 export async function loadSettingsPage(db: Db, now: Date = new Date()): Promise<SettingsPageData> {
-  const settings = await loadSettings(db);
+  // Items load together with settings; only the uses window needs the settings first.
+  const [settings, items] = await Promise.all([loadSettings(db), listItems(db)]);
   const since = new Date(now.getTime() - settings.windowDays * DAY_MS).toISOString();
-  const [items, uses, expenses, projects] = await Promise.all([
-    listItems(db),
-    db.repo<Use>("inventory-uses").list({ where: [{ field: "at", op: ">=", value: since }] }),
-    db.repo<Expense>("expenses").list(),
-    listProjects(db),
-  ]);
-  const month = monthOf(todayIso(now));
+  const uses = await db.repo<Use>("inventory-uses").list({ where: [{ field: "at", op: ">=", value: since }] });
   // The last use may be older than the window: ask for it per item only when the window has none.
   const withLast = await withOlderUses(db, items, uses);
-  return {
-    settings,
-    learned: learnedTable(items, withLast, settings, now),
-    info: {
-      counts: {
-        monthExpenses: expenses.filter((e) => e.date.startsWith(month)).length,
-        totalExpenses: expenses.length,
-        items: items.length,
-        toBuy: lowItems(items).length,
-        projects: projects.length,
-      },
-      version: versionText(),
-    },
-  };
+  return { settings, learned: learnedTable(items, withLast, settings, now), info: { version: versionText() } };
 }
 
 async function withOlderUses(db: Db, items: readonly Item[], uses: Use[]): Promise<Use[]> {
