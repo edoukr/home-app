@@ -11,6 +11,8 @@ import {
   groupChores,
   intervalText,
   isDue,
+  isPreset,
+  PRESETS,
   isShabbat,
   loadChores,
   markDone,
@@ -291,7 +293,28 @@ describe("pickToday", () => {
   });
 });
 
+describe("how often chips", () => {
+  it("are concrete, in words", () => {
+    expect(PRESETS.map((p) => [p.label, p.days])).toEqual([["כל יום", 1], ["כל שבוע", 7], ["כל שבועיים", 14], ["כל חודש", 30]]);
+    for (const p of PRESETS) expect(p.label).toBe(intervalText(p.days));
+  });
+  it("knows which days are a chip", () => {
+    expect(isPreset("14")).toBe(true);
+    expect(isPreset("3")).toBe(false);
+    expect(isPreset("")).toBe(false);
+  });
+});
+
 describe("validateChore", () => {
+  it("the big-task toggle decides the effort", () => {
+    const base = { name: "x", intervalDays: "7", minutes: "" };
+    expect(validateChore({ ...base, effort: "small", heavy: "on" })).toMatchObject({ ok: true, value: { effort: "heavy" } });
+    expect(validateChore({ ...base, effort: "", heavy: "on" })).toMatchObject({ ok: true, value: { effort: "heavy" } });
+    expect(validateChore({ ...base, effort: "heavy", heavy: "" })).toMatchObject({ ok: true, value: { effort: "small" } });
+    expect(validateChore({ ...base, effort: "tiny", heavy: "" })).toMatchObject({ ok: true, value: { effort: "tiny" } });
+    expect(validateChore({ ...base, heavy: "" })).toMatchObject({ ok: true, value: { effort: "small" } });
+    expect(validateChore({ ...base, effort: "huge" })).toMatchObject({ ok: false });
+  });
   const ok = { name: " כלים ", intervalDays: "3", effort: "tiny", minutes: "" };
   it("trims and parses", () => {
     expect(validateChore(ok)).toEqual({ ok: true, value: { name: "כלים", intervalDays: 3, effort: "tiny", minutes: null } });

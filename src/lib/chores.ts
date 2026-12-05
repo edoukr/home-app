@@ -42,12 +42,18 @@ export const UNDO_SECONDS = 5;
 /** Logs older than this are never needed (the week row is 7 days). */
 const LOG_WINDOW_MS = 8 * DAY_MS;
 
-/** How often, as the three presets in the form. */
+/** How often, as the chips in the form. Anything else is "אחר...", with its own number of days. */
 export const PRESETS = [
-  { label: "לעיתים קרובות", days: 2 },
-  { label: "רגיל", days: 7 },
-  { label: "לפעמים", days: 30 },
+  { label: "כל יום", days: 1 },
+  { label: "כל שבוע", days: 7 },
+  { label: "כל שבועיים", days: 14 },
+  { label: "כל חודש", days: 30 },
 ] as const;
+
+/** True when the days match one of the chips; false means the form opens "אחר...". */
+export function isPreset(days: string): boolean {
+  return PRESETS.some((p) => String(p.days) === days);
+}
 
 export const MAX_NAME_LENGTH = 60;
 export const INTERVAL_RANGE = { min: 1, max: 365 } as const;
@@ -287,7 +293,11 @@ export function choresText(today: Today): string {
 // ---------- Validation ----------
 
 export type ChoreField = "name" | "intervalDays" | "effort" | "minutes" | "weekday";
-export type ChoreInput = { name?: string; intervalDays?: string; effort?: string; minutes?: string; weekday?: string };
+/**
+ * `heavy` is the "משימה גדולה" toggle ("on" or ""). When it is sent, it decides the effort:
+ * on = heavy, off = the current light effort (tiny or small), else small. Without it, `effort` is used as is.
+ */
+export type ChoreInput = { name?: string; intervalDays?: string; effort?: string; minutes?: string; weekday?: string; heavy?: string };
 /** `weekday` is only there when the form sent one (fixed-day chores). */
 export type ChoreValues = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes"> & { weekday?: number };
 export type ChoreErrors = Partial<Record<ChoreField, string>>;
@@ -311,13 +321,20 @@ export function isEffort(value: string): value is Effort {
   return (EFFORTS as readonly string[]).includes(value);
 }
 
+function effortOf(input: ChoreInput): string {
+  const effort = (input.effort ?? "").trim();
+  if (input.heavy === undefined) return effort;
+  if (input.heavy === "on") return "heavy";
+  return effort === "tiny" || effort === "small" ? effort : "small";
+}
+
 export function validateChore(input: ChoreInput): ChoreResult {
   const errors: ChoreErrors = {};
   const name = (input.name ?? "").trim();
   if (!name || name.length > MAX_NAME_LENGTH) errors.name = CHORE_ERRORS.name;
   const intervalDays = wholeNumber((input.intervalDays ?? "").trim(), INTERVAL_RANGE);
   if (intervalDays === undefined) errors.intervalDays = CHORE_ERRORS.intervalDays;
-  const effort = (input.effort ?? "").trim();
+  const effort = effortOf(input);
   if (!isEffort(effort)) errors.effort = CHORE_ERRORS.effort;
   const rawMinutes = (input.minutes ?? "").trim();
   const minutes = rawMinutes === "" ? null : wholeNumber(rawMinutes, MINUTES_RANGE);

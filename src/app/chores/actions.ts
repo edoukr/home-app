@@ -52,6 +52,7 @@ export async function undoTodayAction(id: string): Promise<void> {
 
 export async function saveChore(_prev: ChoreFormState, formData: FormData): Promise<ChoreFormState> {
   const values = Object.fromEntries(["name", "intervalDays", "effort", "minutes"].map((k) => [k, text(formData, k)]));
+  values.heavy = formData.has("heavy") ? "on" : "";
   if (formData.has("weekday")) values.weekday = text(formData, "weekday");
   if (!(await email())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = text(formData, "id");

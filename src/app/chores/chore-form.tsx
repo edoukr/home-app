@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { BackLink } from "@/app/back-link";
-import { EFFORTS, EFFORT_LABELS, PICKABLE_WEEKDAYS, PRESETS, WEEKDAY_NAMES } from "@/lib/chores";
+import { PICKABLE_WEEKDAYS, PRESETS, WEEKDAY_NAMES, isPreset } from "@/lib/chores";
 import { saveChore, type ChoreFormState } from "./actions";
 
 /** `weekday` is set (even as "") only for a chore with its own day. */
@@ -23,6 +23,8 @@ export function ChoreForm({
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [days, setDays] = useState(v.intervalDays);
+  const [other, setOther] = useState(v.intervalDays !== "" && !isPreset(v.intervalDays));
+  const heavy = state.values ? state.values.heavy === "on" : v.effort === "heavy";
   const fixed = initial.weekday !== undefined;
 
   return (
@@ -36,10 +38,12 @@ export function ChoreForm({
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
 
+      <input type="hidden" name="effort" value={v.effort} />
+      <input type="hidden" name="minutes" value={v.minutes} />
+
       {fixed ? (
         <>
           <input type="hidden" name="intervalDays" value={days} />
-          <input type="hidden" name="effort" value={v.effort} />
           <fieldset className="field">
             <legend>יום בשבוע</legend>
             <div className="chips">
@@ -54,55 +58,58 @@ export function ChoreForm({
           </fieldset>
         </>
       ) : (
-        <>
-      <fieldset className="field">
-        <legend>כל כמה זמן</legend>
-        <div className="chips">
-          {PRESETS.map((p) => (
+        <fieldset className="field">
+          <legend>כל כמה זמן</legend>
+          <div className="chips">
+            {PRESETS.map((p) => (
+              <button
+                key={p.days}
+                type="button"
+                className="chip-btn"
+                aria-pressed={!other && days === String(p.days)}
+                onClick={() => {
+                  setOther(false);
+                  setDays(String(p.days));
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
             <button
-              key={p.days}
               type="button"
               className="chip-btn"
-              aria-pressed={days === String(p.days)}
-              onClick={() => setDays(String(p.days))}
+              aria-pressed={other}
+              onClick={() => {
+                if (!other) setDays("");
+                setOther(true);
+              }}
             >
-              {p.label}
+              אחר...
             </button>
-          ))}
-        </div>
-        <label className="field">
-          <span>מספר ימים</span>
-          <input
-            name="intervalDays"
-            inputMode="numeric"
-            autoComplete="off"
-            value={days}
-            onChange={(ev) => setDays(ev.target.value)}
-            aria-invalid={!!e.intervalDays}
-          />
-        </label>
-        {e.intervalDays && <small className="field-error" role="alert">{e.intervalDays}</small>}
-      </fieldset>
-
-      <fieldset className="field">
-        <legend>גודל</legend>
-        <div className="chips">
-          {EFFORTS.map((f) => (
-            <label key={f} className="chip">
-              <input type="radio" name="effort" value={f} defaultChecked={v.effort === f} required />
-              <span>{EFFORT_LABELS[f]}</span>
+          </div>
+          {other ? (
+            <label className="field">
+              <span>כל כמה ימים</span>
+              <input
+                name="intervalDays"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                value={days}
+                onChange={(ev) => setDays(ev.target.value)}
+                aria-invalid={!!e.intervalDays}
+              />
             </label>
-          ))}
-        </div>
-        {e.effort && <small className="field-error" role="alert">{e.effort}</small>}
-      </fieldset>
-        </>
+          ) : (
+            <input type="hidden" name="intervalDays" value={days} />
+          )}
+          {e.intervalDays && <small className="field-error" role="alert">{e.intervalDays}</small>}
+        </fieldset>
       )}
 
-      <label className="field">
-        <span>דקות (לא חובה)</span>
-        <input name="minutes" defaultValue={v.minutes} inputMode="numeric" autoComplete="off" aria-invalid={!!e.minutes} />
-        {e.minutes && <small className="field-error" role="alert">{e.minutes}</small>}
+      <label className="chip">
+        <input type="checkbox" name="heavy" defaultChecked={heavy} />
+        <span>משימה גדולה</span>
       </label>
 
       <button className="button" type="submit" disabled={pending}>

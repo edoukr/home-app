@@ -117,25 +117,45 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
   await page.getByLabel("שם המטלה").fill("מדיח כלים");
-  await page.getByRole("button", { name: "לעיתים קרובות" }).click();
-  await expect(page.getByLabel("מספר ימים")).toHaveValue("2");
-  await page.getByLabel("מספר ימים").fill("3");
-  await page.getByRole("radio", { name: "קטנה" }).check();
-  await page.getByLabel("דקות (לא חובה)").fill("10");
+  // One row of chips; the days box and the size question are not there.
+  await expect(page.getByLabel("כל כמה ימים")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "קטנה" })).toHaveCount(0);
+  await expect(page.getByLabel("דקות (לא חובה)")).toHaveCount(0);
+  await page.getByRole("button", { name: "אחר..." }).click();
+  await page.getByLabel("כל כמה ימים").fill("3");
+  await shot(page, "chores-new");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
   await expect(page.getByTestId("chore-row")).toHaveCount(16);
-  await expect(page.getByTestId("chore-row").filter({ hasText: "מדיח כלים" })).toContainText("כל 3 ימים · 10 דק׳");
+  await expect(page.getByTestId("chore-row").filter({ hasText: "מדיח כלים" })).toContainText("כל 3 ימים");
 
-  // A bad number shows an error and saves nothing.
+  // Name and one tap is enough.
+  await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
+  await page.getByLabel("שם המטלה").fill("להשקות עציצים");
+  await page.getByRole("button", { name: "כל שבוע", exact: true }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/chores\/all$/);
+  await expect(page.getByTestId("chore-row").filter({ hasText: "להשקות עציצים" })).toContainText("כל שבוע");
+  await expect(page.getByTestId("chore-row")).toHaveCount(17);
+
+  // No chip picked: an error and nothing saved.
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
   await page.getByLabel("שם המטלה").fill("בדיקה");
-  await page.getByLabel("מספר ימים").fill("0");
-  await page.getByRole("radio", { name: "גדולה" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("מספר ימים");
   await page.getByRole("link", { name: "ביטול" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
+  await expect(page.getByTestId("chore-row")).toHaveCount(17);
+
+  // Edit keeps the big-task toggle: an old heavy chore shows it on.
+  await page.getByTestId("chore-row").filter({ hasText: "שואב אבק" }).getByRole("link").click();
+  await expect(page.getByLabel("משימה גדולה")).toBeChecked();
+  await page.getByRole("link", { name: "ביטול" }).click();
+
+  // Delete the extra one.
+  await page.getByTestId("chore-row").filter({ hasText: "להשקות עציצים" }).getByRole("link").click();
+  await page.getByRole("button", { name: "מחיקת מטלה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page.getByTestId("chore-row")).toHaveCount(16);
 
   // Edit, then delete (only inside edit, at the bottom). Save and delete return to the list.
