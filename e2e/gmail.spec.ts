@@ -36,8 +36,8 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
 
   // Connect: Google gets the right request, and we come back connected.
   await page.getByRole("button", { name: "חבר Gmail" }).click();
-  await expect(page).toHaveURL(/\/settings\/gmail\?msg=connected$/);
   await expect(page.getByRole("status")).toHaveText("Gmail חובר");
+  await expect(page).toHaveURL(/\/settings\/gmail$/);
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   const state = await (await page.request.get(`${FAKE}/__state`)).json();
   expect(state.authQuery).toMatchObject({
@@ -198,8 +198,8 @@ test("Gmail: the callback refuses a missing or forged state", async ({ page, req
   await signIn(page);
   await disconnectIfConnected(page);
   await page.goto("/api/gmail/callback?code=fake-code&state=forged");
-  await expect(page).toHaveURL(/\/settings\/gmail\?msg=failed$/);
   await expect(page.getByRole("status")).toHaveText("החיבור נכשל, נסו שוב");
+  await expect(page).toHaveURL(/\/settings\/gmail$/);
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
 });
 
@@ -253,8 +253,12 @@ test("Home: connecting from the line returns home with a note", async ({ page })
   await addWatchedStore(page, Date.now() + 11);
   await page.goto("/");
   await page.getByTestId("gmail-connect").getByRole("link", { name: /חיבור המייל שלך/ }).click();
-  await expect(page).toHaveURL(/\/\?gmail=connected$/);
   await expect(page.getByRole("status")).toHaveText("המייל חובר");
+  // One-time note: the URL is clean, so reload shows no note.
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await expect(page.getByTestId("home-date")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByTestId("gmail-connect")).toHaveCount(0);
   await page.goto("/settings/gmail");
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");

@@ -597,6 +597,7 @@ span.month-step { border-color: transparent; }
 .field-row { display: flex; gap: 12px; align-items: flex-end; }
 .field-row .field { flex: 1; }
 .copy-status { min-height: 1.5em; margin: 8px 0 0; text-align: center; color: var(--ink-soft); }
+.home-note { min-height: 1.5em; margin: 8px 0 0; text-align: start; color: var(--ink-soft); }
 .copy-text { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; font: inherit; border: 1px solid var(--line, currentColor); border-radius: 12px; background: var(--card, transparent); color: inherit; resize: none; }
 
 /* ---------- Projects ---------- */
@@ -885,6 +886,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .sync-hint a { min-height: 44px; display: inline-flex; align-items: center; }
 .sync-details { flex-basis: 100%; }
 .sync-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+/* The generic details summary rule below sets gap: 8px, which spaces the head parts. */
+details.sync-details > summary { flex-wrap: wrap; }
 .sync-details ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .sync-details li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding-inline-start: 10px; border-inline-start: 2px solid var(--ink-soft); }
 .sync-details li a { min-height: 44px; display: inline-flex; align-items: center; }
