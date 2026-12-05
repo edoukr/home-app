@@ -1,7 +1,7 @@
 import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
 import type { Db, Doc } from "@/lib/db";
 import { dateText, formatDate, shiftDay } from "@/lib/dates";
-import { todayIso } from "@/lib/expenses";
+import { deleteExpense, todayIso } from "@/lib/expenses";
 import { loadFirstNames } from "@/lib/users";
 
 export const EFFORTS = ["tiny", "small", "heavy"] as const;
@@ -35,6 +35,8 @@ export type ChoreLog = {
   card: boolean;
   /** lastDoneAt before this tap, to put it back when unticked. Missing on old logs. */
   previous?: number | null;
+  /** Expenses this tap created (the supermarket order). They are removed when the tap is undone. */
+  expenseIds?: string[];
 };
 
 export const DAY_MS = 86_400_000;
@@ -389,6 +391,9 @@ export type ChoreValues = Pick<Chore, "name" | "intervalDays" | "effort" | "minu
 export type ChoreErrors = Partial<Record<ChoreField, string>>;
 export type ChoreResult = { ok: true; value: ChoreValues } | { ok: false; errors: ChoreErrors };
 
+/** Shown when no "how often" chip was picked and no number was typed. */
+export const INTERVAL_MISSING = "בוחרים כל כמה זמן";
+
 export const CHORE_ERRORS: Record<ChoreField, string> = {
   name: `כותבים שם (עד ${MAX_NAME_LENGTH} תווים)`,
   intervalDays: `מספר ימים שלם בין ${INTERVAL_RANGE.min} ל-${INTERVAL_RANGE.max}`,
@@ -419,7 +424,9 @@ export function validateChore(input: ChoreInput): ChoreResult {
   const name = (input.name ?? "").trim();
   if (!name || name.length > MAX_NAME_LENGTH) errors.name = CHORE_ERRORS.name;
   const intervalDays = wholeNumber((input.intervalDays ?? "").trim(), INTERVAL_RANGE);
-  if (intervalDays === undefined) errors.intervalDays = CHORE_ERRORS.intervalDays;
+  if (intervalDays === undefined) {
+    errors.intervalDays = (input.intervalDays ?? "").trim() === "" ? INTERVAL_MISSING : CHORE_ERRORS.intervalDays;
+  }
   const effort = effortOf(input);
   if (!isEffort(effort)) errors.effort = CHORE_ERRORS.effort;
   const rawMinutes = (input.minutes ?? "").trim();
@@ -543,10 +550,13 @@ const dateFormat = new Intl.DateTimeFormat("he-IL", {
 export async function loadChores(db: Db, now: number = clock(), mealCards: readonly MealCard[] = []): Promise<ChoresData> {
   await seedChores(db, now);
   await ensureOrderChore(db, now);
-  const [all, recent] = await Promise.all([
+  const [all, logs] = await Promise.all([
     choreRepo(db).list(),
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - LOG_WINDOW_MS }] }),
   ]);
+  // Only logs of chores that still exist (deleted chores and meal task ticks are not counted), like the day list.
+  const ids = new Set(all.map((c) => c.id));
+  const recent = logs.filter((l) => ids.has(l.choreId));
   return {
     now,
     chores: all,
@@ -559,8 +569,39 @@ export async function loadChores(db: Db, now: number = clock(), mealCards: reado
 
 export type DoneResult = { logId: string; previous: number | null };
 
-/** Done = last done is now. Returns what is needed to undo. */
+/** The first log of a chore on a Jerusalem day, if any. A chore is done once per day. */
+export async function logOnDay(db: Db, id: string, day: string): Promise<ChoreLog | undefined> {
+  const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: id }] });
+  return logs.find((l) => dayOf(l.doneAt) === day);
+}
+
+/** Already done that day: the result of the first tap, so a second tap changes nothing. */
+async function alreadyDone(db: Db, id: string, day: string): Promise<DoneResult | undefined> {
+  const existing = await logOnDay(db, id, day);
+  if (!existing || !(await choreRepo(db).get(id))) return undefined;
+  return { logId: existing.id, previous: existing.previous ?? null };
+}
+
+/** Ids of the chores done today (Jerusalem day), for chores that still exist. */
+export async function doneTodayIds(db: Db, now: number = clock()): Promise<string[]> {
+  const today = dayOf(now);
+  const [logs, chores] = await Promise.all([
+    logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - DAY_MS }] }),
+    choreRepo(db).list(),
+  ]);
+  const ids = new Set(chores.map((c) => c.id));
+  return [...new Set(logs.filter((l) => dayOf(l.doneAt) === today && ids.has(l.choreId)).map((l) => l.choreId))];
+}
+
+/** Remember the expenses a tap created, so undoing the tap removes them. */
+export async function linkExpenses(db: Db, logId: string, expenseIds: string[]): Promise<void> {
+  if (expenseIds.length > 0) await logRepo(db).update(logId, { expenseIds });
+}
+
+/** Done = last done is now. Returns what is needed to undo. Done again the same day: nothing changes. */
 export async function markDone(db: Db, id: string, by: string, now: number = clock()): Promise<DoneResult | undefined> {
+  const again = await alreadyDone(db, id, dayOf(now));
+  if (again) return again;
   let previous = null as number | null;
   const card = (await loadChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
   const updated = await choreRepo(db).mutate(id, (c) => {
@@ -590,6 +631,7 @@ export async function undoLog(db: Db, logId: string, actor = ""): Promise<boolea
   const entry = await logRepo(db).get(logId);
   if (!entry) return false;
   await logRepo(db).delete(logId);
+  for (const expenseId of entry.expenseIds ?? []) await deleteExpense(db, expenseId, actor);
   const rest = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: entry.choreId }] });
   const times = [...rest.map((l) => l.doneAt), ...(typeof entry.previous === "number" ? [entry.previous] : [])];
   const restored = times.length > 0 ? Math.max(...times) : null;
@@ -615,6 +657,8 @@ export async function undoToday(db: Db, id: string, now: number = clock(), actor
  */
 export async function markDoneOn(db: Db, id: string, day: string, by: string, now: number = clock()): Promise<DoneResult | undefined> {
   if (!isDay(day) || day > dayOf(now)) return undefined;
+  const again = await alreadyDone(db, id, day);
+  if (again) return again;
   const doneAt = noonOf(day);
   let previous = null as number | null;
   const updated = await choreRepo(db).mutate(id, (c) => {
@@ -731,6 +775,6 @@ export async function loadDay(db: Db, day: string, now: number = clock(), meals:
     logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name, who: first[l.by] })),
     expected: kind === "future" ? expectedFor(chores, day, now, meals).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
     shabbat: weekdayOf(day) === 6,
-    choices: [...chores].sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),
+    choices: [...chores].filter((c) => !dayLogs.some((l) => l.choreId === c.id)).sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),
   };
 }

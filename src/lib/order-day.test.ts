@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getChore, loadChores, ORDER_ID } from "@/lib/chores";
+import { getChore, loadChores, ORDER_ID, undoToday } from "@/lib/chores";
 import { getDb, resetDb } from "@/lib/db";
 import { listMonthExpenses } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
@@ -104,5 +104,26 @@ describe("saveOrder", () => {
     const db = await setup();
     expect(await saveOrder(db, "nope", "a@x.com", {}, MONDAY)).toEqual({ ok: false, notFound: true });
     expect(await saveOrder(db, "starter-0", "a@x.com", {}, MONDAY)).toEqual({ ok: false, notFound: true });
+  });
+});
+
+describe("undo and order again", () => {
+  it("undoing the order removes its expenses; ordering again makes one set, not two", async () => {
+    const db = await setup();
+    const [market] = (await loadOrder(db)).stores;
+    await saveOrder(db, ORDER_ID, "dana@x.com", { [market.storeId]: "342.5" }, MONDAY);
+    expect(await month()).toHaveLength(1);
+    expect(await undoToday(db, ORDER_ID, MONDAY, "dana@x.com")).toBe(true);
+    expect(await month()).toHaveLength(0);
+    await saveOrder(db, ORDER_ID, "dana@x.com", { [market.storeId]: "342.5" }, MONDAY);
+    expect(await month()).toHaveLength(1);
+  });
+
+  it("ordering twice in a row saves nothing the second time", async () => {
+    const db = await setup();
+    const [market] = (await loadOrder(db)).stores;
+    await saveOrder(db, ORDER_ID, "dana@x.com", { [market.storeId]: "10" }, MONDAY);
+    expect(await saveOrder(db, ORDER_ID, "edo@x.com", { [market.storeId]: "10" }, MONDAY)).toEqual({ ok: true, expenses: 0 });
+    expect(await month()).toHaveLength(1);
   });
 });

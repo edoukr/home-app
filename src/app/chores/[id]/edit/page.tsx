@@ -18,7 +18,7 @@ export default async function EditChorePage({ params, searchParams }: PageProps<
   return (
     <main>
       <BackLink href="/chores/all" from={from} />
-      <header className="room-header" data-paint="sage">
+      <header className="room-header" data-paint="rose">
         <h1>עריכת מטלה</h1>
       </header>
       <ChoreForm

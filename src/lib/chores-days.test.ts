@@ -274,8 +274,10 @@ describe("logsForDay and loadDay", () => {
     expect(data.strip.find((d) => d.date === "2026-12-01")).toMatchObject({ done: true, selected: true });
     expect(data.strip.find((d) => d.date === "2026-12-02")).toMatchObject({ done: false, today: true });
     await db.repo<Chore>("chores").set("zz", { ...chore("zz"), name: "כלים" });
-    expect((await loadDay(db, "2026-12-01", NOW)).choices.filter((c) => c.name === "כלים").map((c) => c.id)).toEqual(["starter-0", "zz"]);
-    expect(data.choices.map((c) => c.name)).toContain("כלים");
+    await db.repo<Chore>("chores").set("yy", { ...chore("yy"), name: "כלים" });
+    expect((await loadDay(db, "2026-12-01", NOW)).choices.filter((c) => c.name === "כלים").map((c) => c.id)).toEqual(["yy", "zz"]);
+    // A chore already logged that day is not offered again.
+    expect(data.choices.map((c) => c.name)).not.toContain("כלים");
     expect(data.choices.map((c) => c.name)).toEqual([...data.choices.map((c) => c.name)].sort((a, b) => a.localeCompare(b, "he")));
   });
   it("loads today, and a future Shabbat with its expected list", async () => {
