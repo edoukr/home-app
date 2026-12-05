@@ -101,6 +101,24 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await expect(page).toHaveURL(/\/expenses\/new(\?.*)?$/);
 });
 
+test("home: a very long last expense note does not scroll the page sideways", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("1234.5");
+  await page.getByRole("radio", { name: "בילויים" }).check();
+  await page.getByLabel("הערה (לא חובה)").fill(`מסעדה ${"א".repeat(300)}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+
+  await page.goto("/");
+  await expect(page.getByTestId("last-expense")).toContainText("אחרונה: בילויים ₪1,234.50");
+  const widths = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+});
+
 test("home: the front door swing does not cover room text", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
