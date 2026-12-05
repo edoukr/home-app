@@ -38,6 +38,8 @@ export type Project = {
   createdAt: string;
   /** Set on every edit. With createdAt it is the version an edit form was loaded with. */
   updatedAt?: string;
+  /** Set when the project was deleted: hidden everywhere, can be restored, purged after a week. "" or missing when live. */
+  deletedAt?: string;
 };
 
 /** A cost entered on the project. */
@@ -280,6 +282,18 @@ export function costTotal(list: readonly Pick<ProjectCost, "amount">[]): number 
   return list.reduce((sum, c) => sum + c.amount, 0);
 }
 
+/** A to-buy item that was bought (ticked) and has a price counts as spent on the project, without typing it again. */
+export type BoughtCost = { id: string; text: string; amount: number };
+
+export function boughtCosts(list: readonly ProjectItem[]): BoughtCost[] {
+  return list.flatMap((i) => (i.kind === "buy" && i.done && i.price !== null ? [{ id: i.id, text: i.text, amount: i.price }] : []));
+}
+
+/** Typed costs plus bought to-buy items with a price. */
+export function spentTotal(typed: readonly Pick<ProjectCost, "amount">[], list: readonly ProjectItem[]): number {
+  return costTotal(typed) + costTotal(boughtCosts(list));
+}
+
 /** "₪300 מתוך ₪1,000", "₪300" when no budget, "" when nothing to show. */
 export function budgetText(budget: number | null, spent: number): string {
   if (budget === null) return spent > 0 ? formatShekel(spent) : "";
@@ -470,17 +484,16 @@ function costs(db: Db) {
 function projects(db: Db) {
   const repo = db.repo<StoredProject>(PROJECTS);
   return {
-    list: async (options?: Parameters<typeof repo.list>[0]) => (await repo.list(options)).map(withDefaults),
+    list: async (options?: Parameters<typeof repo.list>[0]) => (await repo.list(options)).filter((p) => !p.deletedAt).map(withDefaults),
     get: async (id: string) => {
       const p = await repo.get(id);
-      return p && withDefaults(p);
+      return p && !p.deletedAt ? withDefaults(p) : undefined;
     },
     create: async (data: Omit<Project, "id">) => withDefaults(await repo.create(data)),
     mutate: async (id: string, change: Parameters<typeof repo.mutate>[1]) => {
       const p = await repo.mutate(id, change);
       return p && withDefaults(p);
     },
-    delete: (id: string) => repo.delete(id),
   };
 }
 
@@ -589,15 +602,51 @@ export async function restoreStage(db: Db, id: string, state: Pick<Project, "sta
   return true;
 }
 
-/** Deletes the project and all its tasks and to-buy items. */
-export async function deleteProject(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
+/** A deleted project can be restored for this long, then it is purged. */
+export const PURGE_DAYS = 7;
+
+/**
+ * Hides the project (soft delete) so the undo can bring it back with all its tasks, items, costs and photos.
+ * Also purges projects deleted more than PURGE_DAYS ago; returns their ids so the caller can remove their photos.
+ */
+export async function deleteProject(db: Db, id: string, actor = "", now: Date = new Date()): Promise<string[]> {
   const project = await projects(db).get(id);
-  const own = await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] });
-  await Promise.all(own.map((i) => items(db).delete(i.id)));
-  const ownCosts = await costs(db).list({ where: [{ field: "projectId", op: "==", value: id }] });
-  await Promise.all(ownCosts.map((c) => costs(db).delete(c.id)));
-  await projects(db).delete(id);
-  if (project) await logProject(db, actor, "delete", project, project.name, [], now, projectSnapshot(project));
+  if (project) {
+    await db.repo<StoredProject>(PROJECTS).update(id, { deletedAt: now.toISOString() });
+    await logProject(db, actor, "delete", project, project.name, [], now, projectSnapshot(project));
+  }
+  return purgeDeletedProjects(db, now);
+}
+
+/** Brings a deleted project back. False when it is not deleted (or never existed). */
+export async function restoreProject(db: Db, id: string, actor = "", now: Date = new Date()): Promise<boolean> {
+  const repo = db.repo<StoredProject>(PROJECTS);
+  const stored = await repo.get(id);
+  if (!stored?.deletedAt) return false;
+  await repo.update(id, { deletedAt: "" });
+  await logProject(db, actor, "add", stored, stored.name, [], now);
+  return true;
+}
+
+/** Name of a project that is deleted (and can still be restored), for the undo message. */
+export async function deletedProjectName(db: Db, id: string): Promise<string | undefined> {
+  const stored = await db.repo<StoredProject>(PROJECTS).get(id);
+  return stored?.deletedAt ? stored.name : undefined;
+}
+
+/** Removes projects deleted more than PURGE_DAYS ago, with their items and costs. Returns their ids. */
+export async function purgeDeletedProjects(db: Db, now: Date = new Date()): Promise<string[]> {
+  const repo = db.repo<StoredProject>(PROJECTS);
+  const limit = new Date(now.getTime() - PURGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const old = (await repo.list()).filter((p) => p.deletedAt && p.deletedAt < limit);
+  for (const p of old) {
+    const own = await items(db).list({ where: [{ field: "projectId", op: "==", value: p.id }] });
+    await Promise.all(own.map((i) => items(db).delete(i.id)));
+    const ownCosts = await costs(db).list({ where: [{ field: "projectId", op: "==", value: p.id }] });
+    await Promise.all(ownCosts.map((c) => costs(db).delete(c.id)));
+    await repo.delete(p.id);
+  }
+  return old.map((p) => p.id);
 }
 
 export async function listProjectCosts(db: Db, projectId: string): Promise<ProjectCost[]> {
@@ -630,12 +679,31 @@ export async function addProjectCost(
 }
 
 /** Only deletes a cost that belongs to the given project. */
-export async function deleteProjectCost(db: Db, projectId: string, id: string, actor = ""): Promise<void> {
+export async function deleteProjectCost(db: Db, projectId: string, id: string, actor = ""): Promise<ProjectCost | undefined> {
   const cost = await costs(db).get(id);
-  if (cost?.projectId !== projectId) return;
+  if (cost?.projectId !== projectId) return undefined;
   await costs(db).delete(id);
   const project = await projects(db).get(projectId);
   if (project) await logProject(db, actor, "delete", project, costLabel(project, cost.text, formatShekel(cost.amount)));
+  return cost;
+}
+
+/** Puts a deleted cost back, same id and same place in the list. False when the project is gone or the data is not a cost. */
+export async function restoreProjectCost(db: Db, projectId: string, cost: unknown, actor = ""): Promise<boolean> {
+  const c = parseCost(cost);
+  const project = await projects(db).get(projectId);
+  if (!c || !project) return false;
+  const { id, ...data } = c;
+  await costs(db).set(id, { ...data, projectId });
+  await logProject(db, actor, "add", project, costLabel(project, c.text, formatShekel(c.amount)));
+  return true;
+}
+
+function parseCost(value: unknown): ProjectCost | undefined {
+  const c = value as Partial<ProjectCost> | null;
+  if (!c || typeof c.id !== "string" || c.id === "" || typeof c.text !== "string" || typeof c.createdAt !== "string") return undefined;
+  if (typeof c.amount !== "number" || !Number.isInteger(c.amount)) return undefined;
+  return { id: c.id, projectId: "", text: c.text.slice(0, MAX_ITEM_LENGTH), amount: c.amount, createdAt: c.createdAt };
 }
 
 export type AddItemResult =
@@ -713,10 +781,41 @@ export async function setItemDone(db: Db, projectId: string, id: string, done: b
 }
 
 /** Only deletes an item that belongs to the given project. */
-export async function deleteProjectItem(db: Db, projectId: string, id: string, actor = ""): Promise<void> {
+export async function deleteProjectItem(db: Db, projectId: string, id: string, actor = ""): Promise<ProjectItem | undefined> {
   const item = await items(db).get(id);
-  if (item?.projectId !== projectId) return;
+  if (item?.projectId !== projectId) return undefined;
   await items(db).delete(id);
   const project = await projects(db).get(projectId);
   if (project) await logProject(db, actor, "delete", project, itemLabel(project, item.kind, item.text));
+  return withStore(item);
+}
+
+/** Puts a deleted task or to-buy item back, same id, same state and same place. False when the project is gone or the data is not an item. */
+export async function restoreProjectItem(db: Db, projectId: string, item: unknown, actor = ""): Promise<boolean> {
+  const i = parseItem(item);
+  const project = await projects(db).get(projectId);
+  if (!i || !project) return false;
+  const { id, ...data } = i;
+  await items(db).set(id, { ...data, projectId });
+  await logProject(db, actor, "add", project, itemLabel(project, i.kind, i.text));
+  return true;
+}
+
+function parseItem(value: unknown): ProjectItem | undefined {
+  const i = value as Partial<ProjectItem> | null;
+  if (!i || typeof i.id !== "string" || i.id === "" || typeof i.text !== "string" || typeof i.createdAt !== "string") return undefined;
+  if (!isKind(String(i.kind))) return undefined;
+  const price = i.price ?? null;
+  if (price !== null && (typeof price !== "number" || !Number.isInteger(price))) return undefined;
+  return {
+    id: i.id,
+    projectId: "",
+    kind: i.kind as Kind,
+    text: i.text.slice(0, MAX_ITEM_LENGTH),
+    price: i.kind === "buy" ? price : null,
+    storeId: typeof i.storeId === "string" ? i.storeId : "",
+    done: i.done === true,
+    checked: i.checked === true,
+    createdAt: i.createdAt,
+  };
 }

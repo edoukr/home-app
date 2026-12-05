@@ -11,6 +11,9 @@ import {
   addProjectCost,
   addProjectItem,
   deleteProject,
+  restoreProject,
+  restoreProjectCost,
+  restoreProjectItem,
   deleteProjectCost,
   deleteProjectItem,
   changedFields,
@@ -98,10 +101,19 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
 export async function deleteProjectAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const id = text(formData, "id");
-  await deleteAllProjectPhotos(getDb(), getPhotoStore(), id);
-  await deleteProject(getDb(), id, await email());
+  // Soft delete: the undo brings everything back. Projects deleted long ago are purged now, photos too.
+  const purged = await deleteProject(getDb(), id, await email());
+  for (const old of purged) await deleteAllProjectPhotos(getDb(), getPhotoStore(), old);
   revalidatePath("/", "layout");
-  redirect("/projects", RedirectType.replace);
+  redirect(`/projects?deleted=${encodeURIComponent(id)}`, RedirectType.replace);
+}
+
+export async function restoreProjectAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  const id = text(formData, "id");
+  await restoreProject(getDb(), id, await email());
+  revalidatePath("/", "layout");
+  redirect(`/projects/${id}`, RedirectType.replace);
 }
 
 export async function addItemAction(_prev: ItemFormState, formData: FormData): Promise<ItemFormState> {
@@ -146,10 +158,18 @@ export async function toggleItemAction(formData: FormData) {
   revalidateProject(text(formData, "projectId"));
 }
 
+/** Deletes at once. Returns what was deleted, for the undo toast (undefined when it was already gone). */
 export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
+  const item = await deleteProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
   revalidateProject(text(formData, "projectId"));
+  return item;
+}
+
+export async function restoreItemAction(projectId: string, item: unknown) {
+  if (!(await signedIn())) redirect("/login");
+  await restoreProjectItem(getDb(), projectId, item, await email());
+  revalidateProject(projectId);
 }
 
 export async function addCostAction(_prev: CostFormState, formData: FormData): Promise<CostFormState> {
@@ -163,10 +183,18 @@ export async function addCostAction(_prev: CostFormState, formData: FormData): P
   return { errors: result.errors, values };
 }
 
+/** Deletes at once. Returns what was deleted, for the undo toast. */
 export async function deleteCostAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
+  const cost = await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
   revalidateProject(text(formData, "projectId"));
+  return cost;
+}
+
+export async function restoreCostAction(projectId: string, cost: unknown) {
+  if (!(await signedIn())) redirect("/login");
+  await restoreProjectCost(getDb(), projectId, cost, await email());
+  revalidateProject(projectId);
 }
 
 export async function deletePhotoAction(formData: FormData) {
