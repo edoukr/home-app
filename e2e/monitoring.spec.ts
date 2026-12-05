@@ -58,7 +58,7 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
 
   // No sync here: other tests own the fake RiseUp data. Runs come from whatever they did.
   await page.goto("/settings/monitoring");
-  await expect(page.getByRole("heading", { name: "שימוש" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "שימוש", exact: true })).toBeVisible();
   await expect(page.getByTestId("usage-sources")).toContainText("ידני");
   await expect(page.getByTestId("usage-people")).toContainText("Test");
   await expect(page.getByTestId("usage-syncs")).toContainText("ריסאפ");

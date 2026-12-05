@@ -6,7 +6,9 @@ import { feedbackEnabled } from "@/lib/feedback";
 import { FeedbackButton } from "./feedback/feedback-button";
 import { BottomNav } from "./bottom-nav";
 import { NavTracker } from "./nav-tracker";
+import { Suspense } from "react";
 import { WebMetricsReporter } from "./web-metrics-reporter";
+import { UsageTracker } from "./usage-tracker";
 
 // One family for now. To swap in a custom font later, replace this with
 // next/font/local and keep the --font-display / --font-sans variables.
@@ -34,6 +36,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <NavTracker />
         {signedIn && <WebMetricsReporter />}
+        {signedIn && (
+          <Suspense fallback={null}>
+            <UsageTracker />
+          </Suspense>
+        )}
         {children}
         {showFeedback && (
           <footer className="feedback-footer">

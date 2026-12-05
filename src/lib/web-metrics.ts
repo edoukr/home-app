@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db";
 import { runTimeText } from "@/lib/sync-log";
+import { isUsageBody, parseBatch, recordUsage } from "@/lib/usage-events";
 
 export const COLLECTION = "web-metrics";
 export const KEEP_DAYS = 14;
@@ -119,6 +120,12 @@ export async function ingest(
     parsed = JSON.parse(body);
   } catch {
     return 400;
+  }
+  if (isUsageBody(parsed)) {
+    const events = parseBatch(parsed, now.getTime());
+    if (!events) return 400;
+    await recordUsage(db, events, userLabel(email), now);
+    return 204;
   }
   const report = parseReport(parsed);
   if (!report) return 400;

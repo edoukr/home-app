@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { markBack } from "@/app/usage-tracker";
 import { backLabel, backTarget, parseStack, previousPath, pushPath } from "@/lib/nav";
 
 export const NAV_KEY = "nav-stack";
@@ -48,6 +49,7 @@ export function BackLink({
       href={from ?? href}
       className={className}
       onClick={(e) => {
+        markBack();
         if (!target.useHistory || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         router.back();

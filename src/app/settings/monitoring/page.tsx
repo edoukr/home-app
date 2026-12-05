@@ -15,6 +15,7 @@ import {
   sparkPoints,
 } from "@/lib/monitoring";
 import { loadWebView } from "@/lib/web-metrics";
+import { loadUsageSummary } from "@/lib/usage-events";
 import { todayIso } from "@/lib/expenses";
 import { dayHeading } from "@/lib/sync-history";
 import { loadUsageView } from "@/lib/usage";
@@ -27,11 +28,12 @@ export default async function MonitoringPage({ searchParams }: Props) {
   if (!email) redirect("/login");
   if (!isAdmin(email, process.env.ADMIN_EMAILS)) redirect("/settings");
   const period = parsePeriod((await searchParams).period);
-  const [server, cost, usage, web] = await Promise.all([
+  const [server, cost, usage, web, appUsage] = await Promise.all([
     loadServerView(cloudMonitoring(), period),
     loadCostView(getDb()),
     loadUsageView(getDb(), period),
     loadWebView(getDb()),
+    loadUsageSummary(getDb(), period),
   ]);
   const today = todayIso(new Date());
   return (
@@ -166,6 +168,51 @@ export default async function MonitoringPage({ searchParams }: Props) {
           כשמשהו ישתבש בדפדפן, זה יופיע כאן.
         </div>
       )}
+
+      <h2 className="section-title">שימוש באפליקציה</h2>
+      <section className="mon-usage" data-testid="app-usage">
+        {appUsage.people.length > 0 ? (
+          appUsage.people.map((p) => (
+            <div key={p.user} data-testid="person-usage" data-user={p.user}>
+              <h3>{p.user}</h3>
+              <p className="mon-note" data-testid="person-counts">
+                {p.views} צפיות · {p.taps} לחיצות · {p.backs} חזרות אחורה
+              </p>
+              <ul className="mon-list" data-testid="person-pages">
+                {p.topPages.map((x) => (
+                  <li key={x.page}><bdi className="mon-page">{x.page}</bdi><strong>{x.count}</strong></li>
+                ))}
+              </ul>
+              {p.flows.length > 0 && (
+                <ul className="mon-list" data-testid="person-flows">
+                  {p.flows.map((f) => (
+                    <li key={`${f.from}>${f.to}`}>
+                      <span><bdi>{f.from}</bdi> ← <bdi>{f.to}</bdi></span>
+                      <strong>{f.count}</strong>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))
+        ) : (
+          <div className="empty" data-testid="app-usage-empty">
+            <strong>עוד אין נתוני שימוש</strong>
+            הנתונים מתחילים להצטבר כשגולשים באפליקציה.
+          </div>
+        )}
+
+        <h3>חזרה אחורה</h3>
+        {appUsage.quickBacks.length > 0 ? (
+          <ul className="mon-list" data-testid="quick-backs">
+            {appUsage.quickBacks.map((x) => (
+              <li key={x.page}><bdi className="mon-page">{x.page}</bdi><strong>{x.count}</strong></li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mon-note">אף אחד לא יצא מדף בחזרה תוך 5 שניות</p>
+        )}
+      </section>
     </main>
   );
 }
