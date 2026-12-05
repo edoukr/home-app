@@ -14,6 +14,7 @@ import {
   deleteProjectCost,
   deleteProjectItem,
   isKind,
+  projectFormValues,
   setItemDone,
   STATUSES,
   updateProject,
@@ -51,7 +52,7 @@ const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 /** Add (no `id` field) or edit (with `id`). Goes to the project page when saved. */
 export async function saveProject(_prev: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
   const values = Object.fromEntries(
-    ["name", "status", "note", "budget", ...STATUSES.map((_, i) => `date${i}`)].map((k) => [k, text(formData, k)]),
+    ["name", "status", "note", "budget", "version", ...STATUSES.map((_, i) => `date${i}`)].map((k) => [k, text(formData, k)]),
   );
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = text(formData, "id");
@@ -59,10 +60,15 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
   const dates = Object.fromEntries(STATUSES.map((s, i) => [s, values[`date${i}`]]));
   const input = { name: values.name, status: values.status, note: values.note, budget: values.budget, dates };
   if (id) {
-    const result = await updateProject(db, id, input, undefined, await email());
+    const result = await updateProject(db, id, { ...input, version: values.version }, undefined, await email());
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
       redirect(result.ok ? `/projects/${id}` : "/projects", RedirectType.replace);
+    }
+    // Someone saved first: show their values (and the new version) instead of the old form.
+    if (result.stale) {
+      revalidatePath("/", "layout");
+      return { errors: result.errors, values: projectFormValues(result.stale) };
     }
     return { errors: result.errors, values };
   }
