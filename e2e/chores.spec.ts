@@ -319,3 +319,19 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
 });
+
+
+test("chores: an overlong name is kept and rejected with a visible error", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chores/all");
+  await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
+
+  const longName = "x".repeat(245);
+  await page.getByLabel("שם המטלה").fill(longName);
+  await expect(page.getByText(/עד 60 תווים/)).toBeVisible();
+  await page.getByRole("button", { name: "כל שבוע", exact: true }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+
+  await expect(page.locator(".field-error")).toContainText("60");
+  await expect(page.getByLabel("שם המטלה")).toHaveValue(longName);
+});
