@@ -146,7 +146,10 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
           <ul className="inv-list" data-testid="ingredients">
             {rows.map((r) => (
               <li key={r.key} className="meal-ing-row">
-                <span className="meal-name">{r.name}</span>
+                <span className="meal-name">
+                  {r.name}
+                  {r.pantry && <span className="inv-sub" data-testid={`pantry-${r.name}`}> · {r.pantry}</span>}
+                </span>
                 <form action={toggleIngredientAction}>
                   <input type="hidden" name="mealId" value={id} />
                   <input type="hidden" name="key" value={r.key} />

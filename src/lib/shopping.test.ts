@@ -12,7 +12,12 @@ import {
   ERRORS,
   expenseNote,
   finishShopping,
+  finishSummary,
+  forMealText,
+  lineCount,
   lineLabel,
+  saveBoughtToPantry,
+  showStoreHeadings,
   lineSub,
   loadSections,
   addToShopping,
@@ -71,6 +76,68 @@ describe("texts", () => {
     expect(backToStockText(2)).toBe("2 פריטים חוזרים למלאי");
     expect(expenseNote("", 2)).toBe("קניות: 2 פריטים");
     expect(expenseNote("שופרסל", 1)).toBe("שופרסל · קניות: פריט אחד");
+  });
+});
+
+describe("finish summary and headings", () => {
+  const sec = (groups: Section["groups"], storeId = ""): Section => ({ storeId, title: "בלי חנות", groups });
+  const grp = (title: string, lines: Line[], project = false) => ({ title, project, lines });
+
+  it("counts only pantry items as returning to stock; project items name their project (#324)", () => {
+    const s = sec([
+      grp("חלב", [line("i:1", { checked: true }), line("i:2", { checked: true }), line("i:3")]),
+      grp("פרויקט: צביעת חדר שינה", [line("p:1", { checked: true })], true),
+      grp("פרויקט: מטבח", [line("p:2", { checked: true }), line("p:3", { checked: true })], true),
+      grp("עוד דברים", [line("o:1", { checked: true }), line("o:2", { checked: true })]),
+    ]);
+    expect(finishSummary(s)).toEqual(["2 פריטים חוזרים למלאי", "פריט אחד לפרויקט צביעת חדר שינה", "2 פריטים לפרויקט מטבח", "2 פריטים נקנים"]);
+    expect(finishSummary(sec([grp("עוד דברים", [line("o:1", { checked: true })])]))).toEqual(["פריט אחד נקנה"]);
+    expect(finishSummary(sec([grp("פרויקט: מטבח", [line("p:1", { checked: true })], true)]))).toEqual(["פריט אחד לפרויקט מטבח"]);
+  });
+
+  it("store headings show only when a store is set up (#252)", () => {
+    expect(showStoreHeadings([sec([])])).toBe(false);
+    expect(showStoreHeadings([sec([]), { ...sec([]), storeId: "a" }])).toBe(true);
+    expect(showStoreHeadings([])).toBe(false);
+    expect(lineCount([sec([grp("x", [line("i:1"), line("i:2")]), grp("y", [line("o:1")])])])).toBe(3);
+  });
+
+  it("forMealText", () => {
+    expect(forMealText(["ארוחת שישי"])).toBe("לארוחת שישי");
+    expect(forMealText(["ארוחת שישי", "ארוחת שבת", "ארוחת שישי"])).toBe("לארוחת שישי, לארוחת שבת");
+    expect(forMealText(["חג"])).toBe("לארוחה: חג");
+    expect(forMealText([])).toBe("");
+  });
+
+  it("a pantry line keeps its note and adds the meals (#365)", () => {
+    const sections = buildSections([item("חלב", { note: "3%" }), item("ביצים")], [], [], [], new Map([["חלב", ["ארוחת שישי"]], ["ביצים", ["ארוחת שבת"]]]));
+    expect(sectionLines(sections[0]).map((l) => [l.name, l.note])).toEqual([["ביצים", "לארוחת שבת"], ["חלב", "3% · לארוחת שישי"]]);
+  });
+
+  it("a meal line with an unknown name goes to עוד דברים, a meal line with a store section does not repeat", () => {
+    const meal: OneOff = { id: "m", name: "זעפרן מיוחד", checked: false, addedBy: "", createdAt: "x", mealId: "x", mealKey: "k", group: "ארוחה: ארוחת שישי" };
+    const sections = buildSections([item("חלב", { storeId: "a" })], [], [store("a", "שופרסל")], [meal]);
+    expect(sections.map((s) => [s.storeId, s.groups.map((g) => g.title)])).toEqual([["a", ["מוצרי חלב וביצים"]], ["", ["עוד דברים"]]]);
+    expect(sections[1].groups[0].lines[0]).toMatchObject({ name: "זעפרן מיוחד", note: "לארוחת שישי" });
+  });
+});
+
+describe("after shopping: save to pantry (#365)", () => {
+  it("finishing reports the bought one-offs that are not in the pantry; saveBoughtToPantry adds them", async () => {
+    const db = getDb();
+    await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "1", want: "1" });
+    await addToShopping(db, "מלפפון", "דנה");
+    await addToShopping(db, "נורות לד", "דנה");
+    for (const l of sectionLines((await loadSections(db))[0])) await setLineChecked(db, l.key, true);
+    const r = await finishShopping(db, { storeId: "", amount: "", paidBy: "a@x.com" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bought.sort()).toEqual(["מלפפון", "נורות לד"]);
+    expect(await saveBoughtToPantry(db, ["מלפפון", " נורות   לד ", "חלב", ""], "דנה")).toBe(2);
+    expect(await saveBoughtToPantry(db, ["מלפפון"], "דנה")).toBe(0);
+    expect(await saveBoughtToPantry(db, ["א".repeat(81)], "דנה")).toBe(0);
+    const items = await (await import("@/lib/inventory")).listItems(db);
+    expect(items.find((i) => i.name === "מלפפון")).toMatchObject({ category: "פירות וירקות", amount: 1, want: 1, place: "מקרר" });
+    expect(items.find((i) => i.name === "נורות לד")).toMatchObject({ category: "אחר" });
   });
 });
 
@@ -338,7 +405,10 @@ describe("one-offs", () => {
     const all = await oneOffs();
     expect(all).toHaveLength(3);
     const [section] = await loadSections(db);
-    expect(section.groups.map((g) => g.title)).toEqual(["עוד דברים", "ארוחה: אביב", "ארוחה: שישי"]);
+    // Meal lines sit in their aisle group and name the meal; a typed one-off stays in "עוד דברים".
+    expect(section.groups.map((g) => g.title)).toEqual(["פירות וירקות", "עוד דברים"]);
+    expect(section.groups[0].lines.map((l) => [l.name, l.note])).toEqual([["אבטיח", "לארוחה: אביב"], ["בצל", "לארוחה: שישי"]]);
+    expect(section.groups[1].lines.map((l) => [l.name, l.note])).toEqual([["בצל", ""]]);
     const meal = all.find((o) => o.mealId === "m1")!;
     await setLineChecked(db, `o:${meal.id}`, true);
     const r = await finishShopping(db, { storeId: "", amount: "", paidBy: "a@x.com" });

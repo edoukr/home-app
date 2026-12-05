@@ -31,6 +31,25 @@ test("search filters the pantry, and נגמר puts the item on the list with und
   await search.fill("zzzz-none");
   await expect(page.getByTestId("no-match")).toBeVisible();
 
+  // No match: add it to the list, or make a new pantry item, with the typed name (#368).
+  const missing = `במבה ${id}`;
+  await search.fill(missing);
+  await expect(page.getByTestId("no-match")).toContainText("לא נמצא פריט בשם הזה");
+  await shot(page, "pantry-search-none");
+  await page.getByRole("button", { name: `הוספה לרשימת הקניות: ${missing}` }).click();
+  await expect(page.getByTestId("add-status")).toHaveText("נוסף לרשימה");
+  await page.getByRole("link", { name: `פריט חדש במלאי: ${missing}` }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?name=/);
+  await expect(page.getByLabel("שם")).toHaveValue(missing);
+  await page.goto("/inventory/shopping");
+  await expect(page.getByRole("checkbox", { name: missing })).toBeVisible();
+  await page.getByText(missing, { exact: true }).click();
+  await page.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await page.getByRole("button", { name: "שמירה", exact: true }).click();
+  await page.getByRole("button", { name: "לא עכשיו" }).click();
+  await page.goto("/inventory");
+  await search.fill(milk);
+
   await search.fill(milk);
   const out = page.getByRole("button", { name: `נגמר: ${milk}`, exact: true });
   await expect(out).toHaveText("נגמר");

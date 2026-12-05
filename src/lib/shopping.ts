@@ -2,7 +2,9 @@ import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
 import type { Meal } from "@/lib/meals";
 import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expense } from "@/lib/expenses";
-import { addToList, CATEGORIES, COLLECTION as INVENTORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { suggestPlace } from "@/lib/inventory-add";
+import { guessCategory } from "@/lib/inventory-category";
 import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
@@ -68,6 +70,22 @@ const sortLines = (lines: Line[]) => [...lines].sort((a, b) => Number(a.checked)
 
 export type ShoppingProject = ProjectItem & { projectName: string };
 
+const MEAL_PREFIX = "ארוחה: ";
+
+/** The small line of a meal ingredient: "לארוחת שישי", or "לארוחת שישי, ארוחת שבת" when two meals need it. */
+export function forMealText(names: readonly string[]): string {
+  return [...new Set(names)].map((n) => (n.startsWith("ארוחת") ? `ל${n}` : `לארוחה: ${n}`)).join(", ");
+}
+
+/** Pantry item id -> names of the upcoming meals that need it (built in meals.ts). */
+export type PantryMeals = ReadonlyMap<string, readonly string[]>;
+
+/** A one-off as a list line. Meal lines say which meal they are for. */
+function oneOffLine(o: OneOff): Line {
+  const meal = o.group?.startsWith(MEAL_PREFIX) ? forMealText([o.group.slice(MEAL_PREFIX.length)]) : "";
+  return { key: `o:${o.id}`, name: o.name, qty: "", note: meal, addedBy: o.addedBy, checked: o.checked };
+}
+
 /**
  * The list: by store (by name, "בלי חנות" last), then inventory categories in supermarket order,
  * then one group per project. Project items go to their store, else the project default.
@@ -77,6 +95,7 @@ export function buildSections(
   projectItems: readonly ShoppingProject[],
   stores: readonly Store[],
   oneOffs: readonly OneOff[] = [],
+  pantryMeals: PantryMeals = new Map(),
 ): Section[] {
   const storeIds = [...sortStores(stores).map((s) => s.id), ""];
   const title = (id: string) => stores.find((s) => s.id === id)?.name ?? NO_STORE_TITLE;
@@ -84,14 +103,25 @@ export function buildSections(
   return storeIds
     .map((storeId) => {
       const mine = wanted.filter((i) => (effectiveStore(i, stores)?.id ?? "") === storeId);
+      // A meal's ingredient sits in the aisle group of its name; unknown ones go to "עוד דברים".
+      const mealLines = (category: string | undefined): Line[] =>
+        storeId === "" ? oneOffs.filter((o) => o.mealId && guessCategory(o.name) === category).map(oneOffLine) : [];
       const categories: Group[] = CATEGORIES.map((category) => ({
         title: category,
         project: false,
-        lines: sortLines(
-          mine
+        lines: sortLines([
+          ...mine
             .filter((i) => i.category === category)
-            .map((i) => ({ key: `i:${i.id}`, name: i.name, qty: qtyText(i), note: i.note, addedBy: i.addedBy, checked: i.checked })),
-        ),
+            .map((i) => ({
+              key: `i:${i.id}`,
+              name: i.name,
+              qty: qtyText(i),
+              note: [i.note, forMealText(pantryMeals.get(i.id) ?? [])].filter(Boolean).join(" · "),
+              addedBy: i.addedBy,
+              checked: i.checked,
+            })),
+          ...mealLines(category),
+        ]),
       }));
       const theirs = projectItems.filter((p) => !p.done && (projectItemStore(p, stores)?.id ?? "") === storeId);
       const names = [...new Set(theirs.map((p) => p.projectName))].sort((a, b) => a.localeCompare(b, "he"));
@@ -104,23 +134,15 @@ export function buildSections(
             .map((p) => ({ key: `p:${p.id}`, name: p.text, qty: "", note: "", addedBy: "", checked: p.checked })),
         ),
       }));
-      // One-offs have no store: they sit under "בלי חנות". A meal's ingredients get a group per meal.
-      const oneOffGroup = (title: string, list: readonly OneOff[]): Group => ({
-        title,
-        project: false,
-        lines: sortLines(list.map((o) => ({ key: `o:${o.id}`, name: o.name, qty: "", note: "", addedBy: o.addedBy, checked: o.checked }))),
-      });
-      const mealTitles = [...new Set(oneOffs.flatMap((o) => (o.group ? [o.group] : [])))].sort((a, b) => a.localeCompare(b, "he"));
+      // One-offs have no store: they sit under "בלי חנות".
       const extras: Group[] =
         storeId === ""
           ? [
-              oneOffGroup(ONE_OFF_GROUP, oneOffs.filter((o) => !o.group)),
-              ...mealTitles.map((t) =>
-                oneOffGroup(
-                  t,
-                  oneOffs.filter((o) => o.group === t),
-                ),
-              ),
+              {
+                title: ONE_OFF_GROUP,
+                project: false,
+                lines: sortLines([...oneOffs.filter((o) => !o.mealId).map(oneOffLine), ...mealLines(undefined)]),
+              },
             ]
           : [];
       const groups = [...categories, ...extras, ...projects].filter((g) => g.lines.length > 0);
@@ -157,6 +179,34 @@ export function backToStockText(n: number): string {
   return n === 1 ? "פריט אחד חוזר למלאי" : `${n} פריטים חוזרים למלאי`;
 }
 
+/**
+ * What "סיימנו קניות" will do, one line each: pantry items go back to stock, project items are
+ * bought for their project, one-offs are just bought.
+ */
+export function finishSummary(section: Section): string[] {
+  const out: string[] = [];
+  const ticked = section.groups.map((g) => ({ g, lines: g.lines.filter((l) => l.checked) }));
+  const pantry = ticked.flatMap((t) => t.lines).filter((l) => l.key.startsWith("i:")).length;
+  if (pantry > 0) out.push(backToStockText(pantry));
+  for (const { g, lines } of ticked) {
+    const project = lines.filter((l) => l.key.startsWith("p:")).length;
+    if (project > 0) out.push(`${countText(project)} לפרויקט ${g.title.replace(/^פרויקט: /, "")}`);
+  }
+  const oneOffs = ticked.flatMap((t) => t.lines).filter((l) => l.key.startsWith("o:")).length;
+  if (oneOffs > 0) out.push(oneOffs === 1 ? "פריט אחד נקנה" : `${oneOffs} פריטים נקנים`);
+  return out;
+}
+
+/** Store headings only matter once a store is set up: with none, the list is one plain list. */
+export function showStoreHeadings(sections: readonly Section[]): boolean {
+  return sections.some((s) => s.storeId !== "");
+}
+
+/** How many lines are on the list. */
+export function lineCount(sections: readonly Section[]): number {
+  return allLines(sections).length;
+}
+
 /** Text to copy: what is left to buy, per store and group. Empty when all is ticked. */
 export function shoppingText(sections: readonly Section[]): string {
   const parts = sections.flatMap((s) => {
@@ -170,7 +220,7 @@ export function shoppingText(sections: readonly Section[]): string {
 }
 
 /** Everything the page needs. */
-export async function loadSections(db: Db): Promise<Section[]> {
+export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map()): Promise<Section[]> {
   const [items, projectItems, projects, stores, oneOffs] = await Promise.all([
     listItems(db),
     listOpenBuyItems(db),
@@ -181,7 +231,7 @@ export async function loadSections(db: Db): Promise<Section[]> {
   const names = new Map(projects.map((p) => [p.id, p.name]));
   // Items of a deleted project are not on the list.
   const shown = projectItems.filter((p) => names.has(p.projectId)).map((p) => ({ ...p, projectName: names.get(p.projectId)! }));
-  return buildSections(items, shown, stores, oneOffs);
+  return buildSections(items, shown, stores, oneOffs, pantryMeals);
 }
 
 /** Tick or untick a line (shared by both phones). */
@@ -249,7 +299,8 @@ export const ERRORS = {
   amount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
 
-export type FinishResult = { ok: true; count: number; undo: Undo } | { ok: false; error: string };
+/** `bought`: names of the one-off lines that were bought, to offer "save to pantry". */
+export type FinishResult = { ok: true; count: number; undo: Undo; bought: string[] } | { ok: false; error: string };
 
 /** Expense category of some lines: groceries when any is a pantry item, else home (project items). */
 export function linesCategory(lines: readonly Pick<Line, "key">[]): typeof GROCERIES | typeof HOME {
@@ -325,7 +376,21 @@ export async function finishShopping(
       : { field: "state", from: STATE_LABELS[item.state], to: STATE_LABELS.have };
     await log(db, input.paidBy, "restock", itemEntity(item), change.from === change.to ? [] : [change], now);
   }
-  return { ok: true, count: ticked.length, undo };
+  const bought = undo.oneOffs!.map((o) => o.name).filter((n, i, all) => all.indexOf(n) === i && !findPantryItem(stock, n));
+  return { ok: true, count: ticked.length, undo, bought };
+}
+
+/** "לשמור במלאי?" after shopping: the bought one-offs become pantry items (stocked: 1). Names already in the pantry are skipped. Returns how many were saved. */
+export async function saveBoughtToPantry(db: Db, names: readonly string[], by: string, actor = "", now: Date = new Date()): Promise<number> {
+  let saved = 0;
+  for (const raw of names.slice(0, 30)) {
+    const name = squash(raw);
+    if (!name || findPantryItem(await listItems(db), name)) continue;
+    const category = guessCategory(name) ?? DEFAULT_CATEGORY;
+    const added = await addItem(db, { name, category, place: suggestPlace(category, null), amount: "1", want: "1", counted: "yes" }, now, by, actor);
+    if (added.ok) saved += 1;
+  }
+  return saved;
 }
 
 const isUndo = (u: unknown): u is Undo => {
