@@ -1,5 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { dateText, formatDate, shiftDay } from "./dates";
+import { dateText, dayWhen, daysBetween, formatDate, shiftDay, weekdayHint, weekdayName } from "./dates";
+
+describe("weekdayName and daysBetween", () => {
+  it("names the weekday without 'יום'", () => {
+    expect(weekdayName("2026-12-11")).toBe("שישי");
+    expect(weekdayName("2026-12-12")).toBe("שבת");
+  });
+  it("counts days both ways", () => {
+    expect(daysBetween("2026-12-04", "2026-12-11")).toBe(7);
+    expect(daysBetween("2026-12-04", "2026-12-01")).toBe(-3);
+  });
+});
+
+describe("dayWhen", () => {
+  const today = "2026-12-04";
+  it("says today, tomorrow and yesterday", () => {
+    expect(dayWhen("2026-12-04", today)).toBe("היום");
+    expect(dayWhen("2026-12-05", today)).toBe("מחר");
+    expect(dayWhen("2026-12-03", today)).toBe("אתמול");
+  });
+  it("names the weekday this week and shortens it later", () => {
+    expect(dayWhen("2026-12-06", today)).toBe("יום ראשון, 06/12");
+    expect(dayWhen("2026-12-11", today)).toBe("יום שישי, 11/12");
+    expect(dayWhen("2026-12-12", today)).toBe("שבת, 12/12");
+    expect(dayWhen("2026-12-19", today)).toBe("שבת, 19/12");
+    expect(dayWhen("2026-11-28", today)).toBe("שבת, 28/11");
+  });
+});
+
+describe("weekdayHint", () => {
+  it("gives the weekday of typed dates", () => {
+    expect(weekdayHint("11/12/2026")).toBe("יום שישי");
+    expect(weekdayHint(" 12.12.26 ")).toBe("יום שבת");
+  });
+  it("is empty for text that is not a real date", () => {
+    expect(weekdayHint("")).toBe("");
+    expect(weekdayHint("11/12")).toBe("");
+    expect(weekdayHint("31/02/2026")).toBe("");
+  });
+});
 
 describe("shiftDay", () => {
   it("moves across month and year edges", () => {

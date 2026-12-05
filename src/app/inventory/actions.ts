@@ -23,6 +23,7 @@ import {
   type ItemField,
 } from "@/lib/inventory";
 import { promoteOneOff } from "@/lib/shopping";
+import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
 
 export type ItemFormState = {
@@ -31,6 +32,8 @@ export type ItemFormState = {
   values?: Record<string, string>;
   /** The pantry already has an item with this name. */
   duplicate?: DuplicateInfo;
+  /** The item was deleted while the form was open. */
+  gone?: boolean;
 };
 
 const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price", "note"];
@@ -54,7 +57,9 @@ async function emailOf(): Promise<string> {
 export async function saveItem(_prev: ItemFormState, formData: FormData): Promise<ItemFormState> {
   const values = Object.fromEntries(FIELDS.map((k) => [k, String(formData.get(k) ?? "")]));
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values };
-  const id = String(formData.get("id") ?? "");
+  // "Add it again" after the item was deleted: same form, without the id.
+  const asNew = !!formData.get("asNew");
+  const id = asNew ? "" : String(formData.get("id") ?? "");
   const db = getDb();
   const actor = await emailOf();
   // Adding or renaming: the name must not be taken by another item.
@@ -65,14 +70,16 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   // Saved from a one-off line on the list: the new item takes the line's place.
   const oneOffId = String(formData.get("oneOff") ?? "");
   if (added?.ok && oneOffId) await promoteOneOff(db, oneOffId, added.item.id, await whoAmI(), actor);
-  if (result.ok || "notFound" in result) {
+  // Deleted while editing: say so and keep what was typed.
+  if ("notFound" in result) return { gone: true, values };
+  if (result.ok) {
     revalidatePath("/", "layout");
     const from = safeFrom(formData.get("from"));
-    if (!id && result.ok) {
+    if (!id) {
       // Remember the place for the next new item.
       (await cookies()).set(LAST_PLACE_COOKIE, values.place, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
       // Adding from the list's own button: stay on a fresh form to add another.
-      if (!from) redirect(addAnotherUrl(values.name, new Date()), RedirectType.replace);
+      if (!from && !asNew) redirect(addAnotherUrl(values.name, new Date()), RedirectType.replace);
     }
     redirect(afterSave(from, "/inventory"), RedirectType.replace);
   }
@@ -116,7 +123,8 @@ export async function rowAction(id: string, action: RowAction) {
       await dismissSuggestion(db, id);
       break;
   }
-  revalidatePath("/", "layout");
+  // Only what shows this item: the list, the shopping list and the home card.
+  for (const path of ["/inventory", "/inventory/shopping", "/"]) revalidatePath(path);
 }
 
 export async function deleteItemAction(formData: FormData) {
@@ -124,6 +132,15 @@ export async function deleteItemAction(formData: FormData) {
   await deleteItem(getDb(), String(formData.get("id") ?? ""), await emailOf());
   revalidatePath("/", "layout");
   redirect(afterSave(formData.get("from"), "/inventory"), RedirectType.replace);
+}
+
+/** Add the ticked starter basics, then back to the pantry with a note of what happened. */
+export async function addStarterAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  const names = formData.getAll("name").map(String);
+  const result = await addStarterItems(getDb(), names, new Date(), await whoAmI(), await emailOf());
+  revalidatePath("/", "layout");
+  redirect(`/inventory?starter=${encodeURIComponent(starterResultText(result))}`, RedirectType.replace);
 }
 
 /** Remember the list view (by category or by store) for a year. */

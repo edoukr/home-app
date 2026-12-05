@@ -4,10 +4,12 @@ import {
   addProject,
   addProjectCost,
   budgetPercent,
+  budgetParts,
   budgetText,
   buildTimeline,
   costTotal,
   deleteProject,
+  purgeDeletedProjects,
   deleteProjectCost,
   ERRORS,
   getProject,
@@ -56,7 +58,7 @@ describe("validateProject budget and dates", () => {
   it("reports a bad budget and a bad date", () => {
     expect(validateProject({ ...base, budget: "abc", dates: { הושלם: "99/99/2026" } })).toEqual({
       ok: false,
-      errors: { budget: ERRORS.budget, dates: ERRORS.dates },
+      errors: { budget: ERRORS.budget, dates: ERRORS.dates, date2: ERRORS.dates },
     });
   });
 });
@@ -67,7 +69,7 @@ describe("validateCost", () => {
   });
   it("rejects empty text, long text and bad amounts", () => {
     expect(validateCost({})).toEqual({ ok: false, errors: { text: ERRORS.costText, amount: ERRORS.costAmount } });
-    expect(validateCost({ text: "x".repeat(121), amount: "5" })).toEqual({ ok: false, errors: { text: ERRORS.costText } });
+    expect(validateCost({ text: "x".repeat(201), amount: "5" })).toEqual({ ok: false, errors: { text: ERRORS.costText } });
   });
 });
 
@@ -99,6 +101,7 @@ describe("timeline", () => {
 describe("budget text", () => {
   it("shows spent of budget", () => {
     expect(budgetText(100000, 30000)).toBe("₪300 מתוך ₪1,000");
+    expect(budgetParts(100000, 30000)).toEqual({ spent: "₪300", budget: "₪1,000" });
     expect(budgetText(null, 30050)).toBe("₪300.50");
     expect(budgetText(null, 0)).toBe("");
     expect(costTotal([{ amount: 100 }, { amount: 250 }])).toBe(350);
@@ -158,6 +161,8 @@ describe("storage", () => {
     await deleteProjectCost(db, id, a.cost.id);
     expect(await listProjectCosts(db, id)).toHaveLength(1);
     await deleteProject(db, id);
+    expect(await listProjectCosts(db, id)).toHaveLength(1);
+    await purgeDeletedProjects(db, new Date(Date.now() + 8 * 86400000));
     expect(await listProjectCosts(db, id)).toHaveLength(0);
   });
 });

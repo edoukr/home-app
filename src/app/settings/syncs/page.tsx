@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -9,6 +10,7 @@ type Props = { searchParams: Promise<{ source?: string; person?: string }> };
 
 export default async function SyncsPage({ searchParams }: Props) {
   await connection();
+  await requireAdmin();
   const view = await loadHistoryView(getDb(), await searchParams);
   const href = (source: string, person: string) => {
     const q = new URLSearchParams();
@@ -91,6 +93,7 @@ export default async function SyncsPage({ searchParams }: Props) {
                       {r.note && <small>{r.note}</small>}
                     </>
                   );
+                  const inbox = r.inboxHref && <Link className="sync-inbox" href={r.inboxHref}>לאישור ←</Link>;
                   return (
                     <li key={r.id} className="sync-row" data-kind="run">
                       {r.details.length === 0 ? (
@@ -111,6 +114,7 @@ export default async function SyncsPage({ searchParams }: Props) {
                           </ul>
                         </details>
                       )}
+                      {inbox}
                     </li>
                   );
                 })}

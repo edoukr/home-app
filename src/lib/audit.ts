@@ -240,6 +240,15 @@ export type HistoryView = {
   filter: { section: Section | ""; person: string; q: string };
 };
 
+/** The empty-log text: "nothing found" when a filter is on, else "nothing logged yet". */
+export function emptyHistory(filter: HistoryView["filter"]): { title: string; hint: string; filtered: boolean } {
+  const q = filter.q.trim();
+  if (q || filter.section || filter.person) {
+    return { title: q ? `לא נמצאו פעולות ל״${q}״` : "לא נמצאו פעולות", hint: "אין פעולות שמתאימות לסינון.", filtered: true };
+  }
+  return { title: "אין פעולות", hint: "כל הוספה, שינוי ומחיקה יירשמו כאן.", filtered: false };
+}
+
 export function parseSection(raw: string | undefined): Section | "" {
   return SECTIONS.find((s) => s === raw) ?? "";
 }

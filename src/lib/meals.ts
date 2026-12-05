@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/lib/db";
-import { formatDate } from "@/lib/dates";
+import { dayWhen, formatDate, shiftDay } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
 import { isValidDate, todayIso } from "@/lib/expenses";
 import { chipLow, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, type Item } from "@/lib/inventory";
@@ -116,22 +116,21 @@ export function guestsText(n: number): string {
   return n === 1 ? "אדם אחד" : `${n} אנשים`;
 }
 
-const weekdayFmt = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
-
-/** "שישי" for a YYYY-MM-DD date. */
-export function weekdayName(date: string): string {
-  return weekdayFmt.format(new Date(`${date}T00:00:00Z`)).replace(/^יום /, "");
+/** The line of a meal (band and rows): "מחר · 20:00 · 8 אנשים", "יום שישי, 11/12 · 20:00 · 8 אנשים". */
+export function mealLine(meal: Pick<Meal, "date" | "time" | "guests">, today: string): string {
+  return `${dayWhen(meal.date, today)} · ${meal.time} · ${guestsText(meal.guests)}`;
 }
 
-/** The band line: "שישי, 11/12 · 20:00 · 8 אנשים". */
-export function mealLine(meal: Pick<Meal, "date" | "time" | "guests">): string {
-  const [, m, d] = meal.date.split("-");
-  return `${weekdayName(meal.date)}, ${d}/${m} · ${meal.time} · ${guestsText(meal.guests)}`;
-}
+/** How far ahead the home tile looks for a meal. */
+export const HOME_MEAL_DAYS = 7;
 
-/** The row line: "11/12/2026 · 20:00 · 8 אנשים". */
-export function rowLine(meal: Pick<Meal, "date" | "time" | "guests">): string {
-  return `${formatDate(meal.date)} · ${meal.time} · ${guestsText(meal.guests)}`;
+/** The home kitchen tile line: "ארוחת שישי · מחר · 7 לקנות". Only the next meal within a week. */
+export async function loadHomeMeal(db: Db, now: Date = new Date()): Promise<{ text: string; href: string } | undefined> {
+  const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
+  const today = todayIso(now);
+  const next = splitMeals(meals, now).upcoming.find((m) => m.date <= shiftDay(today, HOME_MEAL_DAYS));
+  if (!next) return undefined;
+  return { text: `${next.name} · ${dayWhen(next.date, today)} · ${chipText(next, items).text}`, href: `/meals/${next.id}` };
 }
 
 /** Ingredients typed one per line or comma separated. Empty lines and repeats are dropped. */
@@ -374,7 +373,7 @@ export async function loadMealList(db: Db, now: Date = new Date()): Promise<{ up
   const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
   const row = (m: Meal): MealRow => {
     const c = chipText(m, items);
-    return { id: m.id, name: m.name, line: rowLine(m), chip: c.text, ready: c.ready, cost: m.cost ? formatShekel(m.cost) : "" };
+    return { id: m.id, name: m.name, line: mealLine(m, todayIso(now)), chip: c.text, ready: c.ready, cost: m.cost ? formatShekel(m.cost) : "" };
   };
   const { upcoming, past } = splitMeals(meals, now);
   return { upcoming: upcoming.map(row), past: past.map(row) };
@@ -400,5 +399,5 @@ export async function loadMealPage(db: Db, id: string, now: Date = new Date()): 
     .sort((a, b) => byTime(b, a))
     .map((m) => ({ id: m.id, label: `${m.name} · ${formatDate(m.date)}` }));
   const rows = ingredientRows(meal!, items);
-  return { meal: meal!, line: mealLine(meal!), rows, onList: onListCount(meal!, rows, now), copyFrom };
+  return { meal: meal!, line: mealLine(meal!, todayIso(now)), rows, onList: onListCount(meal!, rows, now), copyFrom };
 }

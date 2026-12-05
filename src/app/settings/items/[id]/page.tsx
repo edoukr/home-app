@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import { notFound } from "next/navigation";
 import { safeFrom } from "@/lib/nav";
@@ -8,6 +9,7 @@ import { loadItemHistory } from "@/lib/settings-info";
 export default async function ItemHistoryPage(props: PageProps<"/settings/items/[id]">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();
+  await requireAdmin();
   const history = await loadItemHistory(getDb(), (await props.params).id);
   if (!history) notFound();
   return (

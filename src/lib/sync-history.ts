@@ -1,7 +1,10 @@
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
+import { inboxHref } from "@/lib/nav";
 import { todayIso } from "@/lib/expenses";
-import { loadFirstNames } from "@/lib/users";
+import { listAccounts } from "@/lib/gmail-accounts";
+import { loadRiseupAccount } from "@/lib/riseup-run";
+import { loadFirstNames, type User } from "@/lib/users";
 import {
   BACKFILL_NOTE,
   COLLECTION,
@@ -104,7 +107,8 @@ export type Streak = {
   open: boolean;
 };
 
-const connKey = (r: Pick<SyncRun, "source" | "account">) => `${r.source}|${r.account}`;
+/** One connection per source and person. A run whose person is unknown is grouped by its stored text. */
+const connKey = (r: Pick<SyncRun, "source" | "account" | "owner">) => `${r.source}|${r.owner || r.account}`;
 
 /** "14:34–21:34", "21:34" for one run, "אתמול 20:34–09:34" when it spans days. */
 export function rangeText(startIso: string, endIso: string, now: Date): string {
@@ -208,7 +212,7 @@ export function buildConnections(all: readonly SyncRun[], now: Date): Connection
 }
 
 export type HistoryRow =
-  | { kind: "run"; id: string; time: string; title: string; text: string; manual: boolean; note: string; details: Detail[] }
+  | { kind: "run"; id: string; time: string; title: string; text: string; manual: boolean; note: string; inboxHref: string; details: Detail[] }
   | { kind: "quiet"; id: string; title: string; text: string }
   | { kind: "failure"; id: string; title: string; text: string; open: boolean; hint: string; href: string; linkText: string };
 
@@ -265,6 +269,7 @@ export function buildDays(runs: readonly SyncRun[], now: Date, details: Readonly
         text: countsText(run.counts) || (run.result === "off" ? "כבוי" : ""),
         manual: run.manual,
         note: noteText(run.note),
+        inboxHref: run.counts.added ? inboxHref("/settings/syncs") : "",
         details: details.get(run.id) ?? [],
       });
     }
@@ -292,14 +297,60 @@ export function parsePerson(raw: string | undefined, people: readonly string[]):
   return people.find((p) => p === raw) ?? "";
 }
 
+/** What is needed to tell whose an old run is. */
+export type OwnerContext = {
+  /** Everyone in `users`. */
+  users: readonly User[];
+  /** Emails of the connected Gmail accounts. */
+  gmailAccounts: readonly string[];
+  /** Email of the RiseUp token owner, or "". */
+  riseupOwner: string;
+};
+
+/** Emails of the users whose display name, Google name or Google first name is `name`. */
+function usersNamed(name: string, users: readonly User[]): string[] {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return [];
+  return users
+    .filter((u) => [u.displayName, u.name, u.name.trim().split(/\s+/)[0]].some((n) => (n ?? "").trim().toLowerCase() === wanted))
+    .map((u) => u.id);
+}
+
+/**
+ * Whose a run is, as an email, or "" when that cannot be told.
+ * A run with an owner has it. RiseUp has one token, so an old run is the token owner's.
+ * An old Gmail run is matched by its stored name, else belongs to the only connected account.
+ */
+export function ownerOf(run: Pick<SyncRun, "source" | "account" | "owner">, ctx: OwnerContext): string {
+  if (run.owner) return run.owner;
+  if (run.source === "riseup") return ctx.riseupOwner;
+  const named = usersNamed(run.account, ctx.users);
+  if (named.length === 1) return named[0];
+  return ctx.gmailAccounts.length === 1 ? ctx.gmailAccounts[0] : "";
+}
+
+/** The runs with the owner filled in where it can be told. */
+export function withOwners(runs: readonly SyncRun[], ctx: OwnerContext): SyncRun[] {
+  return runs.map((r) => {
+    const owner = ownerOf(r, ctx);
+    return owner ? { ...r, owner } : r;
+  });
+}
+
 /**
  * The newest MAX_READ runs only (no composite index needed).
- * A run with an owner shows the owner's current name, so a rename shows on old runs too.
+ * Every run shows its owner's current name, never the stored one, so a rename shows on old runs too.
  */
 export async function loadRuns(db: Db): Promise<SyncRun[]> {
   const runs = await db.repo<SyncRun>(COLLECTION).list({ orderBy: { field: "finishedAt", direction: "desc" }, limit: MAX_READ });
-  const names = await loadFirstNames(db, runs.map((r) => r.owner).filter((o): o is string => !!o));
-  return runs.map((r) => (r.owner ? { ...r, account: names[r.owner] } : r));
+  const ctx: OwnerContext = {
+    users: await db.repo<User>("users").list(),
+    gmailAccounts: (await listAccounts(db)).map((a) => a.id),
+    riseupOwner: runs.some((r) => r.source === "riseup" && !r.owner) ? (await loadRiseupAccount(db)).owner : "",
+  };
+  const owned = withOwners(runs, ctx);
+  const names = await loadFirstNames(db, owned.map((r) => r.owner).filter((o): o is string => !!o));
+  return owned.map((r) => (r.owner ? { ...r, account: names[r.owner] } : r));
 }
 
 /** What /settings/syncs shows. */

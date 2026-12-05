@@ -100,11 +100,11 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
       <BackLink href="/meals" from={from} />
       <header className="room-header" data-paint="sage">
         <h1>{meal.name}</h1>
-        <p>{page.line}</p>
+        <p className="meal-band">
+          <span>{page.line}</span>
+          <Link href={withFrom(`${here}/edit`, from ? withFrom(here, from) : here)} className="text-button">עריכה ←</Link>
+        </p>
       </header>
-      <p>
-        <Link href={withFrom(`${here}/edit`, from ? withFrom(here, from) : here)} className="text-button">עריכה</Link>
-      </p>
 
       <section aria-labelledby="meal-dishes">
         <h2 id="meal-dishes" className="section-title">מנות</h2>
@@ -175,7 +175,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
 
       <TaskSection id={id} group="prep" title="הכנות" tasks={taskViews(meal, "prep")} whenDefault="dayBefore">
         {meal.dishes.length > 0 && (
-          <div className="meal-dish-preps">
+          <div className="chips">
             {meal.dishes.map((d) => (
               <form key={d.id} action={addDishPrepAction}>
                 <input type="hidden" name="mealId" value={id} />
@@ -190,7 +190,8 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
       <TaskSection id={id} group="house" title="הבית" tasks={taskViews(meal, "house")} whenDefault="dayBefore">
         <form action={addHouseDefaultsAction}>
           <input type="hidden" name="mealId" value={id} />
-          <button type="submit" className="button button-quiet">הוספת הרגילות (שירותים, שואב אבק, שולחן, מגבות)</button>
+          <button type="submit" className="button button-quiet">הוספת משימות הבית הרגילות</button>
+          <p className="field-hint">שירותים, שואב אבק, שולחן, מגבות</p>
         </form>
       </TaskSection>
 

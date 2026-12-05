@@ -5,7 +5,10 @@ import {
   daysLeftText,
   deleteUses,
   loadRates,
+  loadItemRate,
+  logOutUse,
   logUse,
+  removeOutUse,
   ratesFor,
   rateText,
   unitsPerDay,
@@ -100,6 +103,23 @@ describe("storage", () => {
     expect(await loadRates(db, now)).toEqual({});
     expect(await db.repo<Use>("inventory-uses").list()).toHaveLength(1);
   });
+  it("removeOutUse drops the latest נגמר use only", async () => {
+    const db = getDb();
+    await logOutUse(db, "a", new Date(ago(4)));
+    await logOutUse(db, "a", new Date(ago(2)));
+    await logUse(db, "a", now);
+    await logOutUse(db, "b", now);
+    await removeOutUse(db, "a");
+    const left = (await db.repo<Use>("inventory-uses").list()).filter((u) => u.itemId === "a");
+    expect(left.map((u) => [u.kind, u.at])).toEqual(expect.arrayContaining([["out", new Date(ago(4)).toISOString()]]));
+    expect(left).toHaveLength(2);
+    await removeOutUse(db, "none");
+    expect(await db.repo<Use>("inventory-uses").list()).toHaveLength(3);
+  });
+  it("logOutUse defaults to now", async () => {
+    await logOutUse(getDb(), "a");
+    expect(await getDb().repo<Use>("inventory-uses").list()).toMatchObject([{ itemId: "a", kind: "out" }]);
+  });
   it("logUse defaults to now", async () => {
     await logUse(getDb(), "a");
     expect(await getDb().repo<Use>("inventory-uses").list()).toHaveLength(1);
@@ -115,6 +135,17 @@ describe("settings helpers", () => {
     for (const d of [20, 10]) await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(d) });
     expect(await loadRates(db, now, 14)).toEqual({});
     expect(await loadRates(db, now, 30)).toEqual({ a: 0.1 });
+  });
+  it("loadItemRate reads one item", async () => {
+    const db = getDb();
+    for (const d of [20, 10]) await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(d) });
+    await db.repo<Use>("inventory-uses").create({ itemId: "b", at: ago(1) });
+    expect(await loadItemRate(db, "a", now, 30)).toBe(0.1);
+    expect(await loadItemRate(db, "a", now, 14)).toBeUndefined();
+    expect(await loadItemRate(db, "b", now, 30)).toBeUndefined();
+    await logUse(db, "c");
+    await logUse(db, "c");
+    expect(await loadItemRate(db, "c")).toBeGreaterThan(0);
   });
   it("listUses is newest first and per item", async () => {
     const db = getDb();

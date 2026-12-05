@@ -3,7 +3,7 @@ import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
 import { listStores, storeLabel } from "@/lib/stores";
-import { DAY_MS, daysLeft, daysLeftText, deleteUses, logUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
+import { DAY_MS, daysLeft, daysLeftText, deleteUses, logOutUse, logUse, removeOutUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
 export type Place = (typeof PLACES)[number];
@@ -437,6 +437,9 @@ export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now
   const { before, after } = result;
   const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
   await log(db, actor, after.needNow ? "list" : "unlist", itemEntity(after), changes, now);
+  // "נגמר" teaches the rate; turning it off again is an undo.
+  if (after.needNow) await logOutUse(db, id, now);
+  else await removeOutUse(db, id);
 }
 
 /** "הוסף לרשימה" on a suggestion. */
@@ -457,6 +460,8 @@ export async function cycleState(db: Db, id: string, actor = "", now: Date = new
   if (!result || result.after.state === result.before.state) return;
   const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
   await log(db, actor, result.after.state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
+  if (result.after.state === "out") await logOutUse(db, id, now);
+  else if (result.before.state === "out") await removeOutUse(db, id);
 }
 
 export async function deleteItem(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {

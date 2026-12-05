@@ -16,11 +16,11 @@ export function BottomNav() {
           <Link
             key={t.href}
             href={t.href}
-            aria-label={t.label}
             aria-current={active ? "page" : undefined}
             data-active={active ? "true" : "false"}
           >
             <TabIcon href={t.href} filled={active} />
+            <span>{t.label}</span>
           </Link>
         );
       })}

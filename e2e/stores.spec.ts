@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 
 async function addStore(page: Page, f: { name: string; kind?: string; website?: string; categories?: string[]; projectDefault?: boolean }) {
   await page.goto("/settings/stores/new");
@@ -70,6 +70,21 @@ test("stores: add, validate, a category belongs to one store, edit", async ({ pa
     await expect(page).toHaveURL(/\/settings\/stores$/);
     await expect(row(page, b)).toContainText("אלכוהול");
     await expect(row(page, a)).toContainText("אין קטגוריות");
+
+    // List rows: name, a muted line, "←"; the default kind "חנות" is not repeated.
+    await expect(row(page, b)).toContainText("←");
+    await expect(row(page, b)).not.toContainText("חנות");
+    await expect(row(page, b)).toContainText("ברירת מחדל לפרויקטים");
+
+    // The chip shows who owns the category now, and who loses it once ticked, before saving.
+    await row(page, a).click();
+    await expect(page.getByTestId("owner-אלכוהול")).toHaveText(`עכשיו: ${b}`);
+    await expect(page.getByTestId("owner-project")).toHaveText(`עכשיו: ${b}`);
+    await page.getByRole("checkbox", { name: /אלכוהול/ }).check();
+    await page.getByRole("checkbox", { name: /ברירת מחדל לקניות של פרויקטים/ }).check();
+    await expect(page.getByTestId("owner-אלכוהול")).toHaveText(`יעבור לכאן מ${b}`);
+    await expect(page.getByTestId("owner-project")).toHaveText(`יעבור לכאן מ${b}`);
+    await shot(page, "store-chip-owner");
   } finally {
     await deleteStore(page, a);
     await deleteStore(page, b);
@@ -129,7 +144,7 @@ test("stores: item gets the category default, can override it, falls back when t
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/projects\/[^/]+$/);
     const buy = page.getByTestId("list-buy");
-    await expect(buy.getByLabel("איפה קונים (לא חובה)")).toContainText(`ברירת מחדל: ${b}`);
+    await expect(buy.getByLabel("איפה קונים (לא חובה)")).toContainText(`${b} (רגיל)`);
     await buy.getByLabel("פריט לקנייה").fill("ברגים");
     await buy.getByRole("button", { name: "הוספה" }).click();
     await expect(buy.getByText("ברגים")).toBeVisible();
@@ -151,6 +166,54 @@ test("stores: item gets the category default, can override it, falls back when t
     }
     await deleteStore(page, a);
     await deleteStore(page, b);
+  }
+});
+
+test("stores: extra spaces in a name count as the same name", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const name = `שופרסל ${id} דיל`;
+  try {
+    await addStore(page, { name, kind: "חנות" });
+    await page.goto("/settings/stores/new");
+    await page.getByLabel("שם", { exact: true }).fill(`  שופרסל  ${id}   דיל `);
+    await page.getByRole("radio", { name: "חנות" }).check();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByText("כבר יש מקום קנייה בשם הזה")).toBeVisible();
+  } finally {
+    await deleteStore(page, name);
+  }
+});
+
+test("stores: an old form cannot undo someone else's change", async ({ page, context }) => {
+  await signIn(page);
+  const name = `ישן ${Date.now()}`;
+  // A second tab stands in for the other phone.
+  const other = await context.newPage();
+  try {
+    await addStore(page, { name, kind: "חנות" });
+    await row(page, name).click();
+    await expect(page).toHaveURL(/\/settings\/stores\/[^/]+/);
+    await expect(page.getByLabel("שם", { exact: true })).toHaveValue(name);
+    const url = page.url();
+
+    // Someone else renames it while this form is open.
+    await other.goto(url);
+    await other.getByLabel("שם", { exact: true }).fill(`${name} חדש`);
+    await other.getByRole("button", { name: "שמירה" }).click();
+    await expect(other).toHaveURL(/\/settings\/stores$/);
+
+    await page.getByRole("checkbox", { name: "קפה ותה" }).check();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "מישהו שינה את זה בינתיים" })).toBeVisible();
+    await expect(page).toHaveURL(url);
+
+    await page.getByRole("button", { name: "טעינה מחדש" }).click();
+    await expect(page.getByLabel("שם", { exact: true })).toHaveValue(`${name} חדש`);
+  } finally {
+    await other.close();
+    await deleteStore(page, `${name} חדש`);
+    await deleteStore(page, name);
   }
 });
 

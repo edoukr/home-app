@@ -1,10 +1,11 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import { notFound } from "next/navigation";
 import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES } from "@/lib/inventory";
-import { categoryDefaults, KINDS, listStores, sendersText } from "@/lib/stores";
+import { categoryDefaults, KINDS, listStores, projectDefaultStore, sendersText, storeVersion } from "@/lib/stores";
 import { ConfirmDelete } from "../../../projects/confirm-delete";
 import { deleteStoreAction } from "../actions";
 import { StoreForm } from "../store-form";
@@ -12,6 +13,7 @@ import { StoreForm } from "../store-form";
 export default async function EditStorePage(props: PageProps<"/settings/stores/[id]">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();
+  await requireAdmin();
   const id = (await props.params).id;
   const stores = await listStores(getDb());
   const store = stores.find((s) => s.id === id);
@@ -27,9 +29,11 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
       <StoreForm
         from={from}
         id={store.id}
+        version={storeVersion(store)}
         kinds={KINDS}
         categories={CATEGORIES}
         owners={owners}
+        projectOwner={projectDefaultStore(stores.filter((s) => s.id !== store.id))?.name}
         initial={{ name: store.name, kind: store.kind, website: store.website, note: store.note, categories: store.categories, isProjectDefault: store.isProjectDefault, senders: sendersText(store.senders) }}
       />
       <div className="danger-zone">

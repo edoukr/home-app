@@ -23,6 +23,12 @@ export async function logProject(
 /** "סלון · משימה: לצבוע". */
 export const taskLabel = (project: Named, text: string) => `${project.name} · משימה: ${text}`;
 
+/** "סלון · לקנות: צבע". */
+export const buyLabel = (project: Named, text: string) => `${project.name} · לקנות: ${text}`;
+
+/** "סלון · עלות: צבע · ₪50". */
+export const costLabel = (project: Named, text: string, amount: string) => `${project.name} · עלות: ${text} · ${amount}`;
+
 /** "סלון · תמונה (בעבודה)". */
 export const photoLabel = (project: Named, stage: string) => `${project.name} · תמונה (${stage})`;
 

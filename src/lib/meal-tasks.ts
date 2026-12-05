@@ -1,17 +1,25 @@
 import { randomUUID } from "node:crypto";
 import {
+  buildChores,
+  buildDay,
   clock,
   dayOf,
+  ensureSeeded,
   isFixed,
-  loadChores,
+  LOG_WINDOW_MS,
   markDone,
+  readChores,
   undoDone,
+  weekLogRange,
   type Chore,
   type ChoreLog,
   type ChoresData,
+  type DayData,
   type MealCard,
   type MealTaskDay,
+  type Pause,
 } from "@/lib/chores";
+import { isPaused, loadPause } from "@/lib/chore-pause";
 import type { Db, Doc } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
@@ -19,6 +27,7 @@ import { isCategory, validateExpense, ERRORS as EXPENSE_ERRORS, type Expense } f
 import { MAX_NAME_LENGTH } from "@/lib/inventory";
 import { getMeal, normalizeName, splitMeals, type Meal } from "@/lib/meals";
 import { SETTINGS_DOC } from "@/lib/settings";
+import { loadFirstNames } from "@/lib/users";
 import { GROCERIES } from "@/lib/shopping";
 
 export const WHENS = ["twoDays", "dayBefore", "morning", "hourBefore"] as const;
@@ -200,9 +209,9 @@ export async function untickTask(db: Db, mealId: string, taskId: string): Promis
 // ---------- The cards in שירות ----------
 
 /** Tasks that fall on the day of `now`, soonest meal first. */
-export async function mealCards(db: Db, now: number = clock()): Promise<MealCard[]> {
+export function cardsOf(allMeals: readonly Meal[], now: number): MealCard[] {
   const today = dayOf(now);
-  const meals = (await mealRepo(db).list()).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  const meals = [...allMeals].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return meals.flatMap((m) =>
     tasksOf(m)
       .filter((t) => dueDate(m, t.when) === today)
@@ -210,9 +219,13 @@ export async function mealCards(db: Db, now: number = clock()): Promise<MealCard
   );
 }
 
+export async function mealCards(db: Db, now: number = clock()): Promise<MealCard[]> {
+  return cardsOf(await mealRepo(db).list(), now);
+}
+
 /** Tasks not ticked yet, with their day, for the "expected" view of days ahead. */
-export async function openMealTasks(db: Db): Promise<MealTaskDay[]> {
-  const meals = (await mealRepo(db).list()).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+export function openTasksOf(allMeals: readonly Meal[]): MealTaskDay[] {
+  const meals = [...allMeals].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return meals.flatMap((m) =>
     tasksOf(m)
       .filter((t) => t.doneAt === null)
@@ -220,9 +233,36 @@ export async function openMealTasks(db: Db): Promise<MealTaskDay[]> {
   );
 }
 
-/** The chores data with the meal tasks of today as the first cards. */
+export async function openMealTasks(db: Db): Promise<MealTaskDay[]> {
+  return openTasksOf(await mealRepo(db).list());
+}
+
+/** The chores data with the meal tasks of today as the first cards. The meals and the seed checks are read together. */
 export async function loadToday(db: Db, now: number = clock()): Promise<ChoresData> {
-  return loadChores(db, now, await mealCards(db, now));
+  const [meals, , pause] = await Promise.all([mealRepo(db).list(), ensureSeeded(db, now), loadPause(db, now)]);
+  return readChores(db, now, cardsOf(meals, now), isPaused(pause, dayOf(now)));
+}
+
+/**
+ * The whole שירות screen in two rounds: the seed checks, then the chores list, the logs
+ * (strip week and the last days) and the meals together. Everything else is derived in memory.
+ */
+export async function loadServiceDay(
+  db: Db,
+  day: string,
+  now: number = clock(),
+): Promise<{ data: DayData; live?: ChoresData; pause?: Pause }> {
+  const [, pause] = await Promise.all([ensureSeeded(db, now), loadPause(db, now)]);
+  const range = weekLogRange(day);
+  const [chores, logs, meals] = await Promise.all([
+    db.repo<Chore>("chores").list(),
+    logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: Math.min(range.from, now - LOG_WINDOW_MS) }] }),
+    mealRepo(db).list(),
+  ]);
+  const data = await buildDay(day, now, chores, logs, day > dayOf(now) ? openTasksOf(meals) : [], (emails) => loadFirstNames(db, emails), pause);
+  return data.kind === "today"
+    ? { data, live: buildChores(chores, logs, now, cardsOf(meals, now), isPaused(pause, dayOf(now))), pause }
+    : { data, pause };
 }
 
 // ---------- After the meal: what it cost ----------

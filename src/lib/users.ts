@@ -53,12 +53,9 @@ export async function touchLastSeen(db: Db, email: string | null | undefined, no
 /** email -> shown name, for the given emails. */
 export async function loadFirstNames(db: Db, emails: string[]): Promise<Record<string, string>> {
   const repo = db.repo<User>("users");
-  const out: Record<string, string> = {};
-  for (const email of new Set(emails)) {
-    const u = await repo.get(email);
-    out[email] = firstName(u?.name, email, u?.displayName);
-  }
-  return out;
+  const unique = [...new Set(emails)];
+  const users = await Promise.all(unique.map((email) => repo.get(email)));
+  return Object.fromEntries(unique.map((email, i) => [email, firstName(users[i]?.name, email, users[i]?.displayName)]));
 }
 
 /** The shown name of the signed-in person: display name, else the session's Google name. */

@@ -1,9 +1,7 @@
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
-import { isAdmin } from "@/lib/admin";
+import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import {
   PERIODS,
@@ -14,19 +12,18 @@ import {
   parsePeriod,
   sparkPoints,
 } from "@/lib/monitoring";
+import { versionText } from "@/lib/settings-info";
 import { loadWebView } from "@/lib/web-metrics";
 import { loadUsageSummary } from "@/lib/usage-events";
 import { todayIso } from "@/lib/expenses";
 import { dayHeading } from "@/lib/sync-history";
-import { loadUsageView } from "@/lib/usage";
+import { failuresText, loadUsageView, runsText } from "@/lib/usage";
 
 type Props = { searchParams: Promise<{ period?: string }> };
 
 export default async function MonitoringPage({ searchParams }: Props) {
   await connection();
-  const email = (await auth())?.user?.email;
-  if (!email) redirect("/login");
-  if (!isAdmin(email, process.env.ADMIN_EMAILS)) redirect("/settings");
+  await requireAdmin();
   const period = parsePeriod((await searchParams).period);
   const [server, cost, usage, web, appUsage] = await Promise.all([
     loadServerView(cloudMonitoring(), period),
@@ -42,6 +39,8 @@ export default async function MonitoringPage({ searchParams }: Props) {
       <header className="room-header" data-paint="sky">
         <h1>ניטור</h1>
       </header>
+
+      <p className="manage-version" data-testid="version">גרסה: <small dir="ltr">{versionText()}</small></p>
 
       <nav className="sync-chips" aria-label="תקופה" data-testid="periods">
         {PERIODS.map((p) => (
@@ -90,13 +89,12 @@ export default async function MonitoringPage({ searchParams }: Props) {
             </ul>
           </>
         )}
-        <p className="mon-note">קניות ומלאי: עוד לא נשמר מי סימן ומתי, ולכן אין נתון.</p>
 
         <h3>סנכרונים</h3>
         <ul className="mon-list" data-testid="usage-syncs">
           {usage.syncs.map((s) => (
             <li key={s.key} data-failed={s.failures > 0}>
-              <span>{s.label}: {s.runs} ריצות, {s.failures} כשלים</span>
+              <span>{s.label}: {runsText(s.runs)}, {failuresText(s.failures)}</span>
               <small>הצלחה אחרונה: {s.lastSuccess}</small>
             </li>
           ))}

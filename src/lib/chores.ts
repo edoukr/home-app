@@ -18,6 +18,10 @@ export type Chore = {
   minutes: number | null;
   /** Fixed weekday (0 = Sunday) for a chore that has its own day, else null. Freshness does not apply to it. */
   weekday: number | null;
+  /** All fixed weekdays (0 = Sunday), sorted. `weekday` is the first one. Missing on chores saved before several days were possible. */
+  weekdays?: number[];
+  /** The day (YYYY-MM-DD) the chore was hidden with "לא היום". It is offered again the next day. */
+  skippedOn?: string;
   /** "order" is the supermarket order day. Old chores have no kind. */
   kind?: "order" | "meal";
   /** For a meal task shown as a card: the meal it belongs to (the card's small line). */
@@ -43,7 +47,7 @@ export const DAY_MS = 86_400_000;
 export const MAX_CARDS = 3;
 export const UNDO_SECONDS = 5;
 /** Logs older than this are never needed (the week row is 7 days). */
-const LOG_WINDOW_MS = 8 * DAY_MS;
+export const LOG_WINDOW_MS = 8 * DAY_MS;
 
 /** How often, as the chips in the form. Anything else is "אחר...", with its own number of days. */
 export const PRESETS = [
@@ -65,8 +69,14 @@ export const MINUTES_RANGE = { min: 1, max: 240 } as const;
 // ---------- Freshness ----------
 
 /** A chore with its own weekday. It shows on that day only, and moves to the next one when skipped. */
-export function isFixed(chore: { weekday?: number | null }): boolean {
-  return typeof chore.weekday === "number";
+export function isFixed(chore: { weekday?: number | null; weekdays?: number[] }): boolean {
+  return daysOf(chore).length > 0;
+}
+
+/** The fixed weekdays of a chore (0 = Sunday), empty when it has none. */
+export function daysOf(chore: { weekday?: number | null; weekdays?: number[] }): number[] {
+  if (chore.weekdays && chore.weekdays.length > 0) return chore.weekdays;
+  return typeof chore.weekday === "number" ? [chore.weekday] : [];
 }
 
 /** Weekday names, Sunday first. */
@@ -74,7 +84,7 @@ export const WEEKDAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי"
 /** Saturday is never offered: nothing is suggested then. */
 export const PICKABLE_WEEKDAYS = [0, 1, 2, 3, 4, 5] as const;
 
-type Worn = Pick<Chore, "lastDoneAt" | "intervalDays"> & { weekday?: number | null };
+type Worn = Pick<Chore, "lastDoneAt" | "intervalDays"> & { weekday?: number | null; weekdays?: number[] };
 
 /** Time since last done / interval. A chore that was never done counts as exactly due. Fixed-day chores do not wear. */
 export function wear(chore: Worn, now: number): number {
@@ -116,15 +126,21 @@ export function intervalText(days: number): string {
   return `כל ${days} ימים`;
 }
 
+/** "ראשון", "ראשון ורביעי", "ראשון, שלישי ורביעי". */
+export function daysText(days: readonly number[]): string {
+  const names = days.map((d) => WEEKDAY_NAMES[d]);
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ו${names[names.length - 1]}`;
+}
+
 /** "10 דק׳" or empty. */
 export function minutesText(minutes: number | null): string {
   return minutes ? `${minutes} דק׳` : "";
 }
 
 /** The small line on a card: how often, and minutes when set. */
-export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes"> & { weekday?: number | null; mealName?: string }): string {
+export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes"> & { weekday?: number | null; weekdays?: number[]; mealName?: string }): string {
   if (chore.mealName) return chore.mealName;
-  const often = isFixed(chore) ? `כל יום ${WEEKDAY_NAMES[chore.weekday!]}` : intervalText(chore.intervalDays);
+  const often = isFixed(chore) ? `כל יום ${daysText(daysOf(chore))}` : intervalText(chore.intervalDays);
   return [often, minutesText(chore.minutes)].filter(Boolean).join(" · ");
 }
 
@@ -136,21 +152,17 @@ function daysBetween(from: number, to: number): number {
   return Math.round((Date.parse(`${dayOf(to)}T00:00:00Z`) - Date.parse(`${dayOf(from)}T00:00:00Z`)) / DAY_MS);
 }
 
-function daysText(n: number): string {
-  if (n === 1) return "יום";
-  return n === 2 ? "יומיים" : `${n} ימים`;
-}
-
-/** When it was last done, or how late it is: "נעשה לפני 3 ימים", "הגיע הזמן", "עבר הזמן לפני 4 ימים", "עוד לא נעשה". */
-export function whenText(chore: Pick<Chore, "lastDoneAt" | "intervalDays"> & { weekday?: number | null }, now: number): string {
+/** When it was last done, or how late it is: "נעשה לפני 3 ימים", "הגיע הזמן", "עוד לא נעשה". */
+export function whenText(chore: Pick<Chore, "lastDoneAt" | "intervalDays"> & { weekday?: number | null; weekdays?: number[] }, now: number): string {
   if (chore.lastDoneAt === null) return "עוד לא נעשה";
   const ago = daysBetween(chore.lastDoneAt, now);
-  if (isFixed(chore) || !isDue(chore, now)) {
-    if (ago <= 0) return "נעשה היום";
-    return ago === 1 ? "נעשה אתמול" : `נעשה לפני ${ago} ימים`;
+  if (!isFixed(chore) && isDue(chore, now)) {
+    const late = Math.floor((now - chore.lastDoneAt) / DAY_MS) - chore.intervalDays;
+    if (late < 1) return "הגיע הזמן";
   }
-  const late = Math.floor((now - chore.lastDoneAt) / DAY_MS) - chore.intervalDays;
-  return late < 1 ? "הגיע הזמן" : `עבר הזמן לפני ${daysText(late)}`;
+  // Late or not, the line states the plain fact; the bar colour shows lateness.
+  if (ago <= 0) return "נעשה היום";
+  return ago === 1 ? "נעשה אתמול" : `נעשה לפני ${ago} ימים`;
 }
 
 export function rowOf(chore: Chore, now: number): ChoreRow {
@@ -302,6 +314,8 @@ export type Today = {
   allClear: boolean;
   /** Shabbat: nothing is suggested. */
   shabbat: boolean;
+  /** The "we're away" pause is on: nothing is suggested. */
+  paused: boolean;
   /** There are no chores at all. */
   empty: boolean;
 };
@@ -310,23 +324,26 @@ export type Today = {
  * Up to 3 cards: the most worn due chores, at most one heavy. Chores done today
  * as a card stay on screen (checked), so finishing one does not pull in another.
  * Nothing is suggested on Shabbat, and the list is never padded.
- * Meal tasks of today come first, also on Shabbat (meals are often then).
+ * Meal tasks of today come first, also on Shabbat and during a pause (meals are often then).
+ * A chore hidden today with "לא היום" is not offered.
  */
 export function pickToday(
   allChores: readonly Chore[],
   logs: readonly ChoreLog[],
   now: number,
   mealCards: readonly MealCard[] = [],
+  paused = false,
 ): Today {
+  const today = dayOf(now);
   // A chore with the same name as a meal task today is that task: it is not offered twice.
   const taken = new Set(mealCards.map((m) => m.name.trim()));
-  const chores = allChores.filter((c) => !taken.has(c.name.trim()));
+  const chores = allChores.filter((c) => !taken.has(c.name.trim()) && c.skippedOn !== today);
   const meal: Card[] = mealCards.slice(0, MAX_CARDS).map((m) => ({ chore: mealChore(m), done: m.done }));
   const mealMore = mealCards.length - meal.length;
   const empty = allChores.length === 0;
-  if (isShabbat(now)) return { cards: meal, more: mealMore, allClear: meal.every((c) => c.done), shabbat: true, empty };
+  if (paused) return { cards: meal, more: mealMore, allClear: meal.every((c) => c.done), shabbat: false, paused: true, empty };
+  if (isShabbat(now)) return { cards: meal, more: mealMore, allClear: meal.every((c) => c.done), shabbat: true, paused: false, empty };
   const room = MAX_CARDS - meal.length;
-  const today = dayOf(now);
   const todayLogs = logs.filter((l) => dayOf(l.doneAt) === today);
   const doneIds = new Set(todayLogs.map((l) => l.choreId));
   const pickedIds = new Set(todayLogs.filter((l) => l.card).map((l) => l.choreId));
@@ -334,7 +351,7 @@ export function pickToday(
   // A fixed-day chore is a card on its day until it is done, and keeps its place before anything else.
   const weekday = weekdayOf(today);
   const fixedCards: Card[] = chores
-    .filter((c) => c.weekday === weekday && !doneIds.has(c.id))
+    .filter((c) => daysOf(c).includes(weekday) && !doneIds.has(c.id))
     .slice(0, room)
     .map((chore) => ({ chore, done: false }));
   const picked = chores.filter((c) => pickedIds.has(c.id));
@@ -358,18 +375,29 @@ export function pickToday(
     allClear && cards.length > 0 && !bonusTaken
       ? byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && c.effort !== "heavy"), now)[0]
       : undefined;
-  return { cards, more, bonus, allClear, shabbat: false, empty };
+  return { cards, more, bonus, allClear, shabbat: false, paused: false, empty };
 }
 
 /** The line on the chores screen when there are no cards: Shabbat, no chores at all, or really clean. */
-export function idleText(today: Pick<Today, "shabbat" | "empty">): string {
+export function idleText(today: Pick<Today, "shabbat" | "empty"> & { paused?: boolean }): string {
+  if (today.paused) return "אתם בהפסקה. המטלות חוזרות כשחוזרים";
   if (today.shabbat) return "שבת. אין מטלות היום";
   return today.empty ? "אין מטלות עדיין" : "הכול נקי להיום";
 }
 
+/**
+ * One calm line at the top of today: "נעשו 1 מתוך 3", or "הכול נעשה היום" when all are done.
+ * No line when there is nothing on the day. Nothing about late or overdue.
+ */
+export function progressLine(done: number, total: number): string {
+  if (total <= 0) return "";
+  if (done >= total) return "הכול נעשה היום";
+  return `נעשו ${done} מתוך ${total}`;
+}
+
 /** Live line of the שירות room: "2 מתוך 3 היום", or why there are no cards. */
 export function choresText(today: Today): string {
-  if (today.cards.length === 0) return today.shabbat ? "שבת" : today.empty ? "אין מטלות" : "הכול נקי להיום";
+  if (today.cards.length === 0) return today.paused ? "הפסקה" : today.shabbat ? "שבת" : today.empty ? "אין מטלות" : "הכול נקי להיום";
   const done = today.cards.filter((c) => c.done).length;
   return `${done} מתוך ${today.cards.length} היום`;
 }
@@ -395,6 +423,16 @@ export function weekRangeText(strip: readonly Pick<StripDay, "date">[]): string 
   return `${short(strip[0].date)} – ${short(strip[strip.length - 1].date)}`;
 }
 
+/** "We're away": first and last day (YYYY-MM-DD), both included. */
+export type Pause = { from: string; to: string };
+
+/** How much later a chore done at `lastDoneAt` is due, because the clocks stood still during the pause. */
+export function pauseShift(lastDoneAt: number, pause: Pause): number {
+  const start = noonOf(pause.from) - DAY_MS / 2;
+  const end = start + (daysBetween(noonOf(pause.from), noonOf(pause.to)) + 1) * DAY_MS;
+  return Math.max(0, end - Math.max(start, lastDoneAt));
+}
+
 /** A meal task that is not done yet, for the days ahead. */
 export type MealTaskDay = { day: string; id: string; name: string; mealName: string };
 
@@ -403,8 +441,15 @@ export type MealTaskDay = { day: string; id: string; name: string; mealName: str
  * pick like pickToday (meal tasks first, then fixed-day chores, then the most worn; at most 3,
  * one heavy, nothing on Shabbat except meal tasks) and count those as done at noon.
  */
-export function expectedFor(chores: readonly Chore[], day: string, now: number, meals: readonly MealTaskDay[] = []): Chore[] {
-  let state = chores.map((c) => ({ ...c }));
+export function expectedFor(
+  chores: readonly Chore[],
+  day: string,
+  now: number,
+  meals: readonly MealTaskDay[] = [],
+  pause?: Pause,
+): Chore[] {
+  // The clocks stop during a pause: what is not settled yet is counted here.
+  let state = chores.map((c) => ({ ...c, lastDoneAt: pause && c.lastDoneAt !== null ? c.lastDoneAt + pauseShift(c.lastDoneAt, pause) : c.lastDoneAt }));
   let picked: Chore[] = [];
   for (let d = shiftDay(dayOf(now), 1); d <= day; d = shiftDay(d, 1)) {
     const at = noonOf(d);
@@ -415,8 +460,8 @@ export function expectedFor(chores: readonly Chore[], day: string, now: number, 
     const taken = new Set(meal.map((m) => m.name.trim()));
     const pool = state.filter((c) => !taken.has(c.name.trim()));
     picked = meal;
-    if (weekdayOf(d) !== 6) {
-      picked = [...picked, ...pool.filter((c) => c.weekday === weekdayOf(d))].slice(0, MAX_CARDS);
+    if (weekdayOf(d) !== 6 && !(pause && d >= pause.from && d <= pause.to)) {
+      picked = [...picked, ...pool.filter((c) => daysOf(c).includes(weekdayOf(d)))].slice(0, MAX_CARDS);
       let heavy = picked.some((c) => c.effort === "heavy");
       for (const c of byWear(pool.filter((p) => !isFixed(p) && isDue(p, at)), at)) {
         if (picked.length >= MAX_CARDS) break;
@@ -439,8 +484,8 @@ export type ChoreField = "name" | "intervalDays" | "effort" | "minutes" | "weekd
  * on = heavy, off = the current light effort (tiny or small), else small. Without it, `effort` is used as is.
  */
 export type ChoreInput = { name?: string; intervalDays?: string; effort?: string; minutes?: string; weekday?: string; heavy?: string };
-/** `weekday` is only there when the form sent one (fixed-day chores). */
-export type ChoreValues = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes"> & { weekday?: number };
+/** `weekday` (the first) and `weekdays` are only there when the form sent days (fixed-day chores). The input is a list like "0,3". */
+export type ChoreValues = Pick<Chore, "name" | "intervalDays" | "effort" | "minutes"> & { weekday?: number; weekdays?: number[] };
 export type ChoreErrors = Partial<Record<ChoreField, string>>;
 export type ChoreResult = { ok: true; value: ChoreValues } | { ok: false; errors: ChoreErrors };
 
@@ -452,7 +497,7 @@ export const CHORE_ERRORS: Record<ChoreField, string> = {
   intervalDays: `מספר ימים שלם בין ${INTERVAL_RANGE.min} ל-${INTERVAL_RANGE.max}`,
   effort: "בוחרים גודל",
   minutes: `מספר דקות שלם בין ${MINUTES_RANGE.min} ל-${MINUTES_RANGE.max}, או ריק`,
-  weekday: "בוחרים יום בשבוע",
+  weekday: "בוחרים יום אחד לפחות",
 };
 
 function wholeNumber(raw: string, range: { min: number; max: number }): number | undefined {
@@ -486,8 +531,9 @@ export function validateChore(input: ChoreInput): ChoreResult {
   const minutes = rawMinutes === "" ? null : wholeNumber(rawMinutes, MINUTES_RANGE);
   if (minutes === undefined) errors.minutes = CHORE_ERRORS.minutes;
   const hasWeekday = input.weekday !== undefined;
-  const weekday = Number((input.weekday ?? "").trim() || NaN);
-  if (hasWeekday && !(PICKABLE_WEEKDAYS as readonly number[]).includes(weekday)) errors.weekday = CHORE_ERRORS.weekday;
+  const picked = (input.weekday ?? "").split(",").map((d) => d.trim());
+  const weekdays = [...new Set(picked.map((d) => Number(d || NaN)))].sort((a, b) => a - b);
+  if (hasWeekday && !weekdays.every((d) => (PICKABLE_WEEKDAYS as readonly number[]).includes(d))) errors.weekday = CHORE_ERRORS.weekday;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -496,7 +542,7 @@ export function validateChore(input: ChoreInput): ChoreResult {
       intervalDays: intervalDays!,
       effort: effort as Effort,
       minutes: minutes!,
-      ...(hasWeekday ? { weekday } : {}),
+      ...(hasWeekday ? { weekday: weekdays[0], weekdays } : {}),
     },
   };
 }
@@ -525,7 +571,7 @@ export const STARTERS: readonly Starter[] = [
 /** How worn each starter is on the first day, so a few are due and the rest are not. */
 const SEED_WEAR = [1.6, 1.3, 1.1, 0.5, 0.4, 1.2, 0.3, 0.6, 0.8, 0.2, 0.5, 0.3, 0.4, 0.6] as const;
 
-const META = "chore-meta";
+export const META = "chore-meta";
 const SEEDED = "seeded";
 
 /** First open: add the starter chores, once. Deleting them later never brings them back. */
@@ -599,21 +645,41 @@ const dateFormat = new Intl.DateTimeFormat("he-IL", {
   timeZone: "Asia/Jerusalem",
 });
 
-/** Everything the "היום" screen shows (seeds the starter chores on first open). */
-export async function loadChores(db: Db, now: number = clock(), mealCards: readonly MealCard[] = []): Promise<ChoresData> {
-  await seedChores(db, now);
-  await ensureOrderChore(db, now);
+/** Both seed checks in one round trip. */
+export async function ensureSeeded(db: Db, now: number): Promise<void> {
+  await Promise.all([seedChores(db, now), ensureOrderChore(db, now)]);
+}
+
+/** Read the "היום" data without the seed checks: the chores list once, the logs once. */
+export async function readChores(db: Db, now: number, mealCards: readonly MealCard[] = [], paused = false): Promise<ChoresData> {
   const [all, logs] = await Promise.all([
     choreRepo(db).list(),
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - LOG_WINDOW_MS }] }),
   ]);
+  return buildChores(all, logs, now, mealCards, paused);
+}
+
+/** Everything the "היום" screen shows (seeds the starter chores on first open). */
+export async function loadChores(db: Db, now: number = clock(), mealCards: readonly MealCard[] = []): Promise<ChoresData> {
+  await ensureSeeded(db, now);
+  return readChores(db, now, mealCards);
+}
+
+/** The "היום" screen from chores and logs already read. */
+export function buildChores(
+  all: Chore[],
+  logs: readonly ChoreLog[],
+  now: number,
+  mealCards: readonly MealCard[] = [],
+  paused = false,
+): ChoresData {
   // Only logs of chores that still exist (deleted chores and meal task ticks are not counted), like the day list.
   const ids = new Set(all.map((c) => c.id));
-  const recent = logs.filter((l) => ids.has(l.choreId));
+  const recent = logs.filter((l) => l.doneAt >= now - LOG_WINDOW_MS && ids.has(l.choreId));
   return {
     now,
     chores: all,
-    today: pickToday(all, recent, now, mealCards),
+    today: pickToday(all, recent, now, mealCards, paused),
     dots: weekDots(recent, now),
     weekLine: weekText(weekCount(recent, now)),
     dateText: dateFormat.format(new Date(now)),
@@ -658,7 +724,7 @@ export async function markDone(db: Db, id: string, by: string, now: number = clo
   const again = await alreadyDone(db, id, dayOf(now));
   if (again) return again;
   let previous = null as number | null;
-  const card = (await loadChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
+  const card = (await readChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
   const updated = await choreRepo(db).mutate(id, (c) => {
     previous = c.lastDoneAt;
     return { lastDoneAt: now };
@@ -735,7 +801,7 @@ export type SaveResult =
 export async function addChore(db: Db, input: ChoreInput, now: number = clock(), actor = ""): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
-  const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, lastDoneAt: now, createdAt: now });
+  const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt: now, createdAt: now });
   await logEvent(db, actor, "add", choreEntity(chore));
   return { ok: true, chore };
 }
@@ -746,12 +812,22 @@ export async function updateChore(db: Db, id: string, input: ChoreInput, actor =
   let before: Chore | undefined;
   const chore = await choreRepo(db).mutate(id, (c) => {
     before = c;
-    return { ...result.value, weekday: result.value.weekday ?? null };
+    return { ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [] };
   });
   if (!chore) return { ok: false, notFound: true };
   const changes = choreChanges(before!, chore);
   if (changes.length > 0) await logEvent(db, actor, "edit", choreEntity(chore), changes);
   return { ok: true, chore };
+}
+
+/** "לא היום": hide the chore for today without logging it. It is offered again tomorrow. False when it is gone. */
+export async function skipToday(db: Db, id: string, now: number = clock()): Promise<boolean> {
+  return !!(await choreRepo(db).mutate(id, () => ({ skippedOn: dayOf(now) })));
+}
+
+/** Take back "לא היום". */
+export async function unskip(db: Db, id: string): Promise<void> {
+  await choreRepo(db).mutate(id, (c) => (c.skippedOn ? { skippedOn: "" } : undefined));
 }
 
 export async function deleteChore(db: Db, id: string, actor = ""): Promise<void> {
@@ -792,6 +868,11 @@ export async function logsForDay(db: Db, day: string): Promise<(ChoreLog & { nam
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: noon - DAY_MS }, { field: "doneAt", op: "<=", value: noon + DAY_MS }] }),
     choreRepo(db).list(),
   ]);
+  return dayLogsOf(logs, chores, day);
+}
+
+/** The logs of one day, oldest first, from logs and chores already read. */
+export function dayLogsOf(logs: readonly ChoreLog[], chores: readonly Chore[], day: string): (ChoreLog & { name: string })[] {
   const names = new Map(chores.map((c) => [c.id, c.name]));
   return logs
     .filter((l) => dayOf(l.doneAt) === day && names.has(l.choreId))
@@ -799,25 +880,40 @@ export async function logsForDay(db: Db, day: string): Promise<(ChoreLog & { nam
     .map((l) => ({ ...l, name: names.get(l.choreId)! }));
 }
 
+/** The time range of logs the strip of a day's week needs (a day of slack on both sides for the time zone). */
+export function weekLogRange(day: string): { from: number; to: number } {
+  const sunday = shiftDay(day, -weekdayOf(day));
+  return { from: noonOf(sunday) - DAY_MS, to: noonOf(shiftDay(sunday, 6)) + DAY_MS };
+}
+
 /** Everything the screen needs for one day: the week strip, the header, that day's logs and what is expected. */
 export async function loadDay(db: Db, day: string, now: number = clock(), meals: readonly MealTaskDay[] = []): Promise<DayData> {
-  await seedChores(db, now);
-  await ensureOrderChore(db, now);
-  const today = dayOf(now);
-  const sunday = shiftDay(day, -weekdayOf(day));
-  const [dayLogs, weekLogs, chores] = await Promise.all([
-    logsForDay(db, day),
-    logRepo(db).list({
-      where: [
-        { field: "doneAt", op: ">=", value: noonOf(sunday) - DAY_MS },
-        { field: "doneAt", op: "<=", value: noonOf(shiftDay(sunday, 6)) + DAY_MS },
-      ],
-    }),
+  await ensureSeeded(db, now);
+  const range = weekLogRange(day);
+  const [logs, chores] = await Promise.all([
+    logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: range.from }, { field: "doneAt", op: "<=", value: range.to }] }),
     choreRepo(db).list(),
   ]);
+  return buildDay(day, now, chores, logs, meals, (emails) => loadFirstNames(db, emails));
+}
+
+/** One day on the screen from what was read: chores, logs around its week, and a first-name lookup. */
+export async function buildDay(
+  day: string,
+  now: number,
+  chores: readonly Chore[],
+  logs: readonly ChoreLog[],
+  meals: readonly MealTaskDay[],
+  firstNames: (emails: string[]) => Promise<Record<string, string>>,
+  pause?: Pause,
+): Promise<DayData> {
+  const today = dayOf(now);
+  const range = weekLogRange(day);
+  const weekLogs = logs.filter((l) => l.doneAt >= range.from && l.doneAt <= range.to);
+  const dayLogs = dayLogsOf(weekLogs, chores, day);
   const ids = new Set(chores.map((c) => c.id));
   const doneDays = new Set(weekLogs.filter((l) => ids.has(l.choreId)).map((l) => dayOf(l.doneAt)));
-  const first = await loadFirstNames(db, dayLogs.map((l) => l.by));
+  const first = await firstNames(dayLogs.map((l) => l.by));
   const kind: DayKind = day === today ? "today" : day < today ? "past" : "future";
   return {
     day,
@@ -828,7 +924,7 @@ export async function loadDay(db: Db, day: string, now: number = clock(), meals:
     prevWeek: shiftDay(day, -7),
     nextWeek: shiftDay(day, 7),
     logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name, who: first[l.by] })),
-    expected: kind === "future" ? expectedFor(chores, day, now, meals).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
+    expected: kind === "future" ? expectedFor([...chores], day, now, meals, pause).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
     shabbat: weekdayOf(day) === 6,
     choices: [...chores].filter((c) => !dayLogs.some((l) => l.choreId === c.id)).sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),
   };

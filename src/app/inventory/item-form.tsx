@@ -49,6 +49,14 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
 
   return (
     <form action={action} className="expense-form">
+      {state.gone && (
+        <div className="confirm" role="alert" data-testid="gone">
+          <p><strong>הפריט נמחק בינתיים</strong></p>
+          <button className="button" type="submit" name="asNew" value="1" disabled={pending}>
+            להוסיף אותו מחדש
+          </button>
+        </div>
+      )}
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
       {oneOff && <input type="hidden" name="oneOff" value={oneOff} />}

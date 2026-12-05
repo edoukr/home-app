@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { addToShopping, finishShopping, saveBoughtToPantry, setLineChecked, undoFinish, type AddResult, type FinishResult, type Undo } from "@/lib/shopping";
+import { addToShopping, finishShopping, saveBoughtToPantry, setLineChecked, undoFinish, type AddResult, type FinishResult } from "@/lib/shopping";
 import { loadMyName } from "@/lib/users";
 
 async function email(): Promise<string> {
@@ -47,8 +47,8 @@ export async function saveBoughtAction(names: string[]): Promise<number> {
 }
 
 /** The undo toast. */
-export async function undoAction(undo: Undo) {
-  await email();
-  await undoFinish(getDb(), undo);
+export async function undoAction(undoId: string) {
+  const me = await email();
+  await undoFinish(getDb(), undoId, me);
   revalidatePath("/", "layout");
 }

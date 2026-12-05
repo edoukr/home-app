@@ -64,22 +64,43 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   await idea.getByLabel("הוספת תמונה: רעיון").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png(2400, 1200, 40) });
   const first = idea.getByRole("img", { name: "רעיון: תמונה 1" });
   await expect(first).toBeVisible();
-  // Resized on the phone: JPEG, long side at most 1600.
+  // The strip shows a small thumbnail; the full photo is resized on the phone: JPEG, long side 1600.
+  const imageMeta = (url: string) =>
+    page.evaluate(async (u) => {
+      const blob = await (await fetch(u)).blob();
+      const bmp = await createImageBitmap(blob);
+      return { type: blob.type, width: bmp.width, height: bmp.height };
+    }, url);
   const src = (await first.getAttribute("src")) as string;
-  const meta = await page.evaluate(async (url) => {
-    const blob = await (await fetch(url)).blob();
-    const bmp = await createImageBitmap(blob);
-    return { type: blob.type, width: bmp.width, height: bmp.height };
-  }, src);
-  expect(meta).toEqual({ type: "image/jpeg", width: 1600, height: 800 });
+  expect(src).toContain("size=thumb");
+  expect(await imageMeta(src)).toEqual({ type: "image/jpeg", width: 360, height: 180 });
+
+  // Tap opens the full photo on the same page; back returns to the project.
+  const projectUrl = page.url();
+  await idea.getByRole("button", { name: "פתיחת תמונה: רעיון: תמונה 1" }).click();
+  const viewer = page.getByRole("dialog", { name: "תמונה" });
+  const full = viewer.getByRole("img", { name: "רעיון: תמונה 1" });
+  await expect(full).toBeVisible();
+  expect(await imageMeta((await full.getAttribute("src")) as string)).toEqual({ type: "image/jpeg", width: 1600, height: 800 });
+  expect(page.url()).toBe(projectUrl);
+  await viewer.getByRole("button", { name: "סגירה" }).click();
+  await expect(viewer).toBeHidden();
+  await idea.getByRole("button", { name: "פתיחת תמונה: רעיון: תמונה 1" }).click();
+  await expect(viewer).toBeVisible();
+  await page.goBack();
+  await expect(viewer).toBeHidden();
+  await expect(page).toHaveURL(projectUrl);
 
   await work.getByLabel("הוספת תמונה: בעבודה").setInputFiles([
     { name: "a.png", mimeType: "image/png", buffer: png(320, 240, 200) },
     { name: "b.png", mimeType: "image/png", buffer: png(320, 240, 90) },
   ]);
   await expect(work.getByRole("img")).toHaveCount(2);
-  await idea.scrollIntoViewIfNeeded();
+  await work.getByRole("button", { name: "פתיחת תמונה: בעבודה: תמונה 1" }).click();
+  await page.getByRole("button", { name: "התמונה הבאה" }).click();
+  await expect(page.getByRole("dialog", { name: "תמונה" }).getByRole("img", { name: "בעבודה: תמונה 2" })).toBeVisible();
   await shot(page, "project-photos");
+  await page.getByRole("button", { name: "סגירה" }).click();
 
   // Still there after a reload; delete asks first.
   await page.reload();

@@ -1,0 +1,74 @@
+import { expect, test, type Page } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+async function add(page: Page, f: { amount: string; category: string; note: string; date: string }) {
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill(f.amount);
+  await page.getByRole("radio", { name: f.category }).check();
+  await page.getByLabel("הערה (לא חובה)").fill(f.note);
+  await page.getByLabel("תאריך", { exact: true }).fill(f.date);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses/);
+}
+
+test("month screen: newest rows first, tappable categories, stable payer colors", async ({ page }, testInfo) => {
+  const y = 2015 + testInfo.retry;
+  await signIn(page);
+  const days = ["01", "02", "03", "04", "05", "06", "07"];
+  for (const d of days) {
+    const bills = d === "01" || d === "02";
+    await add(page, {
+      amount: bills ? "925" : "40",
+      category: bills ? "חשבונות" : "מכולת",
+      note: bills ? `חשבון ${d}` : `קניה ${d}`,
+      date: `${y}-03-${d}`,
+    });
+  }
+  // Only the partner paid in April.
+  await signIn(page, "partner@example.com");
+  await add(page, { amount: "60", category: "בית", note: "נורות", date: `${y}-04-02` });
+  await add(page, { amount: "10", category: "מכולת", note: "חלב", date: `${y}-03-08` });
+
+  await page.goto(`/expenses?month=${y}-03`);
+  // Order: total, then the newest rows, then categories, who paid, full list.
+  const recent = page.getByTestId("recent-list").locator(".expense-row");
+  await expect(recent).toHaveCount(5);
+  await expect(recent.first()).toContainText("חלב");
+  const order = await page.locator("main h2.section-title").allTextContents();
+  expect(order).toEqual(["אחרונות", "לפי קטגוריה", "מי שילם", "שאר ההוצאות"]);
+  // No row hides under the add button when scrolled to the end.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = await page.locator(".expense-row").last().boundingBox();
+  const fab = await page.locator(".add-fab").boundingBox();
+  expect(last!.y + last!.height).toBeLessThanOrEqual(fab!.y);
+
+  // All categories are listed, no folded "אחר" row.
+  await expect(page.locator(".cat-bars li")).toHaveText([/חשבונות/, /מכולת/]);
+  await expect(page.locator(".cat-bars li").first()).toContainText("←");
+
+  // One tap on a category: only its rows, with a way back.
+  await page.locator(".cat-link", { hasText: "חשבונות" }).click();
+  await expect(page).toHaveURL(new RegExp(`month=${y}-03&cat=`));
+  await expect(page.getByTestId("cat-title")).toHaveText("חשבונות · ₪1,850");
+  await expect(page.locator(".expense-row")).toHaveCount(2);
+  await expect(page.getByText("קניה 03")).toHaveCount(0);
+  await shot(page, "month-category");
+  await page.getByTestId("cat-clear").click();
+  await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-03$`));
+  await expect(page.getByTestId("cat-title")).toHaveCount(0);
+  // Opening a row from the filtered list comes back to the filtered list.
+  await page.locator(".cat-link", { hasText: "חשבונות" }).click();
+  await page.getByRole("link", { name: /חשבון 01/ }).click();
+  await page.getByRole("link", { name: /^→/ }).first().click();
+  await expect(page.getByTestId("cat-title")).toBeVisible();
+
+  // Payer colors: the allowlist order, the same every month.
+  await page.goto(`/expenses?month=${y}-03`);
+  await expect(page.locator(".split-legend li")).toHaveCount(2);
+  await expect(page.locator('.split-legend li[data-i="0"]')).toContainText("Test");
+  await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
+  await shot(page, "month-screen");
+  await page.goto(`/expenses?month=${y}-04`);
+  await expect(page.locator(".split-legend li")).toHaveCount(1);
+  await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
+});

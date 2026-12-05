@@ -29,3 +29,39 @@ export function dateText(date: string, today: string): string {
   if (date === shiftDay(today, -1)) return "אתמול";
   return formatDate(date);
 }
+
+const weekdayFmt = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
+
+/** "שישי" for a YYYY-MM-DD date. */
+export function weekdayName(date: string): string {
+  return weekdayFmt.format(new Date(utc(date))).replace(/^יום /, "");
+}
+
+/** Whole days from `from` to `to` (both YYYY-MM-DD). Negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((utc(to) - utc(from)) / dayMs);
+}
+
+/**
+ * A date as people say it: "היום", "מחר", "אתמול", "יום שישי, 11/12" in the next week,
+ * else "שבת, 19/12" (weekday and day/month). "today" (Asia/Jerusalem) comes from the caller.
+ */
+export function dayWhen(date: string, today: string): string {
+  const diff = daysBetween(today, date);
+  if (diff === 0) return "היום";
+  if (diff === 1) return "מחר";
+  if (diff === -1) return "אתמול";
+  const [, m, d] = date.split("-");
+  const label = `${weekdayName(date)}, ${d}/${m}`;
+  return diff >= 2 && diff <= 7 ? `יום ${label}` : label;
+}
+
+/** "יום שישי" for text typed as 11/12/2026 (or 11.12.26). "" when it is not a real date. */
+export function weekdayHint(text: string): string {
+  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(text);
+  if (!m) return "";
+  const year = m[3].length === 2 ? `20${m[3]}` : m[3];
+  const iso = `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if (new Date(utc(iso)).toISOString().slice(0, 10) !== iso) return "";
+  return `יום ${weekdayName(iso)}`;
+}

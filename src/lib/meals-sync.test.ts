@@ -55,12 +55,16 @@ describe("meals and the list stay in sync", () => {
     await setLineChecked(db, `o:${one.id}`, true);
     const done = await finishShopping(db, { storeId: "", amount: "", paidBy: "u" });
     if (!done.ok) throw new Error("setup");
-    await undoFinish(db, done.undo);
+    await undoFinish(db, done.undoId, "u");
     expect((await getMeal(db, m.id))!.overrides).toEqual({ בצל: "buy" });
     expect(await oneOffs()).toMatchObject([{ name: "בצל", checked: true }]);
     // The meal is gone by the time of a second undo: nothing breaks.
+    const [again] = await oneOffs();
+    const second = await finishShopping(db, { storeId: "", amount: "", paidBy: "u" });
+    if (!second.ok) throw new Error("setup");
+    expect(again.checked).toBe(true);
     await deleteMeal(db, m.id);
-    await undoFinish(db, done.undo);
+    await undoFinish(db, second.undoId, "u");
     expect(await getMeal(db, m.id)).toBeUndefined();
   });
 

@@ -15,7 +15,9 @@ import {
   ERRORS,
   isKind,
   isSender,
+  normalizeName,
   parseSenders,
+  storeVersion,
   senderAddress,
   sendersText,
   storeForSender,
@@ -26,7 +28,9 @@ import {
   releasePatch,
   sortStores,
   storeLabel,
-  storeMeta,
+  storeLine,
+  storeTags,
+  ownerNote,
   sendersCount,
   watchedStores,
   updateStore,
@@ -109,11 +113,25 @@ describe("helpers", () => {
     expect(releasePatch(s, ["קפה ותה"], false)).toBeUndefined();
     expect(releasePatch(store("2"), [], true)).toBeUndefined();
   });
-  it("categoriesText and storeMeta", () => {
+  it("categoriesText", () => {
     expect(categoriesText(store("1"))).toBe("אין קטגוריות");
     expect(categoriesText(store("1", { categories: ["אפייה", "שימורים"] }))).toBe("אפייה, שימורים");
-    expect(storeMeta(store("1"))).toBe("חנות");
-    expect(storeMeta(store("1", { kind: "אונליין", isProjectDefault: true }))).toBe("אונליין · ברירת מחדל לפרויקטים");
+  });
+  it("storeTags show only what is not the default", () => {
+    expect(storeTags(store("1"))).toEqual([]);
+    expect(storeTags(store("1", { kind: "אונליין" }))).toEqual(["אונליין"]);
+    expect(storeTags(store("1", { isProjectDefault: true }))).toEqual(["ברירת מחדל לפרויקטים"]);
+    expect(storeTags(store("1", { kind: "אונליין", isProjectDefault: true }))).toEqual(["אונליין", "ברירת מחדל לפרויקטים"]);
+  });
+  it("storeLine: categories, then senders", () => {
+    expect(storeLine(store("1"))).toBe("אין קטגוריות");
+    expect(storeLine(store("1", { categories: ["אפייה"], senders: ["a@b.com", "c.com"] }))).toBe("אפייה · מייל: 2 שולחים");
+  });
+  it("ownerNote names the owner, and who loses it once ticked", () => {
+    expect(ownerNote(undefined, false)).toBe("");
+    expect(ownerNote(undefined, true)).toBe("");
+    expect(ownerNote("יוחננוף", false)).toBe("עכשיו: יוחננוף");
+    expect(ownerNote("יוחננוף", true)).toBe("יעבור לכאן מיוחננוף");
   });
 });
 
@@ -198,6 +216,37 @@ describe("storage", () => {
     expect(await updateStore(db, a.store.id, { name: "א", kind: "חנות", categories: ["אפייה", "שימורים"] })).toEqual({ ok: true });
     expect(await getStore(db, a.store.id)).toMatchObject({ categories: ["אפייה", "שימורים"], isProjectDefault: false });
     expect(await getStore(db, b.store.id)).toMatchObject({ categories: [], isProjectDefault: true });
+  });
+
+  it("names are normalized: inner spaces collapse and count as the same name", async () => {
+    const db = getDb();
+    expect(normalizeName("  שופרסל \n  דיל ")).toBe("שופרסל דיל");
+    expect(validateStore({ name: "  שופרסל   דיל ", kind: "חנות" })).toMatchObject({ ok: true, value: { name: "שופרסל דיל" } });
+    const a = await addStore(db, { name: "שופרסל   דיל", kind: "חנות" });
+    expect(a).toMatchObject({ ok: true, store: { name: "שופרסל דיל" } });
+    expect(await addStore(db, { name: " שופרסל  דיל ", kind: "חנות" })).toMatchObject({ ok: false, errors: { name: ERRORS.nameTaken } });
+  });
+
+  it("refuses a save from a form opened before someone else saved", async () => {
+    const db = getDb();
+    const a = await addStore(db, { name: "א", kind: "חנות" }, new Date("2026-12-04T08:00:00Z"));
+    if (!a.ok) throw new Error("expected ok");
+    const opened = storeVersion(a.store);
+    expect(opened).toBe(a.store.createdAt);
+    expect(await updateStore(db, a.store.id, { name: "א חדש", kind: "חנות" }, "", new Date("2026-12-04T09:00:00Z"), opened)).toEqual({ ok: true });
+    const after = (await getStore(db, a.store.id))!;
+    expect(storeVersion(after)).toBe("2026-12-04T09:00:00.000Z");
+    expect(await updateStore(db, a.store.id, { name: "א", kind: "חנות", note: "n" }, "", new Date(), opened)).toEqual({ ok: false, stale: true });
+    expect((await getStore(db, a.store.id))!.name).toBe("א חדש");
+    expect(await updateStore(db, a.store.id, { name: "א", kind: "חנות" }, "", new Date(), storeVersion(after))).toEqual({ ok: true });
+  });
+
+  it("taking a category over bumps the version of the store that lost it", async () => {
+    const db = getDb();
+    const a = await addStore(db, { name: "א", kind: "חנות", categories: ["אפייה"] }, new Date("2026-12-04T08:00:00Z"));
+    if (!a.ok) throw new Error("expected ok");
+    await addStore(db, { name: "ב", kind: "חנות", categories: ["אפייה"] }, new Date("2026-12-04T10:00:00Z"));
+    expect(storeVersion((await getStore(db, a.store.id))!)).toBe("2026-12-04T10:00:00.000Z");
   });
 
   it("updates, keeping its own name, and reports problems", async () => {

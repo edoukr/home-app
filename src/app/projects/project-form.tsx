@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { ERRORS } from "@/lib/projects";
 import { saveProject, type ProjectFormState } from "./actions";
 
 /** `budget` in shekels as text; `date0`.. are the stage dates (DD/MM/YYYY), in stage order. */
@@ -25,6 +26,7 @@ export function ProjectForm({
   return (
     // A new `version` (someone else saved first) remounts the form with their values.
     <form action={action} className="expense-form" key={v.version}>
+      {e.version && <p className="field-error" role="alert" data-testid="stale-note">{e.version}</p>}
       {id && <input type="hidden" name="id" value={id} />}
       {id && <input type="hidden" name="version" defaultValue={v.version ?? ""} />}
 
@@ -55,14 +57,22 @@ export function ProjectForm({
 
       {id && (
         <fieldset className="field">
-          <legend>תאריכי שלבים (יום/חודש/שנה)</legend>
+          <legend>תאריכי שלבים</legend>
           {statuses.map((s, i) => (
-            <label key={s} className="field-row">
+            <label key={s} className="field">
               <span>{s}</span>
-              <input name={`date${i}`} defaultValue={v[`date${i}`] ?? ""} inputMode="numeric" placeholder="03/12/2026" autoComplete="off" aria-label={`תאריך: ${s}`} />
+              <input
+                name={`date${i}`}
+                defaultValue={v[`date${i}`] ?? ""}
+                inputMode="numeric"
+                placeholder={ERRORS.datePlaceholder}
+                autoComplete="off"
+                aria-label={`תאריך: ${s}`}
+                aria-invalid={!!e[`date${i}`]}
+              />
+              {e[`date${i}`] && <small className="field-error" role="alert">{e[`date${i}`]}</small>}
             </label>
           ))}
-          {e.dates && <small className="field-error" role="alert">{e.dates}</small>}
         </fieldset>
       )}
 
@@ -72,7 +82,6 @@ export function ProjectForm({
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 
-      {e.version && <small className="field-error" role="alert">{e.version}</small>}
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>

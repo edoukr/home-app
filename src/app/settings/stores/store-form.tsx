@@ -1,23 +1,29 @@
 "use client";
 
 import { BackLink } from "@/app/back-link";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveStore, type StoreFormState } from "./actions";
-import type { StoreInput } from "@/lib/stores";
+import { ownerNote, type StoreInput } from "@/lib/stores";
 
 export function StoreForm({
   kinds,
   categories,
   owners,
+  projectOwner,
   initial,
   id,
+  version,
   from,
 }: {
+  /** The store's version when the form was opened, to refuse a stale save. */
+  version?: string;
   from?: string | null;
   kinds: readonly string[];
   categories: readonly string[];
   /** Store name that owns each category now, for other stores. */
   owners: Record<string, string>;
+  /** Name of the other store that is the project default now, if any. */
+  projectOwner?: string;
   initial: Required<StoreInput>;
   id?: string;
 }) {
@@ -25,6 +31,9 @@ export function StoreForm({
   const v = { ...initial, ...state.input };
   const e = state.errors ?? {};
   const formRef = useRef<HTMLFormElement>(null);
+  const [ticked, setTicked] = useState<readonly string[]>(v.categories ?? []);
+  const [projectTicked, setProjectTicked] = useState(!!v.isProjectDefault);
+  const projectNote = ownerNote(projectOwner, projectTicked);
 
   // After a failed save the form is long and the errors are above the button: go to the first one.
   useEffect(() => {
@@ -37,19 +46,19 @@ export function StoreForm({
   return (
     <form ref={formRef} action={action} className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
+      {id && version !== undefined && <input type="hidden" name="version" value={version} />}
+      {state.message && (
+        <p className="field-error" role="alert">
+          {state.message}{" "}
+          <button type="button" className="text-button" onClick={() => window.location.reload()}>טעינה מחדש</button>
+        </p>
+      )}
       {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
         <span>שם</span>
         <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={60} aria-invalid={!!e.name} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
-      </label>
-
-      <label className="field">
-        <span>שולחי חשבוניות במייל (לא חובה)</span>
-        <textarea name="senders" defaultValue={v.senders} rows={3} dir="ltr" autoComplete="off" aria-invalid={!!e.senders} />
-        <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. אפשר עד 10 שולחים.</small>
-        {e.senders && <small className="field-error" role="alert">{e.senders}</small>}
       </label>
 
       <fieldset className="field">
@@ -65,26 +74,30 @@ export function StoreForm({
         {e.kind && <small className="field-error" role="alert">{e.kind}</small>}
       </fieldset>
 
-      <label className="field">
-        <span>אתר (לא חובה)</span>
-        <input name="website" defaultValue={v.website} dir="ltr" inputMode="url" autoComplete="off" maxLength={200} aria-invalid={!!e.website} />
-        {e.website && <small className="field-error" role="alert">{e.website}</small>}
-      </label>
-
       <fieldset className="field">
         <legend>ברירת מחדל לקטגוריות</legend>
         <div className="chips">
-          {categories.map((c) => (
-            <label key={c} className="chip">
-              <input type="checkbox" name="categories" value={c} defaultChecked={(v.categories ?? []).includes(c)} />
-              <span>{c}</span>
-            </label>
-          ))}
+          {categories.map((c) => {
+            const on = ticked.includes(c);
+            const note = ownerNote(owners[c], on);
+            return (
+              <label key={c} className="chip">
+                <input
+                  type="checkbox"
+                  name="categories"
+                  value={c}
+                  checked={on}
+                  onChange={(ev) => setTicked(ev.target.checked ? [...ticked, c] : ticked.filter((x) => x !== c))}
+                />
+                <span className={note ? "chip-two" : undefined}>
+                  {c}
+                  {note && <small data-testid={`owner-${c}`}>{note}</small>}
+                </span>
+              </label>
+            );
+          })}
         </div>
-        <small className="field-hint">קטגוריה יכולה להיות ברירת מחדל של מקום אחד. אם תבחרו קטגוריה שכבר שייכת למקום אחר, היא תעבור לכאן.</small>
-        {Object.keys(owners).length > 0 && (
-          <small className="field-hint">כרגע: {Object.entries(owners).map(([c, n]) => `${c}: ${n}`).join(" · ")}</small>
-        )}
+        <small className="field-hint">כל קטגוריה שייכת למקום אחד</small>
         {e.categories && <small className="field-error" role="alert">{e.categories}</small>}
       </fieldset>
 
@@ -92,11 +105,35 @@ export function StoreForm({
         <legend>פרויקטים</legend>
         <div className="chips">
           <label className="chip">
-            <input type="checkbox" name="isProjectDefault" value="yes" defaultChecked={!!v.isProjectDefault} />
-            <span>ברירת מחדל לקניות של פרויקטים</span>
+            <input
+              type="checkbox"
+              name="isProjectDefault"
+              value="yes"
+              checked={projectTicked}
+              onChange={(ev) => setProjectTicked(ev.target.checked)}
+            />
+            <span className={projectNote ? "chip-two" : undefined}>
+              ברירת מחדל לקניות של פרויקטים
+              {projectNote && <small data-testid="owner-project">{projectNote}</small>}
+            </span>
           </label>
         </div>
       </fieldset>
+
+      <div className="field">
+        <h2 className="section-title">מייל ואתר (לא חובה)</h2>
+        <label className="field">
+          <span>שולחי חשבוניות במייל (לא חובה)</span>
+          <textarea name="senders" defaultValue={v.senders} rows={3} dir="ltr" autoComplete="off" aria-invalid={!!e.senders} />
+          <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. אפשר עד 10 שולחים.</small>
+          {e.senders && <small className="field-error" role="alert">{e.senders}</small>}
+        </label>
+        <label className="field">
+          <span>אתר (לא חובה)</span>
+          <input name="website" defaultValue={v.website} dir="ltr" inputMode="url" autoComplete="off" maxLength={200} aria-invalid={!!e.website} />
+          {e.website && <small className="field-error" role="alert">{e.website}</small>}
+        </label>
+      </div>
 
       <label className="field">
         <span>הערה (לא חובה)</span>

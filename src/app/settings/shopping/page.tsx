@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -6,6 +7,7 @@ import { SettingsForm } from "../settings-form";
 
 export default async function ShoppingSettingsPage() {
   await connection();
+  await requireAdmin();
   const settings = await loadSettings(getDb());
   return (
     <main>

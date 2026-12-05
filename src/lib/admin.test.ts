@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { failingBadge, isAdmin, loadAdminBadge, pendingBadge } from "./admin";
+import { adminAccess, failingBadge, isAdmin, loadAdminBadge } from "./admin";
+import { pendingLine } from "./manage";
 import { buildConnections } from "./sync-history";
 import type { SyncRun } from "./sync-log";
 
@@ -31,10 +32,21 @@ describe("isAdmin", () => {
   });
 });
 
+describe("adminAccess", () => {
+  it("signed out goes to login, a non-admin home, an admin through", () => {
+    expect(adminAccess(null, "a@x.com")).toBe("login");
+    expect(adminAccess("b@x.com", "a@x.com")).toBe("home");
+    expect(adminAccess("A@x.com", "a@x.com")).toBe("ok");
+    expect(adminAccess("b@x.com", undefined)).toBe("ok");
+  });
+});
+
 describe("badge text", () => {
-  it("pending count", () => {
-    expect(pendingBadge(1)).toBe("הוצאה אחת לאישור");
-    expect(pendingBadge(3)).toBe("3 הוצאות לאישור");
+  it("pending count is worded like the ניהול row", async () => {
+    const db = createMemoryDb();
+    for (const id of ["a", "b"]) await db.repo("bank-transactions").set(id, { status: "pending", date: "2026-12-01" } as never);
+    const [badge] = await loadAdminBadge(db, "", NOW);
+    expect(badge.text).toBe(pendingLine(2));
   });
   it("failing connections open the screen that fixes them", () => {
     expect(failingBadge(line({ result: "expired" }))).toEqual({ text: "חיבור רייזאפ פג", href: "/settings/riseup" });
@@ -73,6 +85,6 @@ describe("loadAdminBadge", () => {
   it("pending only, opens the inbox", async () => {
     const db = createMemoryDb();
     await db.repo("bank-transactions").set("t1", { status: "pending", date: "2026-12-01" });
-    expect(await loadAdminBadge(db, "", NOW)).toEqual([{ text: "הוצאה אחת לאישור", href: "/expenses/inbox?from=%2F" }]);
+    expect(await loadAdminBadge(db, "", NOW)).toEqual([{ text: "תנועה אחת מהבנק לאישור", href: "/expenses/inbox?from=%2F" }]);
   });
 });

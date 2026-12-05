@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { fitWithin, JPEG_QUALITY, MAX_PHOTO_SIDE } from "@/lib/project-photos";
+import { fitWithin, JPEG_QUALITY, MAX_PHOTO_SIDE, THUMB_SIDE } from "@/lib/project-photos";
 
-/** Shrinks the picked photo on the phone to a JPEG of at most 1600px. */
-async function resize(file: File): Promise<Blob> {
+/** Shrinks the picked photo on the phone to a JPEG whose long side is at most `max`. */
+async function resize(file: File, max: number): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const { width, height } = fitWithin(bitmap.width, bitmap.height, MAX_PHOTO_SIDE);
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, max);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -36,7 +36,8 @@ export function PhotoAdd({ projectId, stage }: { projectId: string; stage: strin
       for (const file of files) {
         const form = new FormData();
         form.set("stage", stage);
-        form.set("file", await resize(file), "photo.jpg");
+        form.set("file", await resize(file, MAX_PHOTO_SIDE), "photo.jpg");
+        form.set("thumb", await resize(file, THUMB_SIDE), "thumb.jpg");
         const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/photos`, { method: "POST", body: form });
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { error?: string };

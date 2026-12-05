@@ -256,3 +256,39 @@ test("month screen: a long note stays on one line and project costs are noted as
   const h = await last.evaluate((el) => el.getBoundingClientRect().height);
   expect(h).toBeLessThan(40);
 });
+
+test("budgets: start from the average of past months, one tap, save", async ({ page }) => {
+  await signIn(page);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+  const monthsAgo = (back: number) =>
+    new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - back, 15)).toISOString().slice(0, 10);
+  // "בריאות" is used by no other test: 120 last month and 200 the month before.
+  await addExpense(page, { amount: "120", category: "בריאות", date: monthsAgo(1) });
+  await addExpense(page, { amount: "200", category: "בריאות", date: monthsAgo(2) });
+
+  // With no budget the fields start from the average (160, rounded to 150). Nothing is saved yet.
+  await page.goto("/expenses/budgets");
+  const health = page.getByLabel("בריאות");
+  await expect(health).toHaveValue("150");
+  await expect(page.locator("label", { hasText: "בריאות" }).getByTestId("budget-hint")).toHaveText("ממוצע ₪160 · חודש שעבר ₪120");
+  await shot(page, "budgets-from-history");
+
+  // Edit, then refill with the button.
+  await health.fill("999");
+  await page.getByRole("button", { name: "מלאו לפי הממוצע" }).click();
+  await expect(health).toHaveValue("150");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+
+  // The budget shows on last month's screen.
+  await page.goto(`/expenses?month=${monthsAgo(1).slice(0, 7)}`);
+  await expect(page.locator(".cat-bars li", { hasText: "בריאות" })).toContainText("₪120 מתוך ₪150");
+
+  // Saved budgets are not overwritten by averages. Clear them all for other tests
+  // (other categories were filled from the data other tests added).
+  await page.goto("/expenses/budgets");
+  await expect(health).toHaveValue("150");
+  for (const input of await page.locator("main .amount-box input").all()) await input.fill("");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+});

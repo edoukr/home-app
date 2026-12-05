@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
-import { formatDate } from "@/lib/dates";
+import { formatDate, weekdayHint } from "@/lib/dates";
 import { saveMeal, type MealFormState } from "./actions";
 
 // Same as MAX_GUESTS in src/lib/meals.ts (that file is server only).
@@ -54,6 +54,7 @@ export function MealForm({ initial, id, from, cancelHref }: { initial: MealValue
             onChange={(ev) => ev.target.value && setDate(formatDate(ev.target.value))}
           />
         </div>
+        {weekdayHint(date) && <small className="field-hint" data-testid="date-weekday">{weekdayHint(date)}</small>}
         {e.date && <small className="field-error" role="alert">{e.date}</small>}
       </div>
 

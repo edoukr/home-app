@@ -1,30 +1,121 @@
 "use client";
 
-import { useOptimistic, useState } from "react";
-import { sortItemsStable } from "@/lib/projects";
-import { ConfirmDelete } from "./confirm-delete";
-import { deleteItemAction, toggleItemAction } from "./actions";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { MAX_ITEM_LENGTH, sortItemsStable, type ItemField } from "@/lib/projects";
+import { DeleteWithUndo } from "./undo-host";
+import { StoreSelect, type StoreOption } from "./store-select";
+import { deleteItemAction, editItemAction, toggleItemAction } from "./actions";
 
 export type ItemRowData = {
   id: string;
   projectId: string;
+  kind: "task" | "buy";
   done: boolean;
   createdAt: string;
   /** Text and price, ready to show. */
   line: string;
   /** Store name, "" for none. */
   store: string;
+  /** For the edit fields: text, price in shekels as typed, store id. */
+  text: string;
+  price: string;
+  storeId: string;
 };
 
-function Row({ item }: { item: ItemRowData }) {
+type Stores = { stores: readonly StoreOption[]; defaultStore?: string };
+
+/** A short error at the bottom of the screen that goes away by itself. */
+function ErrorToast({ message, onDone }: { message: string; onDone: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onDone, 6000);
+    return () => clearTimeout(timer);
+  }, [onDone]);
+  return (
+    <div className="toast" role="alert" data-testid="error-toast">
+      <span>{message}</span>
+    </div>
+  );
+}
+
+/** Tap a line to change it: the same fields as the add row, with שמירה / ביטול. */
+function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRowData; onClose: () => void } & Stores) {
+  const [errors, setErrors] = useState<Partial<Record<ItemField, string>>>({});
+  const [pending, start] = useTransition();
+  const buy = item.kind === "buy";
+  const message = errors.text ?? errors.price;
+  return (
+    <form
+      className="proj-add proj-edit-item"
+      onKeyDown={(ev) => { if (ev.key === "Escape") onClose(); }}
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        const data = new FormData(ev.currentTarget);
+        start(async () => {
+          const result = await editItemAction(data);
+          if (result.errors) setErrors(result.errors);
+          else onClose();
+        });
+      }}
+    >
+      <input type="hidden" name="projectId" value={item.projectId} />
+      <input type="hidden" name="id" value={item.id} />
+      <input
+        name="text"
+        defaultValue={item.text}
+        autoFocus
+        required
+        maxLength={MAX_ITEM_LENGTH}
+        aria-label={buy ? "פריט לקנייה" : "המשימה"}
+        aria-invalid={!!errors.text}
+        autoComplete="off"
+        className="proj-text"
+      />
+      {buy && (
+        <>
+          <input
+            name="price"
+            defaultValue={item.price}
+            inputMode="decimal"
+            placeholder="₪"
+            aria-label="מחיר (₪, לא חובה)"
+            aria-invalid={!!errors.price}
+            autoComplete="off"
+            className="proj-price"
+          />
+          {stores.length > 0 && <StoreSelect stores={stores} defaultStore={defaultStore} defaultValue={item.storeId} />}
+        </>
+      )}
+      <button type="submit" disabled={pending}>שמירה</button>
+      <button type="button" className="text-button" onClick={onClose}>ביטול</button>
+      {message && <small className="field-error" role="alert">{message}</small>}
+    </form>
+  );
+}
+
+function Row({ item, stores, defaultStore }: { item: ItemRowData } & Stores) {
   // The tick shows at once; the server catches up a moment later.
   const [done, setDone] = useOptimistic(item.done);
+  const [editing, setEditing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (editing) {
+    return (
+      <li data-done={done} data-editing="true">
+        <EditForm item={item} stores={stores} defaultStore={defaultStore} onClose={() => setEditing(false)} />
+      </li>
+    );
+  }
   return (
     <li data-done={done}>
       <form
         action={async (formData) => {
           setDone(!done);
-          await toggleItemAction(formData);
+          setFailed(false);
+          try {
+            await toggleItemAction(formData);
+          } catch {
+            // The tick goes back on its own; say why.
+            setFailed(true);
+          }
         }}
       >
         <input type="hidden" name="projectId" value={item.projectId} />
@@ -34,15 +125,18 @@ function Row({ item }: { item: ItemRowData }) {
           {done ? "✓" : ""}
         </button>
       </form>
-      <span className="todo-text">{item.line}</span>
+      <button type="button" className="todo-text todo-edit" onClick={() => setEditing(true)} aria-label={`עריכה: ${item.line}`}>
+        {item.line}
+      </button>
       {item.store && <small className="todo-store">{item.store}</small>}
-      <ConfirmDelete
-        compact
+      <DeleteWithUndo
         action={deleteItemAction}
+        kind="item"
         fields={{ projectId: item.projectId, id: item.id }}
         label={`מחיקה: ${item.line}`}
-        question="למחוק?"
+        name={item.text}
       />
+      {failed && <ErrorToast message="לא הצלחנו לשמור את הסימון. נסו שוב" onDone={() => setFailed(false)} />}
     </li>
   );
 }
@@ -51,14 +145,25 @@ function Row({ item }: { item: ItemRowData }) {
  * Open items first, ticked ones at the bottom, but only as of the page load: ticking a row never
  * moves the rows around it, so the next tap lands on the row you meant.
  */
-export function ItemList({ items }: { items: ItemRowData[] }) {
+export function ItemList({ items, stores = [], defaultStore, foldDone = false }: { items: ItemRowData[]; foldDone?: boolean } & Partial<Stores>) {
   const [seen, setSeen] = useState<ReadonlyMap<string, boolean>>(() => new Map(items.map((i) => [i.id, i.done])));
   if (items.some((i) => !seen.has(i.id))) {
     setSeen(new Map([...seen, ...items.filter((i) => !seen.has(i.id)).map((i): [string, boolean] => [i.id, i.done])]));
   }
+  const sorted = sortItemsStable(items, seen);
+  // Tasks that were already done when the page loaded fold away; a task ticked just now stays where it is.
+  const folded = foldDone ? sorted.filter((i) => seen.get(i.id)) : [];
+  const open = foldDone ? sorted.filter((i) => !seen.get(i.id)) : sorted;
+  const rows = (list: ItemRowData[]) => list.map((i) => <Row key={i.id} item={i} stores={stores} defaultStore={defaultStore} />);
   return (
-    <ul className="todo-items">
-      {sortItemsStable(items, seen).map((i) => <Row key={i.id} item={i} />)}
-    </ul>
+    <>
+      <ul className="todo-items">{rows(open)}</ul>
+      {folded.length > 0 && (
+        <details className="proj-done" data-testid="folded-tasks">
+          <summary>בוצעו ({folded.length})</summary>
+          <ul className="todo-items">{rows(folded)}</ul>
+        </details>
+      )}
+    </>
   );
 }

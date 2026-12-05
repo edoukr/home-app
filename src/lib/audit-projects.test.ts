@@ -8,8 +8,10 @@ import { createMemoryPhotoStore } from "./photo-store";
 import { addProjectPhoto, deleteAllProjectPhotos, deleteProjectPhoto, listProjectPhotos } from "./project-photos";
 import {
   addProject,
+  addProjectCost,
   addProjectItem,
   deleteProject,
+  deleteProjectCost,
   deleteProjectItem,
   listProjectItems,
   setItemDone,
@@ -111,7 +113,7 @@ describe("project events", () => {
 });
 
 describe("task events", () => {
-  it("records add, done, undone and delete of a task, not of a to-buy item", async () => {
+  it("records add, done, undone and delete of a task, and add, tick and delete of a to-buy item", async () => {
     const db = createMemoryDb();
     const p = await newProject(db);
     await db.repo<AuditEvent>(COLLECTION).list().then((all) => Promise.all(all.map((e) => db.repo(COLLECTION).delete(e.id))));
@@ -122,17 +124,50 @@ describe("task events", () => {
     await setItemDone(db, p.id, task.item.id, true, A);
     await setItemDone(db, p.id, task.item.id, false, A);
     await setItemDone(db, p.id, buy.item.id, true, A);
+    await setItemDone(db, p.id, buy.item.id, false, A);
+    await setItemDone(db, p.id, buy.item.id, true, A);
     await setItemDone(db, "other", task.item.id, true, A);
     await deleteProjectItem(db, p.id, buy.item.id, A);
     await deleteProjectItem(db, "other", task.item.id, A);
     await deleteProjectItem(db, p.id, task.item.id, A);
     expect(await summary(db)).toEqual([
       "add|סלון · משימה: לצבוע|",
+      "add|סלון · לקנות: צבע|",
       "done|סלון · משימה: לצבוע|",
       "undone|סלון · משימה: לצבוע|",
+      "tick|סלון · לקנות: צבע|",
+      "untick|סלון · לקנות: צבע|",
+      "tick|סלון · לקנות: צבע|",
+      "delete|סלון · לקנות: צבע|",
       "delete|סלון · משימה: לצבוע|",
     ]);
     expect(await listProjectItems(db, p.id)).toHaveLength(0);
+  });
+
+  it("records adding and deleting a cost", async () => {
+    const db = createMemoryDb();
+    const p = await newProject(db);
+    await db.repo<AuditEvent>(COLLECTION).list().then((all) => Promise.all(all.map((e) => db.repo(COLLECTION).delete(e.id))));
+    const cost = await addProjectCost(db, p.id, { text: "צבע", amount: "50" }, T0, A);
+    if (!cost.ok) throw new Error("cost");
+    await deleteProjectCost(db, "other", cost.cost.id, A);
+    await deleteProjectCost(db, p.id, cost.cost.id, A);
+    expect(await summary(db)).toEqual(["add|סלון · עלות: צבע · ₪50|", "delete|סלון · עלות: צבע · ₪50|"]);
+  });
+
+  it("logs nothing for items and costs whose project is gone", async () => {
+    const db = createMemoryDb();
+    const p = await newProject(db);
+    const task = await addProjectItem(db, p.id, "task", { text: "לצבוע" }, T0, A);
+    const buy = await addProjectItem(db, p.id, "buy", { text: "צבע" }, T0, A);
+    const cost = await addProjectCost(db, p.id, { text: "צבע", amount: "50" }, T0, A);
+    if (!task.ok || !buy.ok || !cost.ok) throw new Error("setup");
+    await db.repo("projects").delete(p.id);
+    const before = (await events(db)).length;
+    await setItemDone(db, p.id, task.item.id, true, A);
+    await deleteProjectItem(db, p.id, buy.item.id, A);
+    await deleteProjectCost(db, p.id, cost.cost.id, A);
+    expect(await events(db)).toHaveLength(before);
   });
 
   it("does not add events for an unknown project", async () => {

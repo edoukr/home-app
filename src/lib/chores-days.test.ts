@@ -15,6 +15,7 @@ import {
   markDoneOn,
   noonOf,
   parseDay,
+  progressLine,
   undoLog,
   undoToday,
   weekRangeText,
@@ -44,6 +45,15 @@ const chore = (id: string, o: Partial<Chore> = {}): Chore => ({
   ...o,
 });
 const ids = (cs: Chore[]) => cs.map((c) => c.id);
+
+describe("progressLine", () => {
+  it("counts done of total, says so when all are done, and is empty with no chores", () => {
+    expect(progressLine(0, 3)).toBe("נעשו 0 מתוך 3");
+    expect(progressLine(2, 3)).toBe("נעשו 2 מתוך 3");
+    expect(progressLine(3, 3)).toBe("הכול נעשה היום");
+    expect(progressLine(0, 0)).toBe("");
+  });
+});
 
 describe("day helpers", () => {
   it("isDay accepts real calendar dates only", () => {

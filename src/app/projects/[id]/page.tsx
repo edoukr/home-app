@@ -5,11 +5,18 @@ import { getDb } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import {
   budgetPercent,
+  budgetParts,
   budgetText,
+  plannedText,
+  plannedTotal,
   buildTimeline,
   buyTotal,
-  costTotal,
+  boughtCosts,
+  spentTotal,
+  decodeStageState,
+  droppedStages,
   hasBuyPrice,
+  itemFormValues,
   getProject,
   itemLine,
   listProjectCosts,
@@ -25,13 +32,17 @@ import {
 } from "@/lib/projects";
 import { listStores, projectDefaultStore, projectItemStore, type Store } from "@/lib/stores";
 import { formatDate } from "@/lib/dates";
-import { listProjectPhotos, photosForStage, photoStages, photoUrl, type ProjectPhoto } from "@/lib/project-photos";
+import { listProjectPhotos, photosForStage, photoStages, type ProjectPhoto } from "@/lib/project-photos";
 import { PhotoAdd } from "../photo-add";
+import { PhotoStrip } from "../photo-strip";
 import { deletePhotoAction, deleteCostAction, deleteProjectAction } from "../actions";
 import { ItemList } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
+import { DeleteWithUndo, UndoHost } from "../undo-host";
 import { ItemAdd } from "../item-add";
+import { FirstTaskLink } from "../first-task-link";
+import { SavedToast } from "../saved-toast";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
 function List({
@@ -67,7 +78,12 @@ function List({
             createdAt: i.createdAt,
             line: itemLine(i),
             store: i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : "",
+            kind: i.kind,
+            ...itemFormValues(i),
           }))}
+          stores={stores.map((s) => ({ id: s.id, name: s.name }))}
+          defaultStore={projectDefaultStore(stores)?.name}
+          foldDone={kind === "task"}
         />
       )}
     </section>
@@ -111,23 +127,19 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
           <div key={stage} className="photo-stage" data-testid={`photos-${stage}`}>
             <h3>{stage}</h3>
             {list.length > 0 && (
-              <ul className="photo-strip">
-                {list.map((p, i) => (
-                  <li key={p.id}>
-                    <a href={photoUrl(p.id)} target="_blank" rel="noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={photoUrl(p.id)} alt={`${stage}: תמונה ${i + 1}`} loading="lazy" />
-                    </a>
-                    <ConfirmDelete
-                      compact
-                      action={deletePhotoAction}
-                      fields={{ projectId, id: p.id }}
-                      label={`מחיקת תמונה ${i + 1}: ${stage}`}
-                      question="למחוק?"
-                    />
-                  </li>
+              <PhotoStrip
+                photos={list.map((p, i) => ({ id: p.id, alt: `${stage}: תמונה ${i + 1}` }))}
+                actions={list.map((p, i) => (
+                  <ConfirmDelete
+                    key={p.id}
+                    compact
+                    action={deletePhotoAction}
+                    fields={{ projectId, id: p.id }}
+                    label={`מחיקת תמונה ${i + 1}: ${stage}`}
+                    question="למחוק?"
+                  />
                 ))}
-              </ul>
+              />
             )}
             <PhotoAdd projectId={projectId} stage={stage} />
           </div>
@@ -137,25 +149,33 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
   );
 }
 
-function Budget({ projectId, budget, costs }: { projectId: string; budget: number | null; costs: ProjectCost[] }) {
-  const spent = costTotal(costs);
+function Budget({ projectId, budget, costs, items }: { projectId: string; budget: number | null; costs: ProjectCost[]; items: ProjectItem[] }) {
+  // Bought to-buy items with a price count here without typing them again.
+  const bought = boughtCosts(items);
+  const spent = spentTotal(costs, items);
+  const parts = budget === null ? null : budgetParts(budget, spent);
   const text = budgetText(budget, spent);
   const over = overBudget(budget, spent);
+  const planned = plannedText(plannedTotal(items));
   return (
     <section aria-labelledby="costs-title" data-testid="costs">
       <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
       {text && (
         <p className="proj-total" data-testid="budget-text" data-over={over}>
-          <strong>{text}</strong>{over && " · חריגה מהתקציב"}
+          <strong>
+            {/* <bdi>: each amount keeps its own ₪ side inside the RTL sentence. */}
+            {parts ? <><bdi>{parts.spent}</bdi> מתוך <bdi>{parts.budget}</bdi></> : <bdi>{text}</bdi>}
+          </strong>{over && " · חריגה מהתקציב"}
         </p>
       )}
+      {planned && <p className="proj-total" data-testid="planned-text"><bdi>{planned}</bdi></p>}
       {budget !== null && (
         <div className="proj-bar proj-bar-ink" role="img" aria-label={`נוצל ${budgetPercent(budget, spent)}% מהתקציב`}>
           <span style={{ inlineSize: `${budgetPercent(budget, spent)}%` }} data-over={over} />
         </div>
       )}
       <CostAdd projectId={projectId} />
-      {costs.length === 0 ? (
+      {costs.length === 0 && bought.length === 0 ? (
         <p className="todo-empty">אין עלויות.</p>
       ) : (
         <ul className="todo-items">
@@ -164,10 +184,16 @@ function Budget({ projectId, budget, costs }: { projectId: string; budget: numbe
             return (
               <li key={c.id}>
                 <span className="todo-text">{line}</span>
-                <ConfirmDelete compact action={deleteCostAction} fields={{ projectId, id: c.id }} label={`מחיקה: ${line}`} question="למחוק?" />
+                <DeleteWithUndo action={deleteCostAction} kind="cost" fields={{ projectId, id: c.id }} label={`מחיקה: ${line}`} name={c.text} />
               </li>
             );
           })}
+          {bought.map((b) => (
+            <li key={`bought-${b.id}`} data-testid="bought-cost">
+              <span className="todo-text">{`${b.text} · ${formatShekel(b.amount)}`}</span>
+              <small className="todo-store">מהרשימה</small>
+            </li>
+          ))}
         </ul>
       )}
     </section>
@@ -179,8 +205,15 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const db = getDb();
   const id = (await props.params).id;
   const justAdded = (await props.searchParams).added === "1";
+  const savedParam = (await props.searchParams).saved;
+  const saved = Array.isArray(savedParam) ? savedParam[0] : savedParam;
+  const undoParam = (await props.searchParams).undo;
+  const undoText = (Array.isArray(undoParam) ? undoParam[0] : undoParam) ?? "";
   const project = await getProject(db, id);
   if (!project) notFound();
+  // What the move back dropped: stages that had a date before and are later than the stage now.
+  const before = decodeStageState(undoText);
+  const dropped = before ? droppedStages(before, project.status) : [];
   const [items, stores, costs, photos] = await Promise.all([
     listProjectItems(db, id),
     listStores(db),
@@ -191,12 +224,14 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const resetKey = `${items.length}-${costs.length}`;
 
   return (
+    <UndoHost>
     <main>
       <BackLink href="/projects" />
-      {justAdded && (
+      {saved && <SavedToast key={saved} projectId={id} dropped={dropped} undo={dropped.length > 0 ? undoText : ""} />}
+      {justAdded && !items.some((i) => i.kind === "task") && (
         <div className="flash" role="status">
           <strong>הפרויקט נוסף</strong>
-          <a className="button" href="#list-task">הוספת משימה ראשונה</a>
+          <FirstTaskLink />
         </div>
       )}
       <header className="room-header" data-paint="sky">
@@ -218,7 +253,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         total={hasBuyPrice(items) ? formatShekel(buyTotal(items)) : undefined}
       />
 
-      <Budget projectId={id} budget={project.budget} costs={costs} />
+      <Budget projectId={id} budget={project.budget} costs={costs} items={items} />
 
       <details className="proj-edit">
         <summary>עריכת פרויקט</summary>
@@ -234,9 +269,10 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
           action={deleteProjectAction}
           fields={{ id }}
           label="מחיקת פרויקט"
-          question="למחוק את הפרויקט עם כל המשימות והרשימה?"
+          question={`למחוק את הפרויקט ${project.name}, עם כל המשימות והרשימה?`}
         />
       </div>
     </main>
+    </UndoHost>
   );
 }
