@@ -2,25 +2,26 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { DeletedToast } from "./deleted-toast";
-import { deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
+import { cardLine, deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
 
 function Card({ s }: { s: ProjectSummary }) {
-  const { project, progress, next, planned } = s;
+  const { project, progress, planned } = s;
   const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
+  const line = cardLine(s);
+  const full = project.status === "בעבודה";
   return (
     <li>
       <Link href={`/projects/${project.id}`} className="proj-card" data-status={project.status}>
         <strong className="proj-name">{project.name}</strong>
-        {next && <span className="proj-next">{next}</span>}
-        {progress.total > 0 && (
+        {line && <span className="proj-next" data-testid="card-line"><bdi>{line}</bdi></span>}
+        {full && progress.total > 0 && (
           <span className="proj-progress">
             <span className="proj-bar" aria-hidden="true"><span style={{ inlineSize: `${pct}%` }} /></span>
             <small>{progressText(progress)}</small>
           </span>
         )}
-        {planned !== null && <span className="proj-next" data-testid="card-planned"><bdi>{plannedText(planned)}</bdi></span>}
-        <span className="proj-status">{project.status}</span>
+        {full && planned !== null && <span className="proj-next" data-testid="card-planned"><bdi>{plannedText(planned)}</bdi></span>}
       </Link>
     </li>
   );
@@ -85,10 +86,19 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
         </>
       ) : (
         <>
-          {active.length > 0 && (
-            <ul className="proj-list" data-testid="active-projects">
-              {active.map((s) => <Card key={s.project.id} s={s} />)}
-            </ul>
+          {[
+            { title: "בעבודה", list: active.filter((s) => s.project.status === "בעבודה") },
+            { title: "רעיונות", list: active.filter((s) => s.project.status !== "בעבודה") },
+          ].map(
+            (g) =>
+              g.list.length > 0 && (
+                <section key={g.title} aria-label={g.title}>
+                  <h2 className="section-title">{g.title} ({g.list.length})</h2>
+                  <ul className="proj-list" data-testid={g.title === "בעבודה" ? "active-projects" : "idea-projects"}>
+                    {g.list.map((s) => <Card key={s.project.id} s={s} />)}
+                  </ul>
+                </section>
+              ),
           )}
           {done.length > 0 && (
             <details className="proj-done">
