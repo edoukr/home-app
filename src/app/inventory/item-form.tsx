@@ -22,7 +22,7 @@ export type ItemValues = {
   note: string;
 };
 
-export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "", lastPlace = null }: { places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string; /** Place of the last item added. */ lastPlace?: string | null }) {
+export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "", lastPlace = null, oneOff = "" }: { /** The list line this item replaces. */ oneOff?: string; places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string; /** Place of the last item added. */ lastPlace?: string | null }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
@@ -51,6 +51,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
     <form action={action} className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
+      {oneOff && <input type="hidden" name="oneOff" value={oneOff} />}
 
       <label className="field">
         <span>שם</span>

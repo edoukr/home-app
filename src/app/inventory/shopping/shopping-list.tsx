@@ -28,7 +28,7 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
         </span>
       </button>
       {line.key.startsWith("o:") && (
-        <Link className="shop-save" href={`/inventory/new?name=${encodeURIComponent(line.name)}&from=${encodeURIComponent("/inventory/shopping")}`}>
+        <Link className="shop-save" href={`/inventory/new?name=${encodeURIComponent(line.name)}&oneOff=${encodeURIComponent(line.key.slice(2))}&from=${encodeURIComponent("/inventory/shopping")}`}>
           שמירה במלאי
         </Link>
       )}
