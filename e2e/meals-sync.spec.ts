@@ -1,0 +1,98 @@
+import { expect, test, type Page } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+/** The number in "3 דברים לקנות" on the pantry tab. */
+async function pantryCount(page: Page): Promise<number> {
+  await page.goto("/inventory");
+  const text = (await page.getByTestId("low-link").textContent()) ?? "";
+  if (text.includes("הכול במלאי")) return 0;
+  if (text.includes("דבר אחד")) return 1;
+  return Number(/\d+/.exec(text)![0]);
+}
+
+test("meal and shopping list agree: bought stays bought, past meals stay off the list", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const [lemon, butter, bread] = [`לימון ${id}`, `חמאה ${id}`, `לחם ${id}`];
+
+  const newMeal = async (name: string, date: string) => {
+    await page.goto("/meals/new");
+    await page.getByLabel("שם הארוחה").fill(name);
+    await page.getByLabel("תאריך", { exact: true }).fill(date);
+    await page.getByLabel("שעה").fill("20:00");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+  };
+  const addDish = async (name: string, ingredients: string) => {
+    await page.getByLabel("שם המנה").fill(name);
+    await page.getByLabel(/מרכיבים/).fill(ingredients);
+    await page.getByRole("button", { name: "+ מנה" }).click();
+    await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
+  };
+
+  // A meal that already happened puts nothing on the list.
+  const old = `ארוחה ישנה ${id}`;
+  await newMeal(old, "28/11/2020");
+  await addDish("מנה", `סוכר ${id}`);
+  await page.goto("/inventory/shopping");
+  await expect(page.getByText(`ארוחה: ${old}`)).toHaveCount(0);
+
+  // A meal to come: tick two in the store and finish.
+  const meal = `ארוחת חג ${id}`;
+  await newMeal(meal, "11/12/2036");
+  await addDish("שקשוקה", `${lemon}, ${butter}`);
+  await page.goto("/inventory/shopping");
+  await page.getByText(lemon, { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: lemon })).toBeChecked();
+  await page.getByText(butter, { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: butter })).toBeChecked();
+  await page.getByRole("button", { name: /סיימנו קניות · בלי חנות/ }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
+
+  // Another dish: the bought ones do not come back.
+  await page.goto("/meals");
+  await page.getByRole("link", { name: new RegExp(meal) }).click();
+  await expect(page.getByRole("button", { name: `${lemon}: נקנה` })).toBeVisible();
+  await addDish("לחם שום", bread);
+  await expect(page.getByRole("link", { name: "אחד נכנס לרשימת הקניות ←" })).toBeVisible();
+  await shot(page, "meal-bought");
+  await page.goto("/inventory/shopping");
+  await expect(page.getByRole("checkbox", { name: bread })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: lemon })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: butter })).toHaveCount(0);
+
+  // Save a one-off to the pantry: the line is replaced by the pantry item, once on the list.
+  const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+  await page.goto("/inventory/shopping");
+  await box.fill(`מתנה ${id}`);
+  await box.press("Enter");
+  await expect(page.getByRole("checkbox", { name: `מתנה ${id}` })).toBeVisible();
+  await page
+    .getByRole("checkbox", { name: `מתנה ${id}` })
+    .locator("xpath=ancestor::li")
+    .getByRole("link", { name: "שמירה במלאי" })
+    .click();
+  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/shopping/);
+  await expect(page.getByRole("checkbox", { name: new RegExp(`מתנה ${id}`) })).toHaveCount(1);
+  await expect(page.getByRole("checkbox", { name: bread })).toBeVisible();
+
+  // The pantry tab counts every line of the list, meal lines included.
+  const lines = await page.getByRole("checkbox").count();
+  expect(await pantryCount(page)).toBe(lines);
+  await shot(page, "pantry-count");
+
+  // Clean up.
+  await page.getByRole("link", { name: `מתנה ${id}`, exact: true }).first().click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await page.goto("/meals");
+  for (const name of [meal, old]) {
+    await page.getByRole("link", { name: new RegExp(name) }).click();
+    await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+    await page.getByRole("button", { name: "כן, למחוק" }).click();
+    await expect(page).toHaveURL(/\/meals$/);
+  }
+});

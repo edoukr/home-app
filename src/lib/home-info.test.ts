@@ -109,6 +109,14 @@ describe("loadHomeInfo", () => {
     expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);
   });
 
+  it("the kitchen line names what is on the shopping list, one-offs too (#333)", async () => {
+    const db = getDb();
+    await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
+    await db.repo("shopping-oneoffs").create({ name: "נורות", checked: false, addedBy: "", createdAt: "x" });
+    await db.repo("shopping-oneoffs").create({ name: "מתנה", checked: false, addedBy: "", createdAt: "x" });
+    expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("חסר: חלב, מתנה ועוד 1");
+  });
+
   it("shows the next task of an active project", async () => {
     const db = getDb();
     const p = await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });

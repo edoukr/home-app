@@ -171,7 +171,8 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
     await box.fill(rice);
     await box.press("Enter");
     await expect(page.getByTestId(`store-${store}`)).toContainText(rice);
-    await expect(page.getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
+    // The pantry item has no "save to pantry" link (other one-offs may be on the list at the same time).
+    await expect(page.locator("li", { has: page.getByRole("checkbox", { name: rice }) }).getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
 
     await box.fill("א".repeat(81));
     await box.press("Enter");
@@ -180,7 +181,7 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
     await box.fill(gift);
     await box.press("Enter");
     await expect(line(page, gift)).toBeVisible();
-    await page.getByRole("link", { name: "שמירה במלאי" }).click();
+    await page.locator("li", { has: page.getByRole("checkbox", { name: gift }) }).getByRole("link", { name: "שמירה במלאי" }).click();
     await expect(page.getByLabel("שם")).toHaveValue(gift);
   } finally {
     await cleanup(page, { items: [rice], store });

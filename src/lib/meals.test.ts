@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { addItem, type Item } from "@/lib/inventory";
 import { loadSections, ONE_OFFS, type OneOff } from "@/lib/shopping";
@@ -19,7 +19,6 @@ import {
   MAX_INGREDIENTS,
   mealLine,
   normalizeName,
-  onListCount,
   onListText,
   parseDateInput,
   parseIngredients,
@@ -39,7 +38,11 @@ import {
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
   resetDb();
+  // "Now" is before the meal dates used below.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-04T10:00:00Z") });
 });
+
+afterEach(() => vi.useRealTimers());
 
 const input = { name: "ארוחת שישי", date: "11/12/2026", time: "20:00", guests: "8" };
 const oneOffs = () => getDb().repo<OneOff>(ONE_OFFS).list();
@@ -193,7 +196,7 @@ describe("dishes and the shopping list", () => {
       ["בצל", "ארוחה: ארוחת שישי", m.id],
       ["עגבניות", "ארוחה: ארוחת שישי", m.id],
     ]);
-    expect(await onListCount(db, m.id)).toBe(2);
+    expect((await loadMealPage(db, m.id))!.onList).toBe(2);
     const [section] = await loadSections(db);
     expect(section.groups).toMatchObject([{ title: "ארוחה: ארוחת שישי", lines: [{ name: "בצל" }, { name: "עגבניות" }] }]);
   });

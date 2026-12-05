@@ -10,7 +10,6 @@ import {
   groupByCategory,
   listItems,
   lowCountText,
-  lowItems,
   parseViewMode,
   subText,
   suggestions,
@@ -18,6 +17,8 @@ import {
   type Item,
 } from "@/lib/inventory";
 import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
+import { loadSyncedSections } from "@/lib/meals";
+import { allLines } from "@/lib/shopping";
 import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount } from "@/lib/units";
 import { KitchenTabs } from "@/app/kitchen-tabs";
@@ -45,7 +46,7 @@ export default async function InventoryPage() {
   const settings = await loadSettings(db);
   const [items, rates, stores] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays), listStores(db)]);
   const now = new Date();
-  const low = lowItems(items);
+  const onList = allLines(await loadSyncedSections(db, now)).length;
   const maybe = suggestions(items, rates, settings.soonDays, now);
   // Items stay in their group when they get low: only the chip turns pink.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
@@ -72,7 +73,7 @@ export default async function InventoryPage() {
         </div>
       ) : (
         <SheetProvider>
-          <Link href={withFrom("/inventory/shopping", "/inventory")} className="inv-low-link" data-testid="low-link">{lowCountText(low.length)}</Link>
+          <Link href={withFrom("/inventory/shopping", "/inventory")} className="inv-low-link" data-testid="low-link">{lowCountText(onList)}</Link>
           {maybe.length > 0 && (
             <section aria-labelledby="inv-maybe" className="inv-maybe">
               <h2 id="inv-maybe" className="section-title">אולי נגמר?</h2>

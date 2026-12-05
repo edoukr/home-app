@@ -1,7 +1,9 @@
 import { budgetedSpent, loadBudgets, totalStatus, type Budgets } from "@/lib/budgets";
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
-import { listItems, lowCountText, lowItems, type Item } from "@/lib/inventory";
+import { lowCountText, type Item } from "@/lib/inventory";
+import { loadSyncedSections } from "@/lib/meals";
+import { allLines } from "@/lib/shopping";
 import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import { choresText } from "@/lib/chores";
@@ -63,10 +65,10 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
-  const [monthExpenses, budgets, inventory, projects, tasks, chores] = await Promise.all([
+  const [monthExpenses, budgets, sections, projects, tasks, chores] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
-    listItems(db),
+    loadSyncedSections(db, now),
     listProjects(db),
     listOpenTasks(db),
     loadToday(db),
@@ -83,7 +85,7 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     date: dateLine(now),
     rooms: {
       work: monthTotalText(monthExpenses, budgets),
-      kitchen: missingItemsText(lowItems(inventory)),
+      kitchen: missingItemsText(allLines(sections)),
       workshop: homeProjectsText(projects, tasks),
       service: choresText(chores.today),
     },

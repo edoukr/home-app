@@ -1,7 +1,8 @@
 import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
+import type { Meal } from "@/lib/meals";
 import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expense } from "@/lib/expenses";
-import { CATEGORIES, COLLECTION as INVENTORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { addToList, CATEGORIES, COLLECTION as INVENTORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
 import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
@@ -311,6 +312,8 @@ export async function finishShopping(
         ...(one.mealId ? { mealId: one.mealId, mealKey: one.mealKey, group: one.group } : {}),
       });
       await repo.delete(id);
+      // The meal learns it was bought, so the next sync does not put the line back.
+      if (one.mealId && one.mealKey) await setMealOverride(db, one.mealId, one.mealKey, "have");
       continue;
     }
     const item = stock.find((i) => i.id === id)!;
@@ -359,7 +362,33 @@ export async function undoFinish(db: Db, undo: unknown): Promise<boolean> {
     await db.repo<Item>(INVENTORY).mutate(i.id, () => ({ amount: i.amount, state: i.state, needNow: i.needNow, checked: i.checked }));
   }
   for (const id of undo.projectIds) await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ done: false, checked: true }));
-  for (const o of undo.oneOffs ?? []) await db.repo<OneOff>(ONE_OFFS).create({ ...o, checked: true });
+  for (const o of undo.oneOffs ?? []) {
+    await db.repo<OneOff>(ONE_OFFS).create({ ...o, checked: true });
+    if (o.mealId && o.mealKey) await setMealOverride(db, o.mealId, o.mealKey, "buy");
+  }
+  return true;
+}
+
+/** Force one ingredient of a meal to "have" or "buy" (the same as a tap on the meal page). A deleted meal is ignored. */
+async function setMealOverride(db: Db, mealId: string, key: string, status: "have" | "buy"): Promise<void> {
+  await db.repo<Meal>("meals").mutate(mealId, (m) => ({ overrides: { ...m.overrides, [key]: status } }));
+}
+
+/** Every line of the list, in the order shown. */
+export function allLines(sections: readonly Section[]): Line[] {
+  return sections.flatMap(sectionLines);
+}
+
+/**
+ * "Save to pantry" on a one-off line: the new pantry item takes its place on the list
+ * (the line goes away). Returns false when the line is not a plain one-off any more.
+ */
+export async function promoteOneOff(db: Db, oneOffId: string, itemId: string, by: string, actor = "", now: Date = new Date()): Promise<boolean> {
+  const repo = db.repo<OneOff>(ONE_OFFS);
+  const one = await repo.get(oneOffId);
+  if (!one || one.mealId) return false;
+  await repo.delete(oneOffId);
+  await addToList(db, itemId, by, actor, now);
   return true;
 }
 
