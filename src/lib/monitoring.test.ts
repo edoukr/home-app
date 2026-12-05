@@ -35,7 +35,7 @@ describe("text helpers", () => {
     expect(percentText(0.004)).toBe("0.4%");
     expect(percentText(0.12)).toBe("12%");
     expect(latencyText(null)).toBe("—");
-    expect(latencyText(84.6)).toBe("85 ms");
+    expect(latencyText(84.6)).toBe("85 מ״ש");
     expect(latencyText(1234)).toBe("1.2 שנ׳");
   });
 });
@@ -147,8 +147,8 @@ describe("loadServerView", () => {
     expect(by.errors.value).toBe("0.2%");
     expect(by.errors.bad).toBe(false);
     expect(by.errors.series.slice(0, 4)).toEqual([null, 0, 0.05, 0]);
-    expect(by.p50.value).toBe("80 ms");
-    expect(by.p95.value).toBe("900 ms");
+    expect(by.p50.value).toBe("80 מ״ש");
+    expect(by.p95.value).toBe("900 מ״ש");
     expect(by.starts.value).toBe("2");
     expect(by.requests.series).toHaveLength(24);
   });

@@ -22,7 +22,7 @@ export default async function GmailPage({ searchParams }: Props) {
     <main>
       <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
-        <h1>Gmail</h1>
+        <h1>מייל</h1>
         <p>חשבוניות מהמייל שלך, רק משולחים של חנויות</p>
       </header>
 
@@ -51,7 +51,7 @@ export default async function GmailPage({ searchParams }: Props) {
       <section data-testid="gmail-senders">
         {watched.length === 0 ? (
           <p>
-            אין שולחים מוגדרים. <Link href="/settings/stores">מוסיפים שולח במקומות הקנייה ←</Link>
+            אין שולחים מוגדרים. <Link href="/settings/stores">מוסיפים שולח במקומות הקנייה&nbsp;←</Link>
           </p>
         ) : (
           <>

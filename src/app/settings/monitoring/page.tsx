@@ -101,7 +101,7 @@ export default async function MonitoringPage({ searchParams }: Props) {
         </ul>
         <Link href="/settings/syncs" className="text-button">לכל הריצות ←</Link>
 
-        <h3>קריאות ל-Vertex (Gemini): {usage.vertex.total}</h3>
+        <h3>קריאות <bdi>Gemini</bdi>: {usage.vertex.total}</h3>
         <ul className="mon-list" data-testid="usage-vertex">
           {usage.vertex.days.map((d) => (
             <li key={d.day}><span>{dayHeading(d.day, today)}</span><strong>{d.count}</strong></li>

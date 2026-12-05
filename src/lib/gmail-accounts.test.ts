@@ -72,7 +72,7 @@ describe("loadGmailView", () => {
     const db = createMemoryDb();
     expect(await loadGmailView(db, "me@x.com")).toEqual({ state: "none", text: "לא מחובר", gmail: "", backfill: "" });
     await saveAccount(db, "me@x.com", "R", "me@gmail.com", env, now);
-    expect(await loadGmailView(db, "ME@x.com")).toEqual({ state: "connected", text: "מחובר כ-me@gmail.com", gmail: "me@gmail.com", backfill: "מייבא הזמנות מ-60 הימים האחרונים… (0 עד עכשיו)" });
+    expect(await loadGmailView(db, "ME@x.com")).toEqual({ state: "connected", text: "מחובר: me@gmail.com", gmail: "me@gmail.com", backfill: "מייבא הזמנות של 60 הימים האחרונים… (0 עד עכשיו)" });
     await db.repo("gmail-accounts").update("me@x.com", { backfillCount: undefined });
     expect((await loadGmailView(db, "me@x.com")).backfill).toContain("(0 עד עכשיו)");
     await db.repo("gmail-accounts").update("me@x.com", { backfillCount: 12 });

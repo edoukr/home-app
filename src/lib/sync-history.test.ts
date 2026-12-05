@@ -67,9 +67,9 @@ describe("words", () => {
     expect(dayHeading("2026-12-02", "2026-12-04")).toBe("יום רביעי, 2 בדצמבר");
   });
   it("fromText", () => {
-    expect(fromText("2026-12-04T12:34:00Z", NOW)).toBe("מ-14:34");
-    expect(fromText("2026-12-03T18:34:00Z", NOW)).toBe("מאתמול 20:34");
-    expect(fromText("2026-12-01T18:34:00Z", NOW)).toBe("מ-01/12/2026 20:34");
+    expect(fromText("2026-12-04T12:34:00Z", NOW)).toBe("מאז 14:34");
+    expect(fromText("2026-12-03T18:34:00Z", NOW)).toBe("מאז אתמול 20:34");
+    expect(fromText("2026-12-01T18:34:00Z", NOW)).toBe("מאז 01/12/2026 20:34");
   });
   it("ageText", () => {
     expect(ageText(NOW.toISOString(), NOW)).toBe("עכשיו");
@@ -126,7 +126,7 @@ describe("buildConnections", () => {
     ];
     const lines = buildConnections(runs, NOW);
     expect(lines.map((l) => [l.title, l.text, l.failed])).toEqual([
-      ["מייל · דפנה", "מנותק מ-20:20 (2 ניסיונות)", true],
+      ["מייל · דפנה", "מנותק מאז 20:20 (2 ניסיונות)", true],
       ["מייל · עדו", "תקין · היום 21:30", false],
       ["ריסאפ · —", "כבוי", false],
       ["ריסאפ · עדו", "תקין · היום 21:10", false],

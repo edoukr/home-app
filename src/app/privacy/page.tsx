@@ -20,7 +20,7 @@ export default function PrivacyPage() {
       </p>
       <h2 className="section-title">שיתוף</h2>
       <p>
-        המידע לא נמכר ולא משותף. הוא נשמר ב-Google Cloud. טקסט של הזמנות נשלח ל-Gemini ב-Vertex AI כדי
+        המידע לא נמכר ולא משותף. הוא נשמר בשירות <bdi>Google Cloud</bdi>. טקסט של הזמנות נשלח לשירות <bdi>Gemini</bdi> (<bdi>Vertex AI</bdi>) כדי
         להבין אותו, ולא משמש לאימון.
       </p>
       <h2 className="section-title">מחיקה</h2>

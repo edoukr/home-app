@@ -173,7 +173,7 @@ describe("speed", () => {
   });
 
   it("formats time", () => {
-    expect(loadTimeText(850.4)).toBe("850 ms");
+    expect(loadTimeText(850.4)).toBe("850 מ״ש");
     expect(loadTimeText(1840)).toBe("1.8 שנ׳");
   });
 

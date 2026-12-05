@@ -32,6 +32,17 @@ test("bar is on every room, tabs are 44px+, and the current room is marked", asy
   expect(home.x).toBeGreaterThan(service.x);
 });
 
+test("at 320px every tab stays on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  await page.goto("/expenses");
+  const nav = page.getByRole("navigation", { name: "חדרים" });
+  const heights = await nav.getByRole("link").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+  expect(new Set(heights).size).toBe(1);
+  const fits = await nav.getByRole("link", { name: "חדר עבודה" }).evaluate((el) => el.scrollWidth <= el.clientWidth);
+  expect(fits).toBe(true);
+});
+
 test("tap each tab; the active one has aria-current", async ({ page }) => {
   await signIn(page);
   await page.goto("/");

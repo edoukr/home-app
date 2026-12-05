@@ -24,6 +24,8 @@ function Row({ row }: { row: LearnedRow }) {
 export default async function LearnedPage() {
   await connection();
   const { learned } = await loadSettingsPage(getDb());
+  // One group alone opens at once, so the page never looks empty.
+  const onlyOne = (learned.known.length > 0) !== (learned.learning.length > 0);
   return (
     <main>
       <BackLink href="/settings" />
@@ -40,7 +42,7 @@ export default async function LearnedPage() {
       ) : (
         <>
           {learned.known.length > 0 && (
-            <details className="learn-group">
+            <details className="learn-group" open={onlyOne}>
               <summary>יודעים כמה מהר נגמר ({learned.known.length})</summary>
               <ul className="learn-list" data-testid="learned">
                 {learned.known.map((r) => <Row key={r.id} row={r} />)}
@@ -48,7 +50,7 @@ export default async function LearnedPage() {
             </details>
           )}
           {learned.learning.length > 0 && (
-            <details className="learn-group">
+            <details className="learn-group" open={onlyOne}>
               <summary>עוד לומדים ({learned.learning.length})</summary>
               <ul className="learn-list" data-testid="learning">
                 {learned.learning.map((r) => <Row key={r.id} row={r} />)}

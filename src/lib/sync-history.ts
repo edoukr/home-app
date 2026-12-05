@@ -57,12 +57,12 @@ export function dayHeading(date: string, today: string): string {
   return dayFormat.format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** "מ-14:34", "מאתמול 20:34" or "מ-01/12/2026 20:34". */
+/** "מאז 14:34", "מאז אתמול 20:34" or "מאז 01/12/2026 20:34". No hyphen before digits: it flips in RTL. */
 export function fromText(iso: string, now: Date): string {
   const word = dateText(todayIso(new Date(iso)), todayIso(now));
-  if (word === "היום") return `מ-${clockText(iso)}`;
-  if (word === "אתמול") return `מאתמול ${clockText(iso)}`;
-  return `מ-${word} ${clockText(iso)}`;
+  if (word === "היום") return `מאז ${clockText(iso)}`;
+  if (word === "אתמול") return `מאז אתמול ${clockText(iso)}`;
+  return `מאז ${word} ${clockText(iso)}`;
 }
 
 /** "עכשיו", "לפני 20 דק׳", "לפני שעה", "לפני 5 שעות", else the date and time. */

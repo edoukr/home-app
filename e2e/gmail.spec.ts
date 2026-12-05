@@ -38,7 +38,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await page.getByRole("button", { name: "חבר Gmail" }).click();
   await expect(page).toHaveURL(/\/settings\/gmail\?msg=connected$/);
   await expect(page.getByRole("status")).toHaveText("Gmail חובר");
-  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   const state = await (await page.request.get(`${FAKE}/__state`)).json();
   expect(state.authQuery).toMatchObject({
     scope: "https://www.googleapis.com/auth/gmail.readonly",
@@ -72,7 +72,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await page.goto("/settings/gmail");
   await expect(page.getByTestId("gmail-status")).toHaveText("צריך לחבר מחדש");
   await page.goto("/settings/syncs?source=gmail");
-  await expect(page.getByTestId("card-gmail-Test")).toContainText(/מנותק מ-\d\d:\d\d/);
+  await expect(page.getByTestId("card-gmail-Test")).toContainText(/מנותק מאז \d\d:\d\d/);
   const failed = page.getByTestId("sync-list").getByRole("listitem").first();
   await expect(failed).toHaveAttribute("data-kind", "failed");
   await expect(failed).toContainText("צריך לחבר מחדש את המייל של Test");
@@ -88,7 +88,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   // One tap on the line goes to Google, and back connected. The line is gone.
   await page.goto("/");
   await page.getByRole("link", { name: /חיבור מחדש/ }).click();
-  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   await page.goto("/");
   await expect(page.getByTestId("gmail-reconnect")).toHaveCount(0);
 
@@ -118,14 +118,14 @@ test("Gmail: the 60-day backfill reads 3 pages over 3 runs, then stops", async (
 
   await page.goto("/settings/gmail");
   await page.getByRole("button", { name: "חבר Gmail" }).click();
-  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
-  await expect(page.getByTestId("gmail-backfill")).toHaveText("מייבא הזמנות מ-60 הימים האחרונים… (0 עד עכשיו)");
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
+  await expect(page.getByTestId("gmail-backfill")).toHaveText("מייבא הזמנות של 60 הימים האחרונים… (0 עד עכשיו)");
 
   // Run 1 and 2: 2 mails each (plus the regular 3-day mail on run 1).
   const one = await (await page.request.post("/api/sync?source=gmail")).json();
   expect(one.gmail).toMatchObject({ ok: true, fetched: 3 });
   await page.goto("/settings/gmail");
-  await expect(page.getByTestId("gmail-backfill")).toHaveText("מייבא הזמנות מ-60 הימים האחרונים… (2 עד עכשיו)");
+  await expect(page.getByTestId("gmail-backfill")).toHaveText("מייבא הזמנות של 60 הימים האחרונים… (2 עד עכשיו)");
   const two = await (await page.request.post("/api/sync?source=gmail")).json();
   expect(two.gmail).toMatchObject({ ok: true, fetched: 2 });
   await page.goto("/settings/gmail");
@@ -156,7 +156,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
     await signIn(page, email);
     await disconnectIfConnected(page);
     await page.getByRole("button", { name: "חבר Gmail" }).click();
-    await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+    await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   }
   await page.request.post("/api/sync?source=gmail");
 
@@ -253,7 +253,7 @@ test("Home: connecting from the line returns home with a note", async ({ page })
   await expect(page.getByRole("status")).toHaveText("המייל חובר");
   await expect(page.getByTestId("gmail-connect")).toHaveCount(0);
   await page.goto("/settings/gmail");
-  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר כ-e2e.person@gmail.example");
+  await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   await page.getByRole("button", { name: "נתק" }).click();
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
 });
