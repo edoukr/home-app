@@ -45,7 +45,7 @@ export default async function MonitoringPage({ searchParams }: Props) {
 
       <nav className="sync-chips" aria-label="תקופה" data-testid="periods">
         {PERIODS.map((p) => (
-          <Link key={p} href={`/settings/monitoring?period=${p}`} className="sync-chip" aria-current={p === period ? "page" : undefined}>
+          <Link replace key={p} href={`/settings/monitoring?period=${p}`} className="sync-chip" aria-current={p === period ? "page" : undefined}>
             {PERIOD_NAMES[p]}
           </Link>
         ))}

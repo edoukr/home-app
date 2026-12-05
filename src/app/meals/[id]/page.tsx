@@ -103,7 +103,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         <p>{page.line}</p>
       </header>
       <p>
-        <Link href={withFrom(`${here}/edit`, from ?? here)} className="text-button">עריכה</Link>
+        <Link href={withFrom(`${here}/edit`, from ? withFrom(here, from) : here)} className="text-button">עריכה</Link>
       </p>
 
       <section aria-labelledby="meal-dishes">

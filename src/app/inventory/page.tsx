@@ -1,4 +1,3 @@
-import { BackLink } from "@/app/back-link";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -57,7 +56,6 @@ export default async function InventoryPage() {
 
   return (
     <main>
-      <BackLink href="/" />
       <header className="room-header" data-paint="sage">
         <h1>מטבח</h1>
       </header>

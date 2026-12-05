@@ -46,6 +46,8 @@ export default async function TrendsPage(props: PageProps<"/expenses/trends">) {
       <nav className="period-switch" aria-label="תקופה">
         {PERIODS.map((p) => (
           <Link
+            replace
+            scroll={false}
             key={p}
             href={`/expenses/trends?period=${p}`}
             aria-current={p === period ? "page" : undefined}
@@ -79,6 +81,8 @@ export default async function TrendsPage(props: PageProps<"/expenses/trends">) {
           <span className="trend-avg-line" style={{ "--ratio": Math.min(1, Math.max(0, view.averageRatio)) } as CSSProperties} aria-hidden="true" />
           {view.bars.map((b) => (
             <Link
+              replace
+              scroll={false}
               key={b.month}
               href={`/expenses/trends?period=${period}&sel=${b.month}`}
               className="trend-bar"

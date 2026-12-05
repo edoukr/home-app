@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { clock, dayOf, loadDay, parseDay, rowOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
@@ -22,7 +21,6 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
 
   return (
     <main>
-      <BackLink href="/" />
       <header className="room-header" data-paint="rose">
         <h1>שירות</h1>
       </header>

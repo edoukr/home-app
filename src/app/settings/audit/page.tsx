@@ -58,7 +58,7 @@ async function History({ query }: { query: Query }) {
               </ul>
             </section>
           ))}
-          {view.next && <Link href={hereHref(query, { cursor: view.next })} className="button">עוד</Link>}
+          {view.next && <Link replace href={hereHref(query, { cursor: view.next })} className="button">עוד</Link>}
         </div>
       )}
     </>
@@ -232,10 +232,10 @@ export default async function AuditPage({ searchParams }: Props) {
       </header>
 
       <nav className="sync-chips" aria-label="תצוגה">
-        <Link href="/settings/audit?tab=history" className="sync-chip" aria-current={tab === "history" ? "page" : undefined}>היסטוריה</Link>
-        <Link href="/settings/audit?tab=all" className="sync-chip" aria-current={tab === "all" ? "page" : undefined}>כל ההוצאות</Link>
-        <Link href="/settings/audit?tab=items" className="sync-chip" aria-current={tab === "items" ? "page" : undefined}>כל המוצרים</Link>
-        <Link href="/settings/audit?tab=projects" className="sync-chip" aria-current={tab === "projects" ? "page" : undefined}>כל הפרויקטים</Link>
+        <Link replace href="/settings/audit?tab=history" className="sync-chip" aria-current={tab === "history" ? "page" : undefined}>היסטוריה</Link>
+        <Link replace href="/settings/audit?tab=all" className="sync-chip" aria-current={tab === "all" ? "page" : undefined}>כל ההוצאות</Link>
+        <Link replace href="/settings/audit?tab=items" className="sync-chip" aria-current={tab === "items" ? "page" : undefined}>כל המוצרים</Link>
+        <Link replace href="/settings/audit?tab=projects" className="sync-chip" aria-current={tab === "projects" ? "page" : undefined}>כל הפרויקטים</Link>
       </nav>
 
       {tab === "history" ? (

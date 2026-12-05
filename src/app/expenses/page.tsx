@@ -1,4 +1,3 @@
-import { BackLink } from "@/app/back-link";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -32,7 +31,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
 
   return (
     <main className="month-screen">
-      <BackLink href="/" />
       <header className="room-header" data-paint="ochre">
         <h1>חדר עבודה</h1>
         <div className="header-links">
