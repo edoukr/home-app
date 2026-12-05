@@ -48,6 +48,17 @@ test("stores: add, validate, a category belongs to one store, edit", async ({ pa
     await expect(page.locator(".field-error").first()).toBeVisible();
     await expect(page.getByText("כבר יש מקום קנייה בשם הזה")).toBeVisible();
     await expect(page.getByText("כתובת האתר לא תקינה")).toBeVisible();
+    // The error is in view and the first bad field has focus, though save was tapped at the bottom.
+    const nameField = page.locator('input[name="name"]');
+    await expect(nameField).toBeFocused();
+    await expect(nameField).toBeInViewport();
+
+    // A bad website alone, with the save button far below it.
+    await nameField.fill(`${a} חדש`);
+    await page.getByRole("button", { name: "שמירה" }).scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.locator('input[name="website"]')).toBeFocused();
+    await expect(page.getByText("כתובת האתר לא תקינה")).toBeInViewport();
 
     await addStore(page, { name: b, kind: "חנות", categories: ["קפה ותה"], projectDefault: true });
     await expect(row(page, b)).toContainText("ברירת מחדל לפרויקטים");

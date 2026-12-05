@@ -36,17 +36,30 @@ describe("badge text", () => {
     expect(pendingBadge(1)).toBe("הוצאה אחת לאישור");
     expect(pendingBadge(3)).toBe("3 הוצאות לאישור");
   });
-  it("failing connections", () => {
-    expect(failingBadge(line({ result: "expired" }))).toBe("חיבור RiseUp פג");
-    expect(failingBadge(line({ result: "rate-limited" }))).toBe("עדכון RiseUp נכשל");
-    expect(failingBadge(line({ source: "gmail", result: "expired" }))).toBe("חיבור המייל פג");
-    expect(failingBadge(line({ source: "gmail", result: "rate-limited" }))).toBe("עדכון המייל נכשל");
+  it("failing connections open the screen that fixes them", () => {
+    expect(failingBadge(line({ result: "expired" }))).toEqual({ text: "חיבור ריסאפ פג", href: "/settings/riseup" });
+    expect(failingBadge(line({ result: "rate-limited" }))).toEqual({ text: "עדכון ריסאפ נכשל", href: "/settings/riseup" });
+    const mine = (result: SyncRun["result"]) => failingBadge(line({ source: "gmail", account: "עדו", result }), "עדו");
+    expect(mine("expired")).toEqual({ text: "חיבור המייל פג", href: "/settings/gmail" });
+    expect(mine("rate-limited")).toEqual({ text: "עדכון המייל נכשל", href: "/settings/syncs" });
+  });
+  it("another person's mail is named and never opens my Gmail page", () => {
+    const theirs = (result: SyncRun["result"]) => failingBadge(line({ source: "gmail", account: "דפנה", result }), "עדו");
+    expect(theirs("expired")).toEqual({ text: "המייל של דפנה מנותק", href: "/settings" });
+    expect(theirs("rate-limited")).toEqual({ text: "עדכון המייל של דפנה נכשל", href: "/settings" });
   });
 });
 
 describe("loadAdminBadge", () => {
   it("empty when all is fine", async () => {
-    expect(await loadAdminBadge(createMemoryDb(), NOW)).toBe("");
+    expect(await loadAdminBadge(createMemoryDb(), "עדו", NOW)).toEqual([]);
+  });
+  it("the same text twice shows once", async () => {
+    const db = createMemoryDb();
+    const runs = db.repo<SyncRun>("sync-runs");
+    await runs.set("a", run({ id: "a", account: "עדו", result: "expired" }));
+    await runs.set("b", run({ id: "b", account: "דפנה", result: "expired" }));
+    expect(await loadAdminBadge(db, "עדו", NOW)).toHaveLength(1);
   });
   it("connection first, then pending, at most two", async () => {
     const db = createMemoryDb();
@@ -54,14 +67,12 @@ describe("loadAdminBadge", () => {
     await runs.set("a", run({ id: "a", result: "expired" }));
     await runs.set("b", run({ id: "b", source: "gmail", account: "דפנה", result: "expired" }));
     await db.repo("bank-transactions").set("t1", { status: "pending", date: "2026-12-01" });
-    const badge = await loadAdminBadge(db, NOW);
-    expect(badge.split(" · ")).toHaveLength(2);
-    expect(badge).toContain("חיבור RiseUp פג");
-    expect(badge).toContain("חיבור המייל פג");
+    const badge = await loadAdminBadge(db, "עדו", NOW);
+    expect(badge.map((b) => b.text).sort()).toEqual(["המייל של דפנה מנותק", "חיבור ריסאפ פג"]);
   });
-  it("pending only", async () => {
+  it("pending only, opens the inbox", async () => {
     const db = createMemoryDb();
     await db.repo("bank-transactions").set("t1", { status: "pending", date: "2026-12-01" });
-    expect(await loadAdminBadge(db, NOW)).toBe("הוצאה אחת לאישור");
+    expect(await loadAdminBadge(db, "", NOW)).toEqual([{ text: "הוצאה אחת לאישור", href: "/expenses/inbox?from=%2F" }]);
   });
 });

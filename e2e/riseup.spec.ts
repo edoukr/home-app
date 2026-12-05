@@ -78,8 +78,12 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   // Expired token.
   await page.request.post(`${FAKE}/__expired?on=1`);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status")).toHaveText("צריך לחדש טוקן בריסאפ");
+  await expect(page.getByRole("status")).toHaveText("הסנכרון לא עבד");
   await expect(page.getByTestId("riseup-status")).toHaveAttribute("data-expired", "true");
+  // A failed try is not an update: it says so once, with the last good time kept apart.
+  await expect(page.getByTestId("riseup-status")).toContainText("הטוקן פג · ניסיון אחרון היום");
+  await expect(page.getByTestId("riseup-status")).not.toContainText("עודכן");
+  await expect(page.getByTestId("riseup-last-ok")).toContainText("עדכון אחרון שהצליח: היום");
   await page.request.post(`${FAKE}/__expired?on=0`);
 });
 
@@ -121,13 +125,16 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(page.getByRole("status")).toHaveText("אין תנועות חדשות");
   await page.request.post(`${FAKE}/__expired?on=1`);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
-  await expect(page.getByRole("status")).toHaveText("צריך לחדש טוקן בריסאפ");
+  await expect(page.getByRole("status")).toHaveText("הסנכרון לא עבד");
   await page.request.post(`${FAKE}/__expired?on=0`);
 
-  // Home tells the admin, and only the admin, that the connection expired.
+  // Home tells the admin, and only the admin, that the connection expired. The pill opens the fix.
   await page.goto("/");
-  await expect(page.getByTestId("admin-badge")).toContainText("חיבור RiseUp פג");
+  await expect(page.getByTestId("admin-badge")).toContainText("חיבור ריסאפ פג");
   await shot(page, "home-admin-badge");
+  await page.getByRole("link", { name: "חיבור ריסאפ פג" }).click();
+  await expect(page).toHaveURL(/\/settings\/riseup$/);
+  await page.goto("/");
   await signIn(page, "partner@example.com");
   await page.goto("/");
   await expect(page.getByTestId("admin-badge")).toHaveCount(0);

@@ -55,12 +55,13 @@ export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | 
 }
 
 /** One row per connection: how fresh it is, or what is wrong. */
-export function connectionRows(lines: readonly ConnectionLine[], riseupOn: boolean, now: Date): Line[] {
+export function connectionRows(lines: readonly ConnectionLine[], me: string, riseupOn: boolean, now: Date): Line[] {
   const rows = lines.map((c): Line => ({
     key: c.key,
     title: c.title,
     text: c.streak ? `${failText(c.source, c.streak.result)} ${fromText(c.streak.startIso, now)}` : `עודכן ${ageText(c.lastAt, now)}`,
-    href: CONNECTION_HREF[c.source],
+    // Gmail is per person: another person's row must not open my own connect page.
+    href: c.source === "gmail" && c.account !== me ? "" : CONNECTION_HREF[c.source],
     failed: c.failed,
   }));
   if (riseupOn && !lines.some((c) => c.source === "riseup")) {
@@ -92,7 +93,7 @@ export async function loadManageView(db: Db, me: string, riseupOn: boolean, now:
   const { known, learning } = page.learned;
   return {
     attention: attention.slice(0, MAX_ATTENTION),
-    connections: connectionRows(lines, riseupOn, now),
+    connections: connectionRows(lines, me, riseupOn, now),
     home: [
       { key: "stores", title: "מקומות קנייה", text: String(stores.length), href: withFrom("/settings/stores", "/settings"), failed: false },
       { key: "budgets", title: "תקציב חודשי", text: "", href: withFrom("/expenses/budgets", "/settings"), failed: false },

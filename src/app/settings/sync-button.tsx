@@ -21,7 +21,7 @@ export function SyncButton() {
           })
         }
       >
-        עדכן עכשיו
+        {pending ? "מעדכן…" : "עדכן עכשיו"}
       </button>
       {message && <p className="copy-status" role="status">{message}</p>}
     </>

@@ -33,7 +33,8 @@ export type BankTransaction = {
 };
 
 export type RiseupStatus = "ok" | "expired";
-export type RiseupState = { status: RiseupStatus; lastSyncAt: string };
+/** `lastSyncAt` is the last try (even a failed one). `lastOkAt` is the last try that worked, "" if never. */
+export type RiseupState = { status: RiseupStatus; lastSyncAt: string; lastOkAt: string };
 
 export const RISEUP_STATE_DOC = "riseup";
 
@@ -134,14 +135,20 @@ export type SyncOptions = {
 };
 
 async function saveState(db: Db, status: RiseupStatus, lastSyncAt: string): Promise<void> {
-  await db.repo<RiseupState & { id: string }>("settings").set(RISEUP_STATE_DOC, { status, lastSyncAt });
+  const before = await loadRiseupState(db);
+  const lastOkAt = status === "ok" ? lastSyncAt : (before?.lastOkAt ?? "");
+  await db.repo<RiseupState & { id: string }>("settings").set(RISEUP_STATE_DOC, { status, lastSyncAt, lastOkAt });
 }
 
 /** Current status for the settings page. */
 export async function loadRiseupState(db: Db): Promise<RiseupState | undefined> {
   const doc = await db.repo<RiseupState & { id: string }>("settings").get(RISEUP_STATE_DOC);
   if (!doc) return undefined;
-  return { status: doc.status === "expired" ? "expired" : "ok", lastSyncAt: String(doc.lastSyncAt ?? "") };
+  const status = doc.status === "expired" ? "expired" : "ok";
+  const lastSyncAt = String(doc.lastSyncAt ?? "");
+  // Older docs have no lastOkAt: an "ok" state's last try was a good one.
+  const lastOkAt = doc.lastOkAt === undefined ? (status === "ok" ? lastSyncAt : "") : String(doc.lastOkAt);
+  return { status, lastSyncAt, lastOkAt };
 }
 
 type Fetched = { ok: true; items: unknown[] } | { ok: false; reason: "expired" | "rate-limited" | "error" };

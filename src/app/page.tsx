@@ -2,7 +2,7 @@ import { auth, signOut } from "@/auth";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
-import { touchLastSeen } from "@/lib/users";
+import { loadFirstNames, touchLastSeen } from "@/lib/users";
 import { loadHomeInfo } from "@/lib/home-info";
 import { isAdmin, loadAdminBadge } from "@/lib/admin";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
@@ -19,7 +19,9 @@ export default async function Home({ searchParams }: Props) {
   const connect = reconnect ? undefined : await loadConnectLine(getDb(), session?.user?.email);
   const message = HOME_MESSAGES[(await searchParams).gmail ?? ""];
   const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
-  const badge = admin ? await loadAdminBadge(getDb()) : "";
+  const email = session?.user?.email;
+  const me = admin && email ? (await loadFirstNames(getDb(), [email]))[email] : "";
+  const badge = admin ? await loadAdminBadge(getDb(), me) : [];
   const name = session?.user?.name?.split(" ")[0];
 
   return (
@@ -50,9 +52,15 @@ export default async function Home({ searchParams }: Props) {
       {info.lastExpense && <p className="home-last" data-testid="last-expense">{info.lastExpense}</p>}
       <div className="home-footer">
         {admin && (
-          <span>
+          <span className="admin-links">
             <Link href="/settings" className="text-button">ניהול</Link>
-            {badge && <span className="admin-badge" data-testid="admin-badge">{badge}</span>}
+            {badge.length > 0 && (
+              <span data-testid="admin-badge" style={{ display: "contents" }}>
+                {badge.map((b) => (
+                  <Link key={b.text} href={b.href} className="admin-badge">{b.text}</Link>
+                ))}
+              </span>
+            )}
           </span>
         )}
         <form
