@@ -29,7 +29,6 @@ export default async function MealsPage() {
       <BackLink href="/" />
       <header className="room-header" data-paint="sage">
         <h1>מטבח</h1>
-        <p>מזווה</p>
       </header>
       <KitchenTabs current="meals" />
 

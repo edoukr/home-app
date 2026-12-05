@@ -17,6 +17,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   // The meals tab starts empty.
   await page.goto("/meals");
   await expect(page.getByRole("heading", { name: "מטבח" })).toBeVisible();
+  await expect(page.locator("header.room-header p")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "ארוחות" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "+ ארוחה ←" }).click();
 
