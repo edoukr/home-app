@@ -6,6 +6,7 @@ import { addProject } from "@/lib/projects";
 import { saveSettings } from "@/lib/settings";
 import {
   learnedTable,
+  usageText,
   learningText,
   loadItemHistory,
   loadSettingsPage,
@@ -49,6 +50,11 @@ describe("texts", () => {
   it("usesText / learningText", () => {
     expect(usesText(1)).toBe("שימוש אחד");
     expect(usesText(0)).toBe("0 שימושים");
+    expect(usageText("היום", 1)).toBe("שימוש אחרון: היום · שימוש אחד");
+    expect(usageText("אתמול", 3)).toBe("שימוש אחרון: אתמול · 3 שימושים");
+    expect(usageText("", 2)).toBe("2 שימושים");
+    expect(usageText("", 0)).toBe("עוד לא היה שימוש");
+    expect(usageText("26/08/2026", 0)).toBe("שימוש אחרון: 26/08/2026");
     expect(learningText(2)).toBe("עוד לומדים (2 שימושים)");
   });
   it("useTimeText is Jerusalem time, 24h", () => {

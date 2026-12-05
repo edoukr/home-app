@@ -5,17 +5,15 @@ import { getDb } from "@/lib/db";
 import { withFrom } from "@/lib/nav";
 import { loadSettingsPage, type LearnedRow } from "@/lib/settings-info";
 
-function Row({ row }: { row: LearnedRow }) {
+/** In the "still learning" group the title already says so: no middle line. */
+function Row({ row, learning = false }: { row: LearnedRow; learning?: boolean }) {
   return (
     <li>
       <Link href={withFrom(`/settings/items/${row.id}`, "/settings/learned")} className="learn-row">
         <strong>{row.name}</strong>
-        <span>{row.rate}</span>
+        {!learning && <span>{row.rate}</span>}
         {row.daysLeft && <span>{row.daysLeft}</span>}
-        <small>
-          {row.lastUse ? `שימוש אחרון: ${row.lastUse} · ` : ""}
-          {row.uses} שימושים
-        </small>
+        <small>{row.usage}</small>
       </Link>
     </li>
   );
@@ -53,7 +51,7 @@ export default async function LearnedPage() {
             <details className="learn-group" open={onlyOne}>
               <summary>עוד לומדים ({learned.learning.length})</summary>
               <ul className="learn-list" data-testid="learning">
-                {learned.learning.map((r) => <Row key={r.id} row={r} />)}
+                {learned.learning.map((r) => <Row key={r.id} row={r} learning />)}
               </ul>
             </details>
           )}

@@ -240,6 +240,14 @@ export type HistoryView = {
   filter: { section: Section | ""; person: string; q: string };
 };
 
+/** What the empty history says. With a filter it says nothing matched; without, that nothing was logged yet. */
+export function emptyHistory(filter: HistoryView["filter"]): { title: string; text: string; filtered: boolean } {
+  const q = filter.q.trim();
+  if (q) return { title: `לא נמצאו פעולות ל״${q}״`, text: "נסו חיפוש אחר, או נקו את הסינון.", filtered: true };
+  if (filter.section || filter.person) return { title: "לא נמצאו פעולות", text: "אין פעולות שמתאימות לסינון.", filtered: true };
+  return { title: "אין פעולות", text: "כל הוספה, שינוי ומחיקה יירשמו כאן.", filtered: false };
+}
+
 export function parseSection(raw: string | undefined): Section | "" {
   return SECTIONS.find((s) => s === raw) ?? "";
 }

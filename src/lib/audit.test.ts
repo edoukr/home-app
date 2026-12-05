@@ -8,6 +8,7 @@ import {
   PAGE_SIZE,
   changeText,
   expenseChanges,
+  emptyHistory,
   expenseLabel,
   loadHistory,
   parseSection,
@@ -20,6 +21,17 @@ import {
 const NOW = new Date("2026-12-05T10:00:00Z");
 const base: EventInput = { section: "expenses", action: "add", entityId: "e1", label: "חלב · ₪10", actor: "a@x.com", source: "ידני" };
 const events = (db: Db) => db.repo<AuditEvent>(COLLECTION).list();
+
+describe("emptyHistory", () => {
+  it("says nothing matched when a filter is on", () => {
+    expect(emptyHistory({ section: "", person: "", q: "zzz" })).toMatchObject({ title: "לא נמצאו פעולות ל״zzz״", filtered: true });
+    expect(emptyHistory({ section: "", person: "a", q: " " })).toMatchObject({ title: "לא נמצאו פעולות", filtered: true });
+    expect(emptyHistory({ section: "expenses", person: "", q: "" }).filtered).toBe(true);
+  });
+  it("says nothing was logged without a filter", () => {
+    expect(emptyHistory({ section: "", person: "", q: "" })).toEqual({ title: "אין פעולות", text: "כל הוספה, שינוי ומחיקה יירשמו כאן.", filtered: false });
+  });
+});
 
 describe("recordEvent", () => {
   it("stores the event with time and clipped text", async () => {

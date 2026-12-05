@@ -22,7 +22,8 @@ test("settings: store and days changes show up under הגדרות", async ({ pag
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByRole("status")).toHaveText("נשמר");
   await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
-  await expect(page).toHaveURL(/\/settings\/shopping$/);
+  await page.getByRole("button", { name: "כן, לאפס" }).click();
+  await expect(page).toHaveURL(/\/settings\/shopping\?reset=1$/);
 
   // Delete the store.
   await page.goto("/settings/stores");

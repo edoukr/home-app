@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { loadAllExpenses } from "@/lib/audit-expenses";
 import { loadAllItems, STATUS_NAMES, STATUSES } from "@/lib/audit-items";
 import { loadAllProjects, STATUS_NAMES as PROJECT_STATUS_NAMES, STATUSES as PROJECT_STATUSES } from "@/lib/audit-project-list";
-import { loadHistory, SECTIONS, SECTION_NAMES } from "@/lib/audit";
+import { emptyHistory, loadHistory, SECTIONS, SECTION_NAMES } from "@/lib/audit";
 import { getDb } from "@/lib/db";
 import { withFrom } from "@/lib/nav";
 
@@ -22,6 +22,7 @@ function hereHref(query: Query, extra: Record<string, string> = {}): string {
 
 async function History({ query }: { query: Query }) {
   const view = await loadHistory(getDb(), query, query.cursor ?? "");
+  const empty = emptyHistory(view.filter);
   return (
     <>
       <form method="get" className="audit-filters" data-testid="history-filters">
@@ -38,9 +39,10 @@ async function History({ query }: { query: Query }) {
         <button type="submit" className="button">סינון</button>
       </form>
       {view.days.length === 0 ? (
-        <div className="empty">
-          <strong>אין פעולות</strong>
-          כל הוספה, שינוי ומחיקה יירשמו כאן.
+        <div className="empty" data-testid="history-empty">
+          <strong>{empty.title}</strong>
+          {empty.text}
+          {empty.filtered && <Link replace href="/settings/audit?tab=history" className="text-button">ניקוי סינון</Link>}
         </div>
       ) : (
         <div data-testid="audit-list">

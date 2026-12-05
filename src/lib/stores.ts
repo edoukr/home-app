@@ -29,6 +29,8 @@ export type Store = {
   /** Lowercase sender emails ("a@b.com") or whole domains ("@b.com") of this store's receipt emails. */
   senders: string[];
   createdAt: string;
+  /** Set on every edit. With createdAt it is the version an edit form was loaded with. */
+  updatedAt?: string;
 };
 
 export type StoreInput = {
@@ -40,14 +42,17 @@ export type StoreInput = {
   isProjectDefault?: boolean;
   /** Comma or newline separated. */
   senders?: string;
+  /** Version the edit form was loaded with (see `storeVersion`). Missing: no stale check. */
+  version?: string;
 };
 export type StoreField = keyof StoreInput;
 export type StoreErrors = Partial<Record<StoreField, string>>;
-export type ValidStore = Omit<Store, "id" | "createdAt">;
+export type ValidStore = Omit<Store, "id" | "createdAt" | "updatedAt">;
 export type StoreValidation = { ok: true; value: ValidStore } | { ok: false; errors: StoreErrors };
 
 export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
+  stale: "מישהו שינה את מקום הקנייה בינתיים. מוצגים הערכים החדשים, בדקו ונסו שוב",
   nameTaken: "כבר יש מקום קנייה בשם הזה",
   kind: "צריך לבחור סוג",
   website: "כתובת האתר לא תקינה",
@@ -62,7 +67,17 @@ export function isKind(value: string): value is StoreKind {
   return (KINDS as readonly string[]).includes(value);
 }
 
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("he") === b.trim().toLocaleLowerCase("he");
+/** Trim and collapse inner whitespace: "  שופרסל  דיל " -> "שופרסל דיל". */
+export function normalizeName(name: string): string {
+  return name.replace(/\s+/g, " ").trim();
+}
+
+const sameName = (a: string, b: string) => normalizeName(a).toLocaleLowerCase("he") === normalizeName(b).toLocaleLowerCase("he");
+
+/** The version of a store, for the stale-form check. */
+export function storeVersion(store: Pick<Store, "createdAt" | "updatedAt">): string {
+  return store.updatedAt ?? store.createdAt;
+}
 
 /** "example.com" -> "https://example.com/". undefined when it is not a web address. */
 export function normalizeWebsite(raw: string): string | undefined {
@@ -118,7 +133,7 @@ function withSenders(store: Store): Store {
 export function validateStore(input: StoreInput, others: readonly Store[] = []): StoreValidation {
   const errors: StoreErrors = {};
 
-  const name = (input.name ?? "").trim();
+  const name = normalizeName(input.name ?? "");
   if (!name || name.length > MAX_NAME_LENGTH) errors.name = ERRORS.name;
   else if (others.some((s) => sameName(s.name, name))) errors.name = ERRORS.nameTaken;
 
@@ -272,14 +287,24 @@ export async function addStore(db: Db, input: StoreInput, now: Date = new Date()
   return { ok: true, store };
 }
 
-export type SaveStoreResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: StoreErrors };
+export type SaveStoreResult =
+  | { ok: true }
+  | { ok: false; notFound: true }
+  /** `stale` is set when someone saved after the form was loaded: the current store. */
+  | { ok: false; errors: StoreErrors; stale?: Store };
 
 export async function updateStore(db: Db, id: string, input: StoreInput, actor = "", now: Date = new Date()): Promise<SaveStoreResult> {
   const before = await repo(db).get(id);
   if (!before) return { ok: false, notFound: true };
   const result = validateStore(input, (await repo(db).list()).filter((s) => s.id !== id));
   if (!result.ok) return result;
-  await repo(db).update(id, result.value);
+  let stale = false;
+  const saved = await repo(db).mutate(id, (doc) => {
+    stale = input.version !== undefined && input.version !== storeVersion(doc);
+    return stale ? undefined : { ...result.value, updatedAt: now.toISOString() };
+  });
+  // `saved` is the current store: it exists, we read it above and the callback ran.
+  if (stale) return { ok: false, errors: { version: ERRORS.stale }, stale: withSenders(saved!) };
   await takeOver(db, id, result.value);
   await logStoreEdited(db, actor, id, withSenders(before), result.value, now);
   return { ok: true };

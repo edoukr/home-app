@@ -1,11 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { resetSettingsAction, saveSettingsAction, type SettingsFormState } from "./actions";
 
-type Props = { soonDays: number; windowDays: number };
+type Props = { soonDays: number; windowDays: number; /** Just reset to the defaults. */ wasReset?: boolean };
 
-export function SettingsForm({ soonDays, windowDays }: Props) {
+export function SettingsForm({ soonDays, windowDays, wasReset = false }: Props) {
+  // Kept here, not in the form: the form remounts after a save and must not fold the section.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [state, action, pending] = useActionState<SettingsFormState, FormData>(saveSettingsAction, {});
   const values = state.values ?? { soonDays: String(soonDays), windowDays: String(windowDays) };
   const errors = state.errors ?? {};
@@ -18,7 +21,7 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
           <small className="field-hint">למשל 3: מה שצפוי להיגמר בשלושת הימים הקרובים עולה לרשימה. 1 עד 14. ברירת מחדל: 3</small>
           {errors.soonDays && <small className="field-error" role="alert">{errors.soonDays}</small>}
         </label>
-        <details className="more" open={!!errors.windowDays}>
+        <details className="more" open={advancedOpen || !!errors.windowDays} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}>
           <summary>מתקדם</summary>
           <label className="field">
             <span>כמה ימים אחורה להסתכל כדי להבין כמה מהר נגמר</span>
@@ -30,9 +33,16 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
         <button type="submit" className="button" disabled={pending}>שמירה</button>
         {state.saved && <p className="copy-status" role="status">נשמר</p>}
       </form>
-      <form action={resetSettingsAction}>
-        <button type="submit" className="text-button">חזרה לברירות מחדל</button>
-      </form>
+      {asking ? (
+        <form action={resetSettingsAction} className="confirm" role="alertdialog" aria-label="אישור איפוס">
+          <strong>לחזור לברירות המחדל? המספרים ששמרתם יימחקו.</strong>
+          <button type="submit" className="button button-danger">כן, לאפס</button>
+          <button type="button" className="text-button" onClick={() => setAsking(false)}>לא, להשאיר</button>
+        </form>
+      ) : (
+        <button type="button" className="text-button" onClick={() => setAsking(true)}>חזרה לברירות מחדל</button>
+      )}
+      {wasReset && !asking && <p className="copy-status" role="status">חזרנו לברירות המחדל</p>}
     </>
   );
 }

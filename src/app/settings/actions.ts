@@ -34,7 +34,7 @@ export async function resetSettingsAction() {
   if (!email) redirect("/login");
   await resetSettings(getDb(), email);
   revalidatePath("/", "layout");
-  redirect("/settings/shopping", RedirectType.replace);
+  redirect("/settings/shopping?reset=1", RedirectType.replace);
 }
 
 export type AccountFormState = { error?: string; saved?: boolean; value?: string };

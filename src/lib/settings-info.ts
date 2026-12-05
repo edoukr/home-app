@@ -26,6 +26,8 @@ export type LearnedRow = {
   lastUse: string;
   /** Uses inside the learning window. */
   uses: number;
+  /** The small line: "שימוש אחרון: היום · שימוש אחד", or "עוד לא היה שימוש". */
+  usage: string;
 };
 
 export type Learned = { known: LearnedRow[]; learning: LearnedRow[] };
@@ -33,6 +35,12 @@ export type Learned = { known: LearnedRow[]; learning: LearnedRow[] };
 /** "שימוש אחד", "3 שימושים". */
 export function usesText(n: number): string {
   return n === 1 ? "שימוש אחד" : `${n} שימושים`;
+}
+
+/** One count and the last use: "שימוש אחרון: היום · שימוש אחד". Never used: "עוד לא היה שימוש". */
+export function usageText(lastUse: string, uses: number): string {
+  if (uses === 0) return lastUse ? `שימוש אחרון: ${lastUse}` : "עוד לא היה שימוש";
+  return lastUse ? `שימוש אחרון: ${lastUse} · ${usesText(uses)}` : usesText(uses);
 }
 
 /** "עוד לומדים (2 שימושים)". */
@@ -55,13 +63,15 @@ export function learnedTable(
     const inWindow = mine.filter((u) => Date.parse(u.at) >= from && Date.parse(u.at) <= now.getTime()).length;
     const last = mine.map((u) => u.at).sort().at(-1);
     const rate = rates[item.id];
+    const lastUse = last === undefined ? "" : dateText(todayIso(new Date(last)), today);
     const row: LearnedRow = {
       id: item.id,
       name: item.name,
       rate: rate === undefined ? learningText(inWindow) : weeklyRateText(rate, item.unit),
       daysLeft: rate === undefined ? "" : daysLeftText(daysLeft(item, rate)),
-      lastUse: last === undefined ? "" : dateText(todayIso(new Date(last)), today),
+      lastUse,
       uses: inWindow,
+      usage: usageText(lastUse, inWindow),
     };
     return { row, days: rate === undefined ? undefined : daysLeft(item, rate) };
   });

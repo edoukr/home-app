@@ -11,19 +11,23 @@ export function StoreForm({
   owners,
   initial,
   id,
+  version,
   from,
 }: {
+  /** Version the form was loaded with (see `storeVersion`). */
+  version?: string;
   from?: string | null;
   kinds: readonly string[];
   categories: readonly string[];
   /** Store name that owns each category now, for other stores. */
   owners: Record<string, string>;
-  initial: Required<StoreInput>;
+  initial: Required<Omit<StoreInput, "version">>;
   id?: string;
 }) {
   const [state, action, pending] = useActionState<StoreFormState, FormData>(saveStore, {});
   const v = { ...initial, ...state.input };
   const e = state.errors ?? {};
+  const currentVersion = state.version ?? version;
   const formRef = useRef<HTMLFormElement>(null);
 
   // After a failed save the form is long and the errors are above the button: go to the first one.
@@ -35,8 +39,10 @@ export function StoreForm({
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="expense-form">
+    // A new version (someone else saved first) remounts the form with their values.
+    <form ref={formRef} action={action} className="expense-form" key={currentVersion}>
       {id && <input type="hidden" name="id" value={id} />}
+      {id && <input type="hidden" name="version" defaultValue={currentVersion ?? ""} />}
       {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
@@ -104,6 +110,7 @@ export function StoreForm({
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 
+      {e.version && <small className="field-error" role="alert">{e.version}</small>}
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>

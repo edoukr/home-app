@@ -5,12 +5,14 @@ import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { afterSave } from "@/lib/nav";
-import { addStore, deleteStore, updateStore, type StoreField, type StoreInput } from "@/lib/stores";
+import { addStore, deleteStore, sendersText, storeVersion, updateStore, type Store, type StoreField, type StoreInput } from "@/lib/stores";
 
 export type StoreFormState = {
   errors?: Partial<Record<StoreField, string>>;
   /** Echoed back so a failed submit keeps what was typed. */
   input?: StoreInput;
+  /** Set when the form was stale: the version of the values now shown. */
+  version?: string;
 };
 
 async function email(): Promise<string> {
@@ -36,11 +38,18 @@ export async function saveStore(_prev: StoreFormState, formData: FormData): Prom
   };
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, input };
   const id = text(formData, "id");
+  const version = text(formData, "version");
   const db = getDb();
-  const result = id ? await updateStore(db, id, input, await email()) : await addStore(db, input, undefined, await email());
+  const result = id ? await updateStore(db, id, { ...input, version: version || undefined }, await email()) : await addStore(db, input, undefined, await email());
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
     redirect(afterSave(formData.get("from"), "/settings/stores"), RedirectType.replace);
+  }
+  // Someone saved first: show their values (and the new version) instead of the old form.
+  const s = "stale" in result ? (result.stale as Store | undefined) : undefined;
+  if (s) {
+    const fresh = { name: s.name, kind: s.kind, website: s.website, note: s.note, categories: s.categories, isProjectDefault: s.isProjectDefault, senders: sendersText(s.senders) };
+    return { errors: result.errors, input: fresh, version: storeVersion(s) };
   }
   return { errors: result.errors, input };
 }

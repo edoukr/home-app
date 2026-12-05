@@ -29,6 +29,8 @@ import {
   storeMeta,
   sendersCount,
   watchedStores,
+  normalizeName,
+  storeVersion,
   updateStore,
   validateStore,
   type Store,
@@ -209,6 +211,34 @@ describe("storage", () => {
     expect(await updateStore(db, a.store.id, { name: "ב", kind: "חנות" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
     expect(await updateStore(db, a.store.id, { name: "א", kind: "אונליין", note: "n" })).toEqual({ ok: true });
     expect(await getStore(db, a.store.id)).toMatchObject({ kind: "אונליין", note: "n" });
+  });
+
+  it("normalizes names: inner spaces collapse before the duplicate check and before saving", async () => {
+    const db = getDb();
+    expect(normalizeName("  שופרסל   דיל\t")).toBe("שופרסל דיל");
+    const a = await addStore(db, { name: "שופרסל דיל", kind: "חנות" });
+    if (!a.ok) throw new Error("expected ok");
+    expect(await addStore(db, { name: "  שופרסל  דיל ", kind: "חנות" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+    expect(await updateStore(db, a.store.id, { name: " רמי   לוי ", kind: "חנות" })).toEqual({ ok: true });
+    expect((await getStore(db, a.store.id))?.name).toBe("רמי לוי");
+  });
+
+  it("refuses a save from an old form and returns the current store", async () => {
+    const db = getDb();
+    const a = await addStore(db, { name: "רמי לוי", kind: "חנות" }, new Date("2026-12-01T10:00:00Z"));
+    if (!a.ok) throw new Error("expected ok");
+    const v0 = storeVersion(a.store);
+    expect(v0).toBe(a.store.createdAt);
+    // Edo renames it.
+    expect(await updateStore(db, a.store.id, { name: "רמי לוי שיווק", kind: "חנות", version: v0 }, "", new Date("2026-12-02T10:00:00Z"))).toEqual({ ok: true });
+    // Dafna saves the old form.
+    const stale = await updateStore(db, a.store.id, { name: "רמי לוי", kind: "חנות", categories: ["אפייה"], version: v0 });
+    expect(stale).toMatchObject({ ok: false, errors: { version: ERRORS.stale }, stale: { name: "רמי לוי שיווק", senders: [] } });
+    expect(await getStore(db, a.store.id)).toMatchObject({ name: "רמי לוי שיווק", categories: [] });
+    // With the new version it goes through.
+    const fresh = storeVersion((await getStore(db, a.store.id))!);
+    expect(fresh).toBe("2026-12-02T10:00:00.000Z");
+    expect(await updateStore(db, a.store.id, { name: "רמי לוי", kind: "חנות", version: fresh })).toEqual({ ok: true });
   });
 
   it("deleting a store sends its items and project items back to the defaults", async () => {
