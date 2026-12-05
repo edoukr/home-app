@@ -39,6 +39,12 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await expect(page.getByTestId("trend-average")).toHaveText("₪500");
   await expect(page.getByTestId("trend-cat").first()).toContainText("מכולת");
 
+  // The average line stays inside the chart and never touches the heading.
+  const chartBox = (await page.locator(".trend-chart").boundingBox())!;
+  const lineBox = (await page.locator(".trend-avg-line").boundingBox())!;
+  expect(lineBox.y).toBeGreaterThanOrEqual(chartBox.y);
+  expect(lineBox.y).toBeLessThanOrEqual(chartBox.y + chartBox.height);
+
   // Tapping the oldest bar shows its top categories and links to the month.
   await page.getByTestId("trend-bar").first().click();
   const detail = page.getByTestId("trend-detail");

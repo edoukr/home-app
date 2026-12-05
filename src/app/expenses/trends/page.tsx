@@ -1,4 +1,5 @@
 import { BackLink } from "@/app/back-link";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -75,7 +76,7 @@ export default async function TrendsPage(props: PageProps<"/expenses/trends">) {
       <section aria-labelledby="by-month">
         <h2 id="by-month" className="section-title">לפי חודש</h2>
         <div className="trend-chart" dir="ltr">
-          <span className="trend-avg-line" style={{ bottom: `${Math.round(view.averageRatio * 100)}%` }} aria-hidden="true" />
+          <span className="trend-avg-line" style={{ "--ratio": Math.min(1, Math.max(0, view.averageRatio)) } as CSSProperties} aria-hidden="true" />
           {view.bars.map((b) => (
             <Link
               key={b.month}

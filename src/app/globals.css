@@ -983,7 +983,7 @@ span.month-step { border-color: transparent; }
 .trend-stats strong[data-up="true"] { color: var(--ink); }
 
 .trend-chart { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-bottom: 22px; }
-.trend-avg-line { position: absolute; inset-inline: 0; margin-bottom: 22px; border-top: 2px dashed var(--ink-soft); pointer-events: none; }
+.trend-avg-line { position: absolute; inset-inline: 0; bottom: calc(22px + (100% - 22px) * var(--ratio, 0)); border-top: 2px dashed var(--ink-soft); pointer-events: none; }
 .trend-bar { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; color: var(--ink); text-decoration: none; }
 .trend-bar small { position: absolute; bottom: -22px; font-size: 0.75rem; }
 .trend-fill { display: block; width: 100%; min-height: 2px; background: var(--ochre); border-radius: var(--radius); }
