@@ -13,6 +13,7 @@ import {
   ERRORS,
   STATUSES,
   deleteProject,
+  purgeDeletedProjects,
   deleteProjectItem,
   getProject,
   isKind,
@@ -292,6 +293,9 @@ describe("storage", () => {
 
     await deleteProject(db, a.project.id);
     expect(await getProject(db, a.project.id)).toBeUndefined();
+    // Soft delete: the content stays until the purge.
+    expect(await listProjectItems(db, a.project.id)).toHaveLength(2);
+    await purgeDeletedProjects(db, new Date(Date.now() + 8 * 86400000));
     expect(await listProjectItems(db, a.project.id)).toEqual([]);
     expect(await listProjectItems(db, b.project.id)).toHaveLength(1);
     expect(await countActive(db)).toBe(0);

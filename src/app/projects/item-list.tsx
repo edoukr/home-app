@@ -2,7 +2,7 @@
 
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { MAX_ITEM_LENGTH, sortItemsStable, type ItemField } from "@/lib/projects";
-import { ConfirmDelete } from "./confirm-delete";
+import { DeleteWithUndo } from "./undo-host";
 import { StoreSelect, type StoreOption } from "./store-select";
 import { deleteItemAction, editItemAction, toggleItemAction } from "./actions";
 
@@ -129,12 +129,12 @@ function Row({ item, stores, defaultStore }: { item: ItemRowData } & Stores) {
         {item.line}
       </button>
       {item.store && <small className="todo-store">{item.store}</small>}
-      <ConfirmDelete
-        compact
+      <DeleteWithUndo
         action={deleteItemAction}
+        kind="item"
         fields={{ projectId: item.projectId, id: item.id }}
         label={`מחיקה: ${item.line}`}
-        question="למחוק?"
+        name={item.text}
       />
       {failed && <ErrorToast message="לא הצלחנו לשמור את הסימון. נסו שוב" onDone={() => setFailed(false)} />}
     </li>
@@ -145,14 +145,25 @@ function Row({ item, stores, defaultStore }: { item: ItemRowData } & Stores) {
  * Open items first, ticked ones at the bottom, but only as of the page load: ticking a row never
  * moves the rows around it, so the next tap lands on the row you meant.
  */
-export function ItemList({ items, stores = [], defaultStore }: { items: ItemRowData[] } & Partial<Stores>) {
+export function ItemList({ items, stores = [], defaultStore, foldDone = false }: { items: ItemRowData[]; foldDone?: boolean } & Partial<Stores>) {
   const [seen, setSeen] = useState<ReadonlyMap<string, boolean>>(() => new Map(items.map((i) => [i.id, i.done])));
   if (items.some((i) => !seen.has(i.id))) {
     setSeen(new Map([...seen, ...items.filter((i) => !seen.has(i.id)).map((i): [string, boolean] => [i.id, i.done])]));
   }
+  const sorted = sortItemsStable(items, seen);
+  // Tasks that were already done when the page loaded fold away; a task ticked just now stays where it is.
+  const folded = foldDone ? sorted.filter((i) => seen.get(i.id)) : [];
+  const open = foldDone ? sorted.filter((i) => !seen.get(i.id)) : sorted;
+  const rows = (list: ItemRowData[]) => list.map((i) => <Row key={i.id} item={i} stores={stores} defaultStore={defaultStore} />);
   return (
-    <ul className="todo-items">
-      {sortItemsStable(items, seen).map((i) => <Row key={i.id} item={i} stores={stores} defaultStore={defaultStore} />)}
-    </ul>
+    <>
+      <ul className="todo-items">{rows(open)}</ul>
+      {folded.length > 0 && (
+        <details className="proj-done" data-testid="folded-tasks">
+          <summary>בוצעו ({folded.length})</summary>
+          <ul className="todo-items">{rows(folded)}</ul>
+        </details>
+      )}
+    </>
   );
 }

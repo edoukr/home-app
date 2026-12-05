@@ -9,6 +9,7 @@ import {
   buildTimeline,
   costTotal,
   deleteProject,
+  purgeDeletedProjects,
   deleteProjectCost,
   ERRORS,
   getProject,
@@ -160,6 +161,8 @@ describe("storage", () => {
     await deleteProjectCost(db, id, a.cost.id);
     expect(await listProjectCosts(db, id)).toHaveLength(1);
     await deleteProject(db, id);
+    expect(await listProjectCosts(db, id)).toHaveLength(1);
+    await purgeDeletedProjects(db, new Date(Date.now() + 8 * 86400000));
     expect(await listProjectCosts(db, id)).toHaveLength(0);
   });
 });

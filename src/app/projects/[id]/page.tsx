@@ -9,7 +9,8 @@ import {
   budgetText,
   buildTimeline,
   buyTotal,
-  costTotal,
+  boughtCosts,
+  spentTotal,
   decodeStageState,
   droppedStages,
   hasBuyPrice,
@@ -36,6 +37,7 @@ import { deletePhotoAction, deleteCostAction, deleteProjectAction } from "../act
 import { ItemList } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
+import { DeleteWithUndo, UndoHost } from "../undo-host";
 import { ItemAdd } from "../item-add";
 import { FirstTaskLink } from "../first-task-link";
 import { SavedToast } from "../saved-toast";
@@ -79,6 +81,7 @@ function List({
           }))}
           stores={stores.map((s) => ({ id: s.id, name: s.name }))}
           defaultStore={projectDefaultStore(stores)?.name}
+          foldDone={kind === "task"}
         />
       )}
     </section>
@@ -144,8 +147,10 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
   );
 }
 
-function Budget({ projectId, budget, costs }: { projectId: string; budget: number | null; costs: ProjectCost[] }) {
-  const spent = costTotal(costs);
+function Budget({ projectId, budget, costs, items }: { projectId: string; budget: number | null; costs: ProjectCost[]; items: ProjectItem[] }) {
+  // Bought to-buy items with a price count here without typing them again.
+  const bought = boughtCosts(items);
+  const spent = spentTotal(costs, items);
   const parts = budget === null ? null : budgetParts(budget, spent);
   const text = budgetText(budget, spent);
   const over = overBudget(budget, spent);
@@ -166,7 +171,7 @@ function Budget({ projectId, budget, costs }: { projectId: string; budget: numbe
         </div>
       )}
       <CostAdd projectId={projectId} />
-      {costs.length === 0 ? (
+      {costs.length === 0 && bought.length === 0 ? (
         <p className="todo-empty">אין עלויות.</p>
       ) : (
         <ul className="todo-items">
@@ -175,10 +180,16 @@ function Budget({ projectId, budget, costs }: { projectId: string; budget: numbe
             return (
               <li key={c.id}>
                 <span className="todo-text">{line}</span>
-                <ConfirmDelete compact action={deleteCostAction} fields={{ projectId, id: c.id }} label={`מחיקה: ${line}`} question="למחוק?" />
+                <DeleteWithUndo action={deleteCostAction} kind="cost" fields={{ projectId, id: c.id }} label={`מחיקה: ${line}`} name={c.text} />
               </li>
             );
           })}
+          {bought.map((b) => (
+            <li key={`bought-${b.id}`} data-testid="bought-cost">
+              <span className="todo-text">{`${b.text} · ${formatShekel(b.amount)}`}</span>
+              <small className="todo-store">מהרשימה</small>
+            </li>
+          ))}
         </ul>
       )}
     </section>
@@ -209,6 +220,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const resetKey = `${items.length}-${costs.length}`;
 
   return (
+    <UndoHost>
     <main>
       <BackLink href="/projects" />
       {saved && <SavedToast key={saved} projectId={id} dropped={dropped} undo={dropped.length > 0 ? undoText : ""} />}
@@ -237,7 +249,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         total={hasBuyPrice(items) ? formatShekel(buyTotal(items)) : undefined}
       />
 
-      <Budget projectId={id} budget={project.budget} costs={costs} />
+      <Budget projectId={id} budget={project.budget} costs={costs} items={items} />
 
       <details className="proj-edit">
         <summary>עריכת פרויקט</summary>
@@ -253,9 +265,10 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
           action={deleteProjectAction}
           fields={{ id }}
           label="מחיקת פרויקט"
-          question="למחוק את הפרויקט עם כל המשימות והרשימה?"
+          question={`למחוק את הפרויקט ${project.name}, עם כל המשימות והרשימה?`}
         />
       </div>
     </main>
+    </UndoHost>
   );
 }

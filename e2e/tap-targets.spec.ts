@@ -21,7 +21,7 @@ test("cancel links and delete buttons are at least 44px wide and tall", async ({
   expect(d.height).toBeGreaterThanOrEqual(44);
 });
 
-test("project delete confirm keeps the item name readable on its own line", async ({ page }) => {
+test("project item delete shows an undo toast above the bottom nav", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(`מחיקה ${Date.now()}`);
@@ -30,12 +30,10 @@ test("project delete confirm keeps the item name readable on its own line", asyn
   await page.getByRole("textbox").first().fill("לתלות מדף חדש");
   await page.getByRole("button", { name: /הוספה|שמירה/ }).first().click();
   await page.getByRole("button", { name: /^מחיקה/ }).first().click();
-  const li = page.locator(".todo-items li", { has: page.locator(".confirm-inline") });
-  const text = (await li.locator(".todo-text").boundingBox())!;
-  const confirm = (await li.locator(".confirm-inline").boundingBox())!;
-  expect(text.height).toBeLessThan(60);
-  expect(confirm.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
-  const b = (await page.getByRole("button", { name: "כן, למחוק" }).boundingBox())!;
+  const toast = page.getByTestId("undo-toast");
+  await expect(toast).toContainText("נמחק: לתלות מדף חדש");
+  const b = (await toast.getByRole("button", { name: "ביטול" }).boundingBox())!;
+  expect(b.height).toBeGreaterThanOrEqual(44);
   const nav = (await page.locator(".bottom-nav").boundingBox())!;
   expect(b.y + b.height).toBeLessThanOrEqual(nav.y + 1);
 });

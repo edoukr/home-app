@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { listProjects, loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
+import { DeletedToast } from "./deleted-toast";
+import { deletedProjectName, listProjects, loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
 
 function Card({ s }: { s: ProjectSummary }) {
@@ -24,10 +25,13 @@ function Card({ s }: { s: ProjectSummary }) {
   );
 }
 
-export default async function ProjectsPage(props: { searchParams: Promise<{ show?: string }> }) {
+export default async function ProjectsPage(props: { searchParams: Promise<{ show?: string; deleted?: string | string[] }> }) {
   await connection();
-  const group = parseGroup((await props.searchParams).show);
+  const params = await props.searchParams;
+  const group = parseGroup(params.show);
   const db = getDb();
+  const deletedId = Array.isArray(params.deleted) ? params.deleted[0] : params.deleted;
+  const deletedName = deletedId ? await deletedProjectName(db, deletedId) : undefined;
   const now = new Date();
   const [{ active, done }, all] = await Promise.all([loadProjectSummaries(db), listProjects(db)]);
   const counts = groupCounts(all, now);
@@ -35,6 +39,7 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
 
   return (
     <main>
+      {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
       <header className="room-header" data-paint="sky">
         <h1>סדנה</h1>
       </header>
