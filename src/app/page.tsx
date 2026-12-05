@@ -66,7 +66,7 @@ export default async function Home({ searchParams }: Props) {
       )}
       {message && <OneTimeNote text={message} cleanPath="/" />}
       <p className="lede">לאיזה חדר נכנסים?</p>
-      <FloorPlan info={info.rooms} />
+      <FloorPlan info={info.rooms} meal={info.meal} />
       {pending > 0 && (
         <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">
           <span>{pendingText(pending)}</span>

@@ -1,16 +1,43 @@
 import Link from "next/link";
+import { withFrom } from "@/lib/nav";
 import { SECTIONS } from "@/lib/sections";
 
 /** The home screen: the house as a floor plan, 4 rooms. */
-export function FloorPlan({ painted = true, info }: { painted?: boolean; info?: Record<string, string> }) {
+export function FloorPlan({
+  painted = true,
+  info,
+  meal,
+}: {
+  painted?: boolean;
+  info?: Record<string, string>;
+  /** The next meal: a line in the kitchen tile that opens the meal. */
+  meal?: { text: string; href: string };
+}) {
   return (
     <nav className="plan" data-painted={painted} aria-label="Rooms" aria-hidden={!painted || undefined}>
-      {SECTIONS.map((s) =>
-        painted ? (
-          <Link key={s.slug} href={s.href} className={`room room-${s.slug}`} data-paint={s.paint}>
+      {SECTIONS.map((s) => {
+        const inside = (
+          <>
             <span className="room-title">{s.title}</span>
             <span className="room-holds">{s.holds}</span>
             {info?.[s.slug] && <span className="room-live">{info[s.slug]}</span>}
+          </>
+        );
+        // A tile with a meal holds two links (a link cannot sit inside a link).
+        if (painted && meal && s.slug === "kitchen") {
+          return (
+            <div key={s.slug} className={`room room-${s.slug}`} data-paint={s.paint} data-testid="room-kitchen">
+              <Link href={s.href} className="room-main">{inside}</Link>
+              <Link href={withFrom(meal.href, "/")} className="room-meal" data-testid="home-meal" prefetch={false}>
+                {meal.text}
+              </Link>
+              <span className="door" aria-hidden />
+            </div>
+          );
+        }
+        return painted ? (
+          <Link key={s.slug} href={s.href} className={`room room-${s.slug}`} data-paint={s.paint}>
+            {inside}
             <span className="door" aria-hidden />
           </Link>
         ) : (
@@ -18,8 +45,8 @@ export function FloorPlan({ painted = true, info }: { painted?: boolean; info?: 
             <span className="room-name">{s.title}</span>
             <span className="door" />
           </div>
-        ),
-      )}
+        );
+      })}
       <span className="front-door" aria-hidden />
     </nav>
   );

@@ -40,7 +40,7 @@ export function CopyButton({ text }: { text: string }) {
   }
   return (
     <>
-      <button type="button" className="button" onClick={copy}>
+      <button type="button" className="text-button" onClick={copy}>
         העתקה כטקסט
       </button>
       <p role="status" className="copy-status">
