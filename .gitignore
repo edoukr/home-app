@@ -57,3 +57,4 @@ tf.plan
 
 # owner screenshots from e2e (see e2e/helpers.ts shot)
 /screens/
+/layout-shots/
