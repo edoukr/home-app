@@ -59,9 +59,12 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await buy.getByRole("checkbox", { name: "לוח עץ · ₪120" }).click();
   await expect(buy.getByRole("checkbox", { name: "לוח עץ · ₪120" })).toBeChecked();
   await expect(page.getByTestId("buy-total")).toContainText("₪15.50");
+  await expect(page.getByTestId("planned-text")).toHaveText("צפוי ₪15.50");
+  await shot(page, "project-planned-spend");
 
   await page.goto("/projects");
   const card = page.getByRole("link", { name }).first();
+  await expect(card.getByTestId("card-planned")).toHaveText("צפוי ₪15.50");
   await expect(card).toContainText("בעבודה");
   await expect(card).toContainText("לקדוח");
   await expect(card).toContainText("1 מתוך 2");

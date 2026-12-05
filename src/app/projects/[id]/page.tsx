@@ -7,6 +7,8 @@ import {
   budgetPercent,
   budgetParts,
   budgetText,
+  plannedText,
+  plannedTotal,
   buildTimeline,
   buyTotal,
   boughtCosts,
@@ -154,6 +156,7 @@ function Budget({ projectId, budget, costs, items }: { projectId: string; budget
   const parts = budget === null ? null : budgetParts(budget, spent);
   const text = budgetText(budget, spent);
   const over = overBudget(budget, spent);
+  const planned = plannedText(plannedTotal(items));
   return (
     <section aria-labelledby="costs-title" data-testid="costs">
       <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
@@ -165,6 +168,7 @@ function Budget({ projectId, budget, costs, items }: { projectId: string; budget
           </strong>{over && " · חריגה מהתקציב"}
         </p>
       )}
+      {planned && <p className="proj-total" data-testid="planned-text"><bdi>{planned}</bdi></p>}
       {budget !== null && (
         <div className="proj-bar proj-bar-ink" role="img" aria-label={`נוצל ${budgetPercent(budget, spent)}% מהתקציב`}>
           <span style={{ inlineSize: `${budgetPercent(budget, spent)}%` }} data-over={over} />

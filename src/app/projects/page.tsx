@@ -2,11 +2,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { DeletedToast } from "./deleted-toast";
-import { deletedProjectName, listProjects, loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
+import { deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
 
 function Card({ s }: { s: ProjectSummary }) {
-  const { project, progress, next } = s;
+  const { project, progress, next, planned } = s;
   const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
   return (
     <li>
@@ -19,6 +19,7 @@ function Card({ s }: { s: ProjectSummary }) {
             <small>{progressText(progress)}</small>
           </span>
         )}
+        {planned !== null && <span className="proj-next" data-testid="card-planned"><bdi>{plannedText(planned)}</bdi></span>}
         <span className="proj-status">{project.status}</span>
       </Link>
     </li>

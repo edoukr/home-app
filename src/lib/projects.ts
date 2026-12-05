@@ -397,6 +397,16 @@ export function buyTotal(items: readonly ProjectItem[]): number {
   return items.filter((i) => i.kind === "buy" && !i.done).reduce((sum, i) => sum + (i.price ?? 0), 0);
 }
 
+/** Planned spend: open to-buy prices, or null when none has a price (a 0 would read as a fact). */
+export function plannedTotal(items: readonly ProjectItem[]): number | null {
+  return hasBuyPrice(items) ? buyTotal(items) : null;
+}
+
+/** "צפוי ₪1,200", "" when there is no plan. */
+export function plannedText(planned: number | null): string {
+  return planned === null ? "" : `צפוי ${formatShekel(planned)}`;
+}
+
 /** True when at least one open to-buy item has a price. Without one the total would read as a fact. */
 export function hasBuyPrice(items: readonly ProjectItem[]): boolean {
   return items.some((i) => i.kind === "buy" && !i.done && i.price !== null);
@@ -531,14 +541,14 @@ export async function listOpenTasks(db: Db): Promise<ProjectItem[]> {
   return all.map(withStore).filter((i) => !i.done);
 }
 
-export type ProjectSummary = { project: Project; counts: Counts; progress: Progress; next: string | undefined };
+export type ProjectSummary = { project: Project; counts: Counts; progress: Progress; next: string | undefined; planned: number | null };
 
 /** All projects, split active/done, each with its open counts. */
 export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSummary[]; done: ProjectSummary[] }> {
   const [all, allItems] = await Promise.all([listProjects(db), items(db).list()]);
   const summary = (project: Project): ProjectSummary => {
     const own = allItems.map(withStore).filter((i) => i.projectId === project.id);
-    return { project, counts: countItems(own), progress: taskProgress(own), next: nextTask(own) };
+    return { project, counts: countItems(own), progress: taskProgress(own), next: nextTask(own), planned: plannedTotal(own) };
   };
   const { active, done } = splitProjects(all);
   return { active: active.map(summary), done: done.map(summary) };
