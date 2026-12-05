@@ -251,7 +251,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(rows.nth(0)).toContainText("צריך טוקן חדש ברייזאפ");
   await expect(rows.nth(0)).toHaveAttribute("data-kind", "failed");
   await expect(rows.nth(0).getByRole("link", { name: /לרייזאפ/ })).toHaveAttribute("href", "/settings/riseup");
-  await expect(rows.nth(1)).toContainText(/עדכונ(ים|ון) .*בלי חדש/);
+  await expect(rows.nth(1)).toContainText(/(עדכון אחד|\d+ עדכונים) בלי חדש/);
   await expect(rows.nth(2)).toContainText("3 חדשות");
   await expect(rows.nth(2)).toHaveText(/\d\d:\d\d/);
 
@@ -259,6 +259,8 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   const found = rows.nth(2);
   await expect(rows.nth(1).getByTestId("run-details")).toHaveCount(0);
   await found.locator("summary").click();
+  // The head parts (time, source, count) are spaced, not glued together.
+  expect(await found.locator("summary").evaluate((el) => getComputedStyle(el).columnGap)).toBe("8px");
   const shopLine = found.getByTestId("run-details").getByRole("listitem").filter({ hasText: "סופר שכונתי" });
   await expect(shopLine).toContainText("₪77.77");
   await expect(shopLine).toContainText(`10/02/2017`);

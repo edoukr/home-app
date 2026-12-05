@@ -7,6 +7,7 @@ import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
 import Link from "next/link";
 import { listStores, watchedStores } from "@/lib/stores";
+import { OneTimeNote } from "@/app/one-time-note";
 import { disconnectGmailAction } from "./actions";
 
 type Props = { searchParams: Promise<{ msg?: string }> };
@@ -27,7 +28,7 @@ export default async function GmailPage({ searchParams }: Props) {
         <p>חשבוניות מהמייל שלך, רק משולחים של חנויות</p>
       </header>
 
-      {message && <p className="copy-status" role="status">{message}</p>}
+      {message && <OneTimeNote text={message} cleanPath="/settings/gmail" className="copy-status" />}
 
       <p className="sync-status" data-testid="gmail-status" data-state={view.state}>{view.text}</p>
 

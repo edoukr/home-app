@@ -18,7 +18,7 @@ import { loadWebView } from "@/lib/web-metrics";
 import { loadUsageSummary } from "@/lib/usage-events";
 import { todayIso } from "@/lib/expenses";
 import { dayHeading } from "@/lib/sync-history";
-import { loadUsageView } from "@/lib/usage";
+import { failuresText, loadUsageView, runsText } from "@/lib/usage";
 
 type Props = { searchParams: Promise<{ period?: string }> };
 
@@ -90,13 +90,12 @@ export default async function MonitoringPage({ searchParams }: Props) {
             </ul>
           </>
         )}
-        <p className="mon-note">קניות ומלאי: עוד לא נשמר מי סימן ומתי, ולכן אין נתון.</p>
 
         <h3>סנכרונים</h3>
         <ul className="mon-list" data-testid="usage-syncs">
           {usage.syncs.map((s) => (
             <li key={s.key} data-failed={s.failures > 0}>
-              <span>{s.label}: {s.runs} ריצות, {s.failures} כשלים</span>
+              <span>{s.label}: {runsText(s.runs)}, {failuresText(s.failures)}</span>
               <small>הצלחה אחרונה: {s.lastSuccess}</small>
             </li>
           ))}

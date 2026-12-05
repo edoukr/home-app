@@ -10,6 +10,7 @@ import { riseupConfigured } from "@/lib/riseup";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
 import { dismissConnectLineAction } from "./gmail-prompt-actions";
 import { FloorPlan } from "./floor-plan";
+import { OneTimeNote } from "./one-time-note";
 
 type Props = { searchParams: Promise<{ gmail?: string }> };
 
@@ -45,7 +46,7 @@ export default async function Home({ searchParams }: Props) {
           </form>
         </div>
       )}
-      {message && <p className="copy-status" role="status">{message}</p>}
+      {message && <OneTimeNote text={message} cleanPath="/" />}
       <p className="lede">לאיזה חדר נכנסים?</p>
       <FloorPlan info={info.rooms} />
       {pending > 0 && (

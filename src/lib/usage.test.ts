@@ -3,7 +3,17 @@ import { createMemoryDb } from "@/lib/db/memory";
 import type { Expense } from "@/lib/expenses";
 import { logRun } from "@/lib/sync-log";
 import type { User } from "@/lib/users";
-import { MAX_VERTEX_DAYS, callsText, countVertexCall, loadUsageView, periodStart } from "./usage";
+import { MAX_VERTEX_DAYS, callsText, countVertexCall, failuresText, loadUsageView, periodStart, runsText } from "./usage";
+
+describe("runsText and failuresText", () => {
+  it("use the right Hebrew plural", () => {
+    expect(runsText(1)).toBe("ריצה אחת");
+    expect(runsText(3)).toBe("3 ריצות");
+    expect(runsText(0)).toBe("0 ריצות");
+    expect(failuresText(1)).toBe("כשל אחד");
+    expect(failuresText(2)).toBe("2 כשלים");
+  });
+});
 
 const NOW = new Date("2026-12-04T10:00:00Z");
 const ago = (hours: number) => new Date(NOW.getTime() - hours * 3600_000);
