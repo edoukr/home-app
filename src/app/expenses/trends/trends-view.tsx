@@ -32,43 +32,75 @@ export function TrendsView(props: {
     window.history.replaceState(null, "", `/expenses/trends${query}`);
   }
 
+  const periodChips = (
+    <nav className="period-switch" aria-label="תקופה">
+      {PERIODS.map((p) => (
+        <button
+          type="button"
+          key={p}
+          onClick={() => go(p, undefined)}
+          aria-current={p === period ? "page" : undefined}
+          className="period-chip"
+        >
+          {PERIOD_LABELS[p]}
+        </button>
+      ))}
+    </nav>
+  );
+
+  // Nothing to chart: one message and one action.
+  if (view.empty) {
+    return (
+      <>
+        {periodChips}
+        <div className="empty" data-testid="trend-empty">
+          <strong>אין עדיין הוצאות לתקופה הזאת</strong>
+          <Link href="/expenses/new" className="button">+ הוספת הוצאה</Link>
+        </div>
+      </>
+    );
+  }
+
+  const stats = (
+    <section
+      className="trend-stats"
+      aria-label="סיכום"
+      style={{ gridTemplateColumns: `repeat(${view.versus ? 3 : 2}, 1fr)` }}
+    >
+      <div>
+        <strong data-testid="trend-total">{view.total}</strong>
+        <small>סך הכול</small>
+      </div>
+      <div>
+        <strong data-testid="trend-average">{view.average}</strong>
+        <small>ממוצע לחודש</small>
+      </div>
+      {view.versus && (
+        <div>
+          <strong data-testid="trend-versus" data-up={view.versus.up}>
+            {view.versus.text.split(" ")[0]}
+          </strong>
+          <small>{view.versus.text.split(" ").slice(1).join(" ")}</small>
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <>
-      <nav className="period-switch" aria-label="תקופה">
-        {PERIODS.map((p) => (
-          <button
-            type="button"
-            key={p}
-            onClick={() => go(p, undefined)}
-            aria-current={p === period ? "page" : undefined}
-            className="period-chip"
-          >
-            {PERIOD_LABELS[p]}
-          </button>
-        ))}
-      </nav>
-
-      <section className="trend-stats" aria-label="סיכום">
-        <div>
-          <strong data-testid="trend-total">{view.total}</strong>
-          <small>סך הכול</small>
-        </div>
-        <div>
-          <strong data-testid="trend-average">{view.average}</strong>
-          <small>ממוצע לחודש</small>
-        </div>
-        <div>
-          <strong data-testid="trend-versus" data-up={view.versus?.up}>
-            {view.versus ? view.versus.text.split(" ")[0] : "—"}
-          </strong>
-          <small>{view.versus ? view.versus.text.split(" ").slice(1).join(" ") : "אין תקופה להשוואה"}</small>
-        </div>
-      </section>
+      {periodChips}
+      {stats}
 
       <section aria-labelledby="by-month">
         <h2 id="by-month" className="section-title">לפי חודש</h2>
         <div className="trend-chart" dir="ltr">
-          <span className="trend-avg-line" style={{ "--ratio": Math.min(1, Math.max(0, view.averageRatio)) } as CSSProperties} aria-hidden="true" />
+          {view.comparable && (
+            <span
+              className="trend-avg-line"
+              style={{ "--ratio": Math.min(1, Math.max(0, view.averageRatio)) } as CSSProperties}
+              aria-hidden="true"
+            />
+          )}
           {view.bars.map((b) => (
             <button
               type="button"
@@ -85,7 +117,9 @@ export function TrendsView(props: {
             </button>
           ))}
         </div>
-        <p className="trend-legend">קו מקווקו: ממוצע לחודש · פסים: החודש הנוכחי, עוד לא נגמר</p>
+        <p className="trend-legend">
+          {view.comparable ? "קו מקווקו: ממוצע לחודש · " : ""}פסים: החודש הנוכחי, עוד לא נגמר
+        </p>
 
         <div className="trend-detail" data-testid="trend-detail">
           <h3>{monthTitle(chosen.month)} · {chosen.amount}</h3>
@@ -108,31 +142,25 @@ export function TrendsView(props: {
 
       <section aria-labelledby="by-cat">
         <h2 id="by-cat" className="section-title">קטגוריות</h2>
-        {view.categories.length === 0 ? (
-          <div className="empty"><strong>אין הוצאות בתקופה הזאת</strong></div>
-        ) : (
-          <>
-            <ul className="trend-cats">
-              {view.categories.map((c) => (
-                <li key={c.name} data-testid="trend-cat">
-                  <span className="cat-name">{c.name}</span>
-                  <svg className="spark" viewBox="0 0 60 20" aria-hidden="true">
-                    <polyline points={c.sparkPoints} fill="none" stroke="currentColor" strokeWidth="2" />
-                  </svg>
-                  <span className="cat-amount">{c.total}</span>
-                  {c.chip ? (
-                    <span className="trend-chip" data-up={c.chip.up}>
-                      <bdi dir="ltr">{c.chip.text}</bdi>
-                    </span>
-                  ) : (
-                    <span />
-                  )}
-                </li>
-              ))}
-            </ul>
-            <p className="trend-legend">האחוז: שינוי בחודש האחרון שנגמר מול הממוצע של החודשים שלפניו</p>
-          </>
-        )}
+        <ul className="trend-cats">
+          {view.categories.map((c) => (
+            <li key={c.name} data-testid="trend-cat">
+              <span className="cat-name">{c.name}</span>
+              <svg className="spark" viewBox="0 0 60 20" aria-hidden="true">
+                <polyline points={c.sparkPoints} fill="none" stroke="currentColor" strokeWidth="2" />
+              </svg>
+              <span className="cat-amount">{c.total}</span>
+              {c.chip ? (
+                <span className="trend-chip" data-up={c.chip.up}>
+                  <bdi dir="ltr">{c.chip.text}</bdi>
+                </span>
+              ) : (
+                <span />
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="trend-legend">האחוז: שינוי בחודש האחרון שנגמר מול הממוצע של החודשים שלפניו</p>
       </section>
     </>
   );
