@@ -49,6 +49,11 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(buy.getByText("מסמרים · ")).toHaveCount(0);
 
   // Tick one task and one to-buy item.
+  for (const list of [tasks, buy]) {
+    const box = await list.getByRole("checkbox").first().boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
   await tasks.getByRole("checkbox", { name: "למדוד את הקיר" }).click();
   await expect(tasks.getByRole("checkbox", { name: "למדוד את הקיר" })).toBeChecked();
   await buy.getByRole("checkbox", { name: "לוח עץ · ₪120" }).click();

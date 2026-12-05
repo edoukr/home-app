@@ -378,7 +378,14 @@ a { color: inherit; }
   border: 0;
 }
 .todo-check { font-weight: 700; }
-.todo-check { border: 2px solid var(--ink); width: 28px; height: 28px; margin: 8px; border-radius: var(--radius); }
+.todo-check { position: relative; }
+.todo-check::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
 .todo-empty { color: var(--ink-soft); }
 
 /* ---------- Expenses: month screen ---------- */
