@@ -28,6 +28,9 @@ test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }
   await expect(page.getByTestId("chore-home")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "+ הוספת הוצאה" })).toBeVisible();
   await expect(page.getByRole("link", { name: "רשימת קניות" })).toBeVisible();
+  for (const name of ["+ הוספת הוצאה", "רשימת קניות"]) {
+    await expect(page.getByRole("link", { name })).toHaveCSS("text-decoration-line", "none");
+  }
   await shot(page, "floor-plan");
 
   // Each door opens a room with the room name as h1; the kitchen has its tabs.

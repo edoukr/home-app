@@ -184,6 +184,13 @@ a { color: inherit; }
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
+}
+
+a.button,
+a.button:hover,
+a.button:visited {
+  text-decoration: none;
 }
 
 .text-button {
