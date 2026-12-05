@@ -1206,34 +1206,22 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
   inset-inline: 0;
   bottom: 0;
   z-index: 20;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
   background: var(--paper);
   border-top: var(--wall) solid var(--ink);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .bottom-nav a {
-  flex: 1 1 0;
   min-width: 0;
   min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 2px;
-  text-align: center;
   text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.15;
-  white-space: nowrap;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
-@media (max-width: 359px) {
-  .bottom-nav a { font-size: 0.8rem; padding: 0 1px; }
-}
-.bottom-nav a[aria-current="page"] {
-  color: var(--on-paint);
-  background: var(--ochre);
-}
+.bottom-nav svg { display: block; flex: none; }
 
 /* ---------- Shared: open/closed marker on every collapsible line ---------- */
 details:not(.inbox-more) > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
