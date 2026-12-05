@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect, RedirectType } from "next/navigation";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import { saveDisplayName } from "@/lib/people";
@@ -11,6 +10,8 @@ import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings
 export type SettingsFormState = {
   errors?: SettingsErrors;
   saved?: boolean;
+  /** Set after "back to defaults", so the form can say so. */
+  reset?: boolean;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: { soonDays: string; windowDays: string };
 };
@@ -27,11 +28,11 @@ export async function saveSettingsAction(_prev: SettingsFormState, formData: For
   return { saved: true, values };
 }
 
-export async function resetSettingsAction() {
+export async function resetSettingsAction(): Promise<SettingsFormState> {
   const email = await requireAdmin();
   await resetSettings(getDb(), email);
   revalidatePath("/", "layout");
-  redirect("/settings/shopping", RedirectType.replace);
+  return { reset: true };
 }
 
 export type AccountFormState = { error?: string; saved?: boolean; value?: string };
