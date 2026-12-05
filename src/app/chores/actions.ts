@@ -21,6 +21,11 @@ async function email(): Promise<string | undefined> {
   return (await auth())?.user?.email ?? undefined;
 }
 
+/** The chore lists and the home card: not the whole layout, which re-fetches every link in view. */
+function revalidateChores() {
+  for (const path of ["/chores", "/chores/all", "/meals", "/"]) revalidatePath(path);
+}
+
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
 /** Tap = done. Returns what the toast needs to undo it. */
@@ -29,7 +34,7 @@ export async function doneAction(id: string): Promise<DoneState> {
   if (!by) return null;
   const meal = parseCardId(id);
   const result = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
-  revalidatePath("/", "layout");
+  revalidateChores();
   return result ?? null;
 }
 
@@ -38,7 +43,7 @@ export async function undoAction(id: string, logId: string, previous: number | n
   const meal = parseCardId(id);
   if (meal) await untickTask(getDb(), meal.mealId, meal.taskId);
   else await undoDone(getDb(), id, logId, typeof previous === "number" ? previous : null, await email());
-  revalidatePath("/", "layout");
+  revalidateChores();
 }
 
 /** Tap a checked chore again: untick today's tap. */
@@ -47,7 +52,7 @@ export async function undoTodayAction(id: string): Promise<void> {
   const meal = parseCardId(id);
   if (meal) await untickTask(getDb(), meal.mealId, meal.taskId);
   else await undoToday(getDb(), id, undefined, await email());
-  revalidatePath("/", "layout");
+  revalidateChores();
 }
 
 /** "ביטול" on a line of the day list: remove that one log. */
@@ -55,7 +60,7 @@ export async function undoLogAction(logId: string): Promise<void> {
   const by = await email();
   if (!by) return;
   await undoLog(getDb(), String(logId), by);
-  revalidatePath("/", "layout");
+  revalidateChores();
 }
 
 /** "נעשה עוד משהו ביום הזה": record a forgotten chore on an earlier day. */
@@ -63,7 +68,7 @@ export async function doneOnAction(choreId: string, day: string): Promise<void> 
   const by = await email();
   if (!by) return;
   await markDoneOn(getDb(), String(choreId), String(day), by);
-  revalidatePath("/", "layout");
+  revalidateChores();
 }
 
 export async function saveChore(_prev: ChoreFormState, formData: FormData): Promise<ChoreFormState> {

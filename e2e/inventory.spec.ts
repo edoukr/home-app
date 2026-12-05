@@ -517,3 +517,22 @@ test("new item: plurals and staples get a category guess", async ({ page }) => {
     await expect(categories.getByRole("radio", { name: category })).toBeChecked();
   }
 });
+
+test("one tap on a row does not refetch the whole app in the background", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const names = [1, 2, 3, 4, 5, 6].map((n) => `פריט ${n} ${id}`);
+  for (const name of names) await addItem(page, { name, place: "מזווה", amount: "2" });
+  await page.goto("/inventory");
+  await expect(page.getByRole("link", { name: names[0], exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const gets: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "GET" && r.headers()["rsc"]) gets.push(r.url());
+  });
+  await cart(page, names[0]).click();
+  await page.waitForLoadState("networkidle");
+  // The list refreshes; there is no fetch per visible row.
+  expect(gets.length).toBeLessThanOrEqual(3);
+  expect(gets.filter((u) => /\/inventory\/[^/?]+(\?|$)/.test(u) && !u.includes("/shopping"))).toEqual([]);
+});

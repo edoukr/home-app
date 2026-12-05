@@ -122,7 +122,8 @@ export async function rowAction(id: string, action: RowAction) {
       await dismissSuggestion(db, id);
       break;
   }
-  revalidatePath("/", "layout");
+  // Only what shows this item: the list, the shopping list and the home card.
+  for (const path of ["/inventory", "/inventory/shopping", "/"]) revalidatePath(path);
 }
 
 export async function deleteItemAction(formData: FormData) {

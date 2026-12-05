@@ -5,6 +5,7 @@ import {
   daysLeftText,
   deleteUses,
   loadRates,
+  loadItemRate,
   logUse,
   ratesFor,
   rateText,
@@ -115,6 +116,17 @@ describe("settings helpers", () => {
     for (const d of [20, 10]) await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(d) });
     expect(await loadRates(db, now, 14)).toEqual({});
     expect(await loadRates(db, now, 30)).toEqual({ a: 0.1 });
+  });
+  it("loadItemRate reads one item", async () => {
+    const db = getDb();
+    for (const d of [20, 10]) await db.repo<Use>("inventory-uses").create({ itemId: "a", at: ago(d) });
+    await db.repo<Use>("inventory-uses").create({ itemId: "b", at: ago(1) });
+    expect(await loadItemRate(db, "a", now, 30)).toBe(0.1);
+    expect(await loadItemRate(db, "a", now, 14)).toBeUndefined();
+    expect(await loadItemRate(db, "b", now, 30)).toBeUndefined();
+    await logUse(db, "c");
+    await logUse(db, "c");
+    expect(await loadItemRate(db, "c")).toBeGreaterThan(0);
   });
   it("listUses is newest first and per item", async () => {
     const db = getDb();

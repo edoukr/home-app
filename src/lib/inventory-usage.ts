@@ -64,6 +64,16 @@ export async function listUses(db: Db, itemId: string): Promise<Use[]> {
   return uses.sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
 }
 
+/** The rate of one item: reads only its own uses, not every item's. */
+export async function loadItemRate(
+  db: Db,
+  itemId: string,
+  now: Date = new Date(),
+  windowDays: number = WINDOW_DAYS,
+): Promise<number | undefined> {
+  return ratesFor(await listUses(db, itemId), now, windowDays)[itemId];
+}
+
 type Counted = Pick<Item, "amount"> & { unit?: Unit };
 
 /** Units per day: one use is one step of the unit. */

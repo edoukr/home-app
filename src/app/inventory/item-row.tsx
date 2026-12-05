@@ -41,7 +41,7 @@ export function ItemRow({ item }: { item: RowData }) {
     <li className="inv-item">
       <div className="inv-row">
         <div className="inv-info">
-          <Link href={`/inventory/${item.id}`} className="inv-name">{item.name}</Link>
+          <Link href={`/inventory/${item.id}`} prefetch={false} className="inv-name">{item.name}</Link>
           <span className="inv-sub">{item.sub}</span>
         </div>
         {!item.chip ? null : item.counted ? (
@@ -86,7 +86,7 @@ export function SuggestionRow({ id, name, sub }: { id: string; name: string; sub
     <li className="inv-item">
       <div className="inv-row">
         <div className="inv-info">
-          <Link href={`/inventory/${id}`} className="inv-name">{name}</Link>
+          <Link href={`/inventory/${id}`} prefetch={false} className="inv-name">{name}</Link>
           <span className="inv-sub">{sub}</span>
         </div>
       </div>
