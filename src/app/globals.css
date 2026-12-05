@@ -961,6 +961,7 @@ details.sync-details > summary { flex-wrap: wrap; }
 .day-expected { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .day-expected li { color: var(--ink); }
 .day-expected .chore-sub { margin-inline-start: 8px; }
+.chore-progress { margin: 4px 0 12px; color: var(--ink-soft); }
 .chore-clear { margin: 24px 0 8px; font-size: 1.3rem; font-weight: 700; }
 .chore-week { display: flex; justify-content: space-between; gap: 6px; margin-block-start: 28px; }
 .chore-dot-col { display: grid; justify-items: center; gap: 4px; color: var(--ink-soft); }

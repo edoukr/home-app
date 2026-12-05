@@ -385,6 +385,16 @@ export function idleText(today: Pick<Today, "shabbat" | "empty"> & { paused?: bo
   return today.empty ? "אין מטלות עדיין" : "הכול נקי להיום";
 }
 
+/**
+ * One calm line at the top of today: "נעשו 1 מתוך 3", or "הכול נעשה היום" when all are done.
+ * No line when there is nothing on the day. Nothing about late or overdue.
+ */
+export function progressLine(done: number, total: number): string {
+  if (total <= 0) return "";
+  if (done >= total) return "הכול נעשה היום";
+  return `נעשו ${done} מתוך ${total}`;
+}
+
 /** Live line of the שירות room: "2 מתוך 3 היום", or why there are no cards. */
 export function choresText(today: Today): string {
   if (today.cards.length === 0) return today.paused ? "הפסקה" : today.shabbat ? "שבת" : today.empty ? "אין מטלות" : "הכול נקי להיום";
