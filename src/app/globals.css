@@ -377,7 +377,7 @@ a.button:visited {
   border-bottom: 1.5px solid var(--ink-soft);
 }
 .todo-items li[data-done="true"] .todo-text { text-decoration: line-through; color: var(--ink-soft); }
-.todo-text { flex: 1; overflow-wrap: anywhere; }
+.todo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .todo-check, .todo-delete {
   display: grid;
   place-items: center;
@@ -596,6 +596,7 @@ span.month-step { border-color: transparent; }
 /* Inputs line up even when one label wraps. */
 .field-row { display: flex; gap: 12px; align-items: flex-end; }
 .field-row .field { flex: 1; }
+fieldset.field > .field { margin-top: 8px; }
 .copy-status { min-height: 1.5em; margin: 8px 0 0; text-align: center; color: var(--ink-soft); }
 .home-note { min-height: 1.5em; margin: 8px 0 0; text-align: start; color: var(--ink-soft); }
 .copy-text { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; font: inherit; border: 1px solid var(--line, currentColor); border-radius: 12px; background: var(--card, transparent); color: inherit; resize: none; }
@@ -742,8 +743,27 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .more > :not(summary) { margin-top: 16px; }
 
 .todo-store { color: var(--ink-soft); }
+/* To-buy and edit rows: the text on its own line, then [price][store][button] with the button at the inline-end. */
+.proj-add-buy .proj-text, .proj-edit-item .proj-text { flex: 1 1 100%; }
+.proj-edit-item { flex: 1; min-width: 0; margin-bottom: 0; padding-block: 8px; }
+.proj-add button.text-button { color: var(--ink); background: transparent; }
+.todo-edit {
+  min-height: 48px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+/* A cost row on a narrow phone: the text on its own line, then [₪][הוספה]. */
+@media (max-width: 359px) {
+  .proj-add.proj-add-cost input.proj-text { flex-basis: 100%; }
+  .proj-add.proj-add-cost input.proj-price { flex: 1 1 5.5rem; }
+}
 .proj-add select.proj-store {
-  flex: 1 1 100%;
+  flex: 1 1 4rem;
   min-width: 0;
   max-width: 100%;
   min-height: 48px;

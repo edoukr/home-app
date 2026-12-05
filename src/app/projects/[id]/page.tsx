@@ -10,7 +10,10 @@ import {
   buildTimeline,
   buyTotal,
   costTotal,
+  decodeStageState,
+  droppedStages,
   hasBuyPrice,
+  itemFormValues,
   getProject,
   itemLine,
   listProjectCosts,
@@ -71,7 +74,11 @@ function List({
             createdAt: i.createdAt,
             line: itemLine(i),
             store: i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : "",
+            kind: i.kind,
+            ...itemFormValues(i),
           }))}
+          stores={stores.map((s) => ({ id: s.id, name: s.name }))}
+          defaultStore={projectDefaultStore(stores)?.name}
         />
       )}
     </section>
@@ -185,8 +192,13 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const justAdded = (await props.searchParams).added === "1";
   const savedParam = (await props.searchParams).saved;
   const saved = Array.isArray(savedParam) ? savedParam[0] : savedParam;
+  const undoParam = (await props.searchParams).undo;
+  const undoText = (Array.isArray(undoParam) ? undoParam[0] : undoParam) ?? "";
   const project = await getProject(db, id);
   if (!project) notFound();
+  // What the move back dropped: stages that had a date before and are later than the stage now.
+  const before = decodeStageState(undoText);
+  const dropped = before ? droppedStages(before, project.status) : [];
   const [items, stores, costs, photos] = await Promise.all([
     listProjectItems(db, id),
     listStores(db),
@@ -199,7 +211,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   return (
     <main>
       <BackLink href="/projects" />
-      {saved && <SavedToast key={saved} />}
+      {saved && <SavedToast key={saved} projectId={id} dropped={dropped} undo={dropped.length > 0 ? undoText : ""} />}
       {justAdded && !items.some((i) => i.kind === "task") && (
         <div className="flash" role="status">
           <strong>הפרויקט נוסף</strong>
