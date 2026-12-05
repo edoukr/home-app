@@ -205,6 +205,31 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
   }
 });
 
+test("shopping: when copying fails the list text is shown selected", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const store = `קרפור ${id}`;
+  const tea = `תה ${id}`;
+  try {
+    await addStore(page, store);
+    await addItem(page, { name: tea, store, want: "1" });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("blocked")) }, configurable: true });
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    });
+    await page.goto("/inventory/shopping");
+    await page.getByRole("button", { name: "העתקה כטקסט" }).click();
+    await expect(page.getByText("ההעתקה לא הצליחה")).toBeVisible();
+    const box = page.getByRole("textbox", { name: "הטקסט של הרשימה" });
+    await expect(box).toBeVisible();
+    await expect(box).toHaveValue(new RegExp(`- ${tea} ×1`));
+    await expect(box).toBeFocused();
+    await shot(page, "copy-list-text");
+  } finally {
+    await cleanup(page, { items: [tea], store });
+  }
+});
+
 test("shopping: undo within 10 seconds brings stock back and removes the expense", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
