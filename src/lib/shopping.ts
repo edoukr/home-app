@@ -12,8 +12,6 @@ import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units
 export const NO_STORE_TITLE = "בלי חנות";
 export const GROCERIES = "מכולת";
 export const HOME = "בית";
-/** How long the undo toast stays. */
-export const UNDO_SECONDS = 10;
 
 /** One-off lines (light bulbs, a gift): not pantry items, gone when bought. */
 export const ONE_OFFS = "shopping-oneoffs";
@@ -307,8 +305,8 @@ export type Undo = {
 export type UndoRecord = Undo & { id: string; createdAt: string; by: string };
 
 export const UNDO = "shopping-undo";
-/** Extra seconds the server allows after the toast is gone (network time). */
-const UNDO_GRACE_SECONDS = 5;
+/** The undo toast stays until tapped or closed; the server still allows undo only this long after a finish. */
+export const UNDO_WINDOW_SECONDS = 30 * 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ERRORS = {
@@ -422,7 +420,7 @@ const stockValues = (i: StockValues): StockValues => ({ amount: i.amount, state:
 const sameValues = (a: StockValues, b: StockValues) => a.amount === b.amount && a.state === b.state && a.needNow === b.needNow && a.checked === b.checked;
 
 /**
- * Undo one finish, by the id `finishShopping` returned. Only the same person, within a few seconds.
+ * Undo one finish, by the id `finishShopping` returned. Only the same person, within `UNDO_WINDOW_SECONDS`.
  * Items and project lines that changed since the finish are left alone.
  * Returns false when there is nothing to undo.
  */
@@ -432,7 +430,7 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
   if (!undo || undo.by !== by) return false;
   // One undo per record, even when two taps arrive together.
   await repo.delete(undo.id);
-  if (now.getTime() - Date.parse(undo.createdAt) > (UNDO_SECONDS + UNDO_GRACE_SECONDS) * 1000) return false;
+  if (now.getTime() - Date.parse(undo.createdAt) > UNDO_WINDOW_SECONDS * 1000) return false;
   if (undo.expenseId) {
     // Only a shopping expense can be undone here.
     const expense: Expense | undefined = await getExpense(db, undo.expenseId);

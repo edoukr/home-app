@@ -122,6 +122,9 @@ test("delete a to-buy item and a project (each asks first), done projects are fo
   await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page.getByTestId("deleted-toast")).toBeVisible();
+  // The undo toast stays until closed.
+  await page.getByTestId("deleted-toast").getByRole("button", { name: "סגירה" }).click();
+  await expect(page.getByTestId("deleted-toast")).toHaveCount(0);
   await page.goto("/projects");
   await expect(page.getByText(name)).toHaveCount(0);
 });

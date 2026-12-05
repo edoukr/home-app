@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { undoStageAction } from "./actions";
 
 const SECONDS = 4;
-/** With an undo there is more to read, and a thumb to move. */
-const UNDO_SECONDS = 10;
 
 /**
  * After an edit is saved: close the edit section, go to the top and say "נשמר". Mount with a new `key` per save.
@@ -23,7 +21,9 @@ export function SavedToast({ projectId, dropped = [], undo = "" }: { projectId: 
     url.searchParams.delete("saved");
     url.searchParams.delete("undo");
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
-    const timer = setTimeout(() => setOpen(false), (withUndo ? UNDO_SECONDS : SECONDS) * 1000);
+    // A toast with undo stays until tapped or closed (WCAG 2.2.1).
+    if (withUndo) return;
+    const timer = setTimeout(() => setOpen(false), SECONDS * 1000);
     return () => clearTimeout(timer);
   }, [withUndo]);
 
@@ -37,6 +37,9 @@ export function SavedToast({ projectId, dropped = [], undo = "" }: { projectId: 
           <input type="hidden" name="undo" value={undo} />
           <button type="submit" className="toast-btn">ביטול</button>
         </form>
+      )}
+      {withUndo && (
+        <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setOpen(false)}>✕</button>
       )}
     </div>
   );
