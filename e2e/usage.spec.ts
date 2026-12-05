@@ -21,11 +21,8 @@ test("views, taps and backs are recorded and shown in ניטור", async ({ page
   const res = await page.request.post("/api/web-metrics", { data: { events } });
   expect(res.status()).toBe(204);
   // Other tests send real views too: add enough of ours that they lead every top list.
-  const filler = Array.from({ length: 25 }, (_, i) =>
-    i % 5 === 4
-      ? { t: "back", from: "/e2e-b", to: "/e2e-a", after: 900 }
-      : { t: "view", path: "/e2e-b?day=2026-12-01", from: "/e2e-a" },
-  );
+  // Views only: extra backs would push the real back press below out of "quick-backs".
+  const filler = Array.from({ length: 25 }, () => ({ t: "view", path: "/e2e-b?day=2026-12-01", from: "/e2e-a" }));
   for (let i = 0; i < 12; i++) {
     expect((await page.request.post("/api/web-metrics", { data: { events: filler } })).status()).toBe(204);
   }
