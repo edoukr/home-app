@@ -928,7 +928,13 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
   cursor: pointer;
 }
 .chore-done-small { inline-size: 48px; block-size: 48px; }
-.chore-done:disabled { background: var(--sage); border-color: var(--sage); opacity: 1; cursor: default; }
+.chore-done:disabled { opacity: 1; cursor: default; }
+.chore-order-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chore-order-link { display: inline-flex; align-items: center; min-block-size: 44px; color: inherit; font-weight: 700; white-space: nowrap; }
+.chore-row[data-done="true"] .chore-name { text-decoration: line-through; font-weight: 400; color: var(--ink-soft); }
+.day-expected { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.day-expected li { color: var(--ink); }
+.day-expected .chore-sub { margin-inline-start: 8px; }
 .chore-clear { margin: 24px 0 8px; font-size: 1.3rem; font-weight: 700; }
 .chore-week { display: flex; justify-content: space-between; gap: 6px; margin-block-start: 28px; }
 .chore-dot-col { display: grid; justify-items: center; gap: 4px; color: var(--ink-soft); }

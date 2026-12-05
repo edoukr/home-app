@@ -35,7 +35,7 @@ function Card({
       <span className="chore-info">
         <span className="chore-name">{card.name}</span>
         {card.sub && <small className="chore-sub">{card.sub}</small>}
-        <ChoreBar tone={card.tone} fill={card.fill} />
+        <ChoreBar tone={card.tone} fill={card.fill} fixed={card.fixed} />
       </span>
       <button
         type="button"
@@ -71,6 +71,17 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
   }
   return (
     <li className="chore-card chore-order" data-done={done} data-testid="order-card">
+      <span className="chore-info">
+        <span className="chore-name">{card.name}</span>
+        <small className="chore-sub chore-order-sub">
+          <span>{done ? card.sub : order.text}</span>
+          {!done && (
+            <Link href={withFrom("/inventory/shopping", "/chores")} className="chore-order-link">
+              לרשימה ←
+            </Link>
+          )}
+        </small>
+      </span>
       <button
         type="button"
         className="chore-done"
@@ -81,14 +92,6 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
       >
         {done ? "✓" : ""}
       </button>
-      <span className="chore-info">
-        <span className="chore-name">{done ? card.name : order.text}</span>
-      </span>
-      {!done && (
-        <Link href={withFrom("/inventory/shopping", "/chores")} className="text-button">
-          לרשימה ←
-        </Link>
-      )}
       {open && !done && (
         <div className="chore-order-sheet">
           <OrderSheet

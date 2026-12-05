@@ -4,6 +4,7 @@ import { firstName } from "@/lib/users";
 import {
   DAY_MS,
   dayTitle,
+  daySub,
   expectedFor,
   getChore,
   isDay,
@@ -64,11 +65,18 @@ describe("day helpers", () => {
     expect(parseDay("2030-01-01", "2026-12-02")).toBe("2026-12-02");
     expect(parseDay("2020-01-01", "2026-12-02")).toBe("2026-12-02");
   });
-  it("dayTitle says today, yesterday, tomorrow, else the date", () => {
+  it("dayTitle says today, yesterday, tomorrow, else the weekday", () => {
     expect(dayTitle("2026-12-02", "2026-12-02")).toBe("היום");
     expect(dayTitle("2026-12-01", "2026-12-02")).toBe("אתמול");
     expect(dayTitle("2026-12-03", "2026-12-02")).toBe("מחר");
-    expect(dayTitle("2026-11-20", "2026-12-02")).toBe("20/11/2026");
+    expect(dayTitle("2026-11-20", "2026-12-02")).toBe("יום שישי");
+    expect(dayTitle("2026-12-08", "2026-12-02")).toBe("יום שלישי");
+  });
+  it("daySub is the date, with the weekday under היום/אתמול/מחר and the year only when it is not this year", () => {
+    expect(daySub("2026-12-02", "2026-12-02")).toBe("יום רביעי, 2 בדצמבר");
+    expect(daySub("2026-12-03", "2026-12-02")).toBe("יום חמישי, 3 בדצמבר");
+    expect(daySub("2026-12-08", "2026-12-02")).toBe("8 בדצמבר");
+    expect(daySub("2027-01-05", "2026-12-02")).toBe("5 בינואר 2027");
   });
   it("weekStrip is Sunday to Saturday with today, selected and done marked", () => {
     const strip = weekStrip("2026-12-01", "2026-12-02", new Set(["2026-11-29", "2026-12-02"]));

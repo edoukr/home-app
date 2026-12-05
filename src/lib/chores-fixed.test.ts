@@ -53,7 +53,7 @@ describe("fixed-day chores", () => {
     expect(wear(fixed("a", 1), NOW)).toBe(0);
     expect(isDue(fixed("a", 1), NOW)).toBe(false);
     expect(choreSub(fixed("a", 1, { minutes: 5 }))).toBe("כל יום שני · 5 דק׳");
-    expect(rowOf(fixed("a", 1), NOW)).toMatchObject({ tone: "fresh", fill: 0 });
+    expect(rowOf(fixed("a", 1), NOW)).toMatchObject({ tone: "fresh", fixed: true });
   });
 
   it("is a card on its day, ahead of the worn ones, and not on other days", () => {
@@ -122,5 +122,18 @@ describe("fixed-day chores", () => {
     expect((await loadChores(db, NOW)).today.cards[0].chore.id).toBe(ORDER_ID);
     const added = await addChore(db, { name: "x", intervalDays: "2", effort: "tiny", weekday: "2" }, NOW);
     expect(added).toMatchObject({ ok: true, chore: { weekday: 2 } });
+  });
+
+  it("edit switches a chore between fixed day and every N days, both ways", async () => {
+    const db = getDb();
+    await loadChores(db, NOW);
+    const base = { name: "זבל", intervalDays: "7", effort: "small", minutes: "" };
+    const added = await addChore(db, base, NOW);
+    const id = added.ok ? added.chore.id : "";
+    expect(await updateChore(db, id, { ...base, weekday: "2" })).toMatchObject({ ok: true, chore: { weekday: 2 } });
+    expect(await updateChore(db, id, base)).toMatchObject({ ok: true, chore: { weekday: null } });
+    expect(isFixed((await getChore(db, id))!)).toBe(false);
+    // The order chore can stop being fixed too.
+    expect(await updateChore(db, ORDER_ID, { ...base, name: ORDER_NAME })).toMatchObject({ ok: true, chore: { weekday: null } });
   });
 });

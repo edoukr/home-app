@@ -1,6 +1,6 @@
 import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
 import type { Db, Doc } from "@/lib/db";
-import { dateText, formatDate, shiftDay } from "@/lib/dates";
+import { formatDate, shiftDay } from "@/lib/dates";
 import { deleteExpense, todayIso } from "@/lib/expenses";
 import { loadFirstNames } from "@/lib/users";
 
@@ -95,9 +95,12 @@ export function toneOf(ratio: number): Tone {
   return ratio < 2 ? "time" : "past";
 }
 
-/** Bar fill in percent (0-100) for a wear ratio. */
+/** The bar never goes fully empty, so a chore that is due still shows a short bar. */
+export const MIN_FILL = 8;
+
+/** Bar fill in percent for a wear ratio: full when fresh, emptying as the chore gets due. */
 export function fillOf(ratio: number): number {
-  return Math.round(Math.min(1, ratio) * 100);
+  return Math.max(MIN_FILL, Math.round((1 - Math.min(1, ratio)) * 100));
 }
 
 // ---------- Words ----------
@@ -126,11 +129,34 @@ export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes"> & { week
 }
 
 /** What a card or a row needs to draw: plain data the client can take as props. */
-export type ChoreRow = { id: string; name: string; sub: string; tone: Tone; fill: number };
+export type ChoreRow = { id: string; name: string; sub: string; tone: Tone; fill: number; fixed: boolean };
+
+/** Whole Jerusalem calendar days from one moment to a later one. */
+function daysBetween(from: number, to: number): number {
+  return Math.round((Date.parse(`${dayOf(to)}T00:00:00Z`) - Date.parse(`${dayOf(from)}T00:00:00Z`)) / DAY_MS);
+}
+
+function daysText(n: number): string {
+  if (n === 1) return "יום";
+  return n === 2 ? "יומיים" : `${n} ימים`;
+}
+
+/** When it was last done, or how late it is: "נעשה לפני 3 ימים", "הגיע הזמן", "עבר הזמן לפני 4 ימים", "עוד לא נעשה". */
+export function whenText(chore: Pick<Chore, "lastDoneAt" | "intervalDays"> & { weekday?: number | null }, now: number): string {
+  if (chore.lastDoneAt === null) return "עוד לא נעשה";
+  const ago = daysBetween(chore.lastDoneAt, now);
+  if (isFixed(chore) || !isDue(chore, now)) {
+    if (ago <= 0) return "נעשה היום";
+    return ago === 1 ? "נעשה אתמול" : `נעשה לפני ${ago} ימים`;
+  }
+  const late = Math.floor((now - chore.lastDoneAt) / DAY_MS) - chore.intervalDays;
+  return late < 1 ? "הגיע הזמן" : `עבר הזמן לפני ${daysText(late)}`;
+}
 
 export function rowOf(chore: Chore, now: number): ChoreRow {
   const ratio = wear(chore, now);
-  return { id: chore.id, name: chore.name, sub: choreSub(chore), tone: toneOf(ratio), fill: fillOf(ratio) };
+  const sub = chore.mealName ? choreSub(chore) : [whenText(chore, now), choreSub(chore)].filter(Boolean).join(" · ");
+  return { id: chore.id, name: chore.name, sub, tone: toneOf(ratio), fill: fillOf(ratio), fixed: isFixed(chore) };
 }
 
 export type Group = { title: string; chores: Chore[] };
@@ -197,9 +223,23 @@ export function parseDay(raw: string | undefined, today: string): string {
   return Math.abs(Date.parse(`${raw}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) > MAX_DAYS_AWAY * DAY_MS ? today : raw;
 }
 
-/** "היום" / "אתמול" / "מחר", else DD/MM/YYYY. */
+const weekdayFormat = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
+const dayMonthFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", timeZone: "UTC" });
+const dayMonthYearFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "היום" / "אתמול" / "מחר", else the weekday ("יום שני"). */
 export function dayTitle(day: string, today: string): string {
-  return day === shiftDay(today, 1) ? "מחר" : dateText(day, today);
+  if (day === today) return "היום";
+  if (day === shiftDay(today, -1)) return "אתמול";
+  if (day === shiftDay(today, 1)) return "מחר";
+  return weekdayFormat.format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "7 בדצמבר", with the year when it is not this year. Under היום / אתמול / מחר the weekday is added, as it is not in the title. */
+export function daySub(day: string, today: string): string {
+  const format = day.slice(0, 4) === today.slice(0, 4) ? dayMonthFormat : dayMonthYearFormat;
+  const text = format.format(new Date(`${day}T00:00:00Z`));
+  return dayTitle(day, today) === weekdayFormat.format(new Date(`${day}T00:00:00Z`)) ? text : `${weekdayFormat.format(new Date(`${day}T00:00:00Z`))}, ${text}`;
 }
 
 const DOT_LABELS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;
@@ -595,15 +635,17 @@ async function alreadyDone(db: Db, id: string, day: string): Promise<DoneResult 
   return { logId: existing.id, previous: existing.previous ?? null };
 }
 
-/** Ids of the chores done today (Jerusalem day), for chores that still exist. */
-export async function doneTodayIds(db: Db, now: number = clock()): Promise<string[]> {
+/** Who did each chore today (first name), by chore id, for chores that still exist. */
+export async function doneTodayBy(db: Db, now: number = clock()): Promise<Record<string, string>> {
   const today = dayOf(now);
   const [logs, chores] = await Promise.all([
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - DAY_MS }] }),
     choreRepo(db).list(),
   ]);
   const ids = new Set(chores.map((c) => c.id));
-  return [...new Set(logs.filter((l) => dayOf(l.doneAt) === today && ids.has(l.choreId)).map((l) => l.choreId))];
+  const mine = logs.filter((l) => dayOf(l.doneAt) === today && ids.has(l.choreId)).sort((a, b) => a.doneAt - b.doneAt);
+  const first = await loadFirstNames(db, mine.map((l) => l.by));
+  return Object.fromEntries(mine.map((l) => [l.choreId, first[l.by]]));
 }
 
 /** Remember the expenses a tap created, so undoing the tap removes them. */
@@ -704,7 +746,7 @@ export async function updateChore(db: Db, id: string, input: ChoreInput, actor =
   let before: Chore | undefined;
   const chore = await choreRepo(db).mutate(id, (c) => {
     before = c;
-    return result.value;
+    return { ...result.value, weekday: result.value.weekday ?? null };
   });
   if (!chore) return { ok: false, notFound: true };
   const changes = choreChanges(before!, chore);
@@ -781,7 +823,7 @@ export async function loadDay(db: Db, day: string, now: number = clock(), meals:
     day,
     kind,
     title: dayTitle(day, today),
-    sub: dateFormat.format(new Date(noonOf(day))),
+    sub: daySub(day, today),
     strip: weekStrip(day, today, doneDays),
     prevWeek: shiftDay(day, -7),
     nextWeek: shiftDay(day, 7),
