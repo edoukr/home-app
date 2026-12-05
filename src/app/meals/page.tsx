@@ -9,7 +9,7 @@ import { withFrom } from "@/lib/nav";
 function Row({ meal }: { meal: MealRow }) {
   return (
     <li>
-      <Link href={withFrom(`/meals/${meal.id}`, "/meals")} className="meal-row">
+      <Link href={withFrom(`/meals/${meal.id}`, "/meals")} prefetch={false} className="meal-row">
         <span className="meal-info">
           <span className="meal-name">{meal.name}</span>
           <span className="meal-sub">{meal.cost ? `${meal.line} · ${meal.cost}` : meal.line}</span>
