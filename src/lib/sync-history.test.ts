@@ -14,6 +14,7 @@ import {
   isFailure,
   loadHistoryView,
   noteText,
+  ownerOf,
   parseFilter,
   parsePerson,
   quietFoldText,
@@ -275,6 +276,61 @@ describe("loadHistoryView", () => {
     const view = await loadHistoryView(db, {}, NOW);
     expect(view.connections.map((c) => c.title)).toEqual(["רייזאפ · עידו"]);
     expect(view.people).toEqual(["עידו"]);
+  });
+  describe("one row per person", () => {
+    const users = [
+      { id: "a@x.com", name: "Edo Z", displayName: "עידו" },
+      { id: "b@x.com", name: "Dafna Q" },
+    ];
+    async function base(gmail: string[]) {
+      const db = createMemoryDb();
+      for (const u of users) await db.repo("users").set(u.id, u as never);
+      for (const id of gmail) await db.repo("gmail-accounts").set(id, { token: "t", gmail: id, status: "ok", seen: [], connectedAt: "x" } as never);
+      return db;
+    }
+    const add = (db: ReturnType<typeof createMemoryDb>, over: Partial<SyncRun>) =>
+      db.repo<SyncRun>("sync-runs").create({ ...run(over), id: undefined } as never);
+    it("an old name and a new owned run make one gmail row with the current name", async () => {
+      const db = await base(["a@x.com", "b@x.com"]);
+      await add(db, { source: "gmail", account: "Edo", finishedAt: "2026-12-04T18:00:00Z" });
+      await add(db, { source: "gmail", account: "Edo Z", finishedAt: "2026-12-04T17:00:00Z" });
+      await add(db, { source: "gmail", account: "עידו", finishedAt: "2026-12-04T16:00:00Z" });
+      await add(db, { source: "gmail", account: "x", owner: "a@x.com", finishedAt: "2026-12-04T19:00:00Z" });
+      const view = await loadHistoryView(db, {}, NOW);
+      expect(view.connections.map((c) => c.title)).toEqual(["מייל · עידו"]);
+      expect(view.people).toEqual(["עידו"]);
+    });
+    it("an old riseup name and a new riseup run make one row", async () => {
+      const db = await base([]);
+      await db.repo("settings").set("riseup-account", { owner: "a@x.com" } as never);
+      await add(db, { account: "עדו", finishedAt: "2026-12-04T18:00:00Z" });
+      await add(db, { account: "", finishedAt: "2026-12-04T17:00:00Z" });
+      await add(db, { account: "x", owner: "a@x.com", finishedAt: "2026-12-04T19:00:00Z" });
+      expect((await loadHistoryView(db, {}, NOW)).connections.map((c) => c.title)).toEqual(["רייזאפ · עידו"]);
+    });
+    it("an unknown old name stays separate when there are two gmail accounts", async () => {
+      const db = await base(["a@x.com", "b@x.com"]);
+      await add(db, { source: "gmail", account: "Edo", finishedAt: "2026-12-04T18:00:00Z" });
+      await add(db, { source: "gmail", account: "מישהו", finishedAt: "2026-12-04T17:00:00Z" });
+      const view = await loadHistoryView(db, {}, NOW);
+      expect(view.connections.map((c) => c.title)).toEqual(["מייל · מישהו", "מייל · עידו"]);
+    });
+    it("an unknown old name folds into the only connected gmail account", async () => {
+      const db = await base(["b@x.com"]);
+      await add(db, { source: "gmail", account: "מישהו", finishedAt: "2026-12-04T17:00:00Z" });
+      await add(db, { source: "gmail", account: "", finishedAt: "2026-12-04T16:00:00Z" });
+      const view = await loadHistoryView(db, {}, NOW);
+      expect(view.connections.map((c) => c.title)).toEqual(["מייל · Dafna"]);
+    });
+    it("a name shared by two people is not guessed", () => {
+      const two = [
+        { id: "a@x.com", name: "Edo A" },
+        { id: "b@x.com", name: "Edo B" },
+      ];
+      const ctx = { users: two, gmailAccounts: ["a@x.com", "b@x.com"], riseupOwner: "" };
+      expect(ownerOf({ source: "gmail", account: "Edo", owner: undefined }, ctx)).toBe("");
+      expect(ownerOf({ source: "gmail", account: "Edo A", owner: undefined }, ctx)).toBe("a@x.com");
+    });
   });
   it("works without a query or now, and when empty", async () => {
     const view = await loadHistoryView(createMemoryDb());

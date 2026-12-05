@@ -233,7 +233,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await page.goto("/settings");
   await expect(page.getByTestId("attention")).toContainText("רייזאפ");
   await expect(page.getByTestId("attention")).toContainText("צריך טוקן חדש");
-  await expect(page.getByTestId("conn-riseup|Test")).toContainText("צריך טוקן חדש");
+  await expect(page.getByTestId("conn-riseup|e2e@example.com")).toContainText("צריך טוקן חדש");
   await shot(page, "manage-overview");
   await page.getByRole("link", { name: "היסטוריית עדכונים" }).click();
   await expect(page).toHaveURL(/\/settings\/syncs$/);
