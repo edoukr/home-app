@@ -14,7 +14,6 @@ import {
   UNDO_SECONDS,
   type Line,
   type Section,
-  type Undo,
 } from "@/lib/shopping";
 import { addLineAction, checkLineAction, finishAction, saveBoughtAction, undoAction } from "./actions";
 
@@ -34,13 +33,13 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
 }
 
 /** The sheet of one store: how many go back to stock, what we paid. */
-function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: (undo: Undo, bought: string[]) => void; onCancel: () => void }) {
+function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: (undoId: string, bought: string[]) => void; onCancel: () => void }) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   function submit(form: FormData) {
     startTransition(async () => {
       const result = await finishAction(section.storeId, String(form.get("amount") ?? ""));
-      if (result.ok) onDone(result.undo, result.bought);
+      if (result.ok) onDone(result.undoId, result.bought);
       else setError(result.error);
     });
   }
@@ -130,7 +129,7 @@ export function ShoppingList({ sections, empty }: { sections: Section[]; /** Wha
   const [shown, tickNow] = useOptimistic(sections, (current, key: string) => toggleLine(current, key));
   const [, startTransition] = useTransition();
   const [openStore, setOpenStore] = useState<string | null>(null);
-  const [undo, setUndo] = useState<Undo | null>(null);
+  const [undo, setUndo] = useState<string | null>(null);
   const [offer, setOffer] = useState<string[]>([]);
   const headings = showStoreHeadings(shown);
 

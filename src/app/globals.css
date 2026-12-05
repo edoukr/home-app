@@ -597,6 +597,7 @@ span.month-step { border-color: transparent; }
 .field-row { display: flex; gap: 12px; align-items: flex-end; }
 .field-row .field { flex: 1; }
 .copy-status { min-height: 1.5em; margin: 8px 0 0; text-align: center; color: var(--ink-soft); }
+.copy-text { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; font: inherit; border: 1px solid var(--line, currentColor); border-radius: 12px; background: var(--card, transparent); color: inherit; resize: none; }
 
 /* ---------- Projects ---------- */
 .proj-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; }

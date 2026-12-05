@@ -2,7 +2,7 @@ import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
 import type { Meal } from "@/lib/meals";
 import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expense } from "@/lib/expenses";
-import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, STOCK_STATES, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, toBuy, type Item, type StockState } from "@/lib/inventory";
 import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
 import { ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
@@ -282,16 +282,28 @@ export async function addToShopping(db: Db, name: string, addedBy: string, now: 
   return { ok: true, kind: "oneoff", name: clean };
 }
 
-/** What we need to put things back. */
+/** The stock fields a finish changes. */
+export type StockValues = { amount: number; state: StockState; needNow: boolean; checked: boolean };
+
+/** What we need to put things back. Kept on the server: the phone only holds the id. */
 export type Undo = {
   /** "" when no expense was logged. */
   expenseId: string;
-  items: { id: string; amount: number; state: StockState; needNow: boolean; checked: boolean }[];
+  /** `before`: what to restore. `after`: what the finish wrote; an item that changed since is left alone. */
+  items: { id: string; before: StockValues; after: StockValues }[];
   /** Project items that were ticked and are now bought. */
   projectIds: string[];
-  /** One-offs that were bought (they are gone now). Optional: older records do not have it. */
-  oneOffs?: { name: string; addedBy: string; createdAt: string; mealId?: string; mealKey?: string; group?: string }[];
+  /** One-offs that were bought (they are gone now). */
+  oneOffs: { name: string; addedBy: string; createdAt: string; mealId?: string; mealKey?: string; group?: string }[];
 };
+
+/** A stored undo record. */
+export type UndoRecord = Undo & { id: string; createdAt: string; by: string };
+
+export const UNDO = "shopping-undo";
+/** Extra seconds the server allows after the toast is gone (network time). */
+const UNDO_GRACE_SECONDS = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
@@ -300,7 +312,7 @@ export const ERRORS = {
 } as const;
 
 /** `bought`: names of the one-off lines that were bought, to offer "save to pantry". */
-export type FinishResult = { ok: true; count: number; undo: Undo; bought: string[] } | { ok: false; error: string };
+export type FinishResult = { ok: true; count: number; undoId: string; bought: string[] } | { ok: false; error: string };
 
 /** Expense category of some lines: groceries when any is a pantry item, else home (project items). */
 export function linesCategory(lines: readonly Pick<Line, "key">[]): typeof GROCERIES | typeof HOME {
@@ -332,6 +344,11 @@ export async function finishShopping(
 
   const inventory = db.repo<Item>(INVENTORY);
   const undo: Undo = { expenseId: "", items: [], projectIds: [], oneOffs: [] };
+  const undoRepo = db.repo<UndoRecord>(UNDO);
+  // Old records are not needed: clear them now, no extra job.
+  for (const old of await undoRepo.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - DAY_MS).toISOString() }] })) {
+    await undoRepo.delete(old.id);
+  }
   const stock = await listItems(db);
 
   if (amountText !== "") {
@@ -356,7 +373,7 @@ export async function finishShopping(
     if (line.key.startsWith("o:")) {
       const repo = db.repo<OneOff>(ONE_OFFS);
       const one = (await repo.get(id))!;
-      undo.oneOffs!.push({
+      undo.oneOffs.push({
         name: one.name,
         addedBy: one.addedBy,
         createdAt: one.createdAt,
@@ -368,16 +385,17 @@ export async function finishShopping(
       continue;
     }
     const item = stock.find((i) => i.id === id)!;
-    undo.items.push({ id, amount: item.amount, state: item.state, needNow: item.needNow, checked: item.checked });
     const restocked = Math.max(item.amount, item.want);
-    await inventory.mutate(id, () => (item.counted ? { amount: restocked, needNow: false, checked: false } : { state: "have", needNow: false, checked: false }));
+    const written = await inventory.mutate(id, () => (item.counted ? { amount: restocked, needNow: false, checked: false } : { state: "have", needNow: false, checked: false }));
+    undo.items.push({ id, before: stockValues(item), after: stockValues(written!) });
     const change = item.counted
       ? { field: "have", from: formatQuantity(item.amount), to: formatQuantity(restocked) }
       : { field: "state", from: STATE_LABELS[item.state], to: STATE_LABELS.have };
     await log(db, input.paidBy, "restock", itemEntity(item), change.from === change.to ? [] : [change], now);
   }
-  const bought = undo.oneOffs!.map((o) => o.name).filter((n, i, all) => all.indexOf(n) === i && !findPantryItem(stock, n));
-  return { ok: true, count: ticked.length, undo, bought };
+  const bought = undo.oneOffs.map((o) => o.name).filter((n, i, all) => all.indexOf(n) === i && !findPantryItem(stock, n));
+  const record = await undoRepo.create({ ...undo, createdAt: now.toISOString(), by: input.paidBy });
+  return { ok: true, count: ticked.length, undoId: record.id, bought };
 }
 
 /** "לשמור במלאי?" after shopping: the bought one-offs become pantry items (stocked: 1). Names already in the pantry are skipped. Returns how many were saved. */
@@ -393,41 +411,33 @@ export async function saveBoughtToPantry(db: Db, names: readonly string[], by: s
   return saved;
 }
 
-const isUndo = (u: unknown): u is Undo => {
-  const v = u as Undo | null;
-  return (
-    typeof v === "object" &&
-    v !== null &&
-    typeof v.expenseId === "string" &&
-    (v.oneOffs === undefined ||
-      (Array.isArray(v.oneOffs) && v.oneOffs.every((o) => typeof o?.name === "string" && typeof o.addedBy === "string" && typeof o.createdAt === "string"))) &&
-    Array.isArray(v.projectIds) &&
-    v.projectIds.every((p) => typeof p === "string") &&
-    Array.isArray(v.items) &&
-    v.items.every(
-      (i) =>
-        typeof i?.id === "string" &&
-        Number.isFinite(i.amount) &&
-        (STOCK_STATES as readonly unknown[]).includes(i.state) &&
-        typeof i.needNow === "boolean" &&
-        typeof i.checked === "boolean",
-    )
-  );
-};
+const stockValues = (i: StockValues): StockValues => ({ amount: i.amount, state: i.state, needNow: i.needNow, checked: i.checked });
+const sameValues = (a: StockValues, b: StockValues) => a.amount === b.amount && a.state === b.state && a.needNow === b.needNow && a.checked === b.checked;
 
-/** Put the stock back, un-buy project items (ticked again) and delete the expense. Ignores anything that is not an undo record. */
-export async function undoFinish(db: Db, undo: unknown): Promise<boolean> {
-  if (!isUndo(undo)) return false;
+/**
+ * Undo one finish, by the id `finishShopping` returned. Only the same person, within a few seconds.
+ * Items and project lines that changed since the finish are left alone.
+ * Returns false when there is nothing to undo.
+ */
+export async function undoFinish(db: Db, undoId: string, by: string, now: Date = new Date()): Promise<boolean> {
+  const repo = db.repo<UndoRecord>(UNDO);
+  const undo = await repo.get(String(undoId));
+  if (!undo || undo.by !== by) return false;
+  // One undo per record, even when two taps arrive together.
+  await repo.delete(undo.id);
+  if (now.getTime() - Date.parse(undo.createdAt) > (UNDO_SECONDS + UNDO_GRACE_SECONDS) * 1000) return false;
   if (undo.expenseId) {
     // Only a shopping expense can be undone here.
     const expense: Expense | undefined = await getExpense(db, undo.expenseId);
     if (expense?.note.includes("קניות:")) await deleteExpense(db, undo.expenseId);
   }
   for (const i of undo.items) {
-    await db.repo<Item>(INVENTORY).mutate(i.id, () => ({ amount: i.amount, state: i.state, needNow: i.needNow, checked: i.checked }));
+    await db.repo<Item>(INVENTORY).mutate(i.id, (current) => (sameValues(current, i.after) ? stockValues(i.before) : undefined));
   }
-  for (const id of undo.projectIds) await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, () => ({ done: false, checked: true }));
-  for (const o of undo.oneOffs ?? []) {
+  for (const id of undo.projectIds) {
+    await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, (p) => (p.done && !p.checked ? { done: false, checked: true } : undefined));
+  }
+  for (const o of undo.oneOffs) {
     await db.repo<OneOff>(ONE_OFFS).create({ ...o, checked: true });
     if (o.mealId && o.mealKey) await setMealOverride(db, o.mealId, o.mealKey, "buy");
   }

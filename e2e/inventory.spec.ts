@@ -477,3 +477,43 @@ test("a name over 80 characters is refused, not cut", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: "עד 80 תווים" })).toBeVisible();
   await expect(page.getByLabel("שם")).toHaveValue("x".repeat(300));
 });
+
+test("editing an item the other person deleted says so and can add it again", async ({ page, context }) => {
+  await signIn(page);
+  const name = `שוקולד ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה", amount: "2", want: "1" });
+  await page.getByRole("link", { name, exact: true }).first().click();
+  await page.getByLabel("כמות", { exact: true }).fill("5");
+  await page.getByLabel("הערה (מותג, אחוזים… לא חובה)").fill("מריר 70%");
+
+  // The other phone deletes it meanwhile.
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.getByRole("button", { name: "מחיקת פריט" }).click();
+  await other.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(other).toHaveURL(/\/inventory$/);
+  await other.close();
+
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("gone")).toContainText("הפריט נמחק בינתיים");
+  await expect(page.getByLabel("כמות", { exact: true })).toHaveValue("5");
+  await expect(page.getByLabel("הערה (מותג, אחוזים… לא חובה)")).toHaveValue("מריר 70%");
+  await shot(page, "item-deleted-meanwhile");
+  await page.getByRole("button", { name: "להוסיף אותו מחדש" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await page.getByRole("link", { name, exact: true }).first().click();
+  await expect(page.getByLabel("כמות", { exact: true })).toHaveValue("5");
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+});
+
+test("new item: plurals and staples get a category guess", async ({ page }) => {
+  await signIn(page);
+  const categories = page.getByRole("group", { name: "קטגוריה" });
+  for (const [name, category] of [["לימונים", "פירות וירקות"], ["לבנה", "מוצרי חלב וביצים"], ["שוקו", "מוצרי חלב וביצים"]]) {
+    await page.goto("/inventory/new");
+    await page.getByLabel("שם").fill(name);
+    await expect(categories.getByRole("radio", { name: category })).toBeChecked();
+  }
+});
