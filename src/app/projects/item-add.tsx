@@ -3,9 +3,13 @@
 import { useActionState, useState } from "react";
 import { MAX_ITEM_LENGTH } from "@/lib/projects";
 import { addItemAction, type ItemFormState } from "./actions";
+import { StoreSelect, type StoreOption } from "./store-select";
 
-/** Inline add for one list: a task (text) or a to-buy item (text + optional price). */
-export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", resetKey = "" }: { projectId: string; kind: "task" | "buy"; stores?: readonly { id: string; name: string }[]; /** Name of the project-default store. */ defaultStore?: string; /** Changes when something else on the page changed; hides a stale error. */ resetKey?: string }) {
+/**
+ * Inline add for one list: a task (text) or a to-buy item (text, then price, store and הוספה on a second line).
+ * The store you picked stays for the next item.
+ */
+export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", resetKey = "" }: { projectId: string; kind: "task" | "buy"; stores?: readonly StoreOption[]; /** Name of the project-default store. */ defaultStore?: string; /** Changes when something else on the page changed; hides a stale error. */ resetKey?: string }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(addItemAction, {});
   const [seen, setSeen] = useState({ state, resetKey, dismissed: false });
   if (seen.state !== state) setSeen({ state, resetKey, dismissed: false });
@@ -14,8 +18,10 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
   const dismiss = () => { if (!seen.dismissed) setSeen({ ...seen, dismissed: true }); };
   const buy = kind === "buy";
   const [full, setFull] = useState(false);
+  // The form resets after each add; the select is rebuilt with the last store, so it stays.
+  const [store, setStore] = useState("");
   return (
-    <form action={action} className="proj-add" onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
+    <form action={action} className={buy ? "proj-add proj-add-buy" : "proj-add"} onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="kind" value={kind} />
       <input
@@ -28,6 +34,7 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
         aria-label={buy ? "פריט לקנייה" : "משימה חדשה"}
         aria-invalid={!!e.text}
         autoComplete="off"
+        className="proj-text"
       />
       {buy && (
         <input
@@ -42,14 +49,11 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
         />
       )}
       {buy && stores.length > 0 && (
-        <select name="storeId" defaultValue={state.values?.storeId ?? ""} aria-label="איפה קונים (לא חובה)" className="proj-store">
-          <option value="">{defaultStore ? `ברירת מחדל: ${defaultStore}` : "בלי חנות"}</option>
-          {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        <StoreSelect key={store} stores={stores} defaultStore={defaultStore} defaultValue={store} onChange={setStore} />
       )}
       <button type="submit" disabled={pending}>הוספה</button>
       {full && !e.text && <small className="field-hint" role="status">הגעתם למקסימום: {MAX_ITEM_LENGTH} תווים</small>}
-      {(e.text || e.price) &&<small className="field-error" role="alert">{e.text ?? e.price}</small>}
+      {(e.text || e.price) && <small className="field-error" role="alert">{e.text ?? e.price}</small>}
     </form>
   );
 }

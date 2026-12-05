@@ -57,7 +57,7 @@ describe("validateProject budget and dates", () => {
   it("reports a bad budget and a bad date", () => {
     expect(validateProject({ ...base, budget: "abc", dates: { הושלם: "99/99/2026" } })).toEqual({
       ok: false,
-      errors: { budget: ERRORS.budget, dates: ERRORS.dates },
+      errors: { budget: ERRORS.budget, dates: ERRORS.dates, date2: ERRORS.dates },
     });
   });
 });

@@ -1,3 +1,4 @@
+import type { Change } from "@/lib/audit";
 import { buyLabel, costLabel, logProject, logProjectSave, projectSnapshot, taskLabel } from "@/lib/audit-projects";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
@@ -77,7 +78,10 @@ export type ProjectInput = {
   version?: string;
 };
 export type ProjectField = keyof ProjectInput;
-export type ProjectErrors = Partial<Record<ProjectField, string>>;
+/** The date field of a stage in the edit form: `date0`, `date1`, `date2`. */
+export type DateField = `date${number}`;
+/** `dates` is the first date problem; `date0`.. say which field it is under. */
+export type ProjectErrors = Partial<Record<ProjectField | DateField, string>>;
 export type ValidProject = Omit<Project, "id" | "createdAt">;
 export type ProjectValidation = { ok: true; value: ValidProject } | { ok: false; errors: ProjectErrors };
 
@@ -95,7 +99,9 @@ export const ERRORS = {
   budgetTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   dates: "התאריך צריך להיות בצורה יום/חודש/שנה, למשל 03/12/2026",
   datesOrder: "תאריך של שלב לא יכול להיות לפני התאריך של השלב הקודם",
-  stale: "מישהו שינה את הפרויקט בינתיים. מוצגים הערכים החדשים, בדקו ונסו שוב",
+  stale: "מישהו שמר את הפרויקט לפניכם. מה שהקלדתם נשאר, בדקו ולחצו שמירה שוב",
+  /** No digits: an example date reads like a date that was saved. */
+  datePlaceholder: "יום/חודש/שנה",
   costText: `צריך תיאור (עד ${MAX_ITEM_LENGTH} תווים)`,
   costAmount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
   costTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
@@ -141,9 +147,14 @@ export function validateProject(input: ProjectInput): ProjectValidation {
     const raw = (input.dates?.[stage] ?? "").trim();
     if (raw === "") continue;
     const iso = parseDisplayDate(raw);
-    if (iso === undefined) errors.dates = ERRORS.dates;
-    else if (i <= last) {
-      if (iso < before) errors.dates ??= ERRORS.datesOrder;
+    if (iso === undefined) {
+      errors.dates = ERRORS.dates;
+      errors[`date${i}`] = ERRORS.dates;
+    } else if (i <= last) {
+      if (iso < before) {
+        errors.dates ??= ERRORS.datesOrder;
+        errors[`date${i}`] = ERRORS.datesOrder;
+      }
       before = iso;
       stageDates[stage] = iso;
     }
@@ -226,6 +237,43 @@ export function projectFormValues(project: Project): Record<string, string> {
     version: projectVersion(project),
     ...Object.fromEntries(STATUSES.map((s, i) => [`date${i}`, project.stageDates[s] ? formatDate(project.stageDates[s]) : ""])),
   };
+}
+
+const FORM_LABELS: Record<string, string> = { name: "שם", status: "סטטוס", budget: "תקציב", note: "הערה" };
+
+/** Names of the form fields where `theirs` is not what `mine` has, for "someone changed: ...". */
+export function changedFields(mine: Record<string, string>, theirs: Record<string, string>): string[] {
+  const label = (key: string) => FORM_LABELS[key] ?? `תאריך: ${STATUSES[Number(key.slice(4))]}`;
+  const keys = ["name", "status", "budget", ...STATUSES.map((_, i) => `date${i}`), "note"];
+  return keys.filter((k) => (mine[k] ?? "").trim() !== (theirs[k] ?? "").trim()).map(label);
+}
+
+/** The "someone saved first" message with the names of the fields they changed. */
+export function staleMessage(changed: readonly string[]): string {
+  return changed.length === 0 ? ERRORS.stale : `${ERRORS.stale}. שונה אצלם:${changed.join(", ")}`;
+}
+
+/** Stages after `status` that have a date: the dates a move back to `status` drops. */
+export function droppedStages(previous: Pick<Project, "stageDates">, status: Status): Status[] {
+  return STATUSES.slice(STATUSES.indexOf(status) + 1).filter((s) => !!previous.stageDates[s]);
+}
+
+/** Status and dates in one URL-safe text: "בעבודה|2026-12-01|2026-12-03|". For the undo after a move back. */
+export function encodeStageState(project: Pick<Project, "status" | "stageDates">): string {
+  return [project.status, ...STATUSES.map((s) => project.stageDates[s] ?? "")].join("|");
+}
+
+/** Reverse of `encodeStageState`; undefined when the text is not one. */
+export function decodeStageState(text: string): Pick<Project, "status" | "stageDates"> | undefined {
+  const [status, ...dates] = text.split("|");
+  if (!isStatus(status) || dates.length !== STATUSES.length) return undefined;
+  const stageDates: Partial<Record<Status, string>> = {};
+  for (const [i, date] of dates.entries()) {
+    if (date === "") continue;
+    if (!isValidDate(date)) return undefined;
+    stageDates[STATUSES[i]] = date;
+  }
+  return { status, stageDates };
 }
 
 export function costTotal(list: readonly Pick<ProjectCost, "amount">[]): number {
@@ -501,7 +549,8 @@ export async function addProject(db: Db, input: ProjectInput, now: Date = new Da
 }
 
 export type SaveProjectResult =
-  | { ok: true }
+  /** `dropped` and `undo` are set when moving back to an earlier stage dropped dates. */
+  | { ok: true; dropped?: Status[]; undo?: string }
   | { ok: false; notFound: true }
   /** `stale` is set when someone saved after the form was loaded: the current project. */
   | { ok: false; errors: ProjectErrors; stale?: Project };
@@ -526,7 +575,18 @@ export async function updateProject(
   if (!saved) return { ok: false, notFound: true };
   if (stale) return { ok: false, errors: { version: ERRORS.stale }, stale: saved };
   await logProjectSave(db, actor, previous, result.value, now);
-  return { ok: true };
+  const dropped = droppedStages(previous, result.value.status);
+  return dropped.length > 0 ? { ok: true, dropped, undo: encodeStageState(previous) } : { ok: true };
+}
+
+/** Puts a project back to a stage and its dates (the undo of a move back). false when it does not exist. */
+export async function restoreStage(db: Db, id: string, state: Pick<Project, "status" | "stageDates">, now: Date = new Date(), actor = ""): Promise<boolean> {
+  const previous = await projects(db).get(id);
+  if (!previous) return false;
+  const saved = await projects(db).mutate(id, () => ({ status: state.status, stageDates: state.stageDates, updatedAt: now.toISOString() }));
+  if (!saved) return false;
+  await logProjectSave(db, actor, previous, saved, now);
+  return true;
 }
 
 /** Deletes the project and all its tasks and to-buy items. */
@@ -605,6 +665,39 @@ export async function addProjectItem(
   });
   await logProject(db, actor, "add", project, itemLabel(project, kind, item.text), [], now);
   return { ok: true, item: withStore(item) };
+}
+
+export type EditItemResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: ItemErrors };
+
+/** Changes text (and price and store for to-buy). The item keeps its place and its done state. */
+export async function updateProjectItem(
+  db: Db,
+  projectId: string,
+  id: string,
+  input: ItemInput,
+  actor = "",
+  now: Date = new Date(),
+): Promise<EditItemResult> {
+  const item = await items(db).get(id);
+  const project = await projects(db).get(projectId);
+  if (!project || item?.projectId !== projectId) return { ok: false, notFound: true };
+  const result = validateItem(item.kind, input);
+  if (!result.ok) return result;
+  await items(db).update(id, result.value);
+  const before = withStore(item);
+  const changes: Change[] = [];
+  if (before.text !== result.value.text) changes.push({ field: "text", from: before.text, to: result.value.text });
+  if (before.price !== result.value.price) changes.push({ field: "price", from: priceText(before.price), to: priceText(result.value.price) });
+  if (before.storeId !== result.value.storeId) changes.push({ field: "store", from: before.storeId, to: result.value.storeId });
+  if (changes.length > 0) await logProject(db, actor, "edit", project, itemLabel(project, item.kind, result.value.text), changes, now);
+  return { ok: true };
+}
+
+const priceText = (price: number | null) => (price === null ? "" : formatShekel(price));
+
+/** The fields of an item's edit form, as typed: price in shekels. */
+export function itemFormValues(item: Pick<ProjectItem, "text" | "price" | "storeId">): { text: string; price: string; storeId: string } {
+  return { text: item.text, price: item.price === null ? "" : String(item.price / 100), storeId: item.storeId };
 }
 
 /** Only touches an item that belongs to the given project. */
