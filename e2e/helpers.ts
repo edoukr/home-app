@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { checkLayout } from "./layout";
 
 export const TEST_EMAIL = "e2e@example.com";
 
@@ -18,5 +19,6 @@ export async function signIn(page: Page, email = TEST_EMAIL) {
  */
 export async function shot(page: Page, name: string) {
   if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error(`bad screen name: ${name}`);
+  await checkLayout(page);
   await page.screenshot({ path: `screens/${name}.png`, fullPage: false });
 }
