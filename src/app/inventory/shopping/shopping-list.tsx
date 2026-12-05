@@ -124,7 +124,7 @@ function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void })
 }
 
 /** The shopping list: tick in the store, finish per store, undo for a few seconds. */
-export function ShoppingList({ sections, empty }: { sections: Section[]; /** What to say when the list is empty. */ empty: { title: string; hint: string } }) {
+export function ShoppingList({ sections, empty, recent = [] }: { sections: Section[]; /** Names bought lately, not on the list. */ recent?: string[]; /** What to say when the list is empty. */ empty: { title: string; hint: string } }) {
   const router = useRouter();
   const [shown, tickNow] = useOptimistic(sections, (current, key: string) => toggleLine(current, key));
   const [, startTransition] = useTransition();
@@ -159,6 +159,25 @@ export function ShoppingList({ sections, empty }: { sections: Section[]; /** Wha
   return (
     <>
       <AddBox />
+      {recent.length > 0 && (
+        <div className="chips" role="group" aria-label="נקנו לאחרונה">
+          {recent.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className="chip-btn"
+              aria-label={`להחזיר לרשימה: ${n}`}
+              onClick={() =>
+                startTransition(async () => {
+                  await addLineAction(n);
+                })
+              }
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       {shown.length === 0 && (
         <div className="empty">
           <strong>{empty.title}</strong>

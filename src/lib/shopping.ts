@@ -19,6 +19,12 @@ export const UNDO_SECONDS = 10;
 export const ONE_OFFS = "shopping-oneoffs";
 export const ONE_OFF_GROUP = "עוד דברים";
 
+/** Names bought lately, for the "recently bought" chips. One record per name. */
+export const BOUGHT = "shopping-bought";
+export type Bought = { id: string; name: string; boughtAt: string };
+export const RECENT_DAYS = 28;
+export const MAX_RECENT = 12;
+
 export type OneOff = {
   id: string;
   name: string;
@@ -393,6 +399,7 @@ export async function finishShopping(
       : { field: "state", from: STATE_LABELS[item.state], to: STATE_LABELS.have };
     await log(db, input.paidBy, "restock", itemEntity(item), change.from === change.to ? [] : [change], now);
   }
+  await recordBought(db, ticked.map((l) => l.name), now);
   const bought = undo.oneOffs.map((o) => o.name).filter((n, i, all) => all.indexOf(n) === i && !findPantryItem(stock, n));
   const record = await undoRepo.create({ ...undo, createdAt: now.toISOString(), by: input.paidBy });
   return { ok: true, count: ticked.length, undoId: record.id, bought };
@@ -465,5 +472,37 @@ export async function promoteOneOff(db: Db, oneOffId: string, itemId: string, by
   await repo.delete(oneOffId);
   await addToList(db, itemId, by, actor, now);
   return true;
+}
+
+/** Remember what was bought (one record per name, newest date wins). Records past the window are dropped. */
+export async function recordBought(db: Db, names: readonly string[], now: Date = new Date()): Promise<void> {
+  const repo = db.repo<Bought>(BOUGHT);
+  const all = await repo.list();
+  const cutoff = now.getTime() - RECENT_DAYS * DAY_MS;
+  for (const old of all.filter((b) => Date.parse(b.boughtAt) < cutoff)) await repo.delete(old.id);
+  const kept = all.filter((b) => Date.parse(b.boughtAt) >= cutoff);
+  for (const raw of names) {
+    const name = squash(raw);
+    if (!name) continue;
+    const same = kept.find((b) => sameName(b.name, name));
+    if (same) await repo.update(same.id, { boughtAt: now.toISOString() });
+    else kept.push(await repo.create({ name, boughtAt: now.toISOString() }));
+  }
+}
+
+/** Names for the chips: bought in the last weeks, newest first, not already on the list, at most MAX_RECENT. */
+export function recentChips(bought: readonly Bought[], sections: readonly Section[], now: Date = new Date()): string[] {
+  const cutoff = now.getTime() - RECENT_DAYS * DAY_MS;
+  const onList = allLines(sections).filter((l) => !l.checked).map((l) => l.name);
+  return bought
+    .filter((b) => Date.parse(b.boughtAt) >= cutoff && !onList.some((n) => sameName(n, b.name)))
+    .sort((a, b) => b.boughtAt.localeCompare(a.boughtAt) || a.name.localeCompare(b.name, "he"))
+    .slice(0, MAX_RECENT)
+    .map((b) => b.name);
+}
+
+/** The chips for the page. */
+export async function loadRecentChips(db: Db, sections: readonly Section[], now: Date = new Date()): Promise<string[]> {
+  return recentChips(await db.repo<Bought>(BOUGHT).list(), sections, now);
 }
 
