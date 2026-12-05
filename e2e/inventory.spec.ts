@@ -294,7 +294,7 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill("מלח");
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "אחר" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("1.234");
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -382,10 +382,10 @@ test("categories: guess from the name, group both ways, grouped shopping list", 
   await page.goto("/inventory/new");
   const categories = page.getByRole("group", { name: "קטגוריה" });
   await page.getByLabel("שם").fill(milk);
-  await expect(categories.getByRole("radio", { name: "מוצרי חלב וביצים" })).toBeChecked();
+  await expect(categories.getByText("קטגוריה: מוצרי חלב וביצים ›")).toBeVisible();
   await pickCategory(page, "אחר");
   await page.getByLabel("שם").fill(cheese);
-  await expect(categories.getByRole("radio", { name: "אחר" })).toBeChecked();
+  await expect(categories.getByText("קטגוריה: אחר ›")).toBeVisible();
 
   await addItem(page, { name: milk, place: "מקרר", category: "מוצרי חלב וביצים", amount: "0" });
   await addItem(page, { name: cheese, place: "מקרר", category: "מוצרי חלב וביצים", amount: "0" });
@@ -490,7 +490,7 @@ test("a name over 80 characters is refused, not cut", async ({ page }) => {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill("x".repeat(300));
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "עד 80 תווים" })).toBeVisible();
   await expect(page.getByLabel("שם")).toHaveValue("x".repeat(300));
@@ -532,7 +532,7 @@ test("new item: plurals and staples get a category guess", async ({ page }) => {
   for (const [name, category] of [["לימונים", "פירות וירקות"], ["לבנה", "מוצרי חלב וביצים"], ["שוקו", "מוצרי חלב וביצים"]]) {
     await page.goto("/inventory/new");
     await page.getByLabel("שם").fill(name);
-    await expect(categories.getByRole("radio", { name: category })).toBeChecked();
+    await expect(categories.getByText(`קטגוריה: ${category} ›`)).toBeVisible();
   }
 });
 

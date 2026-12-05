@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 async function addStore(page: Page, name: string) {
   await page.goto("/settings/stores/new");
@@ -13,7 +13,7 @@ async function addItem(page: Page, f: { name: string; store: string; want: strin
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("0");
   await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
