@@ -16,6 +16,7 @@ import {
   VIEW_COOKIE,
   type Item,
 } from "@/lib/inventory";
+import { applyFilter, buildDashboard, filterHref, moreText, parseFilter } from "@/lib/inventory-dashboard";
 import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
 import { loadSyncedSections } from "@/lib/meals";
 import { allLines } from "@/lib/shopping";
@@ -40,7 +41,7 @@ function rowData(item: Item, rates: Rates): RowData {
   };
 }
 
-export default async function InventoryPage() {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; place?: string }> }) {
   await connection();
   const db = getDb();
   const settings = await loadSettings(db);
@@ -50,10 +51,14 @@ export default async function InventoryPage() {
   const maybe = suggestions(items, rates, settings.soonDays, now);
   // Items stay in their group when they get low: only the chip turns pink.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
+  const query = await searchParams;
+  const filter = parseFilter(query.show, query.place);
+  const dash = buildDashboard(items, rates, settings.soonDays, now);
+  const shownItems = applyFilter(items, filter);
   const groups =
     view === "category"
-      ? groupByCategory(items).map((g) => ({ key: g.category, rows: g.items.map((i) => rowData(i, rates)) }))
-      : groupByStore(items, stores).map((g) => ({ key: g.label, rows: g.items.map((i) => rowData(i, rates)) }));
+      ? groupByCategory(shownItems).map((g) => ({ key: g.category, rows: g.items.map((i) => rowData(i, rates)) }))
+      : groupByStore(shownItems, stores).map((g) => ({ key: g.label, rows: g.items.map((i) => rowData(i, rates)) }));
 
   return (
     <main>
@@ -73,6 +78,40 @@ export default async function InventoryPage() {
         </div>
       ) : (
         <SheetProvider>
+          <div className="inv-tiles" data-testid="inv-tiles">
+            {dash.places.length > 0 && (
+              <section className="inv-tile" aria-labelledby="tile-home" data-testid="tile-home">
+                <h2 id="tile-home" className="inv-tile-title">בבית עכשיו</h2>
+                <ul className="inv-tile-places">
+                  {dash.places.map((p) => (
+                    <li key={p.place}>
+                      <Link href={filterHref({ kind: "place", place: p.place })} className="inv-tile-link">
+                        <span>{p.place}</span>
+                        <strong>{p.count}</strong>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {dash.out && (
+              <Link href={filterHref({ kind: "out" })} className="inv-tile inv-tile-link" aria-label={`נגמר: ${dash.out.count}`} data-testid="tile-out">
+                <span className="inv-tile-title">נגמר <strong>{dash.out.count}</strong></span>
+                <span className="inv-tile-names">{dash.out.names.join(", ")} {moreText(dash.out.more)}</span>
+              </Link>
+            )}
+            {dash.maybe && (
+              <a href="#inv-maybe" className="inv-tile inv-tile-link" aria-label={`אולי נגמר: ${dash.maybe.count}`} data-testid="tile-maybe">
+                <span className="inv-tile-title">אולי נגמר? <strong>{dash.maybe.count}</strong></span>
+                <span className="inv-tile-names">{dash.maybe.names.join(", ")} {moreText(dash.maybe.more)}</span>
+              </a>
+            )}
+          </div>
+          {filter && (
+            <p className="inv-filter">
+              <Link href={filterHref(null)} data-testid="clear-filter">הצגת הכול</Link>
+            </p>
+          )}
           <Link href={withFrom("/inventory/shopping", "/inventory")} className="inv-low-link" data-testid="low-link">{lowCountText(onList)}</Link>
           {maybe.length > 0 && (
             <section aria-labelledby="inv-maybe" className="inv-maybe">
