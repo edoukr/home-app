@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { OrderStore } from "@/lib/order-day";
+import { amountLabel, type OrderStore } from "@/lib/order-day";
 import { orderAction } from "./actions";
 
 /** After the order: one amount per store, saved as one expense each. A store with mail receipts can stay empty. */
@@ -34,9 +34,10 @@ export function OrderSheet({
   return (
     <form action={submit} className="shop-sheet" role="group" aria-label="הוזמן? נרשום את ההוצאה" data-testid="order-sheet">
       <strong>הוזמן? נרשום את ההוצאה</strong>
+      {stores.length === 1 && stores[0].storeId !== "" && <small className="chore-sub">{stores[0].title}</small>}
       {stores.map((s) => (
         <label key={s.storeId} className="field">
-          <span>{s.title} (₪)</span>
+          <span>{amountLabel(s, stores.length)}</span>
           <input
             name={`amount-${s.storeId}`}
             inputMode="decimal"

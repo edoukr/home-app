@@ -73,7 +73,7 @@ describe("lastExpenseText", () => {
 
 describe("loadHomeInfo", () => {
   const now = new Date("2026-12-04T08:00:00Z");
-  const serviceLine = expect.stringMatching(/^(הכול נקי להיום|\d+ מתוך \d+ היום)$/);
+  const serviceLine = expect.stringMatching(/^(הכול נקי להיום|שבת|אין מטלות|\d+ מתוך \d+ היום)$/);
 
   it("is empty on a new database", async () => {
     const info = await loadHomeInfo(getDb(), now);

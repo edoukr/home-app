@@ -3,7 +3,7 @@ import { getChore, loadChores, ORDER_ID, undoToday } from "@/lib/chores";
 import { getDb, resetDb } from "@/lib/db";
 import { listMonthExpenses } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
-import { loadOrder, orderText, saveOrder } from "@/lib/order-day";
+import { amountLabel, loadOrder, orderText, saveOrder } from "@/lib/order-day";
 import { addProject, addProjectItem } from "@/lib/projects";
 import { addStore } from "@/lib/stores";
 
@@ -34,6 +34,15 @@ describe("order card text", () => {
     expect(orderText(0)).toBe("יום הזמנת סופר. הרשימה ריקה");
     expect(orderText(1)).toBe("יום הזמנת סופר. הרשימה מוכנה: מוצר אחד");
     expect(orderText(5)).toBe("יום הזמנת סופר. הרשימה מוכנה: 5 מוצרים");
+  });
+});
+
+describe("amountLabel", () => {
+  it("is a question for one field, else the store; never 'בלי חנות'", () => {
+    expect(amountLabel({ storeId: "", title: "בלי חנות" }, 1)).toBe("כמה שילמנו? (₪)");
+    expect(amountLabel({ storeId: "s", title: "שופרסל" }, 1)).toBe("כמה שילמנו? (₪)");
+    expect(amountLabel({ storeId: "s", title: "שופרסל" }, 2)).toBe("שופרסל (₪)");
+    expect(amountLabel({ storeId: "", title: "בלי חנות" }, 2)).toBe("שאר הדברים (₪)");
   });
 });
 
