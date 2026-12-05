@@ -1,0 +1,45 @@
+import { expect, test, type Page } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+async function addItem(page: Page, name: string, place: string, category: string) {
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(name);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: place }).check();
+  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: category }).check();
+  await page.getByText("עוד פרטים").click();
+  await page.getByLabel("כמות", { exact: true }).fill("1");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await page.goto("/inventory");
+}
+
+const row = (page: Page, name: string) => page.locator(".inv-item", { has: page.getByRole("link", { name, exact: true }) });
+
+test("search filters the pantry, and נגמר puts the item on the list with undo", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const milk = `חלב ${id}`;
+  const bread = `לחם ${id}`;
+  await addItem(page, milk, "מקרר", "מוצרי חלב וביצים");
+  await addItem(page, bread, "מזווה", "לחם ומאפים");
+
+  const search = page.getByRole("searchbox", { name: "חיפוש במלאי" });
+  await search.fill(milk);
+  await expect(row(page, milk)).toBeVisible();
+  await expect(row(page, bread)).toHaveCount(0);
+
+  await search.fill("zzzz-none");
+  await expect(page.getByTestId("no-match")).toBeVisible();
+
+  await search.fill(milk);
+  const out = page.getByRole("button", { name: `נגמר: ${milk}`, exact: true });
+  await expect(out).toHaveText("נגמר");
+  await out.click();
+  await expect(out).toHaveText("ברשימה ✓");
+  await shot(page, "pantry-search");
+  await out.click();
+  await expect(out).toHaveText("נגמר");
+
+  await search.fill("");
+  await expect(row(page, bread)).toBeVisible();
+});

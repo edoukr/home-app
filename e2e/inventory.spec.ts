@@ -28,7 +28,7 @@ async function removeItem(page: Page, name: string) {
 }
 
 const chip = (page: Page, name: string) => page.getByRole("button", { name: `כמות: ${name}`, exact: true });
-const cart = (page: Page, name: string) => page.getByRole("button", { name: `צריך לקנות: ${name}`, exact: true });
+const cart = (page: Page, name: string) => page.getByRole("button", { name: `נגמר: ${name}`, exact: true });
 const row = (page: Page, name: string) => page.locator(".inv-item", { has: page.getByRole("link", { name, exact: true }) });
 const sheetButton = (page: Page, label: string, name: string) => page.getByRole("button", { name: `${label}: ${name}`, exact: true });
 

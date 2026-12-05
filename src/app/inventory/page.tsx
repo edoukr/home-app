@@ -23,24 +23,21 @@ import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount } from "@/lib/units";
 import { KitchenTabs } from "@/app/kitchen-tabs";
 import { setViewAction } from "./actions";
-import { ItemRow, SheetProvider, SuggestionRow } from "./item-row";
+import { SheetProvider, SuggestionRow, type RowData } from "./item-row";
+import { ItemGroups } from "./item-groups";
 
-function Row({ item, rates }: { item: Item; rates: Rates }) {
-  return (
-    <ItemRow
-      item={{
-        id: item.id,
-        name: item.name,
-        counted: item.counted,
-        needNow: item.needNow,
-        chip: chipText(item),
-        low: chipLow(item),
-        sub: subText(item, rates[item.id]),
-        have: formatAmount(item.amount, item.unit),
-        want: formatAmount(item.want, item.unit),
-      }}
-    />
-  );
+function rowData(item: Item, rates: Rates): RowData {
+  return {
+    id: item.id,
+    name: item.name,
+    counted: item.counted,
+    needNow: item.needNow,
+    chip: chipText(item),
+    low: chipLow(item),
+    sub: subText(item, rates[item.id]),
+    have: formatAmount(item.amount, item.unit),
+    want: formatAmount(item.want, item.unit),
+  };
 }
 
 export default async function InventoryPage() {
@@ -55,8 +52,8 @@ export default async function InventoryPage() {
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
   const groups =
     view === "category"
-      ? groupByCategory(items).map((g) => ({ key: g.category, items: g.items }))
-      : groupByStore(items, stores).map((g) => ({ key: g.label, items: g.items }));
+      ? groupByCategory(items).map((g) => ({ key: g.category, rows: g.items.map((i) => rowData(i, rates)) }))
+      : groupByStore(items, stores).map((g) => ({ key: g.label, rows: g.items.map((i) => rowData(i, rates)) }));
 
   return (
     <main>
@@ -92,14 +89,7 @@ export default async function InventoryPage() {
             <button type="submit" name="view" value="category" className="chip-btn" aria-pressed={view === "category"}>לפי קטגוריה</button>
             <button type="submit" name="view" value="store" className="chip-btn" aria-pressed={view === "store"}>לפי חנות</button>
           </form>
-          {groups.map((g) => (
-            <section key={g.key} aria-labelledby={`group-${g.key}`}>
-              <h2 id={`group-${g.key}`} className="section-title">{g.key} ({g.items.length})</h2>
-              <ul className="inv-list">
-                {g.items.map((i) => <Row key={i.id} item={i} rates={rates} />)}
-              </ul>
-            </section>
-          ))}
+          <ItemGroups groups={groups} />
         </SheetProvider>
       )}
     </main>
