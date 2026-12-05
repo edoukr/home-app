@@ -18,7 +18,7 @@ test("settings: store and days changes show up under הגדרות", async ({ pag
 
   // Inventory days, then back to the default.
   await page.goto("/settings/shopping");
-  await page.getByLabel("כמה ימים מראש").fill("10");
+  await page.getByLabel("ייגמר בתוך כמה ימים").fill("10");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByRole("status")).toHaveText("נשמר");
   await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();

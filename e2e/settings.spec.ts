@@ -32,7 +32,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
 
     // The first screen links to each part; the home settings are rows, not fields.
     await expect(page.getByRole("link", { name: /^תקציב חודשי/ })).toHaveAttribute("href", "/expenses/budgets?from=%2Fsettings");
-    await expect(page.getByLabel("כמה ימים מראש")).toHaveCount(0);
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveCount(0);
 
     // The learned items are on their own page. Closed by default, open on tap.
     await page.getByRole("link", { name: /^פריטים במלאי/ }).click();
@@ -49,12 +49,13 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await page.goto("/settings");
     await page.getByRole("link", { name: /^רשימת קניות/ }).click();
     await expect(page).toHaveURL(/\/settings\/shopping$/);
-    await page.getByLabel("כמה ימים מראש").fill("20");
+    await expect(page.getByLabel("כמה ימים אחורה")).toBeHidden();
+    await page.getByLabel("ייגמר בתוך כמה ימים").fill("20");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("בין 1 ל-14");
 
     // 10 days ahead: 9 days left is now a suggestion ("אולי נגמר?").
-    await page.getByLabel("כמה ימים מראש").fill("10");
+    await page.getByLabel("ייגמר בתוך כמה ימים").fill("10");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.getByRole("status")).toHaveText("נשמר");
     await page.goto("/inventory");
@@ -64,7 +65,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
     await expect(page).toHaveURL(/\/settings\/shopping$/);
-    await expect(page.getByLabel("כמה ימים מראש")).toHaveValue("3");
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("3");
     await page.goto("/inventory");
     await expect(page.getByTestId("maybe-list")).toHaveCount(0);
 

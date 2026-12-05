@@ -12,7 +12,7 @@ export default async function ShoppingSettingsPage() {
       <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
         <h1>רשימת קניות</h1>
-        <p>מתי פריט עולה לרשימה, ומאיזה זמן לומדים</p>
+        <p>מתי פריט עולה לרשימת הקניות</p>
       </header>
       <SettingsForm soonDays={settings.soonDays} windowDays={settings.windowDays} />
     </main>
