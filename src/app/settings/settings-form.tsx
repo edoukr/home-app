@@ -3,10 +3,15 @@
 import { useActionState, useState } from "react";
 import { resetSettingsAction, saveSettingsAction, type SettingsFormState } from "./actions";
 
+/** One state for both buttons, so a reset also clears what a save left behind. */
+async function submit(prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  return formData.get("intent") === "reset" ? resetSettingsAction() : saveSettingsAction(prev, formData);
+}
+
 type Props = { soonDays: number; windowDays: number };
 
 export function SettingsForm({ soonDays, windowDays }: Props) {
-  const [state, action, pending] = useActionState<SettingsFormState, FormData>(saveSettingsAction, {});
+  const [state, action, pending] = useActionState<SettingsFormState, FormData>(submit, {});
   // Kept here, not in the keyed form, so "מתקדם" stays open after a save.
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -34,7 +39,8 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
         {state.saved && <p className="copy-status" role="status">נשמר</p>}
       </form>
       {asking ? (
-        <form action={resetSettingsAction} className="confirm" role="alertdialog" aria-label="אישור איפוס">
+        <form action={(formData) => { setAsking(false); action(formData); }} className="confirm" role="alertdialog" aria-label="אישור איפוס">
+          <input type="hidden" name="intent" value="reset" />
           <strong>לחזור ל-3 ימים ול-60 ימים? המספרים ששמרתם יימחקו.</strong>
           <button type="submit" className="button button-danger">כן, לאפס</button>
           <button type="button" className="text-button" onClick={() => setAsking(false)}>לא, להשאיר</button>
@@ -42,6 +48,7 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
       ) : (
         <button type="button" className="text-button" onClick={() => setAsking(true)}>חזרה לברירות מחדל</button>
       )}
+      {state.reset && <p className="copy-status" role="status">חזר לברירות מחדל</p>}
     </>
   );
 }

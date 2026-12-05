@@ -86,8 +86,10 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("10");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
     await page.getByRole("button", { name: "כן, לאפס" }).click();
+    await expect(page.getByRole("status")).toHaveText("חזר לברירות מחדל");
     await expect(page).toHaveURL(/\/settings\/shopping$/);
     await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("3");
+    await shot(page, "settings-reset-done");
     await page.goto("/inventory");
     await expect(page.getByTestId("maybe-list")).toHaveCount(0);
 

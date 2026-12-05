@@ -8,6 +8,7 @@ import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
 import Link from "next/link";
 import { listStores, watchedStores } from "@/lib/stores";
+import { ConfirmAction } from "@/app/confirm-action";
 import { OneTimeNote } from "@/app/one-time-note";
 import { disconnectGmailAction } from "./actions";
 
@@ -44,9 +45,7 @@ export default async function GmailPage({ searchParams }: Props) {
             </form>
           )}
           {view.state !== "none" && (
-            <form action={disconnectGmailAction}>
-              <button type="submit" className="button button-quiet">נתק</button>
-            </form>
+            <ConfirmAction action={disconnectGmailAction} label="נתק" question="לנתק את המייל? קבלות חדשות לא ייקלטו" confirmLabel="נתק" />
           )}
         </>
       ) : (

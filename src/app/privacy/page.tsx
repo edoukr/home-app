@@ -1,4 +1,5 @@
 import { BackLink } from "@/app/back-link";
+import { ConfirmAction } from "@/app/confirm-action";
 import { OneTimeNote } from "@/app/one-time-note";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
@@ -40,9 +41,7 @@ export default async function PrivacyPage({ searchParams }: Props) {
             </form>
           )}
           {view.state !== "none" && (
-            <form action={disconnectFromPrivacyAction}>
-              <button type="submit" className="button button-quiet">נתק</button>
-            </form>
+            <ConfirmAction action={disconnectFromPrivacyAction} label="נתק" question="לנתק את המייל? קבלות חדשות לא ייקלטו" confirmLabel="נתק" />
           )}
         </section>
       )}
