@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { addChore, deleteChore, markDone, markDoneOn, undoDone, undoLog, undoToday, updateChore, type ChoreField } from "@/lib/chores";
 import { getDb } from "@/lib/db";
@@ -78,7 +78,7 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
   const result = id ? await updateChore(db, id, values, actor) : await addChore(db, values, undefined, actor);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
-    redirect(to);
+    redirect(to, RedirectType.replace);
   }
   return { errors: result.errors, values };
 }
@@ -102,5 +102,5 @@ export async function deleteChoreAction(formData: FormData): Promise<void> {
   if (!(await email())) redirect("/login");
   await deleteChore(getDb(), text(formData, "id"), (await email()) ?? "");
   revalidatePath("/", "layout");
-  redirect(afterSave(text(formData, "from"), "/chores/all"));
+  redirect(afterSave(text(formData, "from"), "/chores/all"), RedirectType.replace);
 }

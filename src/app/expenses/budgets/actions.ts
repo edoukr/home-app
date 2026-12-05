@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { CATEGORIES } from "@/lib/expenses";
 import { saveBudgets } from "@/lib/budgets";
@@ -18,6 +18,6 @@ export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormDa
   const values = Object.fromEntries(CATEGORIES.map((c) => [c, String(formData.get(c) ?? "")]));
   if (!email) redirect("/login");
   const result = await saveBudgets(getDb(), values, email);
-  if (result.ok) redirect(afterSave(formData.get("from"), "/expenses"));
+  if (result.ok) redirect(afterSave(formData.get("from"), "/expenses"), RedirectType.replace);
   return { errors: result.errors, values };
 }

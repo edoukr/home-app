@@ -32,20 +32,23 @@ export function BackLink({
   from,
   label,
   className = "back",
+  noHistory = false,
 }: {
   href: string;
   from?: string | null;
   /** Replaces the automatic text (e.g. "ביטול"). */
   label?: string;
   className?: string;
+  /** Always follow the link: history has an extra entry (e.g. after an OAuth round trip). */
+  noHistory?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const prev = usePrevious(pathname);
-  const target = backTarget(pathname, from, prev, href);
+  const target = backTarget(pathname, from, prev, href, noHistory);
   return (
     <Link
-      href={from ?? href}
+      href={from ?? (noHistory ? target.href : href)}
       className={className}
       onClick={(e) => {
         if (!target.useHistory || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

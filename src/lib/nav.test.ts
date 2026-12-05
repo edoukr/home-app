@@ -119,6 +119,10 @@ describe("backTarget", () => {
     expect(backTarget("/inventory", "/", "/inventory/shopping", "/")).toEqual({ href: "/", useHistory: false });
     expect(backTarget("/", null, "/inventory", "/")).toEqual({ href: "/", useHistory: false });
   });
+  it("never uses history when told it can't be trusted", () => {
+    expect(backTarget("/settings/gmail", null, "/settings/syncs", "/settings", true)).toEqual({ href: "/settings/syncs", useHistory: false });
+    expect(backTarget("/x", "/a", "/a", "/", true)).toEqual({ href: "/a", useHistory: false });
+  });
   it("falls back to the default", () => {
     expect(backTarget("/expenses/budgets", undefined, null, "/expenses")).toEqual({ href: "/expenses", useHistory: false });
   });
