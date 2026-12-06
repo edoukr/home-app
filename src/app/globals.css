@@ -626,8 +626,9 @@ span.month-step { border-color: transparent; }
   cursor: pointer;
 }
 .inv-chip-low { background: var(--rose); color: var(--on-paint); }
-.inv-search { margin-bottom: 8px; }
-.inv-search input { width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; }
+.inv-search { display: flex; gap: 8px; margin-bottom: 8px; }
+.inv-search .chip-btn { flex: none; min-height: 48px; }
+.inv-search input { flex: 1; min-width: 0; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; }
 .cart-btn {
   min-width: 44px;
   min-height: 44px;
@@ -1414,10 +1415,14 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .inv-tile { display: block; padding: 12px; border-radius: var(--radius); background: var(--card, transparent); border: 1px solid var(--line, currentColor); color: var(--ink); }
 .inv-tile-title { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 1rem; font-weight: 700; }
 .inv-tile-names { display: block; margin-top: 4px; color: var(--ink-soft); }
-.inv-tile-places { list-style: none; margin: 4px 0 0; padding: 0; }
 .inv-tile-link { text-decoration: none; }
-.inv-tile-places .inv-tile-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .inv-filter { margin: 8px 0 0; }
+.inv-pick { justify-content: flex-start; cursor: pointer; }
+.inv-pick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
+.inv-select-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); display: grid; gap: 8px; padding: 12px 0; background: var(--paper); border-top: 1.5px solid var(--ink); }
+.inv-select-bar p { margin: 0; font-weight: 700; }
+.inv-select-actions { display: flex; gap: 8px; }
+.inv-select-actions .button { flex: 1; }
 .inv-filter a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .starter-group { border: 0; padding: 0; margin: 0 0 16px; }

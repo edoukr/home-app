@@ -554,3 +554,44 @@ test("one tap on a row does not refetch the whole app in the background", async 
   expect(gets.length).toBeLessThanOrEqual(3);
   expect(gets.filter((u) => /\/inventory\/[^/?]+(\?|$)/.test(u) && !u.includes("/shopping"))).toEqual([]);
 });
+
+test("select mode: pick several items and delete them together (asks first)", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const names = [`בחירה א ${id}`, `בחירה ב ${id}`, `בחירה ג ${id}`];
+  for (const name of names) await addItem(page, { name, place: "מזווה" });
+  await page.goto("/inventory");
+  await page.getByRole("searchbox", { name: "חיפוש במלאי" }).fill(String(id));
+
+  await page.getByRole("button", { name: "בחירה", exact: true }).click();
+  await expect(page.getByTestId("picked-count")).toHaveText("לא נבחרו פריטים");
+  await expect(page.getByRole("button", { name: "מחיקה", exact: true })).toBeDisabled();
+  await page.getByRole("checkbox", { name: `בחירה: ${names[0]}` }).check();
+  await page.getByRole("checkbox", { name: `בחירה: ${names[1]}` }).check();
+  await expect(page.getByTestId("picked-count")).toHaveText("נבחרו 2 פריטים");
+  await shot(page, "inventory-select");
+
+  // Asks first; "no" keeps everything.
+  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await expect(page.getByRole("alertdialog", { name: "אישור מחיקה" })).toContainText("למחוק 2 פריטים?");
+  await page.getByRole("button", { name: "לא, להשאיר" }).click();
+  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+
+  // Back to the normal list: the two are gone, the third stays.
+  await expect(page.getByRole("button", { name: "בחירה", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("link", { name: names[0], exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: names[1], exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: names[2], exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("link", { name: names[0], exact: true })).toHaveCount(0);
+
+  // "בחירת הכול" picks what the search shows.
+  await page.getByRole("searchbox", { name: "חיפוש במלאי" }).fill(String(id));
+  await page.getByRole("button", { name: "בחירה", exact: true }).click();
+  await page.getByRole("button", { name: "בחירת הכול" }).click();
+  await expect(page.getByTestId("picked-count")).toHaveText("נבחר פריט אחד");
+  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("no-match")).toBeVisible();
+});

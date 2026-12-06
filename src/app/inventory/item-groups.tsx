@@ -2,24 +2,51 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { bulkDeleteQuestion, selectedText } from "@/lib/inventory";
 import { matchesSearch } from "@/lib/inventory-search";
+import { deleteItemsAction } from "./actions";
 import { addLineAction } from "./shopping/actions";
 import { ItemRow, type RowData } from "./item-row";
 
 export type RowGroup = { key: string; rows: RowData[] };
 
-/** The search box and the grouped list. Typing filters by name; empty keeps the groups. */
+/** The search box and the grouped list. Typing filters by name; empty keeps the groups. "בחירה" picks rows for bulk actions. */
 export function ItemGroups({ groups }: { groups: RowGroup[] }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [pending, startTransition] = useTransition();
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState(false);
   const typed = query.trim();
   const shown = groups
     .map((g) => ({ ...g, rows: g.rows.filter((r) => matchesSearch(r.name, query)) }))
     .filter((g) => g.rows.length > 0);
+  const shownIds = shown.flatMap((g) => g.rows.map((r) => r.id));
+  const allPicked = shownIds.length > 0 && shownIds.every((id) => picked.has(id));
+  const toggle = (id: string) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setPicked(next);
+    setAsking(false);
+  };
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+    setAsking(false);
+  };
+  const deletePicked = () =>
+    startTransition(async () => {
+      await deleteItemsAction([...picked]);
+      stopSelecting();
+    });
   return (
     <>
       <div className="inv-search">
+        <button type="button" className="chip-btn" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+          {selecting ? "סיום בחירה" : "בחירה"}
+        </button>
         <input type="search" aria-label="חיפוש במלאי" placeholder="חיפוש במלאי" value={query} onChange={(e) => {
           setQuery(e.target.value);
           setStatus("");
@@ -55,10 +82,31 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
         <section key={g.key} aria-labelledby={`group-${g.key}`}>
           <h2 id={`group-${g.key}`} className="section-title">{g.key} ({g.rows.length})</h2>
           <ul className="inv-list">
-            {g.rows.map((r) => <ItemRow key={r.id} item={r} />)}
+            {g.rows.map((r) => (
+              <ItemRow key={r.id} item={r} pick={selecting ? { checked: picked.has(r.id), onToggle: () => toggle(r.id) } : undefined} />
+            ))}
           </ul>
         </section>
       ))}
+      {selecting && (
+        <div className="inv-select-bar" role="region" aria-label="פעולות על הנבחרים">
+          <p role="status" data-testid="picked-count">{selectedText(picked.size)}</p>
+          {asking ? (
+            <div className="confirm-inline" role="alertdialog" aria-label="אישור מחיקה">
+              <strong>{bulkDeleteQuestion(picked.size)}</strong> אי אפשר לבטל.
+              <button type="button" className="button button-danger" disabled={pending} onClick={deletePicked}>כן, למחוק</button>
+              <button type="button" className="text-button" onClick={() => setAsking(false)}>לא, להשאיר</button>
+            </div>
+          ) : (
+            <div className="inv-select-actions">
+              <button type="button" className="button button-quiet" disabled={shownIds.length === 0} onClick={() => setPicked(allPicked ? new Set() : new Set([...picked, ...shownIds]))}>
+                {allPicked ? "ניקוי הבחירה" : "בחירת הכול"}
+              </button>
+              <button type="button" className="button button-danger" disabled={picked.size === 0} onClick={() => setAsking(true)}>מחיקה</button>
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

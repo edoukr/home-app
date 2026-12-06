@@ -21,19 +21,15 @@ async function removeItem(page: Page, name: string) {
   await expect(page).toHaveURL(/\/inventory$/);
 }
 
-test("dashboard tiles show counts, filter the list, and hide when empty", async ({ page }) => {
+test("dashboard tiles filter the list and hide when empty", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
   const milk = `חלב ${id}`;
   const cheese = `גבינה ${id}`;
-  await page.goto("/inventory");
-  const placeLink = () => page.getByTestId("tile-home").getByRole("link", { name: /^מקרר/ });
-  const placeCount = async () => ((await placeLink().count()) === 0 ? 0 : Number(await placeLink().locator("strong").textContent()));
-  const before = await placeCount();
   await addItem(page, { name: milk, place: "מקרר", amount: "2" });
   await addItem(page, { name: cheese, place: "מקרר", amount: "0", want: "1" });
-  // The empty one is not at home.
-  expect(await placeCount()).toBe(before + 1);
+  // No count of what is at home: it was noise.
+  await expect(page.getByText("בבית עכשיו")).toHaveCount(0);
 
   // Nothing is about to run out yet: no tile.
   await expect(page.getByTestId("tile-maybe")).toHaveCount(0);
@@ -48,12 +44,6 @@ test("dashboard tiles show counts, filter the list, and hide when empty", async 
   await expect(page.getByRole("link", { name: milk, exact: true })).toHaveCount(0);
   await page.getByTestId("clear-filter").click();
   await expect(page.getByRole("link", { name: milk, exact: true })).toBeVisible();
-
-  // Tapping a place filters to that place.
-  await placeLink().click();
-  await expect(page).toHaveURL(/place=/);
-  await expect(page.getByRole("link", { name: milk, exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: cheese, exact: true })).toHaveCount(0);
 
   for (const name of [milk, cheese]) await removeItem(page, name);
 });

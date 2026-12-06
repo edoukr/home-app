@@ -14,6 +14,7 @@ import {
   adjustWant,
   cycleState,
   deleteItem,
+  deleteItems,
   dismissSuggestion,
   haveAll,
   toggleNeedNow,
@@ -132,6 +133,13 @@ export async function deleteItemAction(formData: FormData) {
   await deleteItem(getDb(), String(formData.get("id") ?? ""), await emailOf());
   revalidatePath("/", "layout");
   redirect(afterSave(formData.get("from"), "/inventory"), RedirectType.replace);
+}
+
+/** Delete the rows picked in select mode. Stays on the list. */
+export async function deleteItemsAction(ids: string[]) {
+  if (!(await signedIn())) redirect("/login");
+  await deleteItems(getDb(), ids, await emailOf());
+  revalidatePath("/", "layout");
 }
 
 /** Add the ticked starter basics, then back to the pantry with a note of what happened. */
