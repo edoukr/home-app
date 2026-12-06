@@ -639,3 +639,17 @@ test("chores: the away pause stops the cards, shows its end date, and ends", asy
   await expect(page.getByTestId("pause-banner")).toHaveCount(0);
   await expect(page.getByTestId("chore-card")).toHaveCount(before);
 });
+
+test("chores: an overlong name is kept and rejected with a visible error", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chores/new");
+
+  const longName = "x".repeat(245);
+  await page.getByLabel("שם המטלה").fill(longName);
+  await expect(page.getByText(/עד 60 תווים/)).toBeVisible();
+  await page.getByRole("button", { name: "כל שבוע", exact: true }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+
+  await expect(page.locator(".field-error")).toContainText("60");
+  await expect(page.getByLabel("שם המטלה")).toHaveValue(longName);
+});

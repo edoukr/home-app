@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { BackLink } from "@/app/back-link";
-import { PICKABLE_WEEKDAYS, PRESETS, WEEKDAY_NAMES, isPreset } from "@/lib/chores";
+import { MAX_NAME_LENGTH, PICKABLE_WEEKDAYS, PRESETS, WEEKDAY_NAMES, isPreset } from "@/lib/chores";
 import { saveChore, type ChoreFormState } from "./actions";
 
 /** `weekday` is set (even as "") only for a chore with its own days: a list like "0,3". */
@@ -36,7 +36,8 @@ export function ChoreForm({
 
       <label className="field">
         <span>שם המטלה</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={60} aria-invalid={!!e.name} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} />
+        <small className="field-hint">עד {MAX_NAME_LENGTH} תווים</small>
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
 
