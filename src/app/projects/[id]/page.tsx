@@ -6,6 +6,11 @@ import { formatShekel } from "@/lib/expense-month";
 import {
   budgetPercent,
   budgetParts,
+  countItems,
+  DONE_STATUS,
+  nextStage,
+  openItemsText,
+  statusLine,
   budgetText,
   plannedText,
   plannedTotal,
@@ -41,7 +46,8 @@ import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
 import { DeleteWithUndo, UndoHost } from "../undo-host";
 import { ItemAdd } from "../item-add";
-import { FirstTaskLink } from "../first-task-link";
+import { ProjectToast } from "../project-toast";
+import { StageButton } from "../stage-button";
 import { SavedToast } from "../saved-toast";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
@@ -209,6 +215,8 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const saved = Array.isArray(savedParam) ? savedParam[0] : savedParam;
   const undoParam = (await props.searchParams).undo;
   const undoText = (Array.isArray(undoParam) ? undoParam[0] : undoParam) ?? "";
+  const movedParam = (await props.searchParams).moved;
+  const moved = Array.isArray(movedParam) ? movedParam[0] : movedParam;
   const project = await getProject(db, id);
   if (!project) notFound();
   // What the move back dropped: stages that had a date before and are later than the stage now.
@@ -221,26 +229,24 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
     listProjectPhotos(db, id),
   ]);
 
-  const resetKey = `${items.length}-${costs.length}`;
+  const step = nextStage(project.status);
+  const resetKey =`${items.length}-${costs.length}`;
 
   return (
     <UndoHost>
     <main>
       <BackLink href="/projects" />
       {saved && <SavedToast key={saved} projectId={id} dropped={dropped} undo={dropped.length > 0 ? undoText : ""} />}
-      {justAdded && !items.some((i) => i.kind === "task") && (
-        <div className="flash" role="status">
-          <strong>הפרויקט נוסף</strong>
-          <FirstTaskLink />
-        </div>
-      )}
+      {justAdded && !items.some((i) => i.kind === "task") && <ProjectToast key="added" projectId={id} message="הפרויקט נוסף" firstTask />}
+      {moved && before && <ProjectToast key={moved} projectId={id} message={`הפרויקט עבר ל${project.status}`} undo={undoText} />}
       <header className="room-header" data-paint="sky">
         <h1>{project.name}</h1>
-        <p>{project.status}</p>
       </header>
+      {step && <StageButton projectId={id} label={step.label} finishing={step.stage === DONE_STATUS} openText={openItemsText(countItems(items))} />}
+      <p className="proj-line" data-testid="status-line">
+        <bdi>{statusLine(project, budgetText(project.budget, spentTotal(costs, items)))}</bdi>
+      </p>
       {project.note && <p className="proj-note">{project.note}</p>}
-      <Timeline project={project} />
-      <Photos projectId={id} status={project.status} photos={photos} />
 
       <List resetKey={resetKey} projectId={id} kind="task" title="משימות" stores={stores} items={items.filter((i) => i.kind === "task")} />
       <List
@@ -254,9 +260,11 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       />
 
       <Budget projectId={id} budget={project.budget} costs={costs} items={items} />
+      <Photos projectId={id} status={project.status} photos={photos} />
 
       <details className="proj-edit">
         <summary>עריכת פרויקט</summary>
+        <Timeline project={project} />
         <ProjectForm
           id={id}
           statuses={STATUSES}

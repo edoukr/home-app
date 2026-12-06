@@ -8,6 +8,7 @@ import { deleteAllProjectPhotos, deleteProjectPhoto } from "@/lib/project-photos
 import { getPhotoStore } from "@/lib/photo-store-server";
 import {
   addProject,
+  advanceStage,
   addProjectCost,
   addProjectItem,
   deleteProject,
@@ -150,6 +151,16 @@ export async function undoStageAction(formData: FormData) {
   if (state) await restoreStage(getDb(), id, state, undefined, await email());
   revalidatePath("/", "layout");
   redirect(`/projects/${id}`, RedirectType.replace);
+}
+
+/** One tap to the next stage. `markAll` (finishing) also ticks every open task and to-buy item. */
+export async function advanceStageAction(formData: FormData) {
+  if (!(await signedIn())) redirect("/login");
+  const id = text(formData, "id");
+  const result = await advanceStage(getDb(), id, formData.get("markAll") === "true", undefined, await email());
+  revalidatePath("/", "layout");
+  const to = result.ok ? `/projects/${id}?moved=${Date.now()}&undo=${encodeURIComponent(result.undo)}` : `/projects/${id}`;
+  redirect(to, RedirectType.replace);
 }
 
 export async function toggleItemAction(formData: FormData) {

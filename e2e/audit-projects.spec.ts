@@ -8,6 +8,8 @@ test("projects: create, rename, change stage, task, delete: events and the full 
 
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
+  // New projects start "בעבודה"; start as an idea so the stage change is logged later.
+  await page.getByRole("radio", { name: "רעיון" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/(?!new)[^/]+$/);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();

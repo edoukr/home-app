@@ -8,7 +8,7 @@ import { isTooBigAmount, isValidDate, parseAmountToAgorot, todayIso } from "@/li
 /** In display order: idea, then in progress, then done. */
 export const STATUSES = ["רעיון", "בעבודה", "הושלם"] as const;
 export type Status = (typeof STATUSES)[number];
-export const DEFAULT_STATUS: Status = "רעיון";
+export const DEFAULT_STATUS: Status = "בעבודה";
 /** A new project starts as an idea or in progress. "הושלם" is set later, from the project page. */
 export const CREATE_STATUSES: readonly Status[] = ["רעיון", "בעבודה"];
 export const DONE_STATUS: Status = "הושלם";
@@ -450,6 +450,11 @@ export function activeProjectsText(count: number): string {
   return `${count} פרויקטים בעבודה`;
 }
 
+/** "3 רעיונות", "רעיון אחד". */
+export function ideasText(count: number): string {
+  return count === 1 ? "רעיון אחד" : `${count} רעיונות`;
+}
+
 /** "הבא: לצבוע את הקיר · מדף": the oldest open task of the first project that has one. */
 export function nextTaskText(projects: readonly Project[], tasks: readonly ProjectItem[]): string | undefined {
   for (const project of sortProjects(projects)) {
@@ -475,7 +480,44 @@ export function homeProjectsText(projects: readonly Project[], tasks: readonly P
     const text = nextTaskText([p], tasks);
     if (text) return text;
   }
-  return activeProjectsText(0);
+  const ideas = projects.filter((p) => p.status === "רעיון").length;
+  return ideas > 0 ? ideasText(ideas) : activeProjectsText(0);
+}
+
+/** The stage a one-tap button moves to, and its label. Done has no next stage. */
+export function nextStage(status: Status): { stage: Status; label: string } | undefined {
+  if (status === "רעיון") return { stage: "בעבודה", label: "התחלנו" };
+  if (status === "בעבודה") return { stage: DONE_STATUS, label: "סיימנו" };
+  return undefined;
+}
+
+/** "בעבודה מאז 05/12 · ₪300 מתוך ₪1,000": the one status line under the title. */
+export function statusLine(project: Pick<Project, "status" | "stageDates">, budgetLine: string): string {
+  const date = project.stageDates[project.status];
+  const since = date ? `${project.status} מאז ${formatDate(date).slice(0, 5)}` : project.status;
+  return budgetLine ? `${since} · ${budgetLine}` : since;
+}
+
+/** "נשארו 3 משימות ו-10 דברים לקנות" for the sheet before finishing; "" when nothing is open. */
+export function openItemsText(counts: Counts): string {
+  const parts = [];
+  if (counts.openTasks > 0) parts.push(counts.openTasks === 1 ? "משימה אחת" : `${counts.openTasks} משימות`);
+  if (counts.toBuy > 0) parts.push(counts.toBuy === 1 ? "פריט אחד לקנות" : `${counts.toBuy} דברים לקנות`);
+  return parts.length === 0 ? "" : `נשארו ${parts.join(" ו-")}`;
+}
+
+/** Card line: "הבא: X · 3 לקנות · ₪2,250 מתוך ₪2,500". Ideas: just the first task. Done: no "הבא". */
+export function cardLine(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent">): string {
+  const { project, counts, next, spent } = s;
+  if (project.status === DONE_STATUS) return budgetText(project.budget, spent);
+  const parts: string[] = [];
+  if (next) parts.push(`הבא: ${next}`);
+  if (project.status !== "רעיון") {
+    if (counts.toBuy > 0) parts.push(`${counts.toBuy} לקנות`);
+    const budget = budgetText(project.budget, spent);
+    if (budget) parts.push(budget);
+  }
+  return parts.join(" · ");
 }
 
 /** Projects saved before the timeline and budget have no `stageDates` or `budget`. */
@@ -541,14 +583,29 @@ export async function listOpenTasks(db: Db): Promise<ProjectItem[]> {
   return all.map(withStore).filter((i) => !i.done);
 }
 
-export type ProjectSummary = { project: Project; counts: Counts; progress: Progress; next: string | undefined; planned: number | null };
+export type ProjectSummary = {
+  project: Project;
+  counts: Counts;
+  progress: Progress;
+  next: string | undefined;
+  planned: number | null;
+  spent: number;
+};
 
 /** All projects, split active/done, each with its open counts. */
 export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSummary[]; done: ProjectSummary[] }> {
-  const [all, allItems] = await Promise.all([listProjects(db), items(db).list()]);
+  const [all, allItems, allCosts] = await Promise.all([listProjects(db), items(db).list(), costs(db).list()]);
   const summary = (project: Project): ProjectSummary => {
     const own = allItems.map(withStore).filter((i) => i.projectId === project.id);
-    return { project, counts: countItems(own), progress: taskProgress(own), next: nextTask(own), planned: plannedTotal(own) };
+    const typed = allCosts.filter((c) => c.projectId === project.id);
+    return {
+      project,
+      counts: countItems(own),
+      progress: taskProgress(own),
+      next: nextTask(own),
+      planned: plannedTotal(own),
+      spent: spentTotal(typed, own),
+    };
   };
   const { active, done } = splitProjects(all);
   return { active: active.map(summary), done: done.map(summary) };
@@ -610,6 +667,26 @@ export async function restoreStage(db: Db, id: string, state: Pick<Project, "sta
   if (!saved) return false;
   await logProjectSave(db, actor, previous, saved, now);
   return true;
+}
+
+export type AdvanceResult = { ok: true; undo: string; label: string } | { ok: false };
+
+/**
+ * One tap: moves the project to its next stage (today's date on it). With `markAll`, finishing also
+ * ticks every open task and to-buy item, so they leave the shopping list. `undo` restores the stage.
+ */
+export async function advanceStage(db: Db, id: string, markAll = false, now: Date = new Date(), actor = ""): Promise<AdvanceResult> {
+  const previous = await projects(db).get(id);
+  const next = previous && nextStage(previous.status);
+  if (!previous || !next) return { ok: false };
+  const stageDates = mergeStageDates(previous, { status: next.stage, stageDates: previous.stageDates }, todayIso(now));
+  await projects(db).mutate(id, () => ({ status: next.stage, stageDates, updatedAt: now.toISOString() }));
+  await logProjectSave(db, actor, previous, { name: previous.name, status: next.stage }, now);
+  if (markAll && next.stage === DONE_STATUS) {
+    const open = (await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] })).filter((i) => !i.done);
+    for (const i of open) await setItemDone(db, id, i.id, true, actor);
+  }
+  return { ok: true, undo: encodeStageState(previous), label: next.label };
 }
 
 /** A deleted project can be restored for this long, then it is purged. */

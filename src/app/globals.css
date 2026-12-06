@@ -1437,3 +1437,7 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .starter-item input { width: 20px; height: 20px; margin: 0; }
 .starter-bar { position: sticky; inset-block-end: 0; padding: 12px 0; background: var(--paper); }
 .starter-bar .button { width: 100%; }
+.stage-form, .stage-sheet { margin: 8px 0; }
+.stage-sheet { display: grid; gap: 8px; padding: 8px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
+.stage-sheet summary { cursor: pointer; text-align: center; list-style: none; }
+.proj-line { margin: 4px 0 8px; }
