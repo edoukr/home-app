@@ -43,7 +43,11 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   expect(last!.y + last!.height).toBeLessThanOrEqual(fab!.y);
 
   // All categories are listed, no folded "אחר" row.
-  await expect(page.locator(".cat-bars li")).toHaveText([/חשבונות/, /מכולת/]);
+  // Other tests may leave budgets, which add rows with no spend: check ours lead, in order.
+  const cats = page.locator(".cat-bars li");
+  await expect(cats.nth(0)).toContainText("חשבונות");
+  await expect(cats.nth(1)).toContainText("מכולת");
+  await expect(cats.filter({ hasText: /^אחר/ })).toHaveCount(0);
   await expect(page.locator(".cat-bars li").first()).toContainText("←");
 
   // One tap on a category: only its rows, with a way back.

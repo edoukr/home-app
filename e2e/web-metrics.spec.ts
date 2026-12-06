@@ -24,9 +24,11 @@ test("ניטור shows page speed and browser errors", async ({ page }) => {
 
   await page.goto("/settings/monitoring");
   const rows = page.getByTestId("speed-row");
-  await expect(rows.first()).toContainText("/e2e-slow");
-  await expect(rows.first()).toContainText("60 שנ׳");
-  await expect(rows.first()).toHaveAttribute("data-rating", "poor");
+  // Other tests send real reports too (and run at the same time): look only at this test's pages.
+  const ours = rows.filter({ hasText: "/e2e-" });
+  await expect(ours.first()).toContainText("/e2e-slow");
+  await expect(ours.first()).toContainText("60 שנ׳");
+  await expect(ours.first()).toHaveAttribute("data-rating", "poor");
   await expect(rows.filter({ hasText: "/e2e-fast" })).toHaveAttribute("data-rating", "good");
   await expect(rows.filter({ hasText: "/e2e-mid" })).toHaveAttribute("data-rating", "needs-work");
 
