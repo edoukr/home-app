@@ -74,7 +74,7 @@ const item = (id: string, o: Partial<ProjectItem> = {}): ProjectItem => ({
 describe("create statuses", () => {
   it("orders statuses idea, in progress, done and defaults to idea", () => {
     expect([...STATUSES]).toEqual(["רעיון", "בעבודה", "הושלם"]);
-    expect(DEFAULT_STATUS).toBe("רעיון");
+    expect(DEFAULT_STATUS).toBe("בעבודה");
     expect(CREATE_STATUSES).toEqual(["רעיון", "בעבודה"]);
   });
 
@@ -366,7 +366,7 @@ describe("homeProjectsText", () => {
       project("d", { name: "ד", status: "הושלם", createdAt: "2026-04-01" }),
     ];
     expect(homeProjectsText(ps, [t("1", "a", "x"), t("2", "b", "y"), t("3", "d", "z")])).toBe("הבא: y · ב");
-    expect(homeProjectsText(ps, [])).toBe("אין פרויקט פעיל");
+    expect(homeProjectsText(ps, [])).toBe("3 רעיונות");
     const same = [project("x", { name: "איקס", status: "רעיון" }), project("y", { name: "וואי", status: "רעיון" })];
     expect(homeProjectsText(same, [t("1", "x", "a"), t("2", "y", "b")])).toBe("הבא: a · איקס");
   });

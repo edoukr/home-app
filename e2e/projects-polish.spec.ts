@@ -35,6 +35,6 @@ test("project page: first-task focus, banner gone after a task, saved toast on e
   await expect(page.getByTestId("saved-toast")).toHaveText("נשמר");
   await expect(page.locator(".proj-edit")).not.toHaveAttribute("open", "");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(page.locator(".room-header p")).toHaveText("בעבודה");
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה");
   await shot(page, "project-saved");
 });

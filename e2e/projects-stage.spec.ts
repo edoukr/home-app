@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+import { shot, signIn } from "./helpers";
+
+test("one-tap stage with undo; finishing ticks open items and clears the shopping list", async ({ page }) => {
+  await signIn(page);
+  const name = `צביעה ${Date.now()}`;
+  const paint = `צבע לבן ${Date.now()}`;
+
+  // New projects start in progress: the form is on "בעבודה".
+  await page.goto("/projects/new");
+  await expect(page.getByRole("radio", { name: "בעבודה" })).toBeChecked();
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByLabel("תקציב (₪, לא חובה)").fill("2500");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("project-toast")).toContainText("הפרויקט נוסף");
+
+  await page.getByTestId("list-task").getByLabel("משימה חדשה").fill("ללטש");
+  await page.getByTestId("list-task").getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByTestId("list-task").getByText("ללטש")).toBeVisible();
+  await page.getByTestId("list-buy").getByLabel("פריט לקנייה").fill(paint);
+  await page.getByTestId("list-buy").getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByTestId("list-buy").getByText(paint)).toBeVisible();
+
+  // The status line sits right under the title.
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה מאז");
+
+  // The card on /projects: one line, no status chip.
+  await page.goto("/projects");
+  const card = page.locator(".proj-card", { hasText: name });
+  await expect(card.getByTestId("card-line")).toContainText("הבא: ללטש · 1 לקנות");
+  await expect(card.locator(".proj-status")).toHaveCount(0);
+  await card.click();
+
+  // The paint is on the shopping list.
+  await page.goto("/inventory/shopping");
+  await expect(page.getByText(paint)).toBeVisible();
+  await page.goto("/projects");
+  await page.locator(".proj-card", { hasText: name }).click();
+
+  // Finish: a sheet asks about the open items. Then undo.
+  await page.getByTestId("stage-sheet").locator("summary").click();
+  await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ו-פריט אחד לקנות");
+  await shot(page, "project-finish-sheet");
+  await page.getByRole("button", { name: "לסמן הכול כבוצע" }).click();
+  await expect(page.getByTestId("status-line")).toContainText("הושלם");
+  await expect(page.getByTestId("project-toast")).toContainText("הפרויקט עבר להושלם");
+  await page.getByTestId("project-toast").getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה");
+
+  // Done projects leave the shopping list.
+  await page.goto("/inventory/shopping");
+  await expect(page.getByText(paint)).toHaveCount(0);
+});
