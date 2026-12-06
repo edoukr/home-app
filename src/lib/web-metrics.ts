@@ -190,10 +190,8 @@ export type WebView = { speed: PageSpeed[]; errors: BrowserError[] };
 
 /** The two sections on ניטור. Each type is read with a single equality filter (no index). */
 export async function loadWebView(db: Db, now: Date = new Date()): Promise<WebView> {
-  const repo = db.repo<WebMetric>(COLLECTION);
-  const [lcp, errors] = await Promise.all([
-    repo.list({ where: [{ field: "type", op: "==", value: "LCP" }], limit: MAX_READ }),
-    repo.list({ where: [{ field: "type", op: "==", value: "error" }], limit: MAX_READ }),
-  ]);
-  return { speed: buildSpeed(lcp), errors: buildErrors(errors, now) };
+  // The newest reports, in one read. Ordering by `at` alone needs no composite index;
+  // without an order, once there are more than MAX_READ reports the new ones were never shown.
+  const recent = await db.repo<WebMetric>(COLLECTION).list({ orderBy: { field: "at", direction: "desc" }, limit: MAX_READ });
+  return { speed: buildSpeed(recent), errors: buildErrors(recent, now) };
 }
