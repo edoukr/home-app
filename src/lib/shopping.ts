@@ -90,6 +90,31 @@ function oneOffLine(o: OneOff): Line {
   return { key: `o:${o.id}`, name: o.name, qty: "", note: meal, addedBy: o.addedBy, checked: o.checked };
 }
 
+/** The one-off ids behind a line key ("o:a" or, for a combined meal line, "o:a,b"). */
+export function oneOffIds(key: string): string[] {
+  return key.slice(2).split(",");
+}
+
+/** "2 ארוחות". */
+export function mealsText(n: number): string {
+  return `${n} ארוחות`;
+}
+
+/** The same ingredient from several meals becomes one line ("ביצים · 2 ארוחות"). It is ticked when all are. */
+export function combineMealLines(oneOffs: readonly OneOff[]): Line[] {
+  const groups = new Map<string, OneOff[]>();
+  for (const o of oneOffs) {
+    const k = o.name.trim().replace(/\s+/g, " ").toLowerCase();
+    groups.set(k, [...(groups.get(k) ?? []), o]);
+  }
+  return [...groups.values()].map((same) => {
+    const first = oneOffLine(same[0]);
+    if (same.length === 1) return first;
+    const meals = new Set(same.map((o) => o.mealId)).size;
+    return { ...first, key: `o:${same.map((o) => o.id).join(",")}`, note: mealsText(meals), checked: same.every((o) => o.checked) };
+  });
+}
+
 /**
  * The list: by store (by name, "בלי חנות" last), then inventory categories in supermarket order,
  * then one group per project. Project items go to their store, else the project default.
@@ -109,7 +134,7 @@ export function buildSections(
       const mine = wanted.filter((i) => (effectiveStore(i, stores)?.id ?? "") === storeId);
       // A meal's ingredient sits in the aisle group of its name; unknown ones go to "עוד דברים".
       const mealLines = (category: string | undefined): Line[] =>
-        storeId === "" ? oneOffs.filter((o) => o.mealId && guessCategory(o.name) === category).map(oneOffLine) : [];
+        storeId === "" ? combineMealLines(oneOffs.filter((o) => o.mealId && guessCategory(o.name) === category)) : [];
       const categories: Group[] = CATEGORIES.map((category) => ({
         title: category,
         project: false,
@@ -250,7 +275,9 @@ export async function setLineChecked(db: Db, key: string, checked: boolean, acto
   let name: string | undefined;
   if (kind === "i:") name = (await db.repo<Item>(INVENTORY).mutate(id, set))?.name;
   else if (kind === "p:") name = (await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, set))?.text;
-  else if (kind === "o:") name = (await db.repo<OneOff>(ONE_OFFS).mutate(id, set))?.name;
+  else if (kind === "o:") {
+    for (const one of oneOffIds(key)) name = (await db.repo<OneOff>(ONE_OFFS).mutate(one, set))?.name;
+  }
   if (name !== undefined && was !== checked) await log(db, actor, checked ? "tick" : "untick", { section: "inventory", id, name }, [], now);
 }
 
@@ -377,16 +404,18 @@ export async function finishShopping(
     }
     if (line.key.startsWith("o:")) {
       const repo = db.repo<OneOff>(ONE_OFFS);
-      const one = (await repo.get(id))!;
-      undo.oneOffs.push({
-        name: one.name,
-        addedBy: one.addedBy,
-        createdAt: one.createdAt,
-        ...(one.mealId ? { mealId: one.mealId, mealKey: one.mealKey, group: one.group } : {}),
-      });
-      await repo.delete(id);
-      // The meal learns it was bought, so the next sync does not put the line back.
-      if (one.mealId && one.mealKey) await setMealOverride(db, one.mealId, one.mealKey, "have");
+      for (const oneId of oneOffIds(line.key)) {
+        const one = (await repo.get(oneId))!;
+        undo.oneOffs.push({
+          name: one.name,
+          addedBy: one.addedBy,
+          createdAt: one.createdAt,
+          ...(one.mealId ? { mealId: one.mealId, mealKey: one.mealKey, group: one.group } : {}),
+        });
+        await repo.delete(oneId);
+        // The meal learns it was bought, so the next sync does not put the line back.
+        if (one.mealId && one.mealKey) await setMealOverride(db, one.mealId, one.mealKey, "have");
+      }
       continue;
     }
     const item = stock.find((i) => i.id === id)!;
@@ -498,6 +527,42 @@ export function recentChips(bought: readonly Bought[], sections: readonly Sectio
     .sort((a, b) => b.boughtAt.localeCompare(a.boughtAt) || a.name.localeCompare(b.name, "he"))
     .slice(0, MAX_RECENT)
     .map((b) => b.name);
+}
+
+/** How many suggestions show under the add box. */
+export const MAX_SUGGESTIONS = 5;
+
+/** Names that match what is typed: starts with it first, then a word that starts with it, then contains it. Not the exact name. */
+export function suggestNames(typed: string, candidates: readonly string[], max: number = MAX_SUGGESTIONS): string[] {
+  const t = squash(typed).toLowerCase();
+  if (!t) return [];
+  const rank = (name: string): number => {
+    const n = name.toLowerCase();
+    if (n === t) return -1;
+    if (n.startsWith(t)) return 0;
+    if (n.split(" ").some((w) => w.startsWith(t))) return 1;
+    return n.includes(t) ? 2 : -1;
+  };
+  const seen = new Set<string>();
+  const out: { name: string; r: number }[] = [];
+  for (const raw of candidates) {
+    const name = squash(raw);
+    const r = rank(name);
+    if (r < 0 || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push({ name, r });
+  }
+  return out
+    .sort((a, b) => a.r - b.r || a.name.localeCompare(b.name, "he"))
+    .slice(0, max)
+    .map((o) => o.name);
+}
+
+/** Pantry names and recently bought one-offs that are not on the list now, for the add box. */
+export async function loadSuggestionNames(db: Db, sections: readonly Section[]): Promise<string[]> {
+  const [items, bought] = await Promise.all([listItems(db), db.repo<Bought>(BOUGHT).list()]);
+  const onList = allLines(sections).filter((l) => !l.checked).map((l) => l.name);
+  return [...items.map((i) => i.name), ...bought.map((b) => b.name)].filter((n) => !onList.some((o) => sameName(o, n)));
 }
 
 /** The chips for the page. */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 async function addStore(page: Page, f: { name: string; kind?: string; website?: string; categories?: string[]; projectDefault?: boolean }) {
   await page.goto("/settings/stores/new");
@@ -107,7 +107,7 @@ test("stores: item gets the category default, can override it, falls back when t
     await page.getByLabel("שם").fill(item);
     await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
     // The name already guessed the category; pick it anyway.
-    await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אלכוהול" }).check();
+    await pickCategory(page, "אלכוהול");
     await page.getByText("עוד פרטים").click();
     await expect(page.getByText(`ברירת מחדל לפי קטגוריה: ${b}`)).toBeVisible();
     await page.getByLabel("כמות", { exact: true }).fill("0");

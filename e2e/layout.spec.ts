@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { signIn } from "./helpers";
+import { pickCategory, signIn } from "./helpers";
 import { checkLayout } from "./layout";
 
 // Visits every page with seeded data (long Hebrew names included) and checks the layout.
@@ -28,7 +28,7 @@ async function seed(page: Page, tag: string) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(`${LONG_ITEM} ${tag}`);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("5");
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -114,7 +114,7 @@ async function seedHeavy(page: Page, tag: string) {
     await page.goto("/inventory/new");
     await page.getByLabel("שם").fill(`${LONG_ITEM} ${tag}-${i}`);
     await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-    await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+    await pickCategory(page, "אחר");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/inventory\/new\?added=/);
   }

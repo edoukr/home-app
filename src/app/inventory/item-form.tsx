@@ -26,7 +26,8 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
-  const [category, setCategory] = useState(v.category);
+  const [category, setCategory] = useState(v.category || "אחר");
+  const [catOpen, setCatOpen] = useState(false);
   // Adding: follow the name until the user picks a category by hand.
   const [picked, setPicked] = useState(!!id);
   const [storeId, setStoreId] = useState(v.storeId);
@@ -73,28 +74,32 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         )}
       </label>
 
-      <fieldset className="field">
-        <legend>קטגוריה</legend>
-        <div className="chips">
-          {categories.map((c) => (
-            <label key={c} className="chip">
-              <input
-                type="radio"
-                name="category"
-                value={c}
-                checked={category === c}
-                onChange={() => {
-                  follow(c);
-                  setPicked(true);
-                }}
-                required
-              />
-              <span>{c}</span>
-            </label>
-          ))}
-        </div>
+      {/* One row, not a wall of chips: "קטגוריה: X ›" opens the list. The radios stay in the form when it is closed. */}
+      <div className="field" role="group" aria-label="קטגוריה">
+        <details className="more cat-row" open={catOpen || !!e.category} onToggle={(ev) => setCatOpen(ev.currentTarget.open)}>
+          <summary>קטגוריה: {category} ›</summary>
+          <div className="chips">
+            {categories.map((c) => (
+              <label key={c} className="chip">
+                <input
+                  type="radio"
+                  name="category"
+                  value={c}
+                  checked={category === c}
+                  onChange={() => {
+                    follow(c);
+                    setPicked(true);
+                    setCatOpen(false);
+                  }}
+                  required
+                />
+                <span>{c}</span>
+              </label>
+            ))}
+          </div>
+        </details>
         {e.category && <small className="field-error" role="alert">{e.category}</small>}
-      </fieldset>
+      </div>
 
       <fieldset className="field">
         <legend>מקום</legend>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 async function addStore(page: Page, name: string) {
   await page.goto("/settings/stores/new");
@@ -13,7 +13,7 @@ async function addItem(page: Page, f: { name: string; store: string; want: strin
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("0");
   await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
@@ -159,7 +159,9 @@ test("shopping: add a one-off with one field, tick it away, it never reaches the
   await page.getByRole("button", { name: "שמירה", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
   // Offered for the pantry; not taking it keeps the pantry clean.
+  // The offer shows while the undo toast is open, and nothing is pre-ticked.
   await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(bulbs);
+  await expect(page.getByRole("checkbox", { name: bulbs })).not.toBeChecked();
   await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(line(page, bulbs)).toHaveCount(0);
   await page.goto("/inventory");
@@ -196,12 +198,35 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
     await page.getByTestId("shopping-list").getByRole("button", { name: /סיימנו קניות/ }).first().click();
     await page.getByRole("button", { name: "שמירה", exact: true }).click();
     // Save the bought one-off to the pantry in one tap.
+    await page.getByRole("group", { name: "לשמור במלאי?" }).getByRole("checkbox", { name: gift }).check();
     await page.getByRole("button", { name: "שמירה במלאי", exact: true }).click();
     await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toHaveCount(0);
     await page.goto("/inventory");
     await expect(page.getByRole("link", { name: gift, exact: true }).first()).toBeVisible();
   } finally {
     await cleanup(page, { items: [rice, gift], store });
+  }
+});
+
+test("shopping: typing shows suggestions from the pantry, one tap adds", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const store = `רמי ${id}`;
+  const milk = `חלבון ${id}`;
+  try {
+    await addStore(page, store);
+    await addItem(page, { name: milk, store, want: "0" });
+    await page.goto("/inventory/shopping");
+    const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+    await box.fill("חלבו");
+    await shot(page, "shopping-suggestions");
+    await page.getByRole("button", { name: `להוסיף לרשימה: ${milk}` }).click();
+    await expect(page.getByTestId(`store-${store}`)).toContainText(milk);
+    await expect(box).toHaveValue("");
+    await box.fill("zzzzqq");
+    await expect(page.getByRole("group", { name: "הצעות" })).toHaveCount(0);
+  } finally {
+    await cleanup(page, { items: [milk], store });
   }
 });
 

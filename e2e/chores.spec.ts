@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 // The server clock is pinned to Wednesday 2026-12-02 12:00 (see playwright.config.ts).
 
@@ -16,7 +16,7 @@ async function addLowItem(page: Page, name: string, store: string) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("0");
   await page.getByLabel("כמה צריך שיהיה בבית").fill("1");

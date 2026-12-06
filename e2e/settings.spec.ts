@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 /** Open a collapsible group by its title, unless it is already open (a lone group opens by itself). */
 async function openGroup(page: Page, title: RegExp) {
@@ -15,7 +15,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("30");
   await page.getByLabel("כמה צריך שיהיה בבית").fill("1");
@@ -123,7 +123,7 @@ test("settings: items without a rate say they are still learning", async ({ page
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("5");
   await page.getByRole("button", { name: "שמירה" }).click();

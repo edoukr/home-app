@@ -14,6 +14,11 @@ import {
   finishShopping,
   finishSummary,
   forMealText,
+  loadSuggestionNames,
+  mealsText,
+  recordBought,
+  suggestNames,
+  oneOffIds,
   lineCount,
   lineLabel,
   saveBoughtToPantry,
@@ -465,5 +470,47 @@ describe("one-offs", () => {
     expect((await record(db, r.undoId)).oneOffs).toEqual([{ name: "בצל", addedBy: "", createdAt: "x", mealId: "m1", mealKey: "בצל", group: "ארוחה: שישי" }]);
     await undoFinish(db, r.undoId, "a@x.com");
     expect((await oneOffs()).filter((o) => o.mealId === "m1")).toMatchObject([{ group: "ארוחה: שישי", checked: true }]);
+  });
+
+  it("the same ingredient from two meals is one line, ticked and finished together (#460)", async () => {
+    const db = getDb();
+    const repo = db.repo<OneOff>(ONE_OFFS);
+    const a = await repo.create({ name: "ביצים", checked: false, addedBy: "", createdAt: "x", mealId: "m1", mealKey: "ביצים", group: "ארוחה: ארוחת שישי" });
+    const b = await repo.create({ name: " ביצים ", checked: true, addedBy: "", createdAt: "x", mealId: "m2", mealKey: "ביצים", group: "ארוחה: ארוחת שבת" });
+    const [section] = await loadSections(db);
+    const lines = section.groups.flatMap((g) => g.lines);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ key: `o:${a.id},${b.id}`, note: "2 ארוחות", checked: false });
+    expect(oneOffIds(lines[0].key)).toEqual([a.id, b.id]);
+    // The pantry-tab count is the number of rows the user sees.
+    expect(lineCount([section])).toBe(lines.length);
+    expect(mealsText(2)).toBe("2 ארוחות");
+    await setLineChecked(db, lines[0].key, true);
+    const [after] = await loadSections(db);
+    expect(after.groups.flatMap((g) => g.lines)[0].checked).toBe(true);
+    const r = await finishShopping(db, { storeId: "", amount: "", paidBy: "a@x.com" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.count).toBe(1);
+    expect(await repo.list()).toHaveLength(0);
+  });
+
+  it("suggests names while typing: start, then word, then inside (#265)", () => {
+    const names = ["שמן חלב", "חלב", "חלבה", "  חלבה ", "אבקת חלב", "מילקי", "קמח"];
+    expect(suggestNames("חל", names)).toEqual(["חלב", "חלבה", "אבקת חלב", "שמן חלב"]);
+    expect(suggestNames("חלב", names)).toEqual(["חלבה", "אבקת חלב", "שמן חלב"]);
+    expect(suggestNames("בקת", names)).toEqual(["אבקת חלב"]);
+    expect(suggestNames("  ", names)).toEqual([]);
+    expect(suggestNames("חל", names, 1)).toEqual(["חלב"]);
+    expect(suggestNames("zzz", names)).toEqual([]);
+  });
+
+  it("suggestion names are pantry and recent names not on the list", async () => {
+    const db = getDb();
+    await addItem(db, { name: "חלב", category: "אחר", place: "מקרר", amount: "1", want: "1", counted: "yes" });
+    await addItem(db, { name: "אורז", category: "אחר", place: "מקרר", amount: "1", want: "1", counted: "yes" });
+    await recordBought(db, ["מטרייה"]);
+    await addToShopping(db, "אורז", "דנה");
+    const sections = await loadSections(db);
+    expect((await loadSuggestionNames(db, sections)).sort()).toEqual(["חלב", "מטרייה"]);
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ page }) => {
   await signIn(page);
@@ -8,7 +8,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill("טחינה");
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("כמות", { exact: true }).fill("2");
   await page.getByRole("button", { name: "שמירה" }).click();
