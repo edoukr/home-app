@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { UNDO_SECONDS } from "@/lib/chores";
+import { useState, useTransition } from "react";
 import { doneAction, skipAction, undoAction, undoTodayAction, unskipAction, type DoneState } from "./actions";
 
 type Toast = { id: string; name: string; state: NonNullable<DoneState> | "skip" };
 
 /**
- * Tap = done. Shows "<name> ✓" with "בטל" for a few seconds. Tap a checked chore = untick.
+ * Tap = done. Shows "<name> ✓" with "בטל" until tapped, closed or replaced. Tap a checked chore = untick.
  * "לא היום" hides the card for today with the same kind of toast.
  * `overrides` lets a card look done (or not) right away, before the server answers.
  */
@@ -16,14 +15,8 @@ export function useDone() {
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<Toast | null>(null);
   const [, startTransition] = useTransition();
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
   function show(next: Toast) {
     setToast(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setToast(null), UNDO_SECONDS * 1000);
   }
 
   function done(id: string, name: string) {
@@ -45,7 +38,6 @@ export function useDone() {
   function undo() {
     if (!toast) return;
     const { id, state } = toast;
-    clearTimeout(timer.current);
     setToast(null);
     if (state === "skip") {
       setHidden((h) => ({ ...h, [id]: false }));
@@ -81,6 +73,7 @@ export function useDone() {
     <div className="toast" role="status">
       <span>{toast.state === "skip" ? `${toast.name}: לא היום` : `${toast.name} ✓`}</span>
       <button type="button" className="toast-btn" onClick={undo}>בטל</button>
+      <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setToast(null)}>✕</button>
     </div>
   );
 

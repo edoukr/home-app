@@ -358,7 +358,7 @@ describe("storage", () => {
     if (!r.ok) throw new Error(r.error);
     expect(await undoFinish(s.db, "nope", "a", now)).toBe(false);
     expect(await undoFinish(s.db, r.undoId, "b", now)).toBe(false);
-    expect(await undoFinish(s.db, r.undoId, "a", new Date("2026-12-04T10:00:16Z"))).toBe(false);
+    expect(await undoFinish(s.db, r.undoId, "a", new Date("2026-12-04T10:30:01Z"))).toBe(false);
     expect(await getItem(s.db, s.milk.id)).toMatchObject({ amount: 3 });
     expect(await s.db.repo("expenses").list()).toHaveLength(1);
     // Used up even though it was too late.
