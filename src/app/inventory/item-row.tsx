@@ -28,14 +28,31 @@ export function SheetProvider({ children }: { children: ReactNode }) {
   return <SheetContext.Provider value={{ openId, setOpenId }}>{children}</SheetContext.Provider>;
 }
 
-/** One inventory row: name, chip (opens the sheet, or cycles the state) and the cart. */
-export function ItemRow({ item }: { item: RowData }) {
+/** Select mode: the row is one big checkbox. */
+export type RowPick = { checked: boolean; onToggle: () => void };
+
+/** One inventory row: name, chip (opens the sheet, or cycles the state) and the cart. In select mode, a checkbox. */
+export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
   const { openId, setOpenId } = useContext(SheetContext);
   const open = openId === item.id;
   const [, startTransition] = useTransition();
   // Never disable buttons while saving: fast taps must all count.
   const run = (action: RowAction) => startTransition(() => rowAction(item.id, action));
   const chipClass = `inv-chip${item.low ? " inv-chip-low" : ""}`;
+
+  if (pick) {
+    return (
+      <li className="inv-item">
+        <label className="inv-row inv-pick">
+          <input type="checkbox" checked={pick.checked} onChange={pick.onToggle} aria-label={`בחירה: ${item.name}`} />
+          <span className="inv-info">
+            <span className="inv-name">{item.name}</span>
+            <span className="inv-sub">{item.sub}</span>
+          </span>
+        </label>
+      </li>
+    );
+  }
 
   return (
     <li className="inv-item">

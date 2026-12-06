@@ -42,7 +42,7 @@ function rowData(item: Item, rates: Rates): RowData {
   };
 }
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; place?: string; starter?: string }> }) {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; starter?: string }> }) {
   await connection();
   const db = getDb();
   const settings = await loadSettings(db);
@@ -53,7 +53,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   // Items stay in their group when they get low: only the chip turns pink.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
   const query = await searchParams;
-  const filter = parseFilter(query.show, query.place);
+  const filter = parseFilter(query.show);
   const dash = buildDashboard(items, rates, settings.soonDays, now);
   const shownItems = applyFilter(items, filter);
   const groups =
@@ -87,21 +87,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       ) : (
         <SheetProvider>
           <div className="inv-tiles" data-testid="inv-tiles">
-            {dash.places.length > 0 && (
-              <section className="inv-tile" aria-labelledby="tile-home" data-testid="tile-home">
-                <h2 id="tile-home" className="inv-tile-title">בבית עכשיו</h2>
-                <ul className="inv-tile-places">
-                  {dash.places.map((p) => (
-                    <li key={p.place}>
-                      <Link href={filterHref({ kind: "place", place: p.place })} className="inv-tile-link">
-                        <span>{p.place}</span>
-                        <strong>{p.count}</strong>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
             {dash.out && (
               <Link href={filterHref({ kind: "out" })} className="inv-tile inv-tile-link" aria-label={`נגמר: ${dash.out.count}`} data-testid="tile-out">
                 <span className="inv-tile-title">נגמר <strong>{dash.out.count}</strong></span>

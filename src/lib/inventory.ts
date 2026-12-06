@@ -471,6 +471,24 @@ export async function deleteItem(db: Db, id: string, actor = "", now: Date = new
   if (before) await log(db, actor, "delete", itemEntity(before), [], now, itemSnapshot(before, await listStores(db)));
 }
 
+/** Delete the items picked in the list's select mode. Each id once; empty ids are skipped. Returns how many. */
+export async function deleteItems(db: Db, ids: readonly string[], actor = "", now: Date = new Date()): Promise<number> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  for (const id of unique) await deleteItem(db, id, actor, now);
+  return unique.length;
+}
+
+/** "נבחר פריט אחד" / "נבחרו 3 פריטים" on the select bar. */
+export function selectedText(count: number): string {
+  if (count === 0) return "לא נבחרו פריטים";
+  return count === 1 ? "נבחר פריט אחד" : `נבחרו ${count} פריטים`;
+}
+
+/** The question before a bulk delete. */
+export function bulkDeleteQuestion(count: number): string {
+  return count === 1 ? "למחוק פריט אחד?" : `למחוק ${count} פריטים?`;
+}
+
 export async function countLow(db: Db): Promise<number> {
   return lowItems(await listItems(db)).length;
 }

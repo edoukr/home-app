@@ -18,6 +18,9 @@ import {
   toggleNeedNow,
   countLow,
   deleteItem,
+  deleteItems,
+  selectedText,
+  bulkDeleteQuestion,
   CATEGORIES,
   DEFAULT_CATEGORY,
   getItem,
@@ -425,6 +428,28 @@ describe("storage", () => {
     const a = await addItem(db, good);
     await deleteItem(db, a.ok ? a.item.id : "");
     expect(await listItems(db)).toEqual([]);
+  });
+  it("deletes several at once, each once, skipping empty ids", async () => {
+    const db = getDb();
+    const a = await addItem(db, good);
+    const b = await addItem(db, { ...good, name: "פסטה" });
+    const c = await addItem(db, { ...good, name: "קמח" });
+    const ids = [a, b].map((r) => (r.ok ? r.item.id : ""));
+    expect(await deleteItems(db, [...ids, ids[0], ""], "a@x.com")).toBe(2);
+    expect((await listItems(db)).map((i) => i.name)).toEqual([c.ok ? c.item.name : ""]);
+    expect(await deleteItems(db, [])).toBe(0);
+  });
+});
+
+describe("select mode text", () => {
+  it("counts the picked rows", () => {
+    expect(selectedText(0)).toBe("לא נבחרו פריטים");
+    expect(selectedText(1)).toBe("נבחר פריט אחד");
+    expect(selectedText(3)).toBe("נבחרו 3 פריטים");
+  });
+  it("asks before deleting", () => {
+    expect(bulkDeleteQuestion(1)).toBe("למחוק פריט אחד?");
+    expect(bulkDeleteQuestion(4)).toBe("למחוק 4 פריטים?");
   });
 });
 
