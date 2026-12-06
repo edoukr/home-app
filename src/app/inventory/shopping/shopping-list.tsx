@@ -12,7 +12,6 @@ import {
   showStoreHeadings,
   suggestNames,
   toggleLine,
-  UNDO_SECONDS,
   type Line,
   type Section,
 } from "@/lib/shopping";
@@ -158,12 +157,6 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
     };
   }, [router]);
 
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), UNDO_SECONDS * 1000);
-    return () => clearTimeout(timer);
-  }, [undo]);
-
   const tick = (line: Line) =>
     startTransition(async () => {
       tickNow(line.key);
@@ -265,6 +258,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
           >
             ביטול
           </button>
+          <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setUndo(null)}>✕</button>
         </div>
       )}
     </>

@@ -45,7 +45,6 @@ export type ChoreLog = {
 
 export const DAY_MS = 86_400_000;
 export const MAX_CARDS = 3;
-export const UNDO_SECONDS = 5;
 /** Logs older than this are never needed (the week row is 7 days). */
 export const LOG_WINDOW_MS = 8 * DAY_MS;
 

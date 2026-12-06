@@ -1,24 +1,18 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, useTransition, type ReactNode } from "react";
 import { restoreCostAction, restoreItemAction } from "./actions";
-
-const UNDO_SECONDS = 10;
 
 type Undo = { message: string; restore: () => Promise<void> };
 const UndoContext = createContext<(undo: Undo) => void>(() => {});
 
-/** Lets a delete button show "נמחק: <name> · ביטול" for 10 seconds. Wrap the part of the page that has delete buttons. */
+/** Lets a delete button show "נמחק: <name> · ביטול" until tapped, closed or replaced. Wrap the part of the page that has delete buttons. */
 export function UndoHost({ children }: { children: ReactNode }) {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [pending, start] = useTransition();
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = useCallback((next: Undo) => {
-    clearTimeout(timer.current);
     setUndo(next);
-    timer.current = setTimeout(() => setUndo(null), UNDO_SECONDS * 1000);
   }, []);
-  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <UndoContext.Provider value={show}>
       {children}
@@ -31,12 +25,12 @@ export function UndoHost({ children }: { children: ReactNode }) {
             disabled={pending}
             onClick={() => start(async () => {
               await undo.restore();
-              clearTimeout(timer.current);
               setUndo(null);
             })}
           >
             ביטול
           </button>
+          <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setUndo(null)}>✕</button>
         </div>
       )}
     </UndoContext.Provider>

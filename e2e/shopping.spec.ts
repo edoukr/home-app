@@ -256,7 +256,7 @@ test("shopping: when copying fails the list text is shown selected", async ({ pa
   }
 });
 
-test("shopping: undo within 10 seconds brings stock back and removes the expense", async ({ page }) => {
+test("shopping: undo brings stock back and removes the expense", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
   const store = `רמי ${id}`;
@@ -288,7 +288,7 @@ test("shopping: undo within 10 seconds brings stock back and removes the expense
   }
 });
 
-test("shopping: the toast goes away after 10 seconds and 'העתק' text groups by store", async ({ page }) => {
+test("shopping: the undo toast stays until closed and 'העתק' text groups by store", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
   const store = `יוחננוף ${id}`;
@@ -307,7 +307,11 @@ test("shopping: the toast goes away after 10 seconds and 'העתק' text groups 
     await page.getByRole("button", { name: "שמירה" }).click();
     const toast = page.getByRole("status").filter({ hasText: "הקנייה נשמרה" });
     await expect(toast).toBeVisible();
-    await expect(toast).toBeHidden({ timeout: 15_000 });
+    // An undo toast stays until the user acts on it or closes it.
+    await page.waitForTimeout(11_000);
+    await expect(toast).toBeVisible();
+    await toast.getByRole("button", { name: "סגירה" }).click();
+    await expect(toast).toBeHidden();
   } finally {
     await cleanup(page, { items: [tea], store });
   }
