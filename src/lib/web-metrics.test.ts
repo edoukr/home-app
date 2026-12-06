@@ -16,6 +16,7 @@ import {
   ingest,
   loadTimeText,
   loadWebView,
+  MAX_READ,
   p75,
   parseReport,
   rateLcp,
@@ -217,6 +218,15 @@ describe("loadWebView", () => {
     const view = await loadWebView(db, NOW);
     expect(view.speed.map((s) => s.page)).toEqual(["/x"]);
     expect(view.errors.map((e) => e.message)).toEqual(["boom"]);
+  });
+
+  it("reads the newest reports when there are more than it can read", async () => {
+    const db = createMemoryDb();
+    const repo = db.repo<WebMetric>(COLLECTION);
+    for (let i = 0; i < MAX_READ; i++) await repo.create(metric({ page: "/old", value: 100, at: "2026-11-01T00:00:00.000Z" }));
+    await repo.create(metric({ page: "/new", value: 9000, at: "2026-12-01T00:00:00.000Z" }));
+    const view = await loadWebView(db, NOW);
+    expect(view.speed[0].page).toBe("/new");
   });
 
   it("defaults now", async () => {
