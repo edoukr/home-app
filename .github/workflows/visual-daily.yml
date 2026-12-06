@@ -1,0 +1,74 @@
+# Daily full visual check (#261): every page at 320/360/390/430px with a heavy seed,
+# checkLayout on each, a screenshot of each. Then the design agent looks at the
+# screenshots and files `design` issues. Test data only (DATA_BACKEND=memory via e2e).
+name: visual-daily
+
+on:
+  schedule:
+    - cron: "30 4 * * *" # 04:30 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Layout check, all widths
+        id: layout
+        continue-on-error: true
+        env:
+          LAYOUT_FULL: "1"
+        run: npx playwright test e2e/layout.spec.ts --workers=1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: layout-shots
+          path: layout-shots/
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: anthropics/claude-code-action@v1
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAYOUT_OUTCOME: ${{ steps.layout.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Daily visual check. Screenshots of every page at 320, 360, 390 and 430px are in
+            `layout-shots/<width>/`. Automatic layout failures, if any, are in
+            `layout-shots/failures-<width>.txt` (env LAYOUT_OUTCOME is the step result).
+            The run is at $RUN_URL (screenshots are in its `layout-shots` artifact).
+
+            1. If any failures file is not empty: find the open issue titled
+               "Daily layout check failures" (label qa). Comment the list there, or create it
+               if there is none. Do not add agent:build.
+            2. Look at the screenshots yourself (Read the png files), at least every page at
+               320px and 390px. Judge them against `.claude/agents/design.md` and CLAUDE.md
+               (Hebrew RTL, logical layout, no overlap or cut text, 44px targets, no emoji or
+               decorative icons, no gradients, ₪ and date formats, looks like a button only if
+               it is one, nothing too crowded).
+            3. For real problems only, open issues with label `design`: one per problem, short
+               English title, page + width, what is wrong, what it should be, the screenshot
+               path and the run link. First `gh issue list --state open --label design` and
+               `--label qa` and skip duplicates. At most 5 new issues.
+            4. Final answer: pages and widths looked at, issues filed, or "clean".
+          claude_args: >-
+            --agent design
+            --max-turns 120
+            --allowedTools "Read,Glob,Grep,Bash(ls:*),Bash(cat:*),Bash(gh issue:*),Bash(gh label:*)"
