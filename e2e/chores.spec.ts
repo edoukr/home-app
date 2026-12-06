@@ -501,8 +501,11 @@ test("chores: the list keeps a lasting ✓ and row place, and says when it was d
   await page.goto("/chores");
   await expect(page.getByTestId("day-log").filter({ hasText: "ניקוי מקרר" })).toHaveCount(1);
   await page.goto("/chores/all");
+  // The UI updates before the save finishes, so wait for the server action before reloading.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
   await circle.click();
   await expect(circle).toHaveAttribute("aria-pressed", "false");
+  await saved;
   await page.reload();
   await expect(circle).toHaveAttribute("aria-pressed", "false");
 });
