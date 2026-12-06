@@ -50,7 +50,7 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   await page.getByRole("button", { name: "שמירה", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
   // The bought one-offs are offered for the pantry once; skip it here.
-  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(lemon, { timeout: 20_000 });
+  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(lemon);
   await shot(page, "shopping-save-offer");
   await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toHaveCount(0);
@@ -78,9 +78,9 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   await expect(page.getByRole("checkbox", { name: `מתנה ${id}` })).toBeChecked();
   await page.getByRole("button", { name: /סיימנו קניות/ }).click();
   await page.getByRole("button", { name: "שמירה", exact: true }).click();
-  // The offer waits for the undo toast to go, and nothing is pre-ticked.
+  // The offer shows next to the undo toast, and nothing is pre-ticked.
   const offer = page.getByRole("group", { name: "לשמור במלאי?" });
-  await expect(offer).toBeVisible({ timeout: 20_000 });
+  await expect(offer).toBeVisible();
   await offer.getByRole("checkbox", { name: `מתנה ${id}` }).check();
   await page.getByRole("button", { name: "שמירה במלאי", exact: true }).click();
   await expect(offer).toHaveCount(0);
@@ -91,8 +91,14 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   await page.goto("/inventory/shopping");
 
   // The pantry tab counts every line of the list, meal lines included.
-  const lines = await page.getByRole("checkbox").count();
-  expect(await pantryCount(page)).toBe(lines);
+  // Other specs share the data, so read both until they agree.
+  await expect
+    .poll(async () => {
+      await page.goto("/inventory/shopping");
+      const lines = await page.getByRole("checkbox").count();
+      return (await pantryCount(page)) - lines;
+    })
+    .toBe(0);
   await shot(page, "pantry-count");
 
   // Clean up.

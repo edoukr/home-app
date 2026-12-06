@@ -159,9 +159,8 @@ test("shopping: add a one-off with one field, tick it away, it never reaches the
   await page.getByRole("button", { name: "שמירה", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
   // Offered for the pantry; not taking it keeps the pantry clean.
-  // One prompt at a time: the offer shows after the undo toast is gone.
-  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(bulbs, { timeout: 20_000 });
+  // The offer shows while the undo toast is open, and nothing is pre-ticked.
+  await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(bulbs);
   await expect(page.getByRole("checkbox", { name: bulbs })).not.toBeChecked();
   await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(line(page, bulbs)).toHaveCount(0);
@@ -199,7 +198,7 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
     await page.getByTestId("shopping-list").getByRole("button", { name: /סיימנו קניות/ }).first().click();
     await page.getByRole("button", { name: "שמירה", exact: true }).click();
     // Save the bought one-off to the pantry in one tap.
-    await page.getByRole("group", { name: "לשמור במלאי?" }).getByRole("checkbox", { name: gift }).check({ timeout: 20_000 });
+    await page.getByRole("group", { name: "לשמור במלאי?" }).getByRole("checkbox", { name: gift }).check();
     await page.getByRole("button", { name: "שמירה במלאי", exact: true }).click();
     await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toHaveCount(0);
     await page.goto("/inventory");

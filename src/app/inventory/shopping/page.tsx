@@ -17,7 +17,7 @@ export default async function ShoppingPage(props: PageProps<"/inventory/shopping
   const pantryCount = (await listItems(db)).length;
   const recent = await loadRecentChips(db, sections);
   const suggestions = await loadSuggestionNames(db, sections);
-  const text =shoppingText(sections);
+  const text = shoppingText(sections);
   return (
     <main>
       <BackLink href="/" from={from} />

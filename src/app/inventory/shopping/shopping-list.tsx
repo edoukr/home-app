@@ -239,8 +239,8 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
           );
         })}
       </div>
-      {/* One prompt at a time: the save offer waits until the undo toast is gone. */}
-      {offer.length > 0 && !undo && <SaveOffer key={offer.join("|")} names={offer} onClose={() => setOffer([])} />}
+      {/* The undo toast stays until acted on, so the save offer shows beside it. */}
+      {offer.length > 0 && <SaveOffer key={offer.join("|")} names={offer} onClose={() => setOffer([])} />}
       {undo && (
         <div className="toast" role="status">
           <span>הקנייה נשמרה</span>

@@ -482,6 +482,8 @@ describe("one-offs", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ key: `o:${a.id},${b.id}`, note: "2 ארוחות", checked: false });
     expect(oneOffIds(lines[0].key)).toEqual([a.id, b.id]);
+    // The pantry-tab count is the number of rows the user sees.
+    expect(lineCount([section])).toBe(lines.length);
     expect(mealsText(2)).toBe("2 ארוחות");
     await setLineChecked(db, lines[0].key, true);
     const [after] = await loadSections(db);
