@@ -30,7 +30,7 @@ test("ניטור shows the 4 measures per week, fed by real use", async ({ page 
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
   await page.goto("/inventory");
   await page.getByRole("button", { name: `נגמר: ${name}`, exact: true }).click();
-  await expect(page.getByRole("button", { name: `נגמר: ${name}`, exact: true })).toHaveText("ברשימה ✓");
+  await expect(page.getByRole("button", { name: `קניתי: ${name}`, exact: true })).toBeVisible();
 
   expect(await surprises(page)).toBeGreaterThan(before);
 
