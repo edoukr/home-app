@@ -150,7 +150,7 @@ export async function deleteItemsAction(ids: string[]) {
 export async function addStarterAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const names = formData.getAll("name").map(String);
-  const result = await addStarterItems(getDb(), names, new Date(), await whoAmI(), await emailOf());
+  const result = await addStarterItems(getDb(), names, formData.getAll("missing").map(String), new Date(), await whoAmI(), await emailOf());
   revalidatePath("/", "layout");
   redirect(`/inventory?starter=${encodeURIComponent(starterResultText(result))}`, RedirectType.replace);
 }
