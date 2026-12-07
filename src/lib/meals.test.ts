@@ -368,6 +368,10 @@ describe("dishes and the shopping list", () => {
     expect(copy).toMatchObject([{ name: "סלט", ingredients: ["בצל", "שום"] }]);
     expect(copy[0].id).not.toBe((await getMeal(db, past.id))!.dishes[0].id);
     expect((await oneOffs()).filter((o) => o.mealId === now.id)).toHaveLength(2);
+    expect(await copyDishes(db, now.id, past.id)).toBe(0);
+    expect((await getMeal(db, now.id))!.dishes).toHaveLength(1);
+    await addDish(db, past.id, "  חביתה ", "");
+    expect(await copyDishes(db, now.id, past.id)).toBe(1);
     expect(await copyDishes(db, now.id, now.id)).toBe(0);
     expect(await copyDishes(db, now.id, "nope")).toBe(0);
   });
