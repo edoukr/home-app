@@ -61,7 +61,7 @@ test("room pages have no back link; sub-screens name their parent", async ({ pag
 test("new project is named on the next screen's back link", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects/new");
-  await page.getByRole("link", { name: "שירות" }).last().click();
+  // Straight to the next screen: a tap in between would race the goto and change the label.
   await page.goto("/chores/new");
   await expect(page.locator("a.back")).toHaveText("→ פרויקט חדש");
 });
