@@ -14,9 +14,12 @@ function nameTile(items: readonly Item[]): NameTile | null {
 }
 
 /** The tiles at the top of מלאי. A tile with nothing to show is null. */
-export function buildDashboard(items: readonly Item[], rates: Rates, soonDays: number, now: Date): Dashboard {
+export function buildDashboard(items: readonly Item[], rates: Rates, soonDays: number, now: Date, onList?: number): Dashboard {
+  const out = nameTile(items.filter(needsBuying));
+  // The card is the one summary: it counts every line of the shopping list (meals and one-offs too).
+  const total = onList ?? out?.count ?? 0;
   return {
-    out: nameTile(items.filter(needsBuying)),
+    out: total === 0 ? null : { count: total, names: out?.names ?? [], more: total - (out?.names.length ?? 0) },
     maybe: nameTile(suggestions(items, rates, soonDays, now)),
   };
 }

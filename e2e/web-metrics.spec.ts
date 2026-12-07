@@ -65,13 +65,14 @@ test("several taps send at most one report per metric", async ({ page }) => {
   await page.goto("/inventory");
 
   const before = reports;
-  const button = page.getByRole("button", { name: `נגמר: ${name}`, exact: true });
-  await button.click();
-  await expect(button).toHaveText("ברשימה ✓");
-  await button.click();
-  await expect(button).toHaveText("נגמר");
-  await button.click();
-  await expect(button).toHaveText("ברשימה ✓");
+  const out = page.getByRole("button", { name: `נגמר: ${name}`, exact: true });
+  const bought = page.getByRole("button", { name: `קניתי: ${name}`, exact: true });
+  await out.click();
+  await expect(bought).toBeVisible();
+  await bought.click();
+  await expect(out).toBeVisible();
+  await out.click();
+  await expect(bought).toBeVisible();
   await page.waitForTimeout(500);
 
   // At most one report per metric (LCP, INP, CLS, TTFB), however many taps.

@@ -38,12 +38,30 @@ test("dashboard tiles filter the list and hide when empty", async ({ page }) => 
   const out = page.getByTestId("tile-out");
   await expect(out).toContainText(cheese);
   await shot(page, "inventory-dashboard");
+  // The card is the only summary and it opens the shopping list.
+  await expect(out).toHaveAttribute("href", /\/inventory\/shopping/);
   await out.click();
-  await expect(page).toHaveURL(/show=out/);
-  await expect(page.getByRole("link", { name: cheese, exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: milk, exact: true })).toHaveCount(0);
-  await page.getByTestId("clear-filter").click();
+  await expect(page).toHaveURL(/\/inventory\/shopping/);
+  await page.goto("/inventory");
   await expect(page.getByRole("link", { name: milk, exact: true })).toBeVisible();
 
   for (const name of [milk, cheese]) await removeItem(page, name);
+});
+
+test("with 7 items out, the first pantry row is on the first screen", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const names = Array.from({ length: 7 }, (_, i) => `פריט ${i} ${id}`);
+  for (const name of names) await addItem(page, { name, place: "מזווה", amount: "0", want: "1" });
+  await page.goto("/inventory");
+
+  // One summary, and a single "קניתי" on each empty row.
+  await expect(page.getByTestId("tile-out")).toContainText("נגמר");
+  await expect(page.getByText("דברים לקנות")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `קניתי: ${names[0]}`, exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: `נגמר: ${names[0]}`, exact: true })).toHaveCount(0);
+  await expect(page.locator(".inv-item").first()).toBeInViewport();
+  await shot(page, "pantry-top");
+
+  for (const name of names) await removeItem(page, name);
 });

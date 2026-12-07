@@ -419,7 +419,7 @@ export async function adjustWant(db: Db, id: string, direction: number, actor = 
 
 /** "יש לנו הכול": amount = want, and it is no longer marked as needed. */
 export async function haveAll(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false }));
+  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false, ...(item.counted ? {} : { state: "have" as const }) }));
   if (!result) return;
   const { before, after } = result;
   const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
