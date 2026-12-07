@@ -319,10 +319,17 @@ type StoredItem = Omit<Item, "want" | "unit" | "category" | "counted" | "state" 
   state?: StockState;
   needNow?: boolean;
   hiddenUntil?: string | null;
+  /**
+   * ISO time of the latest use.
+   * "" = known: never used. null (or missing) = not known yet: ניהול reads the uses once and fills it.
+   * Never write undefined: Firestore drops it, so the field would keep its old value.
+   */
+  lastUseAt?: string | null;
 };
 
 export function fromStored(s: StoredItem): Item {
-  const { lowAt, want, unit, category, counted, state, needNow, hiddenUntil, storeId, note, checked, addedBy, ...rest } = s;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { lowAt, want, unit, category, counted, state, needNow, hiddenUntil, storeId, note, checked, addedBy, lastUseAt, ...rest } = s;
   return {
     ...rest,
     category: category ?? DEFAULT_CATEGORY,
@@ -345,6 +352,16 @@ function stored(db: Db) {
 
 export async function listItems(db: Db): Promise<Item[]> {
   return (await stored(db).list()).map(fromStored);
+}
+
+/** Items with the time of their latest use. `lastUseAt` is null when not known yet, "" when never used. */
+export async function listItemsWithLastUse(db: Db): Promise<{ item: Item; lastUseAt: string | null }[]> {
+  return (await stored(db).list()).map((s) => ({ item: fromStored(s), lastUseAt: s.lastUseAt ?? null }));
+}
+
+/** Remember the latest use of an item ("" for none, null for unknown), so lists do not read the uses. */
+export async function setLastUse(db: Db, id: string, lastUseAt: string | null): Promise<void> {
+  await stored(db).mutate(id, () => ({ lastUseAt }));
 }
 
 export async function getItem(db: Db, id: string): Promise<Item | undefined> {
@@ -406,7 +423,10 @@ export async function adjustHave(db: Db, id: string, direction: number, now: Dat
   });
   if (!result || result.after.amount === result.before.amount) return;
   await logTap(db, actor, itemEntity(result.after), "have", result.before.amount, result.after.amount, now);
-  if (direction < 0) await logUse(db, id, now);
+  if (direction < 0) {
+    await logUse(db, id, now);
+    await setLastUse(db, id, now.toISOString());
+  }
 }
 
 /** The − / + of "צריך שיהיה". */
@@ -439,8 +459,13 @@ export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now
   const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
   await log(db, actor, after.needNow ? "list" : "unlist", itemEntity(after), changes, now);
   // "נגמר" teaches the rate; turning it off again is an undo.
-  if (after.needNow) await logOutUse(db, id, now, !needsBuying(before));
-  else await removeOutUse(db, id);
+  if (after.needNow) {
+    await logOutUse(db, id, now, !needsBuying(before));
+    await setLastUse(db, id, now.toISOString());
+  } else {
+    await removeOutUse(db, id);
+    await setLastUse(db, id, null);
+  }
 }
 
 /** "הוסף לרשימה" on a suggestion. */
@@ -461,8 +486,13 @@ export async function cycleState(db: Db, id: string, actor = "", now: Date = new
   if (!result || result.after.state === result.before.state) return;
   const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
   await log(db, actor, result.after.state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
-  if (result.after.state === "out") await logOutUse(db, id, now, !needsBuying(result.before));
-  else if (result.before.state === "out") await removeOutUse(db, id);
+  if (result.after.state === "out") {
+    await logOutUse(db, id, now, !needsBuying(result.before));
+    await setLastUse(db, id, now.toISOString());
+  } else if (result.before.state === "out") {
+    await removeOutUse(db, id);
+    await setLastUse(db, id, null);
+  }
 }
 
 export async function deleteItem(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
