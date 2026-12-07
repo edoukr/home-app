@@ -318,8 +318,12 @@ type StoredItem = Omit<Item, "want" | "unit" | "category" | "counted" | "state" 
   state?: StockState;
   needNow?: boolean;
   hiddenUntil?: string | null;
-  /** ISO time of the latest use, "" when never used. Missing until known: ניהול fills it once. */
-  lastUseAt?: string;
+  /**
+   * ISO time of the latest use.
+   * "" = known: never used. null (or missing) = not known yet: ניהול reads the uses once and fills it.
+   * Never write undefined: Firestore drops it, so the field would keep its old value.
+   */
+  lastUseAt?: string | null;
 };
 
 export function fromStored(s: StoredItem): Item {
@@ -349,13 +353,13 @@ export async function listItems(db: Db): Promise<Item[]> {
   return (await stored(db).list()).map(fromStored);
 }
 
-/** Items with the time of their latest use. `lastUseAt` is undefined when not known yet, "" when never used. */
-export async function listItemsWithLastUse(db: Db): Promise<{ item: Item; lastUseAt: string | undefined }[]> {
-  return (await stored(db).list()).map((s) => ({ item: fromStored(s), lastUseAt: s.lastUseAt }));
+/** Items with the time of their latest use. `lastUseAt` is null when not known yet, "" when never used. */
+export async function listItemsWithLastUse(db: Db): Promise<{ item: Item; lastUseAt: string | null }[]> {
+  return (await stored(db).list()).map((s) => ({ item: fromStored(s), lastUseAt: s.lastUseAt ?? null }));
 }
 
-/** Remember the latest use of an item ("" for none, undefined for unknown), so lists do not read the uses. */
-export async function setLastUse(db: Db, id: string, lastUseAt: string | undefined): Promise<void> {
+/** Remember the latest use of an item ("" for none, null for unknown), so lists do not read the uses. */
+export async function setLastUse(db: Db, id: string, lastUseAt: string | null): Promise<void> {
   await stored(db).mutate(id, () => ({ lastUseAt }));
 }
 
@@ -459,7 +463,7 @@ export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now
     await setLastUse(db, id, now.toISOString());
   } else {
     await removeOutUse(db, id);
-    await setLastUse(db, id, undefined);
+    await setLastUse(db, id, null);
   }
 }
 
@@ -486,7 +490,7 @@ export async function cycleState(db: Db, id: string, actor = "", now: Date = new
     await setLastUse(db, id, now.toISOString());
   } else if (result.before.state === "out") {
     await removeOutUse(db, id);
-    await setLastUse(db, id, undefined);
+    await setLastUse(db, id, null);
   }
 }
 

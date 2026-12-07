@@ -125,14 +125,14 @@ export async function loadSettingsPage(db: Db, now: Date = new Date()): Promise<
 }
 
 /** One use per item with none in the window. An item that does not know its last use yet reads it once and keeps it. */
-async function olderUses(db: Db, rows: { item: Item; lastUseAt: string | undefined }[], uses: Use[]): Promise<Use[]> {
+async function olderUses(db: Db, rows: { item: Item; lastUseAt: string | null }[], uses: Use[]): Promise<Use[]> {
   const seen = new Set(uses.map((u) => u.itemId));
   const out = await Promise.all(
     rows
       .filter((r) => !seen.has(r.item.id))
       .map(async ({ item, lastUseAt }): Promise<Use[]> => {
         let last = lastUseAt;
-        if (last === undefined) {
+        if (last === null) {
           last = (await listUses(db, item.id))[0]?.at ?? "";
           await setLastUse(db, item.id, last);
         }
