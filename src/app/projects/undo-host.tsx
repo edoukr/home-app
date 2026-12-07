@@ -44,6 +44,8 @@ export function DeleteWithUndo({
   fields,
   label,
   name,
+  onOptimisticDelete,
+  onError,
 }: {
   action: (formData: FormData) => Promise<unknown>;
   kind: "item" | "cost";
@@ -52,6 +54,10 @@ export function DeleteWithUndo({
   label: string;
   /** Shown in the toast. */
   name: string;
+  /** Called at once on tap, so the row can disappear before the server answers. */
+  onOptimisticDelete?: () => void;
+  /** Called when the delete did not reach the server (the row comes back). */
+  onError?: () => void;
 }) {
   const show = useContext(UndoContext);
   const [pending, start] = useTransition();
@@ -65,7 +71,14 @@ export function DeleteWithUndo({
         const data = new FormData();
         data.set("projectId", fields.projectId);
         data.set("id", fields.id);
-        const deleted = await action(data);
+        onOptimisticDelete?.();
+        let deleted: unknown;
+        try {
+          deleted = await action(data);
+        } catch {
+          onError?.();
+          return;
+        }
         if (!deleted) return;
         const restore = kind === "item" ? restoreItemAction : restoreCostAction;
         show({ message: `נמחק: ${name}`, restore: () => restore(fields.projectId, deleted) });
