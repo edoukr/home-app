@@ -72,7 +72,18 @@ test("add form: today is shown once, the date chip has a readable label", async 
   await expect(page.locator("main")).not.toContainText(/\p{Extended_Pictographic}/u);
 });
 
-test("budgets: a huge amount says too big", async ({ page }) => {
+test("a future date is refused with a clear message and the form is kept", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("300");
+  await page.getByLabel("תאריך", { exact: true }).fill("2099-03-05");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toHaveText("התאריך בעתיד");
+  await expect(page.getByLabel("סכום (₪)")).toHaveValue("300");
+  await expect(page).toHaveURL(/\/expenses\/new$/);
+});
+
+test("budgets: a huge amount says too big",async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/budgets");
   await page.locator("main").getByLabel("בית").fill("99999999");

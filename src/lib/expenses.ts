@@ -43,6 +43,7 @@ export const ERRORS = {
   amountTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   category: "צריך לבחור קטגוריה",
   date: "התאריך לא תקין",
+  dateFuture: "התאריך בעתיד",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
 } as const;
 
@@ -99,6 +100,7 @@ export function validateExpense(input: ExpenseInput, now: Date = new Date()): Va
 
   const date = (input.date ?? "").trim() || todayIso(now);
   if (!isValidDate(date)) errors.date = ERRORS.date;
+  else if (date > todayIso(now)) errors.date = ERRORS.dateFuture;
 
   const note = (input.note ?? "").trim();
   if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;

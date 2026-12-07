@@ -169,7 +169,7 @@ export function ExpenseForm({
             aria-label="תאריך"
             tabIndex={-1}
             value={date}
-            max="9999-12-31"
+            max={today}
             onChange={(ev) => ev.target.value && setDate(ev.target.value)}
           />
         </div>

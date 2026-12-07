@@ -119,6 +119,22 @@ describe("validateExpense", () => {
     });
   });
 
+  it.each([
+    ["2026-03-10", true],
+    ["2026-03-09", true],
+    ["2026-03-11", false],
+    ["2027-03-05", false],
+  ])("date %s allowed: %s", (date, allowed) => {
+    const result = validateExpense({ amount: "10", category: "אחר", date }, NOW);
+    expect(result.ok).toBe(allowed);
+    if (!result.ok) expect(result.errors).toEqual({ date: ERRORS.dateFuture });
+  });
+
+  it("uses the Israel date: just after midnight there is already tomorrow", () => {
+    const late = new Date("2026-03-10T22:30:00Z"); // 00:30 on the 11th in Israel
+    expect(validateExpense({ amount: "10", category: "אחר", date: "2026-03-11" }, late).ok).toBe(true);
+  });
+
   it("treats a missing input as invalid", () => {
     expect(validateExpense({})).toMatchObject({ ok: false, errors: { amount: ERRORS.amount, category: ERRORS.category } });
   });
@@ -159,7 +175,7 @@ describe("month, edit and delete", () => {
   it("lists one month only", async () => {
     const db = createMemoryDb();
     for (const date of ["2026-02-28", "2026-03-01", "2026-03-31", "2026-04-01"])
-      await addExpense(db, "a@x.com", { amount: "1", category: "בית", date }, NOW);
+      await addExpense(db, "a@x.com", { amount: "1", category: "בית", date }, new Date("2026-05-01T12:00:00Z"));
     const list = await listMonthExpenses(db, "2026-03");
     expect(list.map((e) => e.date).sort()).toEqual(["2026-03-01", "2026-03-31"]);
   });
