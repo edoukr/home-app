@@ -28,6 +28,7 @@ import {
   parseTimeInput,
   removeDish,
   splitMeals,
+  statusText,
   syncShopping,
   timeOf,
   toggleIngredient,
@@ -156,11 +157,43 @@ describe("pantry matching", () => {
     });
     const items = [item("עגבניות"), item("שמן זית"), item("בצל", { amount: 0 }), item("מלח", { amount: 0 })];
     expect(ingredientRows(m, items)).toEqual([
-      { key: "עגבניות", name: "עגבניות", inPantry: true, pantry: "יש 1", itemId: "id-עגבניות", status: "buy" },
-      { key: "שמן זית", name: "שמן  זית", inPantry: true, pantry: "יש 1", itemId: "id-שמן זית", status: "have" },
-      { key: "בצל", name: "בצל", inPantry: false, pantry: "נגמר", itemId: "id-בצל", status: "buy" },
-      { key: "מלח", name: "מלח", inPantry: false, pantry: "נגמר", itemId: "id-מלח", status: "have" },
+      { key: "עגבניות", name: "עגבניות", inPantry: true, pantry: "יש 1", itemId: "id-עגבניות", status: "buy", need: null, missing: null },
+      { key: "שמן זית", name: "שמן זית", inPantry: true, pantry: "יש 1", itemId: "id-שמן זית", status: "have", need: null, missing: null },
+      { key: "בצל", name: "בצל", inPantry: false, pantry: "נגמר", itemId: "id-בצל", status: "buy", need: null, missing: null },
+      { key: "מלח", name: "מלח", inPantry: false, pantry: "נגמר", itemId: "id-מלח", status: "have", need: null, missing: null },
     ]);
+  });
+  it("compares a typed amount with the pantry (#556)", () => {
+    const m = meal("m", "2026-12-11", "20:00", {
+      dishes: [
+        { id: "1", name: "שקשוקה", ingredients: ["6 ביצים", "1 ק״ג עגבניות", "2 בצל", "3 מלח", "קמח", "500 גרם סוכר", "4 שום"] },
+        { id: "2", name: "עוגה", ingredients: ["2 ביצים", "1 ק״ג בצל"] },
+      ],
+    });
+    const items = [
+      item("ביצים", { amount: 1 }),
+      item("עגבניות", { amount: 1500, unit: "גרם" }),
+      item("בצל", { amount: 5 }),
+      item("מלח", { counted: false, state: "have" }),
+      item("סוכר", { amount: 2, unit: "ליטר" }),
+      item("שום", { amount: 4, want: 9 }),
+    ];
+    const rows = ingredientRows(m, items);
+    expect(rows.map((r) => [r.name, r.pantry, r.status, r.missing, r.need])).toEqual([
+      ["ביצים", "צריך 8 · יש 1", "buy", 7, { qty: 8, unit: "יח׳" }],
+      ["עגבניות", "צריך 1 ק״ג · יש 1,500 גרם", "have", 0, { qty: 1, unit: "ק״ג" }],
+      ["בצל", "צריך 2 · יש 5", "have", 0, { qty: 2, unit: "יח׳" }],
+      ["מלח", "צריך 3 · יש", "have", 0, { qty: 3, unit: "יח׳" }],
+      ["קמח", "", "buy", null, null],
+      ["סוכר", "צריך 500 גרם · יש 2 ליטר", "have", 0, { qty: 500, unit: "גרם" }],
+      ["שום", "צריך 4 · יש 4", "have", 0, { qty: 4, unit: "יח׳" }],
+    ]);
+    expect(statusText(rows[0])).toBe("לקנות 7");
+    expect(statusText(rows[1])).toBe("יש במזווה");
+    expect(statusText({ ...rows[1], status: "buy" })).toBe("לקנות 1 ק״ג");
+    expect(statusText(rows[4])).toBe("לקנות");
+    // Not in the pantry at all: need it all.
+    expect(ingredientRows(m, [])[0]).toMatchObject({ pantry: "צריך 8", missing: 8 });
   });
   it("shows how much the pantry has, and a low item defaults to לקנות (#370)", () => {
     const m = meal("m", "2026-12-11", "20:00", { dishes: [{ id: "1", name: "שקשוקה", ingredients: ["ביצים", "שמן", "מלח", "פלפל", "חמאה"] }] });

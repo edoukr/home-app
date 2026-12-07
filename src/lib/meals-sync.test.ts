@@ -12,6 +12,7 @@ import {
   statusText,
   syncAllMeals,
   toggleIngredient,
+  updateMeal,
 } from "./meals";
 
 beforeEach(() => {
@@ -170,5 +171,57 @@ describe("save to pantry from a one-off line (#364)", () => {
     const [one] = await oneOffs();
     expect(await promoteOneOff(db, one.id, "item", "x")).toBe(false);
     expect(await oneOffs()).toHaveLength(1);
+  });
+});
+
+describe("amounts on ingredients (#556)", () => {
+  it("the list line gets the missing amount, and it follows the pantry and the dishes", async () => {
+    const db = getDb();
+    await stock("ביצים", "1");
+    const m = await newMeal({ guests: "6" });
+    await addDish(db, m.id, "שקשוקה", "6 ביצים, מלפפון");
+    await addDish(db, m.id, "עוגה", "2 ביצים");
+    expect((await oneOffs()).map((o) => [o.name, o.amount ?? null, o.unit ?? null]).sort()).toEqual([
+      ["ביצים", 7, "יח׳"],
+      ["מלפפון", null, null],
+    ]);
+    const lines = allLines(await loadSections(db));
+    expect(lines.find((l) => l.name === "ביצים")).toMatchObject({ qty: "×7", note: "לארוחת שישי" });
+    expect(lines.find((l) => l.name === "מלפפון")!.qty).toBe("");
+    // The pantry gets more: the amount follows (the meal page syncs on load).
+    const egg = await pantryItem("ביצים");
+    await getDb().repo<Item>(INVENTORY).update(egg.id, { amount: 4 });
+    await loadMealPage(db, m.id);
+    expect((await oneOffs()).find((o) => o.name === "ביצים")!.amount).toBe(4);
+    // Enough at home: no line.
+    await getDb().repo<Item>(INVENTORY).update(egg.id, { amount: 8 });
+    await loadMealPage(db, m.id);
+    expect((await oneOffs()).map((o) => o.name)).toEqual(["מלפפון"]);
+    // A tap to buy anyway puts the whole amount on the line.
+    await toggleIngredient(db, m.id, "ביצים");
+    expect((await oneOffs()).find((o) => o.name === "ביצים")).toMatchObject({ amount: 8, unit: "יח׳" });
+  });
+
+  it("the same ingredient in two meals adds up on one line", async () => {
+    const db = getDb();
+    const a = await newMeal();
+    const b = await newMeal({ name: "ארוחת שבת", date: "12/12/2026" });
+    await addDish(db, a.id, "א", "4 ביצים");
+    await addDish(db, b.id, "ב", "3 ביצים");
+    expect(allLines(await loadSections(db)).filter((l) => l.name === "ביצים")).toMatchObject([{ qty: "×7", note: "2 ארוחות" }]);
+  });
+
+  it("changing guests scales the typed amounts only when asked", async () => {
+    const db = getDb();
+    const m = await newMeal({ guests: "6" });
+    await addDish(db, m.id, "שקשוקה", "6 ביצים, מלפפון, 1 ק״ג עגבניות");
+    await updateMeal(db, m.id, { ...input, guests: "8" });
+    expect((await getMeal(db, m.id))!.dishes[0].ingredients).toEqual(["6 ביצים", "מלפפון", "1 ק״ג עגבניות"]);
+    // Scaling with the same count changes nothing.
+    await updateMeal(db, m.id, { ...input, guests: "8" }, true);
+    expect((await getMeal(db, m.id))!.dishes[0].ingredients[0]).toBe("6 ביצים");
+    await updateMeal(db, m.id, { ...input, guests: "4" }, true);
+    expect((await getMeal(db, m.id))!.dishes[0].ingredients).toEqual(["3 ביצים", "מלפפון", "0.5 ק״ג עגבניות"]);
+    expect((await oneOffs()).find((o) => o.name === "ביצים")!.amount).toBe(3);
   });
 });

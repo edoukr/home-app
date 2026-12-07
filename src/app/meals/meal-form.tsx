@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { formatDate, weekdayHint } from "@/lib/dates";
+import { scalePreview } from "@/lib/meal-amounts";
 import { saveMeal, type MealFormState } from "./actions";
 
 // Same as MAX_GUESTS in src/lib/meals.ts (that file is server only).
@@ -11,13 +12,29 @@ const MAX_GUESTS = 99;
 export type MealValues = { name: string; date: string; time: string; guests: string };
 
 /** Name, date (our own DD/MM/YYYY text; the native picker only picks), time (24h text) and guests (stepper). */
-export function MealForm({ initial, id, from, cancelHref }: { initial: MealValues; id?: string; from?: string | null; cancelHref: string }) {
+export function MealForm({
+  initial,
+  id,
+  from,
+  cancelHref,
+  amountLines = [],
+}: {
+  initial: MealValues;
+  id?: string;
+  from?: string | null;
+  cancelHref: string;
+  /** The ingredient lines of the meal (edit only): the ones with an amount can be scaled to the new guests. */
+  amountLines?: string[];
+}) {
   const [state, action, pending] = useActionState<MealFormState, FormData>(saveMeal, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [date, setDate] = useState(v.date);
   const [guests, setGuests] = useState(Math.min(MAX_GUESTS, Math.max(1, Number(v.guests) || 1)));
   const picker = useRef<HTMLInputElement>(null);
+  // Asked once, when the count differs from what the meal was planned for and amounts were typed.
+  const startGuests = Number(initial.guests);
+  const changes = id && guests !== startGuests ? scalePreview(amountLines, startGuests, guests) : [];
 
   return (
     <form action={action} className="expense-form">
@@ -75,9 +92,27 @@ export function MealForm({ initial, id, from, cancelHref }: { initial: MealValue
         {e.guests && <small className="field-error" role="alert">{e.guests}</small>}
       </div>
 
-      <button className="button" type="submit" disabled={pending}>
-        {pending ? "שומר…" : "שמירה"}
-      </button>
+      {changes.length > 0 ? (
+        <section className="field" aria-label="עדכון כמויות" data-testid="scale-ask">
+          <strong>{`לעדכן כמויות ל-${guests} אנשים?`}</strong>
+          <ul className="inv-list">
+            {changes.map((c, i) => (
+              <li key={`${i}-${c.name}`}className="meal-ing-row">
+                <span className="meal-name">{c.name}</span>
+                <span className="inv-sub">{`${c.from} ← ${c.to}`}</span>
+              </li>
+            ))}
+          </ul>
+          <button className="button button-quiet" type="submit" name="scale" value="keep" disabled={pending}>להשאיר</button>
+          <button className="button" type="submit" name="scale" value="update" disabled={pending}>
+            {pending ? "שומר…" : "לעדכן"}
+          </button>
+        </section>
+      ) : (
+        <button className="button" type="submit" disabled={pending}>
+          {pending ? "שומר…" : "שמירה"}
+        </button>
+      )}
       <Link href={cancelHref} className="text-button">ביטול</Link>
     </form>
   );

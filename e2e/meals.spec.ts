@@ -133,3 +133,79 @@ test("meals say 'tomorrow', the form shows the weekday, and home shows the next 
   await page.goto("/");
   await expect(page.getByTestId("home-meal")).toHaveCount(0);
 });
+
+test("amounts: compare with the pantry, put the missing amount on the list, scale with guests", async ({ page }) => {
+  await signIn(page);
+
+  // One egg at home.
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill("ביצים");
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await pickCategory(page, "אחר");
+  await page.getByText("עוד פרטים").click();
+  await page.getByLabel("כמות", { exact: true }).fill("1");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+
+  // A meal for 6.
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill("ארוחת שישי");
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
+  await page.getByLabel("שעה").fill("20:00");
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "עוד אדם" }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByText(/6 אנשים/)).toBeVisible();
+
+  // The form tells about the amount; the same ingredient in two dishes adds up.
+  await expect(page.getByText("אפשר כמות בתחילת השורה")).toBeVisible();
+  const addDish = async (name: string, ingredients: string) => {
+    await page.getByLabel("שם המנה").fill(name);
+    await page.getByLabel(/מרכיבים/).fill(ingredients);
+    await page.getByRole("button", { name: "+ מנה" }).click();
+    await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
+  };
+  await addDish("שקשוקה", "4 ביצים, 1 ק״ג עגבניות, מלפפון");
+  await addDish("עוגת שוקולד", "2 ביצים");
+  await expect(page.getByTestId("pantry-ביצים")).toContainText("צריך 6 · יש 1");
+  await expect(page.getByRole("button", { name: "ביצים: לקנות 5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "עגבניות: לקנות 1 ק״ג" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "מלפפון: לקנות", exact: true })).toBeVisible();
+  await shot(page, "meal-amounts");
+
+  // The list line has the missing amount and the meal.
+  await page.getByRole("link", { name: /נכנסו לרשימת הקניות/ }).click();
+  await expect(page.getByText("ביצים ×5")).toBeVisible();
+  await expect(page.getByText("עגבניות 1 ק״ג")).toBeVisible();
+
+  // Guests 6 -> 8: ask once. "להשאיר" keeps the amounts.
+  await page.goto("/meals");
+  await page.getByRole("link", { name: /ארוחת שישי/ }).click();
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await expect(page.getByTestId("scale-ask")).toHaveCount(0);
+  await page.getByRole("button", { name: "עוד אדם" }).click();
+  await page.getByRole("button", { name: "עוד אדם" }).click();
+  const ask = page.getByTestId("scale-ask");
+  await expect(ask).toContainText("לעדכן כמויות ל-8 אנשים?");
+  await expect(ask).toContainText("4 ← 6");
+  await expect(ask).toContainText("1 ק״ג ← 1.3 ק״ג");
+  await ask.getByRole("button", { name: "להשאיר" }).click();
+  await expect(page.getByText(/8 אנשים/)).toBeVisible();
+  await expect(page.getByTestId("dishes")).toContainText("4 ביצים");
+
+  // Back to 6: ask again, this time update.
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await page.getByRole("button", { name: "פחות אנשים" }).click();
+  await page.getByRole("button", { name: "פחות אנשים" }).click();
+  await page.getByTestId("scale-ask").getByRole("button", { name: "לעדכן", exact: true }).click();
+  await expect(page.getByText(/6 אנשים/)).toBeVisible();
+  await expect(page.getByTestId("dishes")).toContainText("3 ביצים");
+  await expect(page.getByTestId("dishes")).toContainText("0.8 ק״ג עגבניות");
+
+  // Clean up.
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await page.goto("/inventory");
+  await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+});

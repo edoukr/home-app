@@ -7,7 +7,8 @@ import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
 import { DONE_STATUS, ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
-import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor } from "@/lib/units";
+import { buyLabel, sumQty } from "@/lib/meal-amounts";
+import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor, type Unit } from "@/lib/units";
 
 export const NO_STORE_TITLE = "בלי חנות";
 export const GROCERIES = "מכולת";
@@ -33,6 +34,9 @@ export type OneOff = {
   mealId?: string;
   mealKey?: string;
   group?: string;
+  /** How much of it the meal needs to buy (null or missing: no amount typed). */
+  amount?: number | null;
+  unit?: Unit | null;
 };
 
 export type Line = {
@@ -87,7 +91,7 @@ export type PantryMeals = ReadonlyMap<string, readonly string[]>;
 /** A one-off as a list line. Meal lines say which meal they are for. */
 function oneOffLine(o: OneOff): Line {
   const meal = o.group?.startsWith(MEAL_PREFIX) ? forMealText([o.group.slice(MEAL_PREFIX.length)]) : "";
-  return { key: `o:${o.id}`, name: o.name, qty: "", note: meal, addedBy: o.addedBy, checked: o.checked };
+  return { key: `o:${o.id}`, name: o.name, qty: o.amount ? buyLabel(o.amount, o.unit as Unit) : "", note: meal, addedBy: o.addedBy, checked: o.checked };
 }
 
 /** The one-off ids behind a line key ("o:a" or, for a combined meal line, "o:a,b"). */
@@ -111,7 +115,14 @@ export function combineMealLines(oneOffs: readonly OneOff[]): Line[] {
     const first = oneOffLine(same[0]);
     if (same.length === 1) return first;
     const meals = new Set(same.map((o) => o.mealId)).size;
-    return { ...first, key: `o:${same.map((o) => o.id).join(",")}`, note: mealsText(meals), checked: same.every((o) => o.checked) };
+    const total = sumQty(same.flatMap((o) => (o.amount ? [{ qty: o.amount, unit: o.unit as Unit }] : [])));
+    return {
+      ...first,
+      key: `o:${same.map((o) => o.id).join(",")}`,
+      qty: total ? buyLabel(total.qty, total.unit) : "",
+      note: mealsText(meals),
+      checked: same.every((o) => o.checked),
+    };
   });
 }
 
