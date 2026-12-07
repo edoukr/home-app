@@ -59,28 +59,31 @@ function TaskSection({
               <form action={removeTaskAction}>
                 <input type="hidden" name="mealId" value={id} />
                 <input type="hidden" name="taskId" value={t.id} />
-                <button type="submit" className="text-button text-button-danger" aria-label={`הסרת ${t.name}`}>הסרה</button>
+                <button type="submit" className="remove-x" aria-label={`הסרת ${t.name}`}>×</button>
               </form>
             </li>
           ))}
         </ul>
       )}
       {children}
-      <form action={addTaskAction} className="expense-form" aria-label={`${title}: משימה חדשה`}>
-        <input type="hidden" name="mealId" value={id} />
-        <input type="hidden" name="group" value={group} />
-        <label className="field">
-          <span>משימה</span>
-          <input name="name" autoComplete="off" required maxLength={80} />
-        </label>
-        <label className="field">
-          <span>מתי</span>
-          <select name="when" defaultValue={whenDefault}>
-            {WHENS.map((w) => <option key={w} value={w}>{WHEN_LABELS[w]}</option>)}
-          </select>
-        </label>
-        <button type="submit" className="button button-quiet">{`+ ${title === "הבית" ? "משימה בבית" : "הכנה"}`}</button>
-      </form>
+      <details className="add-more">
+        <summary>{`+ ${title === "הבית" ? "משימה בבית" : "הכנה"}`}</summary>
+        <form action={addTaskAction} className="expense-form" aria-label={`${title}: משימה חדשה`}>
+          <input type="hidden" name="mealId" value={id} />
+          <input type="hidden" name="group" value={group} />
+          <label className="field">
+            <span>משימה</span>
+            <input name="name" autoComplete="off" required maxLength={80} />
+          </label>
+          <label className="field">
+            <span>מתי</span>
+            <select name="when" defaultValue={whenDefault}>
+              {WHENS.map((w) => <option key={w} value={w}>{WHEN_LABELS[w]}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="button button-quiet">הוספה</button>
+        </form>
+      </details>
     </section>
   );
 }
@@ -125,7 +128,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
             ))}
           </ul>
         )}
-        <DishForm mealId={id} />
+        <DishForm mealId={id} open={meal.dishes.length === 0} />
         {copyFrom.length > 0 && (
           <CopyDishesForm mealId={id} meals={copyFrom} />
         )}
@@ -146,7 +149,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
                   <input type="hidden" name="key" value={r.key} />
                   <button
                     type="submit"
-                    className="inv-chip"
+                    className={r.status === "buy" ? "inv-chip inv-chip-low" : "inv-chip"}
                     data-testid={`ing-${r.name}`}
                     aria-label={`${r.name}: ${statusText(r)}`}
                   >

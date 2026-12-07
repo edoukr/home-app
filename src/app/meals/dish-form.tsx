@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { addDishAction, type DishFormState } from "./actions";
 
 /** One dish: a name and its ingredients, one per line or comma separated. Clears after saving. */
-export function DishForm({ mealId }: { mealId: string }) {
+export function DishForm({ mealId, open }: { mealId: string; open: boolean }) {
   const [state, action, pending] = useActionState<DishFormState, FormData>(addDishAction, {});
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -12,6 +12,8 @@ export function DishForm({ mealId }: { mealId: string }) {
   }, [state.saved]);
 
   return (
+    <details className="add-more" open={open || undefined}>
+    <summary>+ מנה</summary>
     <form ref={form} action={action} className="expense-form" aria-label="מנה חדשה">
       <input type="hidden" name="mealId" value={mealId} />
       <label className="field">
@@ -25,8 +27,9 @@ export function DishForm({ mealId }: { mealId: string }) {
       </label>
       {state.error && <small className="field-error" role="alert">{state.error}</small>}
       <button className="button" type="submit" disabled={pending}>
-        {pending ? "שומר…" : "+ מנה"}
+        {pending ? "שומר…" : "הוספה"}
       </button>
     </form>
+    </details>
   );
 }
