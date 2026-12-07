@@ -17,7 +17,8 @@ import {
 } from "@/lib/meal-tasks";
 import { afterSave } from "@/lib/nav";
 
-export type MealFormState = { errors?: MealErrors; values?: Record<string, string> };
+/** `done`: a saved edit's next screen (the client picks back or replace). */
+export type MealFormState = { errors?: MealErrors; values?: Record<string, string>; done?: string };
 export type DishFormState = { error?: string; saved?: number };
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
@@ -37,7 +38,8 @@ export async function saveMeal(_prev: MealFormState, formData: FormData): Promis
     const result = await updateMeal(db, id, input, text(formData, "scale") === "update");
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
-      redirect(result.ok ? afterSave(text(formData, "from"), `/meals/${id}`) : "/meals", RedirectType.replace);
+      if (result.ok) return { done: afterSave(text(formData, "from"), `/meals/${id}`) };
+      redirect("/meals", RedirectType.replace);
     }
     return { errors: result.errors, values };
   }

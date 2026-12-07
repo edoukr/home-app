@@ -132,6 +132,14 @@ export function backTarget(
   return { href: fallback, useHistory: false };
 }
 
+/**
+ * How a form leaves after a save: "back" (one history step) when `target` is the page
+ * before the form in this tab, so history is [.., list] not [.., list, list]; else "replace".
+ */
+export function saveExit(pathname: string, target: string, prev: string | null): "back" | "replace" {
+  return backTarget(pathname, target, prev, target).useHistory ? "back" : "replace";
+}
+
 export type NavTab = {
   href: string;
   label: string;
