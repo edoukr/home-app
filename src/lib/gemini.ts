@@ -23,10 +23,12 @@ async function accessToken(env: Env, fetchFn: FetchFn): Promise<string | undefin
   return ((await res.json()) as { access_token: string }).access_token;
 }
 
-/** Gemini on Vertex AI as the receipt model. Returns the parsed JSON the model wrote. Never logs the email text. */
-export function geminiModel(env: Env = process.env, fetchFn: FetchFn = fetch, onCall?: () => Promise<void>): ReceiptModel {
+type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
+
+/** One Gemini call that answers in JSON. Never logs what was sent. */
+function jsonCaller(env: Env, fetchFn: FetchFn, onCall?: () => Promise<void>) {
   let token: Promise<string | undefined> | undefined;
-  return async (prompt, text) => {
+  return async (prompt: string, parts: Part[]): Promise<unknown> => {
     await onCall?.();
     token ??= accessToken(env, fetchFn);
     const bearer = await token;
@@ -35,7 +37,7 @@ export function geminiModel(env: Env = process.env, fetchFn: FetchFn = fetch, on
       headers: { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: prompt }] },
-        contents: [{ role: "user", parts: [{ text }] }],
+        contents: [{ role: "user", parts }],
         generationConfig: { responseMimeType: "application/json", temperature: 0 },
       }),
     });
@@ -43,4 +45,18 @@ export function geminiModel(env: Env = process.env, fetchFn: FetchFn = fetch, on
     const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     return JSON.parse(body.candidates?.[0]?.content?.parts?.[0]?.text ?? "");
   };
+}
+
+/** Gemini on Vertex AI as the receipt model. Returns the parsed JSON the model wrote. Never logs the email text. */
+export function geminiModel(env: Env = process.env, fetchFn: FetchFn = fetch, onCall?: () => Promise<void>): ReceiptModel {
+  const call = jsonCaller(env, fetchFn, onCall);
+  return (prompt, text) => call(prompt, [{ text }]);
+}
+
+/** Gemini with a recording (base64) instead of text. */
+export type MediaModel = (prompt: string, mimeType: string, base64: string) => Promise<unknown>;
+
+export function geminiMediaModel(env: Env = process.env, fetchFn: FetchFn = fetch, onCall?: () => Promise<void>): MediaModel {
+  const call = jsonCaller(env, fetchFn, onCall);
+  return (prompt, mimeType, data) => call(prompt, [{ inlineData: { mimeType, data } }, { text: "Do it." }]);
 }

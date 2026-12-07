@@ -45,7 +45,7 @@ function readForm(req) {
   });
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const send = (status, body) => {
     res.writeHead(status, { "content-type": "application/json" });
@@ -138,6 +138,13 @@ const server = http.createServer((req, res) => {
     }
   }
   if (req.method === "POST" && url.pathname.endsWith(":generateContent")) {
+    // A recording (inline audio) is the voice note: "נגמר החלב ושילמתי 40 בשוק במזומן".
+    let sent = "";
+    for await (const chunk of req) sent += chunk;
+    if (sent.includes('"inlineData"')) {
+      const voice = { items: ["חלב", "לחם"], expenses: [{ amount: 40, category: "מכולת", note: "שוק, מזומן" }] };
+      return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(voice) }] } }] });
+    }
     const order = { store: "סופר שכונתי", date: "2016-02-10", total: 7777, items: [{ name: "חלב", quantity: 2, unit: "", price: 7777 }] };
     return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(order) }] } }] });
   }

@@ -6,7 +6,17 @@ export default defineConfig({
   testDir: "e2e",
   retries: process.env.CI ? 1 : 0,
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
-  projects: [{ name: "mobile", use: { ...devices["Pixel 7"] } }],
+  // A fake microphone, so the voice test can record without a person.
+  projects: [
+    {
+      name: "mobile",
+      use: {
+        ...devices["Pixel 7"],
+        permissions: ["microphone"],
+        launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+      },
+    },
+  ],
   webServer: [
     {
       command: "node e2e/fake-riseup.mjs",
