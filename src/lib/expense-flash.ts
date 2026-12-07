@@ -39,6 +39,10 @@ export function deletedFlash(expense: Expense): Flash {
   return { text: "ההוצאה נמחקה", undo: expense };
 }
 
+export function budgetsSavedFlash(): Flash {
+  return { text: "התקציב נשמר" };
+}
+
 /** "נוספו 3 הוצאות · פברואר 2026 ←". Linked only when they all fall in one month. */
 export function approvedFlash(count: number, dates: string[], today: string): Flash | undefined {
   if (count <= 0) return undefined;
