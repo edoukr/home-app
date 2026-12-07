@@ -12,8 +12,10 @@ import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-a
 import { dismissConnectLineAction } from "./gmail-prompt-actions";
 import { FloorPlan } from "./floor-plan";
 import { OneTimeNote } from "./one-time-note";
+import { VoiceCapture } from "./capture/voice-capture";
+import { ReceiptPhoto } from "./capture/receipt-photo";
 
-type Props = { searchParams: Promise<{ gmail?: string }> };
+type Props = { searchParams: Promise<{ gmail?: string; mic?: string }> };
 
 /** The reconnect line wins; the connect prompt only shows when there is nothing to reconnect. */
 async function loadGmailLine(db: Db, email: string | null | undefined) {
@@ -72,6 +74,8 @@ export default async function Home({ searchParams }: Props) {
           <span aria-hidden="true">←</span>
         </Link>
       )}
+      <VoiceCapture open={params.mic === "1"} />
+      <ReceiptPhoto />
       <div className="home-actions">
         <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>
         <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>
@@ -88,6 +92,7 @@ export default async function Home({ searchParams }: Props) {
             </span>
           )}
         </span>
+        <Link href="/settings/notifications" className="text-button">התראות</Link>
         <Link href="/privacy" className="text-button">פרטיות</Link>
         <form
           action={async () => {

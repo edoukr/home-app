@@ -29,6 +29,12 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await page.getByLabel("ביצים", { exact: true }).check();
   await page.getByLabel("נייר טואלט", { exact: true }).check();
   await expect(add).toHaveText("הוספת 3 פריטים");
+  // Picked items are "יש לנו" by default; one tap marks eggs as missing.
+  const eggsState = page.getByRole("button", { name: "ביצים: יש לנו" });
+  await expect(eggsState).toBeVisible();
+  await eggsState.click();
+  await expect(page.getByRole("button", { name: "ביצים: חסר" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "חלב: יש לנו" })).toHaveAttribute("aria-pressed", "false");
   await shot(page, "starter-pantry");
   await add.click();
 
@@ -45,7 +51,11 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await page.locator(".starter-bar .button").click();
   await expect(page.getByTestId("starter-done")).toContainText("נוסף פריט אחד (1 כבר במלאי)");
 
-  // They are empty, so they are on the shopping list.
+  // Only the missing one is on the shopping list and in the kitchen tile.
   await page.goto("/inventory/shopping");
-  await expect(page.getByText("נייר טואלט").first()).toBeVisible();
+  await expect(page.getByText("ביצים").first()).toBeVisible();
+  await expect(page.getByText("נייר טואלט")).toHaveCount(0);
+  await expect(page.getByText("חלב", { exact: true })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByText(/חסר:.*ביצים/).first()).toBeVisible();
 });

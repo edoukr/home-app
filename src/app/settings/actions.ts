@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/app/settings/require-admin";
+import { listAccountRows, saveAccountPayers } from "@/lib/bank-inbox";
 import { getDb } from "@/lib/db";
+import { loadPeople } from "@/lib/users";
 import { saveDisplayName } from "@/lib/people";
 import { runSync, saveRiseupOwner, syncOutcome } from "@/lib/riseup-run";
 import { resetSettings, saveSettings, type SettingsErrors } from "@/lib/settings";
@@ -44,6 +46,21 @@ export async function saveRiseupAccountAction(_prev: AccountFormState, formData:
   if (!result.ok) return { error: result.error, value };
   revalidatePath("/", "layout");
   return { saved: true, value: result.owner };
+}
+
+export type CardOwnersState = { saved?: boolean };
+
+/** Admin only: who owns each card/account, so its bank items default to the right payer. */
+export async function saveCardOwnersAction(_prev: CardOwnersState, formData: FormData): Promise<CardOwnersState> {
+  await requireAdmin();
+  const db = getDb();
+  const choices = (await listAccountRows(db)).map(({ account }, i) => ({
+    account,
+    paidBy: String(formData.get(`owner-${i}`) ?? ""),
+  }));
+  await saveAccountPayers(db, choices, (await loadPeople(db)).map((p) => p.email));
+  revalidatePath("/", "layout");
+  return { saved: true };
 }
 
 export type NameFormState = { error?: string; saved?: boolean; value?: string };

@@ -303,6 +303,9 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(page.getByTestId("dishes").getByRole("heading", { name: "חומוס" })).toBeVisible();
   await page.getByRole("button", { name: "הכנה למנה חומוס" }).click();
   await expect(page.getByTestId("tasks-prep")).toContainText("חומוס");
+  // The dish already has its prep, so its chip and the label are gone.
+  await expect(page.getByRole("button", { name: "הכנה למנה חומוס" })).toHaveCount(0);
+  await expect(page.getByText("הכנה למנה:")).toHaveCount(0);
   await page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ }).click();
   await expect(page.getByTestId("tasks-house").getByRole("listitem")).toHaveCount(4);
   await expect(page.getByTestId("tasks-house")).toContainText("שירותים");
@@ -343,6 +346,7 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByLabel("כמה עלתה הארוחה (₪)").fill("abc");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("סכום");
+  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toHaveValue("abc");
   await page.getByLabel("כמה עלתה הארוחה (₪)").fill("450");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("meal-cost")).toHaveText("עלתה ₪450");
@@ -362,6 +366,8 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByRole("link", { name: /ארוחת שבת/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Wait for the delete to finish before leaving the page.
+  await expect(page).toHaveURL(/\/meals$/);
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
 });

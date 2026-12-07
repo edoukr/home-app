@@ -14,6 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     background_color: "#0f2e4a",
     theme_color: "#0f2e4a",
+    // Long-press the app icon on Android: opens the home screen ready for the mic.
+    shortcuts: [{ name: "להגיד במקום להקליד", short_name: "הקלטה", url: "/?mic=1" }],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

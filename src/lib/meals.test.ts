@@ -368,6 +368,10 @@ describe("dishes and the shopping list", () => {
     expect(copy).toMatchObject([{ name: "סלט", ingredients: ["בצל", "שום"] }]);
     expect(copy[0].id).not.toBe((await getMeal(db, past.id))!.dishes[0].id);
     expect((await oneOffs()).filter((o) => o.mealId === now.id)).toHaveLength(2);
+    expect(await copyDishes(db, now.id, past.id)).toBe(0);
+    expect((await getMeal(db, now.id))!.dishes).toHaveLength(1);
+    await addDish(db, past.id, "  חביתה ", "");
+    expect(await copyDishes(db, now.id, past.id)).toBe(1);
     expect(await copyDishes(db, now.id, now.id)).toBe(0);
     expect(await copyDishes(db, now.id, "nope")).toBe(0);
   });
@@ -397,7 +401,15 @@ describe("pages", () => {
       { id: soon.id, name: "ארוחת שישי", line: "יום שישי, 11/12 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true, cost: "" },
       { id: later.id, name: "אחרי", line: "שישי, 18/12 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false, cost: "" },
     ]);
-    expect(r.past).toMatchObject([{ name: "ישנה", chip: "אין מנות" }]);
+    expect(r.past).toMatchObject([{ name: "ישנה", chip: "", ready: false }]);
+  });
+
+  it("past meal with missing ingredients has no chip", async () => {
+    const db = getDb();
+    const m = await newMeal({ name: "אתמול", date: "03/12/2026" });
+    await addDish(db, m.id, "סלט", "בצל\nשום");
+    const r = await loadMealList(db, new Date("2026-12-04T10:00:00Z"));
+    expect(r.past).toMatchObject([{ name: "אתמול", chip: "", ready: false }]);
   });
 
   it("list works with defaults for now", async () => {

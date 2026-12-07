@@ -587,12 +587,12 @@ span.month-step { border-color: transparent; }
   min-height: 56px;
   border-bottom: 1.5px solid var(--ink-soft);
 }
-.inv-name { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 44px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
-.inv-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.inv-name { flex: 1; min-inline-size: 40%; display: flex; align-items: center; min-height: 44px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
+.inv-info { flex: 1; min-inline-size: 40%; display: flex; flex-direction: column; justify-content: center; }
 .inv-info .inv-name { flex: none; min-height: 28px; }
-.inv-sub { color: var(--ink-soft); font-size: 0.875rem; }
+.inv-sub { color: var(--ink-soft); font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inv-rate { color: var(--ink-soft); margin: 16px 0 0; }
-.inv-amount { display: flex; align-items: center; gap: 4px; }
+.inv-amount { display: flex; align-items: center; gap: 8px; }
 .inv-count { min-width: 32px; text-align: center; font-weight: 700; font-size: 1.15rem; }
 .step-btn {
   display: grid;
@@ -902,6 +902,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .shop-finish { position: sticky; bottom: calc(12px + var(--nav-h) + env(safe-area-inset-bottom)); padding-top: 12px; }
 .shop-finish .button { width: 100%; border: 2px solid var(--paper); }
 .shop-sheet { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
+.shop-pick { display: flex; align-items: center; gap: 12px; min-height: 56px; font-weight: 700; overflow-wrap: anywhere; }
+.shop-pick input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--ink); }
 .toast {
   position: fixed;
   inset-inline: 16px;
@@ -1431,6 +1433,9 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .starter-item { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); cursor: pointer; }
 .starter-item:has(input:checked) { background: var(--sage); font-weight: 700; }
 .starter-item input { width: 20px; height: 20px; margin: 0; }
+.starter-row { display: flex; gap: 4px; align-items: center; }
+.starter-state { min-height: 44px; min-width: 56px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); font: inherit; cursor: pointer; }
+.starter-state[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
 .starter-bar { position: sticky; inset-block-end: 0; padding: 12px 0; background: var(--paper); }
 .starter-bar .button { width: 100%; }
 
@@ -1446,3 +1451,9 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .stage-sheet { display: grid; gap: 8px; padding: 8px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .stage-sheet summary { cursor: pointer; text-align: center; list-style: none; }
 .proj-line { margin: 4px 0 8px; }
+
+/* ---------- Voice capture (home) ---------- */
+.voice { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.voice-recording { background: var(--rose); color: var(--on-paint); }
+.voice-expense { display: flex; flex-direction: column; gap: 8px; }
+.voice .field-row { align-items: center; }

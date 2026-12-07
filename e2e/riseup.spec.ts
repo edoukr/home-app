@@ -143,7 +143,7 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   await expect(picker).toHaveValue("e2e@example.com");
   await expect(picker.locator("option")).toHaveCount(2);
   await picker.selectOption({ label: "Partner" });
-  await page.getByRole("button", { name: "שמירה" }).click();
+  await page.getByRole("button", { name: "שמירה" }).first().click();
   await expect(page.getByRole("status").filter({ hasText: "נשמר" })).toBeVisible();
   await shot(page, "riseup-owner");
 
@@ -157,7 +157,7 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   // Back to the admin.
   await page.goto("/settings/riseup");
   await picker.selectOption({ label: "Test" });
-  await page.getByRole("button", { name: "שמירה" }).click();
+  await page.getByRole("button", { name: "שמירה" }).first().click();
   await expect(page.getByRole("status").filter({ hasText: "נשמר" })).toBeVisible();
 });
 
@@ -342,4 +342,30 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   // Leave the inbox empty for other tests.
   await page.getByRole("button", { name: /אשר הכול/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+});
+
+test("RiseUp settings: a card owner is the default payer in the inbox", async ({ page }, testInfo) => {
+  await signIn(page, "partner@example.com");
+  await signIn(page);
+  await page.request.post(`${FAKE}/__reset?year=${2030 + testInfo.retry}`);
+  await page.request.post(`${FAKE}/__expired?on=0`);
+  expect((await page.request.post("/api/riseup/sync")).status()).toBe(200);
+
+  await page.goto("/settings/riseup");
+  const owners = page.getByTestId("card-owners");
+  await owners.getByLabel("ויזה").selectOption({ label: "Partner" });
+  await owners.getByRole("button", { name: "שמירה" }).click();
+  await expect(owners.getByRole("status")).toHaveText("נשמר");
+  await shot(page, "card-owner");
+
+  await page.goto("/expenses/inbox");
+  const first = page.getByTestId("inbox").getByRole("listitem").first();
+  await expect(first.getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
+
+  // Back to "whoever approves".
+  await page.goto("/settings/riseup");
+  await owners.getByLabel("ויזה").selectOption({ label: "לפי מי שמאשר" });
+  await owners.getByRole("button", { name: "שמירה" }).click();
+  await expect(owners.getByRole("status")).toHaveText("נשמר");
+  await expect(owners.getByLabel("ויזה")).toHaveValue("");
 });
