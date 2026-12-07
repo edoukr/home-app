@@ -199,7 +199,11 @@ export function buildTrendsView(
 
   const bars = months.map((month, i) => ({
     month,
-    label: shortMonth.format(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1)),
+    // The current month says "החודש", so the eye finds the newest bar at once.
+    label:
+      month === running
+        ? "החודש"
+        : shortMonth.format(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1)),
     amount: formatShekel(totals[i]),
     ratio: totals[i] / max,
     partial: !full[i],
