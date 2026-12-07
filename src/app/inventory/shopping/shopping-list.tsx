@@ -121,9 +121,9 @@ function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void })
         })
       }
     >
-      <strong>לשמור במלאי? {names.join(", ")}</strong>
+      <strong>לשמור במלאי?</strong>
       {names.map((n) => (
-        <label key={n} className="check">
+        <label key={n} className="shop-pick">
           <input type="checkbox" checked={picked.includes(n)} onChange={(e) => setPicked(e.target.checked ? [...picked, n] : picked.filter((x) => x !== n))} />
           <span>{n}</span>
         </label>

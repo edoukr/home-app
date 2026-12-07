@@ -162,6 +162,11 @@ test("shopping: add a one-off with one field, tick it away, it never reaches the
   // The offer shows while the undo toast is open, and nothing is pre-ticked.
   await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(bulbs);
   await expect(page.getByRole("checkbox", { name: bulbs })).not.toBeChecked();
+  // Easy to hit at the till: big box, tall row, names not repeated in the title.
+  const pick = page.getByRole("group", { name: "לשמור במלאי?" }).locator("label", { hasText: bulbs });
+  expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByRole("checkbox", { name: bulbs }).boundingBox())!.width).toBeGreaterThanOrEqual(24);
+  await expect(page.getByRole("group", { name: "לשמור במלאי?" }).locator("strong")).toHaveText("לשמור במלאי?");
   await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(line(page, bulbs)).toHaveCount(0);
   await page.goto("/inventory");
