@@ -10,6 +10,7 @@ import {
   COST_ERRORS,
   costText,
   costValue,
+  dishesWithoutPrep,
   dueDate,
   HOUSE_DEFAULTS,
   isGroup,
@@ -335,5 +336,19 @@ describe("cost", () => {
     const meal = { cost: undefined } as Pick<Meal, "cost">;
     expect(costText(meal)).toBe("");
     expect(costValue(meal)).toBe("");
+  });
+});
+
+describe("dishesWithoutPrep", () => {
+  const task = (name: string, group: "prep" | "house") => ({ id: name, name, when: "morning" as const, group, doneAt: null, linked: null });
+  const dishes = [{ name: "חומוס" }, { name: "סלט" }];
+  it.each([
+    ["no tasks field", undefined, ["חומוס", "סלט"]],
+    ["a prep task with the dish name", [task("חומוס", "prep")], ["סלט"]],
+    ["spaces around the name", [task(" סלט ", "prep")], ["חומוס"]],
+    ["same name in the house group does not count", [task("חומוס", "house")], ["חומוס", "סלט"]],
+    ["all dishes have prep", [task("חומוס", "prep"), task("סלט", "prep")], []],
+  ])("%s", (_n, tasks, names) => {
+    expect(dishesWithoutPrep({ dishes, tasks }).map((d) => d.name)).toEqual(names);
   });
 });

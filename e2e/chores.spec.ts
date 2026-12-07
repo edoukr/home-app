@@ -303,6 +303,9 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(page.getByTestId("dishes").getByRole("heading", { name: "חומוס" })).toBeVisible();
   await page.getByRole("button", { name: "הכנה למנה חומוס" }).click();
   await expect(page.getByTestId("tasks-prep")).toContainText("חומוס");
+  // The dish already has its prep, so its chip and the label are gone.
+  await expect(page.getByRole("button", { name: "הכנה למנה חומוס" })).toHaveCount(0);
+  await expect(page.getByText("הכנה למנה:")).toHaveCount(0);
   await page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ }).click();
   await expect(page.getByTestId("tasks-house").getByRole("listitem")).toHaveCount(4);
   await expect(page.getByTestId("tasks-house")).toContainText("שירותים");
