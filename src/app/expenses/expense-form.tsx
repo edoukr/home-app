@@ -147,7 +147,7 @@ export function ExpenseForm({
             aria-pressed={other}
             onClick={() => picker.current?.showPicker?.()}
           >
-            <span aria-hidden="true">📅 </span>תאריך אחר
+            תאריך אחר
           </button>
           {/* Only a picker: the chosen date is shown by us, in he-IL. */}
           <input

@@ -57,7 +57,10 @@ test("add form: today is shown once, the date chip has a readable label", async 
   await signIn(page);
   await page.goto("/expenses/new");
   await expect(page.getByTestId("date-text")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /תאריך אחר/ })).toBeVisible();
+  const chip = page.getByRole("button", { name: /תאריך אחר/ });
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveText("תאריך אחר");
+  await expect(page.locator("main")).not.toContainText(/\p{Extended_Pictographic}/u);
 });
 
 test("budgets: a huge amount says too big", async ({ page }) => {
