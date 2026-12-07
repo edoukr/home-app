@@ -108,15 +108,16 @@ const sum = (list: Expense[]) => list.reduce((t, e) => t + e.amount, 0);
  * dates last month; for a past month it compares with the whole previous month.
  */
 function summaryLine(count: number, total: number, prev: Expense[], month: string, today: string): string {
-  const countText = count === 0 ? "אין הוצאות החודש" : count === 1 ? "הוצאה אחת החודש" : `${count} הוצאות החודש`;
+  const running = monthOf(today) === month;
+  const bare = count === 0 ? "אין הוצאות" : count === 1 ? "הוצאה אחת" : `${count} הוצאות`;
+  const countText = running ? `${bare} החודש` : bare;
   if (count === 0 || prev.length === 0) return countText;
   const prevMonth = shiftMonth(month, -1);
-  const running = monthOf(today) === month;
   const prevName = monthName(prevMonth);
   const upTo = running ? `${prevMonth}-${today.slice(8)}` : undefined;
   const compared = upTo ? prev.filter((e) => e.date <= upTo) : prev;
   const diff = total - sum(compared);
-  const label = running ? `${countText.replace(" החודש", "")} עד ${dayFormat.format(utc(today))}` : countText;
+  const label = running ? `${bare} עד ${dayFormat.format(utc(today))}` : bare;
   const point = running ? `אותה נקודה ב${prevName}` : prevName;
   if (diff === 0) return `${label} · בדיוק כמו ${running ? "" : "ב"}${point}`;
   return `${label} · ${formatShekel(Math.abs(diff))} ${diff < 0 ? "פחות" : "יותר"} מ${point}`;
