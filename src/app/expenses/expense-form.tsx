@@ -1,6 +1,7 @@
 "use client";
 
 import { BackLink } from "@/app/back-link";
+import { OpenTimer } from "@/app/open-timer";
 import { useRef, useState } from "react";
 import { useActionState } from "react";
 import { dateText, formatDate, shiftDay } from "@/lib/dates";
@@ -60,6 +61,7 @@ export function ExpenseForm({
           </button>
         </div>
       )}
+      {!id && <OpenTimer />}
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
 
