@@ -29,6 +29,7 @@ async function removeItem(page: Page, name: string) {
 
 const chip = (page: Page, name: string) => page.getByRole("button", { name: `כמות: ${name}`, exact: true });
 const cart = (page: Page, name: string) => page.getByRole("button", { name: `נגמר: ${name}`, exact: true });
+const bought = (page: Page, name: string) => page.getByRole("button", { name: `קניתי: ${name}`, exact: true });
 const row = (page: Page, name: string) => page.locator(".inv-item", { has: page.getByRole("link", { name, exact: true }) });
 const sheetButton = (page: Page, label: string, name: string) => page.getByRole("button", { name: `${label}: ${name}`, exact: true });
 
@@ -54,15 +55,18 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   // "נגמר" means none left: the row says so, and it is on the list.
   await page.goto("/inventory");
   await cart(page, milk).click();
-  await expect(cart(page, milk)).toHaveText("ברשימה ✓");
+  // One button on a row that is out: "קניתי". No second "out" button.
+  await expect(cart(page, milk)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `קניתי: ${milk}`, exact: true })).toHaveText("קניתי");
   await expect(chip(page, milk)).toHaveText("נשארו 0");
   await expect(row(page, milk)).toContainText("חסר 1");
   await expect(chip(page, milk)).toHaveClass(/inv-chip-low/);
   await shot(page, "kitchen-ran-out");
   // No separate "to buy" section: the item stays in its group, one line links to the shopping list.
   await expect(page.getByRole("heading", { name: "צריך לקנות" })).toHaveCount(0);
-  await expect(page.getByTestId("low-link")).toHaveAttribute("href", "/inventory/shopping?from=%2Finventory");
-  await expect(page.getByTestId("low-link")).toContainText("לקנות");
+  await expect(page.getByTestId("tile-out")).toHaveAttribute("href", "/inventory/shopping?from=%2Finventory");
+  await expect(page.getByTestId("tile-out")).toContainText("נגמר");
+  await expect(page.getByText("דברים לקנות")).toHaveCount(0);
 
   await page.getByRole("button", { name: "קניות", exact: true }).click();
   await expect(page.getByTestId("shopping-list")).toContainText(milk);
@@ -150,24 +154,24 @@ test("cart: mark by hand, and turning it off keeps a low item listed", async ({ 
   const low = `תה ${id}`;
   await addItem(page, { name: full, place: "מזווה", amount: "3", want: "1" });
   await addItem(page, { name: low, place: "מזווה", amount: "0", want: "1" });
-  await expect(cart(page, full)).toHaveAttribute("aria-pressed", "false");
+  // "נגמר" only on a row that still has stock; a row at 0 has "קניתי" only.
+  await expect(cart(page, full)).toHaveText("נגמר");
+  await expect(cart(page, low)).toHaveCount(0);
+  await expect(bought(page, low)).toHaveText("קניתי");
 
   await cart(page, full).click();
-  await expect(cart(page, full)).toHaveAttribute("aria-pressed", "true");
+  await expect(bought(page, full)).toBeVisible();
+  await expect(cart(page, full)).toHaveCount(0);
   await page.getByRole("button", { name: "קניות", exact: true }).click();
   await expect(page.getByTestId("shopping-list")).toContainText(full);
 
+  // "קניתי": back to what we want, off the list.
   await page.goto("/inventory");
-  await cart(page, full).click();
-  await expect(cart(page, full)).toHaveAttribute("aria-pressed", "false");
-
-  // Low and marked: turning the cart off asks nothing, and the item stays (it is still low).
-  await cart(page, low).click();
-  await expect(cart(page, low)).toHaveAttribute("aria-pressed", "true");
-  await cart(page, low).click();
-  await expect(cart(page, low)).toHaveAttribute("aria-pressed", "false");
-  await expect(chip(page, low)).toHaveClass(/inv-chip-low/);
-  await expect(row(page, low)).toContainText("חסר 1");
+  await bought(page, full).click();
+  await expect(cart(page, full)).toBeVisible();
+  await bought(page, low).click();
+  await expect(cart(page, low)).toBeVisible();
+  await expect(chip(page, low)).toHaveCount(0);
 
   for (const name of [full, low]) await removeItem(page, name);
 });
@@ -216,17 +220,17 @@ test("suggestions: 'אולי נגמר?' can add to the list or hide", async ({ p
   await expect(page.getByRole("heading", { name: "אולי נגמר?" })).toBeVisible();
   await expect(maybe).toContainText(add);
   await expect(maybe).toContainText(skip);
-  await expect(cart(page, add)).toHaveAttribute("aria-pressed", "false");
+  await expect(cart(page, add)).toBeVisible();
 
   await page.getByRole("button", { name: `הוסף לרשימה: ${add}` }).click();
-  await expect(cart(page, add)).toHaveAttribute("aria-pressed", "true");
+  await expect(bought(page, add)).toBeVisible();
   await expect(maybe).not.toContainText(add);
 
   await page.getByRole("button", { name: `לא צריך: ${skip}` }).click();
   await expect(page.getByTestId("maybe-list")).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("maybe-list")).toHaveCount(0);
-  await expect(cart(page, skip)).toHaveAttribute("aria-pressed", "false");
+  await expect(cart(page, skip)).toBeVisible();
 
   for (const name of [add, skip]) await removeItem(page, name);
 });

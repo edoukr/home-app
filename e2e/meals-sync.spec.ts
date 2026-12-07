@@ -4,9 +4,9 @@ import { shot, signIn } from "./helpers";
 /** The number in "3 דברים לקנות" on the pantry tab. */
 async function pantryCount(page: Page): Promise<number> {
   await page.goto("/inventory");
-  const text = (await page.getByTestId("low-link").textContent()) ?? "";
-  if (text.includes("הכול במלאי")) return 0;
-  if (text.includes("דבר אחד")) return 1;
+  const tile = page.getByTestId("tile-out");
+  if ((await tile.count()) === 0) return 0;
+  const text = (await tile.getByRole("strong").textContent()) ?? "";
   return Number(/\d+/.exec(text)![0]);
 }
 

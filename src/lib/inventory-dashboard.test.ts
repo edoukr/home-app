@@ -29,6 +29,13 @@ describe("buildDashboard", () => {
     expect(d.maybe).toBeNull();
   });
 
+  it("counts the whole shopping list when given the count", () => {
+    const items = [mk({ id: "d", name: "שמן", place: "מזווה", amount: 0 })];
+    expect(buildDashboard(items, {}, 3, now, 5).out).toEqual({ count: 5, names: ["שמן"], more: 4 });
+    expect(buildDashboard([], {}, 3, now, 2).out).toEqual({ count: 2, names: [], more: 2 });
+    expect(buildDashboard(items, {}, 3, now, 0).out).toBeNull();
+  });
+
   it("lists suggestions", () => {
     const item = mk({ id: "a", name: "חלב", amount: 1, want: 1 });
     const d = buildDashboard([item], { a: 1 }, 3, now);
