@@ -343,6 +343,7 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByLabel("כמה עלתה הארוחה (₪)").fill("abc");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("סכום");
+  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toHaveValue("abc");
   await page.getByLabel("כמה עלתה הארוחה (₪)").fill("450");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("meal-cost")).toHaveText("עלתה ₪450");
