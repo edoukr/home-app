@@ -80,6 +80,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       <header className="room-header" data-paint="ochre">
         <h1>חדר עבודה</h1>
         <div className="header-links">
+          <Link href="/expenses/bills" className="header-link">חשבונות</Link>
           <Link href="/expenses/trends" className="header-link">מגמות</Link>
           <Link href={withFrom("/expenses/budgets", "/expenses")} className="header-link">תקציב</Link>
         </div>

@@ -8,7 +8,7 @@ import {
   chipLow,
   groupByCategory,
   listItems,
-  lowCountText,
+  needsBuying,
   parseViewMode,
   rowChipText,
   subText,
@@ -33,7 +33,7 @@ function rowData(item: Item, rates: Rates): RowData {
     id: item.id,
     name: item.name,
     counted: item.counted,
-    needNow: item.needNow,
+    out: needsBuying(item),
     chip: rowChipText(item),
     low: chipLow(item),
     sub: subText(item, rates[item.id]),
@@ -48,13 +48,13 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const settings = await loadSettings(db);
   const [items, rates, stores] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays), listStores(db)]);
   const now = new Date();
-  const onList = allLines(await loadSyncedSections(db, now)).length;
+  const onList = allLines(await loadSyncedSections(db, now, { items })).length;
   const maybe = suggestions(items, rates, settings.soonDays, now);
   // Items stay in their group when they get low: only the chip turns pink.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
   const query = await searchParams;
   const filter = parseFilter(query.show);
-  const dash = buildDashboard(items, rates, settings.soonDays, now);
+  const dash = buildDashboard(items, rates, settings.soonDays, now, onList);
   const shownItems = applyFilter(items, filter);
   const groups =
     view === "category"
@@ -88,16 +88,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <SheetProvider>
           <div className="inv-tiles" data-testid="inv-tiles">
             {dash.out && (
-              <Link href={filterHref({ kind: "out" })} className="inv-tile inv-tile-link" aria-label={`נגמר: ${dash.out.count}`} data-testid="tile-out">
+              <Link href={withFrom("/inventory/shopping", "/inventory")} className="inv-tile inv-tile-link" aria-label={`נגמר: ${dash.out.count}`} data-testid="tile-out">
                 <span className="inv-tile-title">נגמר <strong>{dash.out.count}</strong></span>
                 <span className="inv-tile-names">{dash.out.names.join(", ")} {moreText(dash.out.more)}</span>
               </Link>
-            )}
-            {dash.maybe && (
-              <a href="#inv-maybe" className="inv-tile inv-tile-link" aria-label={`אולי נגמר: ${dash.maybe.count}`} data-testid="tile-maybe">
-                <span className="inv-tile-title">אולי נגמר? <strong>{dash.maybe.count}</strong></span>
-                <span className="inv-tile-names">{dash.maybe.names.join(", ")} {moreText(dash.maybe.more)}</span>
-              </a>
             )}
           </div>
           {filter && (
@@ -105,7 +99,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <Link href={filterHref(null)} data-testid="clear-filter">הצגת הכול</Link>
             </p>
           )}
-          <Link href={withFrom("/inventory/shopping", "/inventory")} className="inv-low-link" data-testid="low-link">{lowCountText(onList)}</Link>
           {maybe.length > 0 && (
             <section aria-labelledby="inv-maybe" className="inv-maybe">
               <h2 id="inv-maybe" className="section-title">אולי נגמר?</h2>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSave, backLabel, backTarget, parseStack, popPath, previousPath, pushPath, safeFrom, screenLabel, withFrom } from "./nav";
+import { afterSave, backLabel, backTarget, parseStack, popPath, previousPath, pushPath, safeFrom, saveExit, screenLabel, withFrom } from "./nav";
 
 describe("safeFrom", () => {
   it("accepts same-origin paths", () => {
@@ -98,6 +98,13 @@ describe("stack", () => {
   it("pops when going back", () => {
     expect(pushPath(["/", "/a", "/b"], "/a")).toEqual(["/", "/a"]);
   });
+  it("drops a 'new' form when leaving it for another page (save with replace)", () => {
+    expect(pushPath(["/meals", "/meals/new"], "/meals/abc")).toEqual(["/meals", "/meals/abc"]);
+    expect(pushPath(["/projects", "/projects/new?from=%2F"], "/projects/x")).toEqual(["/projects", "/projects/x"]);
+    expect(pushPath(["/meals", "/meals/new"], "/meals")).toEqual(["/meals"]);
+    expect(pushPath(["/projects", "/projects/new"], "/chores/new")).toEqual(["/projects", "/projects/new", "/chores/new"]);
+    expect(pushPath(["/meals", "/meals/new"], "/meals/new")).toEqual(["/meals", "/meals/new"]);
+  });
   it("is capped", () => {
     let s: string[] = [];
     for (let i = 0; i < 40; i++) s = pushPath(s, `/p${i}`);
@@ -142,5 +149,16 @@ describe("backTarget", () => {
   });
   it("falls back to the default", () => {
     expect(backTarget("/expenses/budgets", undefined, null, "/expenses")).toEqual({ href: "/expenses", useHistory: false });
+  });
+});
+
+describe("saveExit", () => {
+  it("goes back when the target is the page before the form", () => {
+    expect(saveExit("/inventory/a", "/inventory", "/inventory")).toBe("back");
+    expect(saveExit("/meals/m/edit", "/meals/m", "/meals/m?x=1")).toBe("back");
+  });
+  it("replaces when the target is not the previous page", () => {
+    expect(saveExit("/inventory/a", "/inventory", "/")).toBe("replace");
+    expect(saveExit("/inventory/a", "/inventory", null)).toBe("replace");
   });
 });

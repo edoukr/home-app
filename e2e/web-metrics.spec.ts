@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn } from "./helpers";
 
 test("ניטור shows page speed and browser errors", async ({ page }) => {
   await signIn(page);
@@ -38,6 +38,47 @@ test("ניטור shows page speed and browser errors", async ({ page }) => {
   await expect(error).toContainText("e2e");
   await page.getByRole("heading", { name: "מהירות באפליקציה" }).scrollIntoViewIfNeeded();
   await shot(page, "monitoring-frontend");
+});
+
+test("several taps send at most one report per metric", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  let reports = 0;
+  const statuses: number[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/web-metrics") && r.method() === "POST") reports++;
+  });
+  page.on("response", (r) => {
+    if (r.url().endsWith("/api/web-metrics")) statuses.push(r.status());
+  });
+
+  await signIn(page);
+  const name = `בדיקת מדדים ${Date.now()}`;
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(name);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await pickCategory(page, "אחר");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await page.goto("/inventory");
+
+  const before = reports;
+  const out = page.getByRole("button", { name: `נגמר: ${name}`, exact: true });
+  const bought = page.getByRole("button", { name: `קניתי: ${name}`, exact: true });
+  await out.click();
+  await expect(bought).toBeVisible();
+  await bought.click();
+  await expect(out).toBeVisible();
+  await out.click();
+  await expect(bought).toBeVisible();
+  await page.waitForTimeout(500);
+
+  // At most one report per metric (LCP, INP, CLS, TTFB), however many taps.
+  expect(reports - before).toBeLessThanOrEqual(4);
+  expect(statuses).not.toContain(429);
+  expect(errors.filter((e) => e.includes("web-metrics") || e.includes("429"))).toEqual([]);
 });
 
 test("web metrics need a signed-in user and valid data", async ({ page, request }) => {

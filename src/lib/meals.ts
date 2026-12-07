@@ -258,17 +258,23 @@ export async function getMeal(db: Db, id: string): Promise<Meal | undefined> {
 /** Only a meal that is still to come puts lines on the list. */
 export const isUpcoming = (meal: Meal, now: Date): boolean => splitMeals([meal], now).upcoming.length === 1;
 
+/** Whole collections the caller already read, so a sync does not list them again. */
+type Loaded = { oneOffs?: OneOff[]; meals?: Meal[]; items?: Item[] };
+
 /**
  * Put the meal's "buy" ingredients on the shopping list as one-offs grouped "ארוחה: <name>", and take off the rest.
  * A meal that is over puts nothing on the list. An ingredient that is a pantry item that is low or ran out
  * uses the pantry line (it is on the list already), not a second one.
  */
-export async function syncShopping(db: Db, mealId: string, now: Date = new Date()): Promise<void> {
+export async function syncShopping(db: Db, mealId: string, now: Date = new Date(), loaded: Loaded = {}): Promise<void> {
   const oneOffs = db.repo<OneOff>(ONE_OFFS);
-  const mine = (await oneOffs.list()).filter((o) => o.mealId === mealId);
-  const found = await getMeal(db, mealId);
+  const [all, found, items] = await Promise.all([
+    loaded.oneOffs ?? oneOffs.list(),
+    loaded.meals ? loaded.meals.find((m) => m.id === mealId) : getMeal(db, mealId),
+    loaded.items ?? listItems(db),
+  ]);
+  const mine = all.filter((o) => o.mealId === mealId);
   const meal = found && isUpcoming(found, now) ? found : undefined;
-  const items = await listItems(db);
   const pantry = new Map(items.map((i) => [normalizeName(i.name), i]));
   // A pantry item that is low or out is on the list already as its own line (it shows the meal): no second line.
   const wanted = (meal ? ingredientRows(meal, items).filter((x) => x.status === "buy") : []).filter((r) => {
@@ -291,17 +297,19 @@ export async function syncShopping(db: Db, mealId: string, now: Date = new Date(
 }
 
 /** Bring every meal and the list in line: upcoming meals, and meals that still have lines (over or deleted). */
-export async function syncAllMeals(db: Db, now: Date = new Date()): Promise<void> {
-  const [meals, oneOffs] = await Promise.all([listMeals(db), db.repo<OneOff>(ONE_OFFS).list()]);
+export async function syncAllMeals(db: Db, now: Date = new Date(), known: { items?: Item[] } = {}): Promise<{ meals: Meal[]; items: Item[] }> {
+  const [meals, oneOffs, items] = await Promise.all([listMeals(db), db.repo<OneOff>(ONE_OFFS).list(), known.items ?? listItems(db)]);
   const ids = new Set([...splitMeals(meals, now).upcoming.map((m) => m.id), ...oneOffs.flatMap((o) => (o.mealId ? [o.mealId] : []))]);
-  for (const id of ids) await syncShopping(db, id, now);
+  // Each meal only touches its own lines, so the lists read once stay right for the next meal.
+  for (const id of ids) await syncShopping(db, id, now, { oneOffs, meals, items });
+  return { meals, items };
 }
 
 /** The shopping list, after the meals were brought in line with the pantry and the date. */
-export async function loadSyncedSections(db: Db, now: Date = new Date()): Promise<Section[]> {
-  await syncAllMeals(db, now);
-  const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
-  return loadSections(db, pantryMealNames(meals, items, now));
+export async function loadSyncedSections(db: Db, now: Date = new Date(), known: { items?: Item[] } = {}): Promise<Section[]> {
+  // The sync reads the pantry and the meals once and does not change them: reuse them.
+  const { meals, items } = await syncAllMeals(db, now, known);
+  return loadSections(db, pantryMealNames(meals, items, now), items);
 }
 
 /** How many of the meal's ingredients are on the shopping list now (none once the meal is over). */
@@ -385,7 +393,10 @@ export async function copyDishes(db: Db, mealId: string, fromId: string): Promis
   let copied = 0;
   await repo(db).mutate(mealId, (m) => {
     const room = Math.max(0, MAX_DISHES - m.dishes.length);
-    const dishes = from.dishes.slice(0, room).map((d) => ({ ...d, id: randomUUID(), ingredients: [...d.ingredients] }));
+    const have = new Set(m.dishes.map((d) => squash(d.name)));
+    const dishes = from.dishes
+      .filter((d) => !have.has(squash(d.name)))
+      .slice(0, room).map((d) => ({ ...d, id: randomUUID(), ingredients: [...d.ingredients] }));
     copied = dishes.length;
     return { dishes: [...m.dishes, ...dishes] };
   });
@@ -398,12 +409,13 @@ export type MealRow = { id: string; name: string; line: string; chip: string; re
 /** The ארוחות tab: upcoming then past. */
 export async function loadMealList(db: Db, now: Date = new Date()): Promise<{ upcoming: MealRow[]; past: MealRow[] }> {
   const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
-  const row = (m: Meal): MealRow => {
-    const c = chipText(m, items);
+  // A past meal has nothing left to buy, so it gets no chip.
+  const row = (m: Meal, isPast: boolean): MealRow => {
+    const c = isPast ? { text: "", ready: false } : chipText(m, items);
     return { id: m.id, name: m.name, line: mealLine(m, todayIso(now)), chip: c.text, ready: c.ready, cost: m.cost ? formatShekel(m.cost) : "" };
   };
   const { upcoming, past } = splitMeals(meals, now);
-  return { upcoming: upcoming.map(row), past: past.map(row) };
+  return { upcoming: upcoming.map((m) => row(m, false)), past: past.map((m) => row(m, true)) };
 }
 
 export type MealPage = {

@@ -26,6 +26,8 @@ import {
 import { promoteOneOff } from "@/lib/shopping";
 import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
+import { recordAdd } from "@/lib/usage-events";
+import { userLabel } from "@/lib/web-metrics";
 
 export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
@@ -35,6 +37,8 @@ export type ItemFormState = {
   duplicate?: DuplicateInfo;
   /** The item was deleted while the form was open. */
   gone?: boolean;
+  /** Saved: where the form goes next (the client picks back or replace). */
+  done?: string;
 };
 
 const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price", "note"];
@@ -76,13 +80,16 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   if (result.ok) {
     revalidatePath("/", "layout");
     const from = safeFrom(formData.get("from"));
+    if (added?.ok) await recordAdd(db, "item", formData.get("openMs"), userLabel(actor), new Date());
     if (!id) {
       // Remember the place for the next new item.
       (await cookies()).set(LAST_PLACE_COOKIE, values.place, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
       // Adding from the list's own button: stay on a fresh form to add another.
       if (!from && !asNew) redirect(addAnotherUrl(values.name, new Date()), RedirectType.replace);
     }
-    redirect(afterSave(from, "/inventory"), RedirectType.replace);
+    // "Add it again": the edit page of the deleted item is gone, so leave from the server.
+    if (asNew) redirect(afterSave(from, "/inventory"), RedirectType.replace);
+    return { done: afterSave(from, "/inventory") };
   }
   return { errors: result.errors, values };
 }
@@ -146,7 +153,7 @@ export async function deleteItemsAction(ids: string[]) {
 export async function addStarterAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const names = formData.getAll("name").map(String);
-  const result = await addStarterItems(getDb(), names, new Date(), await whoAmI(), await emailOf());
+  const result = await addStarterItems(getDb(), names, formData.getAll("missing").map(String), new Date(), await whoAmI(), await emailOf());
   revalidatePath("/", "layout");
   redirect(`/inventory?starter=${encodeURIComponent(starterResultText(result))}`, RedirectType.replace);
 }

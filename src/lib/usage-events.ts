@@ -23,7 +23,14 @@ const KEPT_PARAMS = ["day", "period"] as const;
 export type UsageEvent =
   | { t: "view"; path: string; from: string; at: number }
   | { t: "tap"; name: string; href: string; at: number }
-  | { t: "back"; from: string; to: string; after: number; at: number };
+  | { t: "back"; from: string; to: string; after: number; at: number }
+  /** Something was added. `ms` is the time from opening the add screen to a saved add. Written by the server only. */
+  | { t: "add"; kind: AddKind; ms: number; at: number };
+
+export const ADD_KINDS = ["expense", "item"] as const;
+export type AddKind = (typeof ADD_KINDS)[number];
+/** An add screen left open longer than this is not a measure of speed. */
+export const MAX_ADD_MS = 3_600_000;
 
 /** One stored batch. `at` (ISO) is a single field so reads need no composite index. */
 export type UsageBatch = { id: string; user: string; at: string; events: UsageEvent[] };
@@ -95,6 +102,19 @@ export function parseBatch(raw: unknown, nowMs: number): UsageEvent[] | undefine
   return events.length ? events : undefined;
 }
 
+/** The open-to-saved time posted by an add form: whole ms, or undefined when missing or not believable. */
+export function cleanAddMs(raw: unknown): number | undefined {
+  const n = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= MAX_ADD_MS ? Math.round(n) : undefined;
+}
+
+/** Record that something was added, with the time it took. Nothing is stored when the time is missing. */
+export async function recordAdd(db: Db, kind: AddKind, rawMs: unknown, user: string, now: Date): Promise<void> {
+  const ms = cleanAddMs(rawMs);
+  if (ms === undefined) return;
+  await recordUsage(db, [{ t: "add", kind, ms, at: now.getTime() }], user, now);
+}
+
 /** Store one batch and drop at most USAGE_PRUNE_BATCH older than USAGE_KEEP_DAYS. Never throws. */
 export async function recordUsage(db: Db, events: UsageEvent[], user: string, now: Date): Promise<void> {
   try {
@@ -159,7 +179,7 @@ export function buildUsage(batches: readonly UsageBatch[], period: Period, now: 
         if (e.from) bump(acc.flows, `${e.from}\n${e.path}`, [e.from, e.path]);
       } else if (e.t === "tap") {
         acc.taps++;
-      } else {
+      } else if (e.t === "back") {
         acc.backs++;
         if (e.after <= QUICK_BACK_MS) bump(quick, e.from, e.from);
       }

@@ -25,7 +25,7 @@ export async function signIn(page: Page, email = TEST_EMAIL) {
   throw new Error(`e2e sign-in did not switch to ${email}`);
 }
 
-/** Choose a category on the item form: opens the "קטגוריה: X ›" row first. */
+/** Choose a category on the item form: opens the "קטגוריה: X" row first. */
 export async function pickCategory(page: Page, name: string) {
   const group = page.getByRole("group", { name: "קטגוריה" });
   const radio = group.getByRole("radio", { name });

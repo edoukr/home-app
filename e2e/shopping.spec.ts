@@ -107,6 +107,7 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("abc");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("הסכום");
+    await expect(page.getByLabel("כמה שילמנו? (₪, לא חובה)")).toHaveValue("abc");
     await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("87.50");
     await page.getByRole("button", { name: "שמירה" }).click();
 
@@ -121,8 +122,8 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await expect(expense).toContainText("מכולת");
 
     await page.goto("/inventory");
-    await expect(chip(page, milk)).toHaveText("נשארו 3");
-    await expect(chip(page, eggs)).toHaveText("נשארו 0");
+    await expect(chip(page, milk)).toHaveText("3");
+    await expect(chip(page, eggs)).toHaveText("0");
     await expect(chip(page, eggs)).toHaveClass(/inv-chip-low/);
   } finally {
     await cleanup(page, { items: [milk, eggs], project, store });
@@ -162,6 +163,11 @@ test("shopping: add a one-off with one field, tick it away, it never reaches the
   // The offer shows while the undo toast is open, and nothing is pre-ticked.
   await expect(page.getByRole("group", { name: "לשמור במלאי?" })).toContainText(bulbs);
   await expect(page.getByRole("checkbox", { name: bulbs })).not.toBeChecked();
+  // Easy to hit at the till: big box, tall row, names not repeated in the title.
+  const pick = page.getByRole("group", { name: "לשמור במלאי?" }).locator("label", { hasText: bulbs });
+  expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByRole("checkbox", { name: bulbs }).boundingBox())!.width).toBeGreaterThanOrEqual(24);
+  await expect(page.getByRole("group", { name: "לשמור במלאי?" }).locator("strong")).toHaveText("לשמור במלאי?");
   await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(line(page, bulbs)).toHaveCount(0);
   await page.goto("/inventory");
@@ -281,7 +287,7 @@ test("shopping: undo brings stock back and removes the expense", async ({ page }
     await page.goto("/expenses");
     await expect(page.getByText(`${store} · קניות`)).toHaveCount(0);
     await page.goto("/inventory");
-    await expect(chip(page, rice)).toHaveText("נשארו 0");
+    await expect(chip(page, rice)).toHaveText("0");
   } finally {
     await cleanup(page, { items: [rice], store });
   }
