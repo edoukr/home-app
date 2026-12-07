@@ -39,7 +39,7 @@ export type ValidationResult =
 
 /** Hebrew error copy, shown next to the form. */
 export const ERRORS = {
-  amount: "צריך סכום גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  amount: "הסכום צריך להיות מספר גדול מאפס, עד שתי ספרות אחרי הנקודה, למשל 12.50",
   amountTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   category: "צריך לבחור קטגוריה",
   date: "התאריך לא תקין",
@@ -48,7 +48,8 @@ export const ERRORS = {
 
 /** Well-formed amount text -> agorot (any size, may be 0). Undefined if malformed. */
 function rawAgorot(raw: string): number | undefined {
-  const trimmed = raw.trim();
+  // Currency marks as copied from a bank SMS or receipt: "₪50", "50₪", "50 ש״ח", "ש״ח 50", "50 שקל", "50 NIS".
+  const trimmed = raw.replace(/₪|שקלים|שקל|ש["”“״']?ח|NIS|ILS/gi, " ").trim();
   // Thousands separators ("1,234.50", "1,234"): a comma followed by exactly 3 digits groups.
   const grouped = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(trimmed);
   const text = grouped ? trimmed.replace(/,/g, "") : trimmed.replace(",", ".");
