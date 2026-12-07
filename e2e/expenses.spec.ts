@@ -267,15 +267,17 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
   const monthsAgo = (back: number) =>
     new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - back, 15)).toISOString().slice(0, 10);
-  // "בריאות" is used by no other test: 120 last month and 200 the month before.
+  // "בריאות" is used by no other test: 120 last month, 200 and 100 in the two months before.
+  // Three finished months of data, so the window is the full 3 whatever other tests added.
   await addExpense(page, { amount: "120", category: "בריאות", date: monthsAgo(1) });
   await addExpense(page, { amount: "200", category: "בריאות", date: monthsAgo(2) });
+  await addExpense(page, { amount: "100", category: "בריאות", date: monthsAgo(3) });
 
-  // With no budget the fields start from the average (160, rounded to 150). Nothing is saved yet.
+  // With no budget the fields start from the average (140, rounded to 150). Nothing is saved yet.
   await page.goto("/expenses/budgets");
   const health = page.getByLabel("בריאות");
   await expect(health).toHaveValue("150");
-  await expect(page.locator("label", { hasText: "בריאות" }).getByTestId("budget-hint")).toHaveText("ממוצע ₪160 · חודש שעבר ₪120");
+  await expect(page.locator("label", { hasText: "בריאות" }).getByTestId("budget-hint")).toHaveText("ממוצע ₪140 בחודש (3 חודשים) · חודש שעבר ₪120");
   await shot(page, "budgets-from-history");
 
   // Edit, then refill with the button.
