@@ -48,7 +48,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const settings = await loadSettings(db);
   const [items, rates, stores] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays), listStores(db)]);
   const now = new Date();
-  const onList = allLines(await loadSyncedSections(db, now)).length;
+  const onList = allLines(await loadSyncedSections(db, now, { items })).length;
   const maybe = suggestions(items, rates, settings.soonDays, now);
   // Items stay in their group when they get low: only the chip turns pink.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);

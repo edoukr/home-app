@@ -13,10 +13,10 @@ export default async function ShoppingPage(props: PageProps<"/inventory/shopping
   await connection();
   const from = safeFrom((await props.searchParams).from);
   const db = getDb();
-  const sections = await loadSyncedSections(db);
-  const pantryCount = (await listItems(db)).length;
-  const recent = await loadRecentChips(db, sections);
-  const suggestions = await loadSuggestionNames(db, sections);
+  const items = await listItems(db);
+  const sections = await loadSyncedSections(db, new Date(), { items });
+  const [recent, suggestions] = await Promise.all([loadRecentChips(db, sections), loadSuggestionNames(db, sections, items)]);
+  const pantryCount = items.length;
   const text = shoppingText(sections);
   return (
     <main>

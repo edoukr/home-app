@@ -260,9 +260,9 @@ export function shoppingText(sections: readonly Section[]): string {
 }
 
 /** Everything the page needs. */
-export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map()): Promise<Section[]> {
+export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map(), known?: Item[]): Promise<Section[]> {
   const [items, projectItems, projects, stores, oneOffs] = await Promise.all([
-    listItems(db),
+    known ?? listItems(db),
     listOpenBuyItems(db),
     listProjects(db),
     listStores(db),
@@ -570,8 +570,8 @@ export function suggestNames(typed: string, candidates: readonly string[], max: 
 }
 
 /** Pantry names and recently bought one-offs that are not on the list now, for the add box. */
-export async function loadSuggestionNames(db: Db, sections: readonly Section[]): Promise<string[]> {
-  const [items, bought] = await Promise.all([listItems(db), db.repo<Bought>(BOUGHT).list()]);
+export async function loadSuggestionNames(db: Db, sections: readonly Section[], known?: Item[]): Promise<string[]> {
+  const [items, bought] = await Promise.all([known ?? listItems(db),db.repo<Bought>(BOUGHT).list()]);
   const onList = allLines(sections).filter((l) => !l.checked).map((l) => l.name);
   return [...items.map((i) => i.name), ...bought.map((b) => b.name)].filter((n) => !onList.some((o) => sameName(o, n)));
 }
