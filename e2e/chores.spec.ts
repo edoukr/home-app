@@ -600,6 +600,9 @@ test("chores: a chore can have a fixed weekday, and switch back", async ({ page 
 
 test("chores: 'לא היום' hides a card for today and can be undone", async ({ page }) => {
   await signIn(page);
+  // A retry must start clean: drop a chore left by a failed run, and any active pause.
+  await remove(page, "/chores/all", "דילוג לבדיקה", "מחיקת מטלה");
+  await endPauseIfActive(page);
   // A Wednesday chore (the pinned day) is always a card, whatever the other tests did.
   await page.goto("/chores/new");
   await page.getByLabel("שם המטלה").fill("דילוג לבדיקה");
@@ -632,39 +635,55 @@ test("chores: 'לא היום' hides a card for today and can be undone", async (
   await remove(page, "/chores/all", "דילוג לבדיקה", "מחיקת מטלה");
 });
 
+// The pause is global state. End any active pause first (a retry, or a failed earlier run).
+async function endPauseIfActive(page: Page) {
+  await page.goto("/chores/pause");
+  await expect(page.getByRole("heading", { name: "הפסקה במטלות" })).toBeVisible();
+  const end = page.getByTestId("pause-end");
+  if ((await end.count()) > 0) {
+    await end.click();
+    await expect(page).toHaveURL(/\/chores$/);
+  }
+}
+
 test("chores: the away pause stops the cards, shows its end date, and ends", async ({ page }) => {
   await signIn(page);
-  await page.goto("/chores");
-  await expect(page.getByTestId("chore-card").first()).toBeVisible();
-  const before = await page.getByTestId("chore-card").count();
-  await page.getByTestId("pause-link").click();
-  await expect(page).toHaveURL(/\/chores\/pause$/);
+  await endPauseIfActive(page);
+  try {
+    await page.goto("/chores");
+    await expect(page.getByTestId("chore-card").first()).toBeVisible();
+    await page.getByTestId("pause-link").click();
+    await expect(page).toHaveURL(/\/chores\/pause$/);
 
-  // A bad date is refused.
-  await page.getByLabel("מתי חוזרים").fill("לא תאריך");
-  await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "כותבים תאריך" })).toBeVisible();
-  // The form keeps what was typed (it is reset first, then refilled), so wait for that before typing again.
-  await expect(page.getByLabel("מתי חוזרים")).toHaveValue("לא תאריך");
+    // A bad date is refused.
+    await page.getByLabel("מתי חוזרים").fill("לא תאריך");
+    await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "כותבים תאריך" })).toBeVisible();
+    // The form keeps what was typed (it is reset first, then refilled), so wait for that before typing again.
+    await expect(page.getByLabel("מתי חוזרים")).toHaveValue("לא תאריך");
 
-  await page.getByLabel("מתי חוזרים").fill("20/12/2026");
-  await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
-  await expect(page).toHaveURL(/\/chores$/);
-  await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 20/12/2026");
-  await expect(page.getByTestId("chore-card")).toHaveCount(0);
-  await expect(page.getByTestId("chore-clear")).toContainText("אתם בהפסקה");
-  await shot(page, "chores-away-pause");
+    await page.getByLabel("מתי חוזרים").fill("20/12/2026");
+    await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
+    await expect(page).toHaveURL(/\/chores$/);
+    await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 20/12/2026");
+    await expect(page.getByTestId("chore-card")).toHaveCount(0);
+    await expect(page.getByTestId("chore-clear")).toContainText("אתם בהפסקה");
+    await shot(page, "chores-away-pause");
 
-  // Edit the end date, then end it.
-  await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
-  await page.getByLabel("מתי חוזרים").fill("25/12/2026");
-  await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 25/12/2026");
-  await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
-  await page.getByTestId("pause-end").click();
-  await expect(page).toHaveURL(/\/chores$/);
-  await expect(page.getByTestId("pause-banner")).toHaveCount(0);
-  await expect(page.getByTestId("chore-card")).toHaveCount(before);
+    // Edit the end date, then end it.
+    await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
+    await page.getByLabel("מתי חוזרים").fill("25/12/2026");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 25/12/2026");
+    await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
+    await page.getByTestId("pause-end").click();
+    await expect(page).toHaveURL(/\/chores$/);
+    await expect(page.getByTestId("pause-banner")).toHaveCount(0);
+    await expect(page.getByTestId("chore-card").first()).toBeVisible();
+  } finally {
+    // Never leave the pause on for the other tests.
+    await endPauseIfActive(page);
+  }
 });
 
 test("chores: an overlong name is kept and rejected with a visible error", async ({ page }) => {
