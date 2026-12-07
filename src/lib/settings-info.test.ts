@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import { addItem, toggleNeedNow, type Item } from "@/lib/inventory";
+import { addItem, adjustHave, listItems, toggleNeedNow, type Item } from "@/lib/inventory";
 import type { Use } from "@/lib/inventory-usage";
 import { saveSettings } from "@/lib/settings";
 import {
@@ -149,6 +149,44 @@ describe("loadSettingsPage", () => {
     expect(data.learned.learning.map((r) => r.name)).toEqual(["מלח", "סוכר"]);
     expect(data.learned.learning[1].lastUse).toBe("26/08/2026");
     expect(data.info.version).toBeTypeOf("string");
+  });
+
+  it("reads uses once per open, however many items are old", async () => {
+    const real = getDb();
+    const lists: string[] = [];
+    const db = {
+      repo: <T extends { id: string }>(name: string) => {
+        const repo = real.repo<T>(name);
+        return { ...repo, list: (o?: Parameters<typeof repo.list>[0]) => (lists.push(name), repo.list(o)) };
+      },
+    };
+    const ids: string[] = [];
+    for (const n of ["א", "ב", "ג", "ד"]) {
+      const r = await addItem(real, { name: n, place: "מזווה", category: "אחר", amount: "5", want: "1" });
+      if (!r.ok) throw new Error("add failed");
+      ids.push(r.item.id);
+    }
+    await real.repo<Use>("inventory-uses").create({ itemId: ids[0], at: ago(100) });
+    await real.repo<Use>("inventory-uses").create({ itemId: ids[0], at: ago(120) });
+    const first = await loadSettingsPage(db, now);
+    expect(first.learned.learning.find((r) => r.id === ids[0])?.lastUse).toBe("26/08/2026");
+    lists.length = 0;
+    const second = await loadSettingsPage(db, now);
+    expect(lists.filter((n) => n === "inventory-uses")).toHaveLength(1);
+    expect(second.learned.learning.find((r) => r.id === ids[0])?.lastUse).toBe("26/08/2026");
+    expect(second.learned.learning.find((r) => r.id === ids[1])?.lastUse).toBe("");
+  });
+
+  it("keeps the last use up to date from the taps", async () => {
+    const db = getDb();
+    const r = await addItem(db, { name: "אורז", place: "מזווה", category: "אחר", amount: "5", want: "1" });
+    if (!r.ok) throw new Error("add failed");
+    await adjustHave(db, r.item.id, -1, new Date(now.getTime() - 100 * 86_400_000));
+    await loadSettingsPage(db, now);
+    await adjustHave(db, r.item.id, -1, new Date(now.getTime() - 100 * 86_400_000 + 1000));
+    const row = (await loadSettingsPage(db, now)).learned.learning[0];
+    expect(row.lastUse).toBe("26/08/2026");
+    expect((await listItems(db))[0]).not.toHaveProperty("lastUseAt");
   });
 
   it("never touches expenses or projects", async () => {

@@ -1,7 +1,7 @@
 import type { Db } from "@/lib/db";
 import { dateText, formatDate } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
-import { listItems, type Item } from "@/lib/inventory";
+import { listItems, listItemsWithLastUse, setLastUse, type Item } from "@/lib/inventory";
 import {
   daysLeft,
   daysLeftText,
@@ -115,16 +115,29 @@ export type SettingsPageData = { settings: Settings; learned: Learned; info: Inf
 /** Everything the settings page shows. */
 export async function loadSettingsPage(db: Db, now: Date = new Date()): Promise<SettingsPageData> {
   // Items load together with settings; only the uses window needs the settings first.
-  const [settings, items] = await Promise.all([loadSettings(db), listItems(db)]);
+  const [settings, rows] = await Promise.all([loadSettings(db), listItemsWithLastUse(db)]);
   const since = new Date(now.getTime() - settings.windowDays * DAY_MS).toISOString();
   const uses = await db.repo<Use>("inventory-uses").list({ where: [{ field: "at", op: ">=", value: since }] });
-  // The last use may be older than the window: ask for it per item only when the window has none.
-  const withLast = await withOlderUses(db, items, uses);
+  // The last use may be older than the window: it is kept on the item, so no uses are read for it.
+  const withLast = [...uses, ...(await olderUses(db, rows, uses))];
+  const items = rows.map((r) => r.item);
   return { settings, learned: learnedTable(items, withLast, settings, now), info: { version: versionText() } };
 }
 
-async function withOlderUses(db: Db, items: readonly Item[], uses: Use[]): Promise<Use[]> {
+/** One use per item with none in the window. An item that does not know its last use yet reads it once and keeps it. */
+async function olderUses(db: Db, rows: { item: Item; lastUseAt: string | undefined }[], uses: Use[]): Promise<Use[]> {
   const seen = new Set(uses.map((u) => u.itemId));
-  const older = await Promise.all(items.filter((i) => !seen.has(i.id)).map((i) => listUses(db, i.id)));
-  return [...uses, ...older.flatMap((u) => u.slice(0, 1))];
+  const out = await Promise.all(
+    rows
+      .filter((r) => !seen.has(r.item.id))
+      .map(async ({ item, lastUseAt }): Promise<Use[]> => {
+        let last = lastUseAt;
+        if (last === undefined) {
+          last = (await listUses(db, item.id))[0]?.at ?? "";
+          await setLastUse(db, item.id, last);
+        }
+        return last ? [{ id: "", itemId: item.id, at: last }] : [];
+      }),
+  );
+  return out.flat();
 }
