@@ -204,6 +204,11 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await addExpense(page, { amount: "20", category: "מכולת", date: `${y}-07-07` });
   await page.goto(`/expenses?month=${y}-07`);
   await expect(page.getByTestId("budget-line")).toHaveText("חריגה של ₪10");
+  // Over budget is a rose wall, not a wavy underline.
+  const line = page.getByTestId("budget-line");
+  await expect(line).toHaveCSS("border-inline-start-width", "4px");
+  await expect(line).not.toHaveCSS("text-decoration-style", "wavy");
+  await shot(page, "work-039-budget-saved-month");
 
   // The form shows what was saved.
   await page.goto("/expenses/budgets");
