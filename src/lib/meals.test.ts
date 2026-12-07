@@ -195,6 +195,14 @@ describe("pantry matching", () => {
     // Not in the pantry at all: need it all.
     expect(ingredientRows(m, [])[0]).toMatchObject({ pantry: "צריך 8", missing: 8 });
   });
+  it("an amount after the name still finds the pantry item: 'שמן ליטר' is שמן", () => {
+    const m = meal("m", "2026-12-11", "20:00", { dishes: [{ id: "1", name: "נרות", ingredients: ["שמן ליטר", "ביצים 6"] }] });
+    const rows = ingredientRows(m, [item("שמן", { amount: 0.5, unit: "ליטר" }), item("ביצים", { amount: 2 })]);
+    expect(rows.map((r) => [r.name, r.pantry, r.status, r.missing])).toEqual([
+      ["שמן", "צריך 1 ליטר · יש 0.5 ליטר", "buy", 0.5],
+      ["ביצים", "צריך 6 · יש 2", "buy", 4],
+    ]);
+  });
   it("shows how much the pantry has, and a low item defaults to לקנות (#370)", () => {
     const m = meal("m", "2026-12-11", "20:00", { dishes: [{ id: "1", name: "שקשוקה", ingredients: ["ביצים", "שמן", "מלח", "פלפל", "חמאה"] }] });
     const items = [
