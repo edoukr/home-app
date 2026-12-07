@@ -904,7 +904,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .shop-item[data-checked="true"] .shop-name { text-decoration: line-through; font-weight: 400; }
 .shop-item[data-checked="true"] .shop-box { background: var(--sage); color: var(--on-paint); border-color: var(--sage); }
 .shop-finish { position: sticky; bottom: calc(12px + var(--nav-h) + env(safe-area-inset-bottom)); padding-top: 12px; }
-.shop-finish .button { width: 100%; border: 2px solid var(--paper); }
+.shop-finish .button { width: 100%; box-shadow: 0 0 0 2px var(--paper); }
 .shop-sheet { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .shop-pick { display: flex; align-items: center; gap: 12px; min-height: 56px; font-weight: 700; overflow-wrap: anywhere; }
 .shop-pick input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--ink); }
