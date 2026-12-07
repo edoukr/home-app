@@ -6,6 +6,13 @@ const FAKE = "http://localhost:3101";
 test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({ page }, testInfo) => {
   const year = 2019 + testInfo.retry;
   await signIn(page);
+  // Other specs (and a retry) leave unapproved bank rows in the shared inbox: clear it first.
+  await page.goto("/expenses/inbox");
+  const approveAll = page.getByRole("button", { name: /אשר הכול/ });
+  if (await approveAll.isVisible()) {
+    await approveAll.click();
+    await expect(page).toHaveURL(/\/expenses$/);
+  }
   await page.request.post(`${FAKE}/__reset?year=${year}`);
   await page.request.post(`${FAKE}/__expired?on=0`);
 
