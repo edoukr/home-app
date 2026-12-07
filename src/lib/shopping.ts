@@ -341,6 +341,8 @@ export type StockValues = { amount: number; state: StockState; needNow: boolean;
 export type Undo = {
   /** "" when no expense was logged. */
   expenseId: string;
+  /** More expenses of the same finish (a trip with priced project items is split). */
+  extraExpenseIds?: string[];
   /** `before`: what to restore. `after`: what the finish wrote; an item that changed since is left alone. */
   items: { id: string; before: StockValues; after: StockValues }[];
   /** Project items that were ticked and are now bought. */
@@ -376,6 +378,32 @@ export function expenseNote(store: string, count: number): string {
   return [store, `קניות: ${countText(count)}`].filter(Boolean).join(" · ");
 }
 
+export type ProjectPrice = { project: string; price: number };
+export type ExpensePart = { agorot: number; category: typeof GROCERIES | typeof HOME; note: string };
+
+/**
+ * Split the trip's sum when ticked project items have prices: one expense per project (home category,
+ * the note names the project), the rest as before. Null (keep one expense) when no project item has a
+ * price or the sum is less than those prices.
+ */
+export function splitExpense(total: number, priced: readonly ProjectPrice[], ticked: readonly Pick<Line, "key">[], store: string): ExpensePart[] | null {
+  const spent = priced.reduce((s, p) => s + p.price, 0);
+  if (priced.length === 0 || total < spent) return null;
+  const byProject = new Map<string, number>();
+  for (const p of priced) byProject.set(p.project, (byProject.get(p.project) ?? 0) + p.price);
+  const parts: ExpensePart[] = [...byProject].map(([project, agorot]) => ({
+    agorot,
+    category: HOME,
+    note: [store, `קניות: פרויקט ${project}`].filter(Boolean).join(" · "),
+  }));
+  const rest = ticked.filter((l) => !l.key.startsWith("p:"));
+  if (total > spent) {
+    const lines = rest.length > 0 ? rest : ticked;
+    parts.push({ agorot: total - spent, category: linesCategory(lines), note: expenseNote(store, lines.length) });
+  }
+  return parts;
+}
+
 /**
  * "סיימנו קניות" for one store: ticked items go back to stock (counted: amount = at least want,
  * not counted: יש), ticked project items are bought. With a sum, one expense is logged.
@@ -405,14 +433,23 @@ export async function finishShopping(
 
   if (amountText !== "") {
     const store = section.storeId === "" ? "" : section.title;
-    const added = await addExpense(
-      db,
-      input.paidBy,
-      { amount: amountText, category: linesCategory(ticked), note: expenseNote(store, ticked.length) },
-      now,
-    );
-    // The amount was checked above and the note is short, so this always works.
-    undo.expenseId = (added as { expense: Expense }).expense.id;
+    const projectRepo = db.repo<ProjectItem>(PROJECT_ITEMS);
+    const priced: ProjectPrice[] = [];
+    for (const g of section.groups) {
+      for (const l of g.lines.filter((x) => x.checked && x.key.startsWith("p:"))) {
+        const item = await projectRepo.get(l.key.slice(2));
+        if (item?.price) priced.push({ project: g.title.replace(/^פרויקט: /, ""), price: item.price });
+      }
+    }
+    const parts = splitExpense(parseAmountToAgorot(amountText)!, priced, ticked, store);
+    const ids: string[] = [];
+    for (const part of parts ?? [{ agorot: parseAmountToAgorot(amountText)!, category: linesCategory(ticked), note: expenseNote(store, ticked.length) }]) {
+      // The amount was checked above and the notes are short, so this always works.
+      const added = await addExpense(db, input.paidBy, { amount: (part.agorot / 100).toFixed(2), category: part.category, note: part.note }, now);
+      ids.push((added as { expense: Expense }).expense.id);
+    }
+    undo.expenseId = ids[0];
+    if (ids.length > 1) undo.extraExpenseIds = ids.slice(1);
   }
 
   for (const line of ticked) {
@@ -481,10 +518,10 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
   // One undo per record, even when two taps arrive together.
   await repo.delete(undo.id);
   if (now.getTime() - Date.parse(undo.createdAt) > UNDO_WINDOW_SECONDS * 1000) return false;
-  if (undo.expenseId) {
+  for (const expenseId of [undo.expenseId, ...(undo.extraExpenseIds ?? [])].filter(Boolean)) {
     // Only a shopping expense can be undone here.
-    const expense: Expense | undefined = await getExpense(db, undo.expenseId);
-    if (expense?.note.includes("קניות:")) await deleteExpense(db, undo.expenseId);
+    const expense: Expense | undefined = await getExpense(db, expenseId);
+    if (expense?.note.includes("קניות:")) await deleteExpense(db, expenseId);
   }
   for (const i of undo.items) {
     await db.repo<Item>(INVENTORY).mutate(i.id, (current) => (sameValues(current, i.after) ? stockValues(i.before) : undefined));

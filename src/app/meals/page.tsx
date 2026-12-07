@@ -14,7 +14,7 @@ function Row({ meal }: { meal: MealRow }) {
           <span className="meal-name">{meal.name}</span>
           <span className="meal-sub">{meal.cost ? `${meal.line} · ${meal.cost}` : meal.line}</span>
         </span>
-        <span className="meal-chip" data-ready={meal.ready}>{meal.chip}</span>
+        {meal.chip ? <span className="meal-chip" data-ready={meal.ready}>{meal.chip}</span> : null}
         <span aria-hidden="true">←</span>
       </Link>
     </li>

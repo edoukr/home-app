@@ -419,7 +419,7 @@ export async function adjustWant(db: Db, id: string, direction: number, actor = 
 
 /** "יש לנו הכול": amount = want, and it is no longer marked as needed. */
 export async function haveAll(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false }));
+  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false, ...(item.counted ? {} : { state: "have" as const }) }));
   if (!result) return;
   const { before, after } = result;
   const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
@@ -438,7 +438,7 @@ export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now
   const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
   await log(db, actor, after.needNow ? "list" : "unlist", itemEntity(after), changes, now);
   // "נגמר" teaches the rate; turning it off again is an undo.
-  if (after.needNow) await logOutUse(db, id, now);
+  if (after.needNow) await logOutUse(db, id, now, !needsBuying(before));
   else await removeOutUse(db, id);
 }
 
@@ -460,7 +460,7 @@ export async function cycleState(db: Db, id: string, actor = "", now: Date = new
   if (!result || result.after.state === result.before.state) return;
   const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
   await log(db, actor, result.after.state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
-  if (result.after.state === "out") await logOutUse(db, id, now);
+  if (result.after.state === "out") await logOutUse(db, id, now, !needsBuying(result.before));
   else if (result.before.state === "out") await removeOutUse(db, id);
 }
 

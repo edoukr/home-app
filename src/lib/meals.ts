@@ -393,7 +393,10 @@ export async function copyDishes(db: Db, mealId: string, fromId: string): Promis
   let copied = 0;
   await repo(db).mutate(mealId, (m) => {
     const room = Math.max(0, MAX_DISHES - m.dishes.length);
-    const dishes = from.dishes.slice(0, room).map((d) => ({ ...d, id: randomUUID(), ingredients: [...d.ingredients] }));
+    const have = new Set(m.dishes.map((d) => squash(d.name)));
+    const dishes = from.dishes
+      .filter((d) => !have.has(squash(d.name)))
+      .slice(0, room).map((d) => ({ ...d, id: randomUUID(), ingredients: [...d.ingredients] }));
     copied = dishes.length;
     return { dishes: [...m.dishes, ...dishes] };
   });
@@ -406,12 +409,13 @@ export type MealRow = { id: string; name: string; line: string; chip: string; re
 /** The ארוחות tab: upcoming then past. */
 export async function loadMealList(db: Db, now: Date = new Date()): Promise<{ upcoming: MealRow[]; past: MealRow[] }> {
   const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
-  const row = (m: Meal): MealRow => {
-    const c = chipText(m, items);
+  // A past meal has nothing left to buy, so it gets no chip.
+  const row = (m: Meal, isPast: boolean): MealRow => {
+    const c = isPast ? { text: "", ready: false } : chipText(m, items);
     return { id: m.id, name: m.name, line: mealLine(m, todayIso(now)), chip: c.text, ready: c.ready, cost: m.cost ? formatShekel(m.cost) : "" };
   };
   const { upcoming, past } = splitMeals(meals, now);
-  return { upcoming: upcoming.map(row), past: past.map(row) };
+  return { upcoming: upcoming.map((m) => row(m, false)), past: past.map((m) => row(m, true)) };
 }
 
 export type MealPage = {

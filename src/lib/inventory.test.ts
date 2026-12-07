@@ -322,6 +322,15 @@ describe("storage", () => {
     expect(await getItem(db, id)).toMatchObject({ amount: 3, needNow: false });
     await haveAll(db, "nope");
   });
+  it("haveAll on an item we do not count sets the state back to have", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, counted: "no" });
+    const id = a.ok ? a.item.id : "";
+    await cycleState(db, id);
+    await cycleState(db, id); // out
+    await haveAll(db, id);
+    expect(await getItem(db, id)).toMatchObject({ state: "have", needNow: false });
+  });
   it("the cart toggles need-now; it stays on the list while low", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, amount: "5" });

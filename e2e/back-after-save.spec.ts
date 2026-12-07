@@ -77,6 +77,7 @@ test("meals: back after saving a meal edit leaves the meal", async ({ page }) =>
   await page.getByLabel("שעה").fill("20:00");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/meals\/(?!new)[^/?]+/);
+  await expect(page.getByRole("link", { name: "→ מטבח · ארוחות" })).toBeVisible();
 
   await page.goto("/meals");
   await page.getByRole("link", { name: new RegExp(name) }).click();
