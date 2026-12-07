@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "./db/memory";
-import { CONNECT_LINE, HOME_MESSAGES, RECONNECT_LINE, dismissConnectLine, loadConnectLine,connectAccount, disconnectAccount, listAccounts, loadGmailView, loadReconnectLine, saveAccount } from "./gmail-accounts";
+import { CONNECT_LINE, connectHrefFrom, HOME_MESSAGES, RECONNECT_LINE, dismissConnectLine, loadConnectLine,connectAccount, disconnectAccount, listAccounts, loadGmailView, loadReconnectLine, saveAccount } from "./gmail-accounts";
 import { decryptToken } from "./gmail-crypto";
 
 const env = { AUTH_SECRET: "s", AUTH_GOOGLE_ID: "cid", AUTH_GOOGLE_SECRET: "csec" };
@@ -123,5 +123,12 @@ describe("loadReconnectLine", () => {
     expect(await loadReconnectLine(db, "ME@x.com", env)).toEqual(RECONNECT_LINE);
     expect(await loadReconnectLine(db, "other@x.com", env)).toBeUndefined();
     expect(await loadReconnectLine(db, "me@x.com", {})).toBeUndefined();
+  });
+});
+
+describe("connectHrefFrom", () => {
+  it("starts the connect flow and returns to the given screen", () => {
+    expect(connectHrefFrom("/expenses")).toBe("/api/gmail/connect?from=%2Fexpenses");
+    expect(connectHrefFrom("/")).toBe(CONNECT_LINE.href);
   });
 });

@@ -73,8 +73,8 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   await expect(page).toHaveURL(/\/settings\/syncs$/);
 });
 
-test("partner cannot open monitoring", async ({ page }) => {
+test("partner can open monitoring", async ({ page }) => {
   await signIn(page, "partner@example.com");
   await page.goto("/settings/monitoring");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/settings\/monitoring$/);
 });

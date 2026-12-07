@@ -35,14 +35,14 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page.getByTestId("riseup-status")).toContainText("הטוקן תקין");
   await expect(page.getByTestId("riseup-status")).toContainText("עודכן היום");
 
-  // Only the admin sees the strip: on home and on the expenses page.
+  // Both people see the strip: on home and on the expenses page.
   await page.goto("/");
   await expect(page.getByTestId("home-inbox-strip")).toBeVisible();
   await signIn(page, "partner@example.com");
   await page.goto("/");
-  await expect(page.getByTestId("home-inbox-strip")).toHaveCount(0);
+  await expect(page.getByTestId("home-inbox-strip")).toBeVisible();
   await page.goto("/expenses");
-  await expect(page.getByTestId("inbox-strip")).toHaveCount(0);
+  await expect(page.getByTestId("inbox-strip")).toBeVisible();
   await signIn(page);
 
   // The strip on the expenses page leads to the inbox.
@@ -189,11 +189,11 @@ test("People: a display name shows on home, in connections and in sync history",
   await expect(page.getByTestId("card-riseup-עידו")).toContainText("רייזאפ · עידו");
   await expect(page.getByTestId("sync-list")).not.toContainText("· —");
 
-  // Only admins see the list of people.
+  // Both people see the list of people.
   await signIn(page, "partner@example.com");
   await page.goto("/settings");
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("people")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByTestId("people")).toBeVisible();
   await signIn(page);
 
   // Back to the Google name, so other tests see "Test".
@@ -237,7 +237,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await page.goto("/");
   await signIn(page, "partner@example.com");
   await page.goto("/");
-  await expect(page.getByTestId("admin-badge")).toHaveCount(0);
+  await expect(page.getByTestId("admin-badge")).toContainText("חיבור רייזאפ פג");
   await signIn(page);
 
   // ניהול leads with what needs attention and then the connections.

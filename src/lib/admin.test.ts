@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { adminAccess, failingBadge, isAdmin, loadAdminBadge } from "./admin";
+import { failingBadge, loadAdminBadge } from "./admin";
 import { pendingLine } from "./manage";
 import { buildConnections } from "./sync-history";
 import type { SyncRun } from "./sync-log";
@@ -19,27 +19,6 @@ const run = (over: Partial<SyncRun>): SyncRun => ({
   ...over,
 });
 const line = (over: Partial<SyncRun>) => buildConnections([run(over)], NOW)[0];
-
-describe("isAdmin", () => {
-  it("only listed emails, any case", () => {
-    expect(isAdmin(" E2E@example.com ", "e2e@example.com")).toBe(true);
-    expect(isAdmin("partner@example.com", "e2e@example.com")).toBe(false);
-    expect(isAdmin(null, "e2e@example.com")).toBe(false);
-  });
-  it("everybody while the list is unset", () => {
-    expect(isAdmin("partner@example.com", undefined)).toBe(true);
-    expect(isAdmin("partner@example.com", " ")).toBe(true);
-  });
-});
-
-describe("adminAccess", () => {
-  it("signed out goes to login, a non-admin home, an admin through", () => {
-    expect(adminAccess(null, "a@x.com")).toBe("login");
-    expect(adminAccess("b@x.com", "a@x.com")).toBe("home");
-    expect(adminAccess("A@x.com", "a@x.com")).toBe("ok");
-    expect(adminAccess("b@x.com", undefined)).toBe("ok");
-  });
-});
 
 describe("badge text", () => {
   it("pending count is worded like the ניהול row", async () => {

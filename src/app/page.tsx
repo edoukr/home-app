@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { getDb, type Db } from "@/lib/db";
 import { loadFirstNames, loadMyName, touchLastSeen } from "@/lib/users";
 import { loadHomeInfo } from "@/lib/home-info";
-import { isAdmin, loadAdminBadge } from "@/lib/admin";
+import { loadAdminBadge } from "@/lib/admin";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { riseupConfigured } from "@/lib/riseup";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
@@ -32,13 +32,12 @@ export default async function Home({ searchParams }: Props) {
   const db = getDb();
   // Nothing on screen needs it: write it after the page is sent.
   after(() => touchLastSeen(db, email));
-  const admin = isAdmin(email, process.env.ADMIN_EMAILS);
   // Independent loads start together, so the page waits for the slowest one only.
   const [info, gmailLine, adminPart, pending, name, params] = await Promise.all([
     loadHomeInfo(db),
     loadGmailLine(db, email),
-    admin && email ? loadAdminPart(db, email) : { badge: [] },
-    admin && riseupConfigured() ? countPending(db) : 0,
+    email ? loadAdminPart(db, email) : { badge: [] },
+    riseupConfigured() ? countPending(db) : 0,
     email ? loadMyName(db, email, session?.user?.name) : undefined,
     searchParams,
   ]);
@@ -79,18 +78,16 @@ export default async function Home({ searchParams }: Props) {
       </div>
       {info.lastExpense && <p className="home-last home-last-one" data-testid="last-expense">{info.lastExpense}</p>}
       <div className="home-footer">
-        {admin && (
-          <span className="admin-links">
-            <Link href="/settings" className="text-button">ניהול</Link>
-            {badge.length > 0 && (
-              <span data-testid="admin-badge" style={{ display: "contents" }}>
-                {badge.map((b) => (
-                  <Link key={b.text} href={b.href} className="admin-badge">{b.text}</Link>
-                ))}
-              </span>
-            )}
-          </span>
-        )}
+        <span className="admin-links">
+          <Link href="/settings" className="text-button">ניהול</Link>
+          {badge.length > 0 && (
+            <span data-testid="admin-badge" style={{ display: "contents" }}>
+              {badge.map((b) => (
+                <Link key={b.text} href={b.href} className="admin-badge">{b.text}</Link>
+              ))}
+            </span>
+          )}
+        </span>
         <Link href="/privacy" className="text-button">פרטיות</Link>
         <form
           action={async () => {

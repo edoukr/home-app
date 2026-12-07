@@ -1,26 +1,9 @@
 import type { Db } from "@/lib/db";
-import { parseAllowlist } from "@/lib/allowlist";
 import { countPending } from "@/lib/bank-inbox";
 import { pendingLine } from "@/lib/manage";
 import { withFrom } from "@/lib/nav";
 import { buildConnections, loadRuns, type ConnectionLine } from "@/lib/sync-history";
 import { accountLabel } from "@/lib/sync-log";
-
-/**
- * Admins see ניהול and its badge. `ADMIN_EMAILS` is a comma-separated list.
- * While it is unset or empty everybody counts as admin (nothing is hidden until it is set).
- */
-export function isAdmin(email: string | null | undefined, raw: string | undefined): boolean {
-  const admins = parseAllowlist(raw);
-  if (admins.size === 0) return true;
-  return !!email && admins.has(email.trim().toLowerCase());
-}
-
-/** Where a server check sends someone for an admin-only screen or action. */
-export function adminAccess(email: string | null | undefined, raw: string | undefined): "ok" | "login" | "home" {
-  if (!email) return "login";
-  return isAdmin(email, raw) ? "ok" : "home";
-}
 
 /** One pill next to ניהול on home. It opens the screen that fixes it. */
 export type BadgePart = { text: string; href: string };
