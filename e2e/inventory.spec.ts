@@ -88,16 +88,18 @@ test("new item: one category row opens the list, save stays on screen at 360px",
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/inventory/new");
   const group = page.getByRole("group", { name: "קטגוריה" });
-  await expect(group.getByText("קטגוריה: אחר ›")).toBeVisible();
+  await expect(group.getByText("קטגוריה: אחר")).toBeVisible();
+  // One marker per collapsible row: no arrow in the text, the shared ::after is the only one.
+  await expect(group.locator("summary")).not.toContainText(/[›‹]/);
   // The chips are folded away and the save button is on the first screen.
   await expect(group.getByRole("radio", { name: "מוצרי חלב וביצים" })).toBeHidden();
   await expect(page.getByRole("button", { name: "שמירה" })).toBeInViewport();
   await page.getByLabel("שם").fill(`חלב ${Date.now()}`);
-  await expect(group.getByText("קטגוריה: מוצרי חלב וביצים ›")).toBeVisible();
+  await expect(group.getByText("קטגוריה: מוצרי חלב וביצים")).toBeVisible();
   await group.getByText(/^קטגוריה:/).click();
   await shot(page, "pantry-category-row");
   await group.getByRole("radio", { name: "פירות וירקות" }).check();
-  await expect(group.getByText("קטגוריה: פירות וירקות ›")).toBeVisible();
+  await expect(group.getByText("קטגוריה: פירות וירקות")).toBeVisible();
   await expect(group.getByRole("radio", { name: "מוצרי חלב וביצים" })).toBeHidden();
 });
 
@@ -401,10 +403,10 @@ test("categories: guess from the name, group both ways, grouped shopping list", 
   await page.goto("/inventory/new");
   const categories = page.getByRole("group", { name: "קטגוריה" });
   await page.getByLabel("שם").fill(milk);
-  await expect(categories.getByText("קטגוריה: מוצרי חלב וביצים ›")).toBeVisible();
+  await expect(categories.getByText("קטגוריה: מוצרי חלב וביצים")).toBeVisible();
   await pickCategory(page, "אחר");
   await page.getByLabel("שם").fill(cheese);
-  await expect(categories.getByText("קטגוריה: אחר ›")).toBeVisible();
+  await expect(categories.getByText("קטגוריה: אחר")).toBeVisible();
 
   await addItem(page, { name: milk, place: "מקרר", category: "מוצרי חלב וביצים", amount: "0" });
   await addItem(page, { name: cheese, place: "מקרר", category: "מוצרי חלב וביצים", amount: "0" });
@@ -551,7 +553,7 @@ test("new item: plurals and staples get a category guess", async ({ page }) => {
   for (const [name, category] of [["לימונים", "פירות וירקות"], ["לבנה", "מוצרי חלב וביצים"], ["שוקו", "מוצרי חלב וביצים"]]) {
     await page.goto("/inventory/new");
     await page.getByLabel("שם").fill(name);
-    await expect(categories.getByText(`קטגוריה: ${category} ›`)).toBeVisible();
+    await expect(categories.getByText(`קטגוריה: ${category}`)).toBeVisible();
   }
 });
 
