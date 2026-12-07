@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { formatDate, weekdayHint } from "@/lib/dates";
 import { scalePreview } from "@/lib/meal-amounts";
+import { useSaveExit } from "@/app/use-save-exit";
 import { saveMeal, type MealFormState } from "./actions";
 
 // Same as MAX_GUESTS in src/lib/meals.ts (that file is server only).
@@ -27,6 +28,7 @@ export function MealForm({
   amountLines?: string[];
 }) {
   const [state, action, pending] = useActionState<MealFormState, FormData>(saveMeal, {});
+  useSaveExit(state.done);
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [date, setDate] = useState(v.date);

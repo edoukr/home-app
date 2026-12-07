@@ -40,3 +40,55 @@ test("kitchen: back after adding an item goes to the stock list, not the form", 
   await page.goBack();
   await expect(page).toHaveURL(/\/inventory$/);
 });
+
+test("kitchen: back after saving an item edit leaves the stock list", async ({ page }) => {
+  await signIn(page);
+  const name = `תה ${Date.now()}`;
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(name);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio").first().check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "מטבח" }).last().click();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await page.getByRole("link", { name, exact: true }).click();
+  await page.getByLabel("שם").fill(`${name} ירוק`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByRole("link", { name: `${name} ירוק`, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Clean up.
+  await page.goto("/inventory");
+  await page.getByRole("link", { name: `${name} ירוק`, exact: true }).click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+});
+
+test("meals: back after saving a meal edit leaves the meal", async ({ page }) => {
+  await signIn(page);
+  const name = `ארוחת חזרה ${Date.now()}`;
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill(name);
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/(?!new)[^/?]+/);
+
+  await page.goto("/meals");
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await page.getByRole("link", { name: "עריכה" }).click();
+  await page.getByRole("button", { name: "עוד אדם" }).click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/meals$/);
+
+  // Clean up.
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+});

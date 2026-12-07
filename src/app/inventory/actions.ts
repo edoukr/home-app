@@ -35,6 +35,8 @@ export type ItemFormState = {
   duplicate?: DuplicateInfo;
   /** The item was deleted while the form was open. */
   gone?: boolean;
+  /** Saved: where the form goes next (the client picks back or replace). */
+  done?: string;
 };
 
 const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price", "note"];
@@ -82,7 +84,9 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
       // Adding from the list's own button: stay on a fresh form to add another.
       if (!from && !asNew) redirect(addAnotherUrl(values.name, new Date()), RedirectType.replace);
     }
-    redirect(afterSave(from, "/inventory"), RedirectType.replace);
+    // "Add it again": the edit page of the deleted item is gone, so leave from the server.
+    if (asNew) redirect(afterSave(from, "/inventory"), RedirectType.replace);
+    return { done: afterSave(from, "/inventory") };
   }
   return { errors: result.errors, values };
 }
