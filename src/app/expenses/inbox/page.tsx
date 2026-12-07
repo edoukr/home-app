@@ -62,7 +62,7 @@ export default async function InboxPage() {
                         <input type="hidden" name="id" value={r.id} />
                         <div className="inbox-text">
                           <div className="inbox-head">
-                            <strong className="inbox-business">{r.business}</strong>
+                            <strong className="inbox-business" title={r.business}>{r.business}</strong>
                             <strong className="expense-amount">{r.amount}</strong>
                           </div>
                           <div className="inbox-meta">

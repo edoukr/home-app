@@ -55,6 +55,17 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   const food = rows.filter({ hasText: "מסעדה" });
   const coffee = rows.filter({ hasText: "קפה" });
   await expect(shop).toContainText("₪77.77");
+
+  // 320px: the name is on one line above the controls and rows stay short.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const name = shop.locator(".inbox-business");
+  const nameBox = (await name.boundingBox())!;
+  const rowBox = (await shop.boundingBox())!;
+  expect(nameBox.height).toBeLessThan(30);
+  expect(nameBox.width).toBeGreaterThan(150);
+  expect(rowBox.height).toBeLessThan(150);
+  await shot(page, "inbox-320");
+  await page.setViewportSize({ width: 412, height: 800 });
   await expect(page.getByTestId("inbox").getByRole("heading", { name: `10/02/${year}` })).toBeVisible();
   await expect(shop.getByLabel(/קטגוריה/)).toHaveValue("מכולת");
   await expect(food.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
