@@ -362,6 +362,8 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByRole("link", { name: /ארוחת שבת/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Wait for the delete to finish before leaving the page.
+  await expect(page).toHaveURL(/\/meals$/);
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
 });
