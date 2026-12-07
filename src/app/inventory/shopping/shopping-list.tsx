@@ -39,11 +39,19 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
   const [error, setError] = useState("");
   const [amount, setAmount] = useState("");
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  // Re-read the list on open: the other phone may have ticked or finished already.
+  useEffect(() => {
+    router.refresh();
+  }, [router]);
   function submit() {
     startTransition(async () => {
       const result = await finishAction(section.storeId, amount);
       if (result.ok) onDone(result.undoId, result.bought);
-      else setError(result.error);
+      else {
+        setError(result.error);
+        router.refresh();
+      }
     });
   }
   return (
