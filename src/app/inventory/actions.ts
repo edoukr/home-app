@@ -26,6 +26,8 @@ import {
 import { promoteOneOff } from "@/lib/shopping";
 import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
+import { recordAdd } from "@/lib/usage-events";
+import { userLabel } from "@/lib/web-metrics";
 
 export type ItemFormState = {
   errors?: Partial<Record<ItemField, string>>;
@@ -78,6 +80,7 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   if (result.ok) {
     revalidatePath("/", "layout");
     const from = safeFrom(formData.get("from"));
+    if (added?.ok) await recordAdd(db, "item", formData.get("openMs"), userLabel(actor), new Date());
     if (!id) {
       // Remember the place for the next new item.
       (await cookies()).set(LAST_PLACE_COOKIE, values.place, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });

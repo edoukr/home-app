@@ -7,6 +7,8 @@ import { getDb } from "@/lib/db";
 import { deletedFlash, savedFlash } from "@/lib/expense-flash";
 import { afterSave, safeFrom } from "@/lib/nav";
 import { addExpense, deleteExpense, restoreExpense, todayIso, updateExpense, type ExpenseField } from "@/lib/expenses";
+import { recordAdd } from "@/lib/usage-events";
+import { userLabel } from "@/lib/web-metrics";
 import { setFlash } from "./flash-cookie";
 import { allowedPayer, loadOtherUsers, resolvePayer } from "@/lib/users";
 
@@ -34,6 +36,7 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
     : await addExpense(db, resolvePayer(email, values.paidBy, others), values);
   const from = safeFrom(formData.get("from"));
   if (result.ok) {
+    if (!id) await recordAdd(db, "expense", formData.get("openMs"), userLabel(email), new Date());
     await setFlash(savedFlash(result.expense, from, todayIso(new Date())));
     redirect(afterSave(from, "/expenses"), RedirectType.replace);
   }

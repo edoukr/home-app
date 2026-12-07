@@ -10,11 +10,12 @@ export const WINDOW_DAYS = 60;
 /** Fewer uses than this and we do not know the rate yet. */
 export const MIN_USES = 2;
 
-const COLLECTION = "inventory-uses";
+export const USES_COLLECTION = "inventory-uses";
+const COLLECTION = USES_COLLECTION;
 export const DAY_MS = 86_400_000;
 
 /** One "−" tap on an item. */
-export type Use = { id: string; itemId: string; at: string; kind?: "out" };
+export type Use = { id: string; itemId: string; at: string; kind?: "out"; /** "נגמר" on an item that was not on the list yet. */ surprise?: boolean };
 /** Uses per day, by item id. Items without a rate are missing. */
 export type Rates = Record<string, number>;
 
@@ -25,8 +26,8 @@ export async function logUse(db: Db, itemId: string, now: Date = new Date()): Pr
 }
 
 /** One use for an item that went to "נגמר" (not from a "−" tap). */
-export async function logOutUse(db: Db, itemId: string, now: Date = new Date()): Promise<void> {
-  await db.repo<Use>(COLLECTION).create({ itemId, at: now.toISOString(), kind: "out" });
+export async function logOutUse(db: Db, itemId: string, now: Date = new Date(), surprise = false): Promise<void> {
+  await db.repo<Use>(COLLECTION).create({ itemId, at: now.toISOString(), kind: "out", ...(surprise ? { surprise: true } : {}) });
 }
 
 /** Undo of "נגמר": remove the latest use that came from it. "−" uses stay. */
