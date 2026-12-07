@@ -38,6 +38,7 @@ describe("types", () => {
     ["bank", true],
     ["connection", true],
     ["chore", true],
+    ["bill", true],
     ["weekly", false],
     ["", false],
     [undefined, false],
@@ -140,7 +141,7 @@ describe("prefs", () => {
   it("turns one type off and on, for that person only", async () => {
     expect(await savePref(db, "a@x.com", "bank", false)).toBe(true);
     expect(await savePref(db, "a@x.com", "chore", false)).toBe(true);
-    expect(await loadPrefs(db, "a@x.com")).toEqual({ low: true, bank: false, connection: true, chore: false });
+    expect(await loadPrefs(db, "a@x.com")).toEqual({ low: true, bank: false, connection: true, chore: false, bill: true });
     expect(await loadPrefs(db, "b@x.com")).toEqual(DEFAULT_PREFS);
     await savePref(db, "a@x.com", "bank", true);
     expect((await loadPrefs(db, "a@x.com")).bank).toBe(true);

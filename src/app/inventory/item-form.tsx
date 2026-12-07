@@ -78,10 +78,10 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         )}
       </label>
 
-      {/* One row, not a wall of chips: "קטגוריה: X ›" opens the list. The radios stay in the form when it is closed. */}
+      {/* One row, not a wall of chips: "קטגוריה: X" opens the list. The radios stay in the form when it is closed. */}
       <div className="field" role="group" aria-label="קטגוריה">
         <details className="more cat-row" open={catOpen || !!e.category} onToggle={(ev) => setCatOpen(ev.currentTarget.open)}>
-          <summary>קטגוריה: {category} ›</summary>
+          <summary>קטגוריה: {category}</summary>
           <div className="chips">
             {categories.map((c) => (
               <label key={c} className="chip">

@@ -6,7 +6,7 @@ import { logUse } from "@/lib/inventory-usage";
 import type { Chore } from "@/lib/chores";
 import { savePause } from "@/lib/chore-pause";
 import type { BankTransaction } from "@/lib/riseup";
-import { bankMessage, choreMessage, connectionMessage, listText, lowMessage, notifyAfterSync, runNotifications, sendTest, TEST_PAYLOAD, type Sender } from "./notify";
+import { bankMessage, billMessage, choreMessage, connectionMessage, listText, lowMessage, notifyAfterSync, runNotifications, sendTest, TEST_PAYLOAD, type Sender } from "./notify";
 import { dropSubscription, listSubs, savePref, saveSubscription } from "./push";
 
 // Wednesday 2026-12-02, 19:00 in Jerusalem.
@@ -161,6 +161,36 @@ describe("runNotifications", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("bill: once per bill per month, one message a day", () => {
+    expect(billMessage(["גז", "מים"], "2026-12", new Set(), "2026-12-13")).toMatchObject({
+      type: "bill",
+      body: "גז, מים",
+      url: "/expenses/bills",
+      keys: ["bill:2026-12:גז", "bill:2026-12:מים", "bill-day:2026-12-13"],
+    });
+    expect(billMessage(["גז", "מים"], "2026-12", new Set(["bill:2026-12:גז"]), "2026-12-13")?.body).toBe("מים");
+    expect(billMessage(["גז"], "2026-12", new Set(["bill:2026-12:גז"]), "2026-12-13")).toBeUndefined();
+    expect(billMessage([], "2026-12", new Set(), "2026-12-13")).toBeUndefined();
+    expect(billMessage(["גז"], "2026-12", new Set(["bill-day:2026-12-13"]), "2026-12-13")).toBeUndefined();
+  });
+
+  it("tells about a regular bill that did not come by its usual day, once", async () => {
+    await phone(A);
+    await db.repo("expenses").set("e1", { amount: 9500, category: "חשבונות", note: "גז", date: "2026-11-01", paidBy: A, createdAt: "" });
+    await runNotifications(db, send, env, NOON);
+    expect(payloads()).toEqual([{ title: "חשבון שעוד לא הגיע", body: "גז", url: "/expenses/bills", tag: "bill" }]);
+    await runNotifications(db, send, env, new Date(NOON.getTime() + 600_000));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing about a bill that came", async () => {
+    await phone(A);
+    await db.repo("expenses").set("e1", { amount: 9500, category: "חשבונות", note: "גז", date: "2026-11-01", paidBy: A, createdAt: "" });
+    await db.repo("expenses").set("e2", { amount: 9500, category: "חשבונות", note: "גז", date: "2026-12-01", paidBy: A, createdAt: "" });
+    await runNotifications(db, send, env, NOON);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("reminds about today's chore only in the evening, and only if it is not done", async () => {
     await phone(A);
     await chore("c1", "שטיפת כלים");
@@ -236,7 +266,7 @@ describe("runNotifications", () => {
     await tx("t1");
     await chore("c1", "כלים");
     await runningOutItem();
-    for (const type of ["low", "bank", "chore", "connection"]) await savePref(db, A, type, false);
+    for (const type of ["low", "bank", "chore", "connection", "bill"]) await savePref(db, A, type, false);
     await runNotifications(db, send, env, EVENING);
     expect(send.mock.calls.every((c) => c[0].endpoint.includes(B))).toBe(true);
     expect(send).toHaveBeenCalledTimes(3);

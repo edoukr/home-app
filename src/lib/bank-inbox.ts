@@ -133,6 +133,30 @@ export async function loadAccountPayers(db: Db): Promise<Record<string, string>>
   return out;
 }
 
+export type AccountRow = { account: string; paidBy: string };
+
+/** Every card/account the bank has sent (any status), with its saved payer ("" = not set). */
+export async function listAccountRows(db: Db): Promise<AccountRow[]> {
+  const names = new Set<string>();
+  for (const tx of await repoOf(db).list()) if (tx.accountNickname) names.add(tx.accountNickname);
+  const saved = await loadAccountPayers(db);
+  return [...names].sort((a, b) => a.localeCompare(b, "he")).map((account) => ({ account, paidBy: saved[account] ?? "" }));
+}
+
+/** Save the owner of each card/account. Empty or unknown people clear the saved owner. Returns how many are set. */
+export async function saveAccountPayers(db: Db, choices: AccountRow[], known: string[]): Promise<number> {
+  const accounts = new Set((await listAccountRows(db)).map((r) => r.account));
+  let set = 0;
+  for (const { account, paidBy } of choices) {
+    if (!accounts.has(account)) continue;
+    if (known.includes(paidBy)) {
+      await payerRepo(db).set(accountKey(account), { paidBy });
+      set++;
+    } else await payerRepo(db).delete(accountKey(account));
+  }
+  return set;
+}
+
 /** The default payer for an account: the remembered one if still a known person, else `me`. */
 export function defaultPayer(account: string, remembered: Record<string, string>, known: string[], me: string): string {
   const who = remembered[account];
