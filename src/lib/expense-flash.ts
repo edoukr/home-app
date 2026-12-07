@@ -39,6 +39,10 @@ export function deletedFlash(expense: Expense): Flash {
   return { text: "ההוצאה נמחקה", undo: expense };
 }
 
+export function budgetsSavedFlash(): Flash {
+  return { text: "התקציב נשמר" };
+}
+
 /** "נוספו 3 הוצאות · פברואר 2026 ←". Linked only when they all fall in one month. */
 export function approvedFlash(count: number, dates: string[], today: string): Flash | undefined {
   if (count <= 0) return undefined;
@@ -47,6 +51,11 @@ export function approvedFlash(count: number, dates: string[], today: string): Fl
   if (months.size !== 1) return { text };
   const [month] = [...months];
   return { text: `${text} · ${monthTitle(month)} ←`, href: monthHref(month, today) };
+}
+
+/** Where to go after a bulk approve: the month when the inbox is empty, else stay and keep sorting. */
+export function approvedLanding(flash: Flash | undefined, left: number): string {
+  return flash && left === 0 ? "/expenses" : "/expenses/inbox";
 }
 
 export function encodeFlash(flash: Flash): string {

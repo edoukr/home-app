@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickCategory, shot, signIn, openAdd } from "./helpers";
+import { pickCategory, shot, signIn, openAdd, uid } from "./helpers";
 
 test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ page }) => {
   await signIn(page);
@@ -87,8 +87,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await page.goto("/inventory");
   await page.getByRole("link", { name: "טחינה", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("meals say 'tomorrow', the form shows the weekday, and home shows the next meal", async ({ page }) => {
@@ -209,7 +208,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await page.goto("/inventory");
   await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("amounts written after the name or in words reach the list as amounts", async ({ page }) => {
@@ -261,11 +260,15 @@ test("copying dishes twice does not duplicate them", async ({ page }) => {
     await page.getByRole("button", { name: "הוספה", exact: true }).click();
     await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
   };
-  await create("מקור", "01/11/2036");
+  const u = uid();
+  const source = `מקור ${u}`;
+  await create(source, "01/11/2036");
   for (const d of ["אורז", "סלט", "עוף"]) await addDish(d);
-  await create("יעד", "02/11/2036");
+  await create(`יעד ${u}`, "02/11/2036");
 
-  await page.getByLabel("מארוחה").selectOption({ index: 0 });
+  // Pick my own source meal, not whatever other specs left in the list.
+  const option = page.getByLabel("מארוחה").locator("option", { hasText: source });
+  await page.getByLabel("מארוחה").selectOption(await option.getAttribute("value") as string);
   const copy = page.getByRole("button", { name: "העתקת מנות מארוחה אחרת" });
   await copy.dblclick();
   await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);

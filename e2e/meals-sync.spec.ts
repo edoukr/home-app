@@ -105,7 +105,7 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   // Clean up.
   await page.getByRole("link", { name: `מתנה ${id}`, exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
   await page.goto("/meals");
   for (const name of [meal, old]) {
     await page.getByRole("link", { name: new RegExp(name) }).click();

@@ -44,8 +44,15 @@ import {
   fromStored,
   updateItem,
   validateItem,
+  deletedText,
+  deleteItemsWithUndo,
+  needsBulkConfirm,
+  undoDelete,
+  listItemsWithLastUse,
+  TRASH,
   type Item,
 } from "./inventory";
+import { logUse, USES_COLLECTION, type Use } from "./inventory-usage";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -447,6 +454,67 @@ describe("storage", () => {
     expect(await deleteItems(db, [...ids, ids[0], ""], "a@x.com")).toBe(2);
     expect((await listItems(db)).map((i) => i.name)).toEqual([c.ok ? c.item.name : ""]);
     expect(await deleteItems(db, [])).toBe(0);
+  });
+});
+
+describe("delete with undo", () => {
+  const me = "a@x.com";
+  const t0 = new Date("2026-01-01T10:00:00Z");
+  const after = (s: number) => new Date(t0.getTime() + s * 1000);
+
+  it("words: one name, many, bulk confirm only above 5", () => {
+    expect(deletedText(["חלב"])).toBe("נמחק: חלב");
+    expect(deletedText(["חלב", "ביצים", "לחם"])).toBe("נמחקו 3 פריטים");
+    expect([0, 1, 5, 6, 20].map(needsBulkConfirm)).toEqual([false, false, false, true, true]);
+  });
+  it("undo brings the item back with the same id, rate, list state and uses", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, name: "חלב" });
+    const id = a.ok ? a.item.id : "";
+    await toggleNeedNow(db, id, "me", me, t0);
+    await logUse(db, id, t0);
+    await logUse(db, id, after(5));
+    const before = await listItemsWithLastUse(db);
+    const result = await deleteItemsWithUndo(db, [id, id, "", "missing"], me, me, t0);
+    expect(result).toMatchObject({ count: 1, text: "נמחק: חלב" });
+    expect(await listItems(db)).toEqual([]);
+    expect(await db.repo<Use>(USES_COLLECTION).list()).toEqual([]);
+    expect(await undoDelete(db, result.undoId, me, me, after(8))).toBe(true);
+    expect(await listItemsWithLastUse(db)).toEqual(before);
+    expect(await db.repo<Use>(USES_COLLECTION).list()).toHaveLength(3);
+    // One undo per record.
+    expect(await undoDelete(db, result.undoId, me, me, after(9))).toBe(false);
+  });
+  it("undoes a bulk delete as a whole, and counts it in the text", async () => {
+    const db = getDb();
+    for (const name of ["א", "ב", "ג"]) await addItem(db, { ...good, name });
+    const ids = (await listItems(db)).map((i) => i.id);
+    const result = await deleteItemsWithUndo(db, ids, me, me, t0);
+    expect(result).toMatchObject({ count: 3, text: "נמחקו 3 פריטים" });
+    expect(await undoDelete(db, result.undoId, me, me, after(1))).toBe(true);
+    expect((await listItems(db)).map((i) => i.id).sort()).toEqual([...ids].sort());
+  });
+  it("nothing to delete gives no undo", async () => {
+    expect(await deleteItemsWithUndo(getDb(), ["nope"], me, me, t0)).toEqual({ count: 0, text: "", undoId: "" });
+  });
+  it("refuses another person, an unknown id and a late undo", async () => {
+    const db = getDb();
+    const a = await addItem(db, good);
+    const result = await deleteItemsWithUndo(db, [a.ok ? a.item.id : ""], me, me, t0);
+    expect(await undoDelete(db, result.undoId, "b@x.com", "", after(1))).toBe(false);
+    expect(await undoDelete(db, "unknown", me, me, after(1))).toBe(false);
+    expect(await undoDelete(db, result.undoId, me, me, after(31))).toBe(false);
+    expect(await listItems(db)).toEqual([]);
+    // The late undo used up the record.
+    expect(await undoDelete(db, result.undoId, me, me, after(2))).toBe(false);
+  });
+  it("purges old trash on the next delete", async () => {
+    const db = getDb();
+    const a = await addItem(db, good);
+    await deleteItemsWithUndo(db, [a.ok ? a.item.id : ""], me, me, t0);
+    const b = await addItem(db, { ...good, name: "אחר" });
+    await deleteItemsWithUndo(db, [b.ok ? b.item.id : ""], me, me, new Date(t0.getTime() + 2 * 3600_000));
+    expect(await db.repo(TRASH).list()).toHaveLength(1);
   });
 });
 

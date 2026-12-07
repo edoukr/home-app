@@ -116,6 +116,12 @@ describe("buildTrendsView", () => {
     expect(buildTrendsView("6", months, e, [], "2026-04-03", "1999-01").bars[3].selected).toBe(true);
   });
 
+  it("labels only the current month bar 'החודש'", () => {
+    const v = buildTrendsView("6", months, [exp("2026-01-05", 100)], [], "2026-04-03", undefined);
+    expect(v.bars.map((b) => b.label === "החודש")).toEqual([false, false, false, true]);
+    expect(v.bars[2].label).not.toBe("");
+  });
+
   it("uses the running month when it is the only one", () => {
     const v = buildTrendsView("year", ["2026-01"], [exp("2026-01-02", 5000)], [], "2026-01-10", undefined);
     expect(v.average).toBe("₪50");

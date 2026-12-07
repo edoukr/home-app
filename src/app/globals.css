@@ -573,7 +573,7 @@ span.month-step { border-color: transparent; }
 /* The buttons sit above the title: leave room (12px + 44px + gap) so they never cover it. */
 .room-header:has(.header-links) { padding-block-start: 72px; }
 .budget-line { font-weight: 700; opacity: 1 !important; }
-.budget-line[data-over="true"] { text-decoration: underline wavy var(--ink); text-underline-offset: 4px; }
+.budget-line[data-over="true"] { border-inline-start: 4px solid var(--rose); padding-inline-start: 8px; }
 .cat-bars li[data-over="true"] .cat-fill { background: var(--rose); }
 .cat-bars li[data-over="true"] .cat-amount { color: var(--ink); font-weight: 700; }
 .cat-track { background: color-mix(in srgb, var(--ink) 12%, var(--paper)); border-radius: var(--radius); }
@@ -946,12 +946,13 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .inbox-day { font-size: 0.9rem; color: var(--ink-soft); margin: 16px 0 0; }
 .inbox-row { padding: 6px 0; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
 .inbox-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.inbox-text { flex: 1; min-width: 0; }
-.inbox-head { display: flex; justify-content: space-between; gap: 12px; }
-.inbox-business { overflow-wrap: anywhere; }
-.inbox-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--ink-soft); }
+/* Name + amount take the full first line; chips, approve and ⋯ share the next one. */
+.inbox-text, .inbox-meta { display: contents; }
+.inbox-head { flex: 1 0 100%; min-width: 0; display: flex; justify-content: space-between; gap: 12px; }
+.inbox-business { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-meta small { color: var(--ink-soft); }
 .inbox-chip { width: auto; min-height: 44px; padding: 2px 8px; border-radius: 16px; font-size: 0.85rem; }
-.inbox-approve { width: auto; min-height: 44px; padding: 0 14px; }
+.inbox-approve { width: auto; min-height: 44px; padding: 0 14px; margin-inline-start: auto; }
 .inbox-more { position: relative; }
 .inbox-more summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
 /* Open: the menu takes its own line, so it pushes the rows below down and never covers them. */

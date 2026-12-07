@@ -41,11 +41,10 @@ import { listProjectPhotos, photosForStage, photoStages, type ProjectPhoto } fro
 import { PhotoAdd } from "../photo-add";
 import { PhotoStrip } from "../photo-strip";
 import { deletePhotoAction, deleteCostAction, deleteProjectAction } from "../actions";
-import { ItemList } from "../item-list";
+import { ItemSection } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
 import { DeleteWithUndo, UndoHost } from "../undo-host";
-import { ItemAdd } from "../item-add";
 import { ProjectToast } from "../project-toast";
 import { StageButton } from "../stage-button";
 import { SavedToast } from "../saved-toast";
@@ -72,26 +71,24 @@ function List({
     <section aria-labelledby={`list-${kind}`} data-testid={`list-${kind}`}>
       <h2 id={`list-${kind}`} className="section-title">{title}</h2>
       {total && <p className="proj-total" data-testid="buy-total">סה״כ לקנות: <strong>{total}</strong></p>}
-      <ItemAdd projectId={projectId} kind={kind} stores={stores} defaultStore={projectDefaultStore(stores)?.name} resetKey={resetKey} />
-      {items.length === 0 ? (
-        <p className="todo-empty">{kind === "buy" ? "אין מה לקנות." : "אין משימות."}</p>
-      ) : (
-        <ItemList
-          items={items.map((i) => ({
-            id: i.id,
-            projectId: i.projectId,
-            done: i.done,
-            createdAt: i.createdAt,
-            line: itemLine(i),
-            store: i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : "",
-            kind: i.kind,
-            ...itemFormValues(i),
-          }))}
-          stores={stores.map((s) => ({ id: s.id, name: s.name }))}
-          defaultStore={projectDefaultStore(stores)?.name}
-          foldDone={kind === "task"}
-        />
-      )}
+      <ItemSection
+        projectId={projectId}
+        kind={kind}
+        resetKey={resetKey}
+        items={items.map((i) => ({
+          id: i.id,
+          projectId: i.projectId,
+          done: i.done,
+          createdAt: i.createdAt,
+          line: itemLine(i),
+          store: i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : "",
+          kind: i.kind,
+          ...itemFormValues(i),
+        }))}
+        stores={stores.map((s) => ({ id: s.id, name: s.name }))}
+        defaultStore={projectDefaultStore(stores)?.name}
+        foldDone={kind === "task"}
+      />
     </section>
   );
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   approvedFlash,
+  approvedLanding,
+  budgetsSavedFlash,
   deletedFlash,
   encodeFlash,
   monthHref,
@@ -70,6 +72,12 @@ describe("deletedFlash / approvedFlash", () => {
   });
 });
 
+describe("budgetsSavedFlash", () => {
+  it("says the budget was saved", () => {
+    expect(budgetsSavedFlash()).toEqual({ text: "התקציב נשמר" });
+  });
+});
+
 describe("encodeFlash / parseFlash", () => {
   it("round-trips, including Hebrew and an undo", () => {
     for (const f of [{ text: "נשמר" }, { text: "x", href: "/expenses?month=2026-11" }, deletedFlash(exp)]) {
@@ -87,5 +95,17 @@ describe("encodeFlash / parseFlash", () => {
     expect(parseFlash(enc({ text: "x".repeat(201) }))).toBeUndefined();
     expect(parseFlash(enc({ text: "x", href: "https://evil.example" }))).toBeUndefined();
     expect(parseFlash(enc({ text: "x", undo: { id: "" } }))).toBeUndefined();
+  });
+});
+
+describe("approvedLanding", () => {
+  const flash = { text: "נוספו 3 הוצאות" };
+  it.each([
+    [flash, 0, "/expenses"],
+    [flash, 7, "/expenses/inbox"],
+    [undefined, 0, "/expenses/inbox"],
+    [undefined, 5, "/expenses/inbox"],
+  ])("flash %j, %i left -> %s", (f, left, to) => {
+    expect(approvedLanding(f, left)).toBe(to);
   });
 });

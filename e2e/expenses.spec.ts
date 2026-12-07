@@ -57,7 +57,10 @@ test("add form: today is shown once, the date chip has a readable label", async 
   await signIn(page);
   await page.goto("/expenses/new");
   await expect(page.getByTestId("date-text")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /תאריך אחר/ })).toBeVisible();
+  const chip = page.getByRole("button", { name: /תאריך אחר/ });
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveText("תאריך אחר");
+  await expect(page.locator("main")).not.toContainText(/\p{Extended_Pictographic}/u);
 });
 
 test("budgets: a huge amount says too big", async ({ page }) => {
@@ -81,6 +84,8 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await expect(page.getByText("Test ₪150.50")).toBeVisible();
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
   await expect(page.locator(".expense-row").first()).toContainText("דלק · Test");
+  // note and payer are isolated so mixed-direction notes keep their order
+  await expect(page.locator(".expense-main small bdi")).toHaveText(["דלק", "Test", "סופר", "Test"]);
 
   await page.getByRole("link", { name: /חודש קודם/ }).click();
   await expect(page.getByRole("heading", { name: "פברואר 2020", exact: true })).toBeVisible();
@@ -180,6 +185,8 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await page.locator("main").getByLabel("בית").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByTestId("flash-toast")).toHaveText("התקציב נשמר");
+  await shot(page, "budgets-saved");
   // The running month says how the budget is going and compares with the same point last month.
   await expect(page.getByTestId("budget-line")).toHaveText(/^בתקציב: .* מתוך ₪200 · נשארו .*(ימים|יום אחד|היום האחרון)/);
   await shot(page, "expenses-budget-line");
@@ -199,6 +206,11 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await addExpense(page, { amount: "20", category: "מכולת", date: `${y}-07-07` });
   await page.goto(`/expenses?month=${y}-07`);
   await expect(page.getByTestId("budget-line")).toHaveText("חריגה של ₪10");
+  // Over budget is a rose wall, not a wavy underline.
+  const line = page.getByTestId("budget-line");
+  await expect(line).toHaveCSS("border-inline-start-width", "4px");
+  await expect(line).not.toHaveCSS("text-decoration-style", "wavy");
+  await shot(page, "work-039-budget-saved-month");
 
   // The form shows what was saved.
   await page.goto("/expenses/budgets");
@@ -291,4 +303,17 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   for (const input of await page.locator("main .amount-box input").all()) await input.fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+});
+
+test("a picked category survives a save error and is what gets saved", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByRole("radio", { name: "רכב" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
+  await page.getByLabel("סכום (₪)").fill("15");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByText("רכב").first()).toBeVisible();
 });
