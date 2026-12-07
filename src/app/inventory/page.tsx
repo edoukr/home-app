@@ -27,6 +27,7 @@ import { KitchenTabs } from "@/app/kitchen-tabs";
 import { setViewAction } from "./actions";
 import { SheetProvider, SuggestionRow, type RowData } from "./item-row";
 import { ItemGroups } from "./item-groups";
+import { DeleteToast } from "./delete-toast";
 
 function rowData(item: Item, rates: Rates): RowData {
   return {
@@ -42,7 +43,7 @@ function rowData(item: Item, rates: Rates): RowData {
   };
 }
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; starter?: string }> }) {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; starter?: string; undo?: string; gone?: string }> }) {
   await connection();
   const db = getDb();
   const settings = await loadSettings(db);
@@ -71,6 +72,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       <div className="inv-actions">
         <Link href="/inventory/new" className="button">+ פריט</Link>
       </div>
+
+      {query.undo && query.gone && <DeleteToast key={query.undo} undoId={query.undo} text={query.gone.slice(0, 80)} />}
 
       {query.starter && (
         <p className="field-hint" role="status" data-testid="starter-done">{query.starter.slice(0, 80)}</p>

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { bulkDeleteQuestion, selectedText } from "@/lib/inventory";
+import { bulkDeleteQuestion, needsBulkConfirm, selectedText } from "@/lib/inventory";
 import { matchesSearch } from "@/lib/inventory-search";
 import { deleteItemsAction } from "./actions";
 import { addLineAction } from "./shopping/actions";
@@ -18,6 +19,8 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
   const typed = query.trim();
   const shown = groups
     .map((g) => ({ ...g, rows: g.rows.filter((r) => matchesSearch(r.name, query)) }))
@@ -38,8 +41,15 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
   };
   const deletePicked = () =>
     startTransition(async () => {
-      await deleteItemsAction([...picked]);
+      const result = await deleteItemsAction([...picked]);
       stopSelecting();
+      // The page shows the toast from the URL, so it also survives an emptied pantry.
+      if (result.undoId) {
+        const next = new URLSearchParams(window.location.search);
+        next.set("undo", result.undoId);
+        next.set("gone", result.text);
+        router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+      }
     });
   return (
     <>
@@ -102,7 +112,7 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
               <button type="button" className="button button-quiet" disabled={shownIds.length === 0} onClick={() => setPicked(allPicked ? new Set() : new Set([...picked, ...shownIds]))}>
                 {allPicked ? "ניקוי הבחירה" : "בחירת הכול"}
               </button>
-              <button type="button" className="button button-danger" disabled={picked.size === 0} onClick={() => setAsking(true)}>מחיקה</button>
+              <button type="button" className="button button-danger" disabled={picked.size === 0} onClick={() => (needsBulkConfirm(picked.size) ? setAsking(true) : deletePicked())}>מחיקה</button>
             </div>
           )}
         </div>
