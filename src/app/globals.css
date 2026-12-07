@@ -1493,3 +1493,8 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .add-more[open] > .expense-form { margin-top: 8px; }
 .meal-ing-row .inv-chip { min-inline-size: 8rem; }
 .remove-x { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 1.5rem; cursor: pointer; }
+
+/* Tapped link whose page is still loading: dimmed at once (see PendingLink). */
+a:has(> .link-pending) { opacity: 0.5; }
+.loading-rows { margin-top: 24px; display: grid; gap: 12px; }
+.loading-row { height: 56px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); opacity: 0.3; }
