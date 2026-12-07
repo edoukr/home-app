@@ -11,6 +11,10 @@ For an issue:
 2. Create branch `agent/<issue-number>-<short-name>`.
 3. Write the code and tests. Logic in `src/lib/` with full unit coverage.
    User-visible flows get a Playwright test in `e2e/`.
+   Anything that reads what a user types (amounts, dates, names, money): first list how
+   real people in Israel write it (order, words like חצי/קילו, units with and without a
+   number, 1,5 / ½ / 1/2, Hebrew and English spellings), and test every form in a table test.
+   Only the format in the issue's example is not enough.
 4. Run, and fix until all pass: `npm run lint`, `npm run typecheck`, `npm test`,
    `npm run build`, `npm run test:e2e`.
 5. Commit, push, and open a PR: `gh pr create` with body `Closes #<n>`, a short
