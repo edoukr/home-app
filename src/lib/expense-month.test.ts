@@ -199,10 +199,10 @@ describe("buildMonthView", () => {
       "הוצאה אחת עד 31 במרץ · ₪2 פחות מאותה נקודה בפברואר",
     );
     expect(buildMonthView("2026-11", [exp({ amount: 300 })], [exp({ amount: 300, date: "2026-10-28" })], {}, "2026-12-04").summary).toBe(
-      "הוצאה אחת החודש · בדיוק כמו באוקטובר",
+      "הוצאה אחת · בדיוק כמו באוקטובר",
     );
     expect(buildMonthView("2026-11", [exp({ amount: 100 })], [exp({ amount: 300, date: "2026-10-28" })], {}, "2026-12-04").summary).toBe(
-      "הוצאה אחת החודש · ₪2 פחות מאוקטובר",
+      "הוצאה אחת · ₪2 פחות מאוקטובר",
     );
   });
 
@@ -296,5 +296,12 @@ describe("buildMonthView", () => {
     expect(s(one, prev(1000))).toBe("הוצאה אחת עד 10 במרץ · בדיוק כמו אותה נקודה בפברואר");
     expect(s(one, prev(500))).toBe("הוצאה אחת עד 10 במרץ · ₪5 יותר מאותה נקודה בפברואר");
     expect(s([], prev(500))).toBe("אין הוצאות החודש");
+    // Past or future month: never "this month".
+    const past = (cur: Expense[]) => buildMonthView("2026-02", cur, [], {}, "2026-03-10").summary;
+    const future = (cur: Expense[]) => buildMonthView("2026-05", cur, [], {}, "2026-03-10").summary;
+    expect(past([])).toBe("אין הוצאות");
+    expect(past(one)).toBe("הוצאה אחת");
+    expect(past([...one, ...one, ...one])).toBe("3 הוצאות");
+    expect(future(one)).toBe("הוצאה אחת");
   });
 });
