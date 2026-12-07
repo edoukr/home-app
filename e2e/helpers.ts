@@ -37,6 +37,12 @@ export async function pickCategory(page: Page, name: string) {
  * Save a phone screenshot for the owner's "it's live" Telegram message.
  * Name it in the PR body: `Screens: <name>`. Files go to `screens/` (not committed).
  */
+/** Opens a folded "+ …" add form (a no-op when it is already open). */
+export async function openAdd(page: Page, label: string) {
+  const details = page.locator("details.add-more", { has: page.locator("summary", { hasText: label }) });
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+}
+
 export async function shot(page: Page, name: string) {
   if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error(`bad screen name: ${name}`);
   await checkLayout(page);
