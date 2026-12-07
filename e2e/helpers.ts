@@ -1,6 +1,19 @@
 import type { Page } from "@playwright/test";
 import { checkLayout } from "./layout";
 
+/*
+ * RULE: a spec owns its data.
+ * All specs share one server and one in-memory store, and they run in any order (and retry).
+ * So: create your data with a unique name (`uid()`), and assert only on your own rows
+ * ("mine is there", "mine went away"). Never assert exact counts or totals of shared or
+ * seeded data, and put anything you change back (or reset it first) when others may touch it.
+ */
+
+/** A short unique tag for names a spec creates. Digits only, so it never reads as text. */
+export function uid(): string {
+  return `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+}
+
 export const TEST_EMAIL = "e2e@example.com";
 
 /** Sign in through the test-only "e2e" provider (see src/lib/e2e-login.ts). */

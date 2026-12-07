@@ -22,6 +22,9 @@ Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
 ## Rules
 - Every change has tests. Logic goes in `src/lib/` with 100% coverage (enforced).
   Pages and flows are covered by Playwright tests in `e2e/` (mobile viewport).
+  An e2e spec owns its data: all specs share one in-memory store, so create data with a
+  unique name (`uid()` in `e2e/helpers.ts`) and assert only on your own rows, never on exact
+  counts of shared or seeded data.
 - Keep pages thin: they call `src/lib` functions.
 - Mobile first. The main users are on phones.
 - UI is Hebrew only, RTL (`<html lang="he" dir="rtl">`). Write UI copy in Hebrew.
