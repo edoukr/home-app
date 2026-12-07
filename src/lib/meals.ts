@@ -406,12 +406,13 @@ export type MealRow = { id: string; name: string; line: string; chip: string; re
 /** The ארוחות tab: upcoming then past. */
 export async function loadMealList(db: Db, now: Date = new Date()): Promise<{ upcoming: MealRow[]; past: MealRow[] }> {
   const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
-  const row = (m: Meal): MealRow => {
-    const c = chipText(m, items);
+  // A past meal has nothing left to buy, so it gets no chip.
+  const row = (m: Meal, isPast: boolean): MealRow => {
+    const c = isPast ? { text: "", ready: false } : chipText(m, items);
     return { id: m.id, name: m.name, line: mealLine(m, todayIso(now)), chip: c.text, ready: c.ready, cost: m.cost ? formatShekel(m.cost) : "" };
   };
   const { upcoming, past } = splitMeals(meals, now);
-  return { upcoming: upcoming.map(row), past: past.map(row) };
+  return { upcoming: upcoming.map((m) => row(m, false)), past: past.map((m) => row(m, true)) };
 }
 
 export type MealPage = {
