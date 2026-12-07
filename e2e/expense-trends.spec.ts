@@ -44,6 +44,7 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   // Default is 6 months. The running month is last and marked partial.
   await expect(page.getByTestId("trend-bar")).toHaveCount(6);
   await expect(page.getByTestId("trend-bar").last()).toHaveAttribute("data-partial", "true");
+  await expect(page.getByTestId("trend-bar").last().locator("small")).toHaveText("החודש");
 
   // 3 months: the two finished months are 600 and 400, so the average is 500.
   // Switching period is client state: no request, and the URL follows.
