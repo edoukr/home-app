@@ -397,7 +397,15 @@ describe("pages", () => {
       { id: soon.id, name: "ארוחת שישי", line: "יום שישי, 11/12 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true, cost: "" },
       { id: later.id, name: "אחרי", line: "שישי, 18/12 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false, cost: "" },
     ]);
-    expect(r.past).toMatchObject([{ name: "ישנה", chip: "אין מנות" }]);
+    expect(r.past).toMatchObject([{ name: "ישנה", chip: "", ready: false }]);
+  });
+
+  it("past meal with missing ingredients has no chip", async () => {
+    const db = getDb();
+    const m = await newMeal({ name: "אתמול", date: "03/12/2026" });
+    await addDish(db, m.id, "סלט", "בצל\nשום");
+    const r = await loadMealList(db, new Date("2026-12-04T10:00:00Z"));
+    expect(r.past).toMatchObject([{ name: "אתמול", chip: "", ready: false }]);
   });
 
   it("list works with defaults for now", async () => {
