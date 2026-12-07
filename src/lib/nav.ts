@@ -90,7 +90,12 @@ const MAX_STACK = 30;
 export function pushPath(stack: readonly string[], path: string): string[] {
   if (stack[stack.length - 1] === path) return [...stack];
   if (stack.length >= 2 && stack[stack.length - 2] === path) return stack.slice(0, -1);
-  return [...stack, path].slice(-MAX_STACK);
+  // Saving "/x/new" redirects (replace) to "/x/<id>": the form is gone, so it is not a place to go back to.
+  const last = stack[stack.length - 1];
+  const form = last?.split(/[?#]/)[0].match(/^(.*)\/new$/);
+  const saved = form !== null && form !== undefined && path.split(/[?#]/)[0].startsWith(`${form[1]}/`);
+  const base = saved ? stack.slice(0, -1) : stack;
+  return [...base, path].slice(-MAX_STACK);
 }
 
 /** The page before the current one in this tab, or null. */
