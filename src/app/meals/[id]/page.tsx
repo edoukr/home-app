@@ -6,7 +6,7 @@ import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { getDb } from "@/lib/db";
 import { loadMealPage, onListText, statusText } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
-import { costText, costValue, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
+import { costText, costValue, dishesWithoutPrep, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
   addDishPrepAction,
   addHouseDefaultsAction,
@@ -165,9 +165,11 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
       )}
 
       <TaskSection id={id} group="prep" title="הכנות" tasks={taskViews(meal, "prep")} whenDefault="dayBefore">
-        {meal.dishes.length > 0 && (
-          <div className="chips">
-            {meal.dishes.map((d) => (
+        {dishesWithoutPrep(meal).length > 0 && (
+          <>
+          <span className="field-hint" id="prep-label">הכנה למנה:</span>
+          <div className="chips" role="group" aria-labelledby="prep-label">
+            {dishesWithoutPrep(meal).map((d) => (
               <form key={d.id} action={addDishPrepAction}>
                 <input type="hidden" name="mealId" value={id} />
                 <input type="hidden" name="dishId" value={d.id} />
@@ -175,6 +177,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
               </form>
             ))}
           </div>
+          </>
         )}
       </TaskSection>
 

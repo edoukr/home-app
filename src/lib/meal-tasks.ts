@@ -117,6 +117,12 @@ export function taskViews(meal: Pick<Meal, "date" | "tasks">, group: Group): Tas
     .map(({ t }) => ({ id: t.id, name: t.name, line: taskLine(meal, t), done: t.doneAt !== null, group: t.group }));
 }
 
+/** Dishes with no prep task yet (a dish's prep task is named like the dish). */
+export function dishesWithoutPrep<D extends { name: string }>(meal: Pick<Meal, "tasks"> & { dishes: readonly D[] }): D[] {
+  const named = new Set(tasksOf(meal).filter((t) => t.group === "prep").map((t) => t.name.trim()));
+  return meal.dishes.filter((d) => !named.has(d.name.trim()));
+}
+
 // ---------- Changing tasks ----------
 
 export type TaskResult = { ok: true } | { ok: false; error: string };

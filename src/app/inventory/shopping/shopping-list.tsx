@@ -60,7 +60,7 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
 }
 
 /** One text field: type a name, Enter. No other setup. */
-function AddBox({ suggestions }: { suggestions: string[] }) {
+function AddBox({ suggestions, onAdded }: { suggestions: string[]; onAdded: (name: string) => void }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -71,6 +71,7 @@ function AddBox({ suggestions }: { suggestions: string[] }) {
       if (result.ok) {
         setName("");
         setError("");
+        onAdded(text.trim());
       } else setError(result.error);
     });
   }
@@ -143,6 +144,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   const [, startTransition] = useTransition();
   const [openStore, setOpenStore] = useState<string | null>(null);
   const [undo, setUndo] = useState<string | null>(null);
+  const [added, setAdded] = useState("");
   const [offer, setOffer] = useState<string[]>([]);
   const headings = showStoreHeadings(shown);
 
@@ -165,8 +167,11 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
 
   return (
     <>
-      <AddBox suggestions={suggestions} />
+      <AddBox suggestions={suggestions} onAdded={setAdded} />
+      {added && <small className="field-hint" role="status">נוסף: {added}</small>}
       {recent.length > 0 && (
+        <>
+        <span className="field-hint" id="recent-label">קנינו לאחרונה:</span>
         <div className="chips" role="group" aria-label="נקנו לאחרונה">
           {recent.map((n) => (
             <button
@@ -176,7 +181,8 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
               aria-label={`להחזיר לרשימה: ${n}`}
               onClick={() =>
                 startTransition(async () => {
-                  await addLineAction(n);
+                  const result = await addLineAction(n);
+                  if (result.ok) setAdded(n);
                 })
               }
             >
@@ -184,6 +190,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
             </button>
           ))}
         </div>
+        </>
       )}
       {shown.length === 0 && (
         <div className="empty">
