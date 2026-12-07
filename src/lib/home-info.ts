@@ -68,14 +68,15 @@ export type HomeInfo = {
 export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
+  const pantryLoad = listItems(db);
   const [monthExpenses, budgets, sections, projects, tasks, chores, pantry, users, meal] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
-    loadSyncedSections(db, now),
+    pantryLoad.then((items) => loadSyncedSections(db, now, { items })),
     listProjects(db),
     listOpenTasks(db),
     loadToday(db),
-    listItems(db),
+    pantryLoad,
     // A tiny collection: list it once with the rest instead of a round trip after them.
     db.repo<User>("users").list(),
     loadHomeMeal(db, now),
