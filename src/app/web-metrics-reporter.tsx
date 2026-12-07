@@ -17,12 +17,17 @@ export function sendReport(payload: { type: string; value?: number; message?: st
   }
 }
 
+const SENT_METRICS = ["LCP", "INP", "CLS", "TTFB"];
+
+/** At module scope so its reference is stable: a new function on each render adds a listener each time. */
+export function reportMetric(metric: { name: string; value: number }) {
+  // Next also reports FCP and its own timings: the server only wants these four.
+  if (SENT_METRICS.includes(metric.name)) sendReport({ type: metric.name, value: metric.value });
+}
+
 /** Sends Web Vitals and browser errors to /api/web-metrics. */
 export function WebMetricsReporter() {
-  useReportWebVitals((metric) => {
-    // Next also reports FCP and its own timings: the server only wants these four.
-    if (["LCP", "INP", "CLS", "TTFB"].includes(metric.name)) sendReport({ type: metric.name, value: metric.value });
-  });
+  useReportWebVitals(reportMetric);
 
   useEffect(() => {
     const onError = (e: ErrorEvent) => sendReport({ type: "error", message: e.message });
