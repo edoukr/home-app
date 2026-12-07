@@ -17,8 +17,8 @@ async function removeItem(page: Page, name: string) {
   await page.goto("/inventory");
   await page.getByRole("link", { name, exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
+  await expect(page).toHaveURL(/\/inventory(\?|$)/);
 }
 
 test("dashboard tiles filter the list and hide when empty", async ({ page }) => {
