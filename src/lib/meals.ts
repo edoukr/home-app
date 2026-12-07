@@ -4,7 +4,8 @@ import { dayWhen, formatDate, shiftDay } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
 import { isValidDate, todayIso } from "@/lib/expenses";
 import { chipLow, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, type Item } from "@/lib/inventory";
-import { formatAmount } from "@/lib/units";
+import { convertQty, parseLine, qtyLabel, scaleLine, sumQty } from "@/lib/meal-amounts";
+import { formatAmount, round2, type Unit } from "@/lib/units";
 import type { MealTask } from "@/lib/meal-tasks";
 import { loadSections, ONE_OFFS, type OneOff, type Section } from "@/lib/shopping";
 
@@ -162,6 +163,10 @@ export type IngredientRow = {
   pantry: string;
   /** The pantry item, when there is one. */
   itemId: string;
+  /** What the dishes need, when an amount was typed (added up over the dishes). */
+  need: { qty: number; unit: Unit } | null;
+  /** How much is missing (need minus the pantry), when there is an amount. 0 when the pantry has enough. */
+  missing: number | null;
 };
 
 /** What the pantry has of an item: "יש 3" (counted), "יש", "נגמר בקרוב" or "נגמר". */
@@ -177,24 +182,35 @@ export function pantryText(item: Item): string {
 export function ingredientRows(meal: Pick<Meal, "dishes" | "overrides">, items: readonly Item[]): IngredientRow[] {
   const pantry = new Map<string, Item>();
   for (const i of items) if (!pantry.has(normalizeName(i.name))) pantry.set(normalizeName(i.name), i);
-  const rows = new Map<string, IngredientRow>();
+  const names = new Map<string, string>();
+  const amounts = new Map<string, { qty: number; unit: Unit }[]>();
   for (const dish of meal.dishes) {
-    for (const name of dish.ingredients) {
-      const key = normalizeName(name);
-      if (rows.has(key)) continue;
-      const item = pantry.get(key);
-      const inPantry = !!item && inStock(item) && !chipLow(item);
-      rows.set(key, {
-        key,
-        name,
-        inPantry,
-        pantry: item ? pantryText(item) : "",
-        itemId: item?.id ?? "",
-        status: meal.overrides[key] ?? (inPantry ? "have" : "buy"),
-      });
+    for (const line of dish.ingredients) {
+      const p = parseLine(line);
+      const key = normalizeName(p.name);
+      if (!names.has(key)) names.set(key, p.name);
+      if (p.qty !== null) amounts.set(key, [...(amounts.get(key) ?? []), { qty: p.qty, unit: p.unit }]);
     }
   }
-  return [...rows.values()];
+  return [...names].map(([key, name]) => {
+    const item = pantry.get(key);
+    const need = sumQty(amounts.get(key) ?? []);
+    // The pantry amount in the unit of the need. null when it is not counted or the units do not match.
+    const have = need && item?.counted ? convertQty(item.amount, item.unit, need.unit) : null;
+    const inPantry = !!item && inStock(item) && (have !== null && need ? have >= need.qty : !chipLow(item));
+    const missing = need ? (have === null ? (inPantry ? 0 : need.qty) : round2(Math.max(0, need.qty - have))) : null;
+    const has = item ? pantryText(item) : "";
+    return {
+      key,
+      name,
+      inPantry,
+      pantry: need ? [`צריך ${qtyLabel(need.qty, need.unit)}`, has].filter(Boolean).join(" · ") : has,
+      itemId: item?.id ?? "",
+      status: meal.overrides[key] ?? (inPantry ? "have" : "buy"),
+      need,
+      missing,
+    };
+  });
 }
 
 /** Pantry item id -> names of the upcoming meals that need it (the item is on the list as a pantry line). */
@@ -210,8 +226,8 @@ export function pantryMealNames(meals: readonly Meal[], items: readonly Item[], 
 }
 
 /** The chip of an ingredient: "יש במזווה", "נקנה" (done, but not from the pantry) or "לקנות". */
-export function statusText(row: Pick<IngredientRow, "status" | "inPantry">): string {
-  if (row.status === "buy") return "לקנות";
+export function statusText(row: Pick<IngredientRow, "status" | "inPantry"> & Partial<Pick<IngredientRow, "need" | "missing">>): string {
+  if (row.status === "buy") return row.need ? `לקנות ${qtyLabel(row.missing || row.need.qty, row.need.unit)}` : "לקנות";
   return row.inPantry ? "יש במזווה" : "נקנה";
 }
 
@@ -265,10 +281,11 @@ export async function syncShopping(db: Db, mealId: string, now: Date = new Date(
   const group = mealGroup(meal.name);
   for (const r of wanted) {
     const have = mine.find((o) => o.mealKey === r.key);
+    const buy = r.need ? { amount: r.missing || r.need.qty, unit: r.need.unit } : { amount: null, unit: null };
     if (!have) {
-      await oneOffs.create({ name: r.name, checked: false, addedBy: "", createdAt: now.toISOString(), mealId, mealKey: r.key, group });
-    } else if (have.group !== group || have.name !== r.name) {
-      await oneOffs.update(have.id, { group, name: r.name });
+      await oneOffs.create({ name: r.name, checked: false, addedBy: "", createdAt: now.toISOString(), mealId, mealKey: r.key, group, ...buy });
+    } else if (have.group !== group || have.name !== r.name || (have.amount ?? null) !== buy.amount || (have.unit ?? null) !== buy.unit) {
+      await oneOffs.update(have.id, { group, name: r.name, ...buy });
     }
   }
 }
@@ -303,10 +320,20 @@ export async function addMeal(db: Db, input: MealInput, now: Date = new Date()):
 
 export type UpdateMealResult = { ok: true } | { ok: false; errors: MealErrors } | { ok: false; notFound: true };
 
-export async function updateMeal(db: Db, id: string, input: MealInput): Promise<UpdateMealResult> {
+/** Multiply the typed amounts of every dish by new guests / old guests. */
+export function scaleDishes(dishes: readonly Dish[], from: number, to: number): Dish[] {
+  return dishes.map((d) => ({ ...d, ingredients: d.ingredients.map((line) => scaleLine(line, from, to)) }));
+}
+
+/** `scale`: also multiply the typed amounts by the new guests / old guests. */
+export async function updateMeal(db: Db, id: string, input: MealInput, scale = false): Promise<UpdateMealResult> {
   const v = validateMeal(input);
   if (!v.ok) return v;
-  if (!(await repo(db).mutate(id, () => v.value))) return { ok: false, notFound: true };
+  const saved = await repo(db).mutate(id, (m) => ({
+    ...v.value,
+    ...(scale && m.guests !== v.value.guests ? { dishes: scaleDishes(m.dishes, m.guests, v.value.guests) } : {}),
+  }));
+  if (!saved) return { ok: false, notFound: true };
   await syncShopping(db, id);
   return { ok: true };
 }

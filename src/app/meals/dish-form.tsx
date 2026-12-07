@@ -20,7 +20,8 @@ export function DishForm({ mealId }: { mealId: string }) {
       </label>
       <label className="field">
         <span>מרכיבים (שורה לכל אחד, או עם פסיקים)</span>
-        <textarea name="ingredients" rows={4} />
+        <textarea name="ingredients" rows={4} aria-describedby="ingredients-hint" />
+        <small className="field-hint" id="ingredients-hint">אפשר כמות בתחילת השורה: 6 ביצים, 1 ק״ג עגבניות</small>
       </label>
       {state.error && <small className="field-error" role="alert">{state.error}</small>}
       <button className="button" type="submit" disabled={pending}>

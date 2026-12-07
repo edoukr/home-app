@@ -34,7 +34,7 @@ export async function saveMeal(_prev: MealFormState, formData: FormData): Promis
   const id = text(formData, "id");
   const db = getDb();
   if (id) {
-    const result = await updateMeal(db, id, input);
+    const result = await updateMeal(db, id, input, text(formData, "scale") === "update");
     if (result.ok || "notFound" in result) {
       revalidatePath("/", "layout");
       redirect(result.ok ? afterSave(text(formData, "from"), `/meals/${id}`) : "/meals", RedirectType.replace);
