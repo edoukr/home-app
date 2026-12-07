@@ -1,8 +1,10 @@
 import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
+import { listAccountRows } from "@/lib/bank-inbox";
 import { getDb } from "@/lib/db";
 import { loadRiseupView } from "@/lib/riseup-run";
+import { CardOwnersForm } from "../card-owners-form";
 import { RiseupAccountForm } from "../riseup-account-form";
 import { SyncButton } from "../sync-button";
 
@@ -10,6 +12,7 @@ export default async function RiseupPage() {
   await connection();
   await requireAdmin();
   const riseup = await loadRiseupView(getDb());
+  const cards = await listAccountRows(getDb());
   return (
     <main>
       <BackLink href="/settings" />
@@ -26,6 +29,7 @@ export default async function RiseupPage() {
           </p>
           <SyncButton />
           <RiseupAccountForm owner={riseup.owner} people={riseup.people} />
+          {cards.length > 0 && <CardOwnersForm rows={cards} people={riseup.people} />}
           {riseup.expired && (
             <p><small>מחליפים את הטוקן בהגדרות של השרת, ואז לוחצים &quot;עדכן עכשיו&quot;.</small></p>
           )}
