@@ -68,6 +68,11 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
           </Link>
         </div>
       )}
+      <div className="chore-more">
+        <Link href="/house-book" className="text-button" data-testid="house-book-link">
+          ספר הבית: אחריות, טכנאים ותחזוקה ←
+        </Link>
+      </div>
       {data.kind === "past" && <PastView key={day} day={day} logs={data.logs} choices={data.choices} />}
       {data.kind === "future" && <FutureView expected={data.expected} shabbat={data.shabbat} />}
     </main>
