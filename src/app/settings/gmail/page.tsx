@@ -2,7 +2,6 @@ import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { isAdmin } from "@/lib/admin";
 import { getDb } from "@/lib/db";
 import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
@@ -18,14 +17,13 @@ export default async function GmailPage({ searchParams }: Props) {
   await connection();
   const email = (await auth())?.user?.email;
   if (!email) redirect("/login");
-  const admin = isAdmin(email, process.env.ADMIN_EMAILS);
   const view = await loadGmailView(getDb(), email);
   const watched = watchedStores(await listStores(getDb()));
   const message = CONNECT_MESSAGES[(await searchParams).msg ?? ""];
   return (
     <main>
       {/* After the Google round trip history has an extra copy of this page, so link instead of going back. */}
-      <BackLink href={admin ? "/settings" : "/"} noHistory={Boolean(message)} />
+      <BackLink href="/settings" noHistory={Boolean(message)} />
       <header className="room-header" data-paint="sky">
         <h1>מייל</h1>
         <p>חשבוניות מהמייל שלך, רק משולחים של חנויות</p>
@@ -55,7 +53,7 @@ export default async function GmailPage({ searchParams }: Props) {
         {watched.length === 0 ? (
           <p>
             אין שולחים מוגדרים.{" "}
-            {admin && <Link href="/settings/stores">מוסיפים שולח במקומות הקנייה&nbsp;←</Link>}
+            <Link href="/settings/stores">מוסיפים שולח במקומות הקנייה&nbsp;←</Link>
           </p>
         ) : (
           <>
@@ -63,17 +61,10 @@ export default async function GmailPage({ searchParams }: Props) {
             <ul className="learn-list">
               {watched.map((s) => (
                 <li key={s.id}>
-                  {admin ? (
-                    <Link href={`/settings/stores/${s.id}`} className="learn-row">
-                      <strong>{s.name} ←</strong>
-                      <small>{s.senders.join(", ")}</small>
-                    </Link>
-                  ) : (
-                    <div className="learn-row">
-                      <strong>{s.name}</strong>
-                      <small>{s.senders.join(", ")}</small>
-                    </div>
-                  )}
+                  <Link href={`/settings/stores/${s.id}`} className="learn-row">
+                    <strong>{s.name} ←</strong>
+                    <small>{s.senders.join(", ")}</small>
+                  </Link>
                 </li>
               ))}
             </ul>

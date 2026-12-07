@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { isAdmin } from "@/lib/admin";
+import { connectHrefFrom, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
 import { withFrom } from "@/lib/nav";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -67,8 +67,12 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
     loadBudgets(db),
   ]);
   const session = await auth();
-  const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
-  const pending = riseupConfigured() && admin ? await countPending(db) : 0;
+  const myEmail = session?.user?.email;
+  const pending = riseupConfigured() ? await countPending(db) : 0;
+  // The person's own mail: asked for here, where receipts matter, not only in ניהול.
+  const reconnect = await loadReconnectLine(db, myEmail);
+  const connect = reconnect ? undefined : await loadConnectLine(db, myEmail);
+  const connectHref = connectHrefFrom("/expenses");
   const names = await loadFirstNames(db, expenses.map((e) => e.paidBy));
   const view = buildMonthView(month, expenses, previous, names, today, budgets, [...parseAllowlist(process.env.ALLOWED_EMAILS)]);
   const catRaw = (await props.searchParams).cat;
@@ -101,6 +105,17 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           </p>
         )}
       </header>
+
+      {reconnect && (
+        <p className="home-last" data-testid="expenses-gmail-reconnect">
+          {reconnect.text} · <a href={connectHref} className="text-button">{reconnect.linkText} ←</a>
+        </p>
+      )}
+      {connect && (
+        <p className="home-last" data-testid="expenses-gmail-connect">
+          <a href={connectHref} className="text-button">{connect.text} ←</a>
+        </p>
+      )}
 
       {pending > 0 && (
         <Link href="/expenses/inbox" className="inbox-strip" data-testid="inbox-strip">

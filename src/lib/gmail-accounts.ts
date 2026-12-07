@@ -96,6 +96,9 @@ export async function loadReconnectLine(db: Db, email: string | null | undefined
   return account?.status === "reauth" ? RECONNECT_LINE : undefined;
 }
 
+/** Start connecting, and come back to `from` (a path on this app) afterwards. */
+export const connectHrefFrom = (from: string): string => `/api/gmail/connect?from=${encodeURIComponent(from)}`;
+
 export const CONNECT_MESSAGES: Record<string, string> = {
   connected: "Gmail חובר",
   failed: "החיבור נכשל, נסו שוב",

@@ -1,23 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 
-test("home: partner has no ניהול link", async ({ page }) => {
+// Both people are full partners: the second user sees and opens everything the first one does.
+test("partner has ניהול and opens every screen under it", async ({ page }) => {
   await signIn(page, "partner@example.com");
-  await page.goto("/");
-  await expect(page.getByRole("button", { name: "התנתקות" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /ניהול/ })).toHaveCount(0);
-  await expect(page.getByTestId("admin-badge")).toHaveCount(0);
-});
-
-// A separate test, so the admin gets a fresh browser context (no partner session left over).
-test("home: the admin has the ניהול link", async ({ page }) => {
-  await signIn(page);
   await page.goto("/");
   await expect(page.getByRole("link", { name: /ניהול/ })).toBeVisible();
-});
-
-test("partner is kept out of every ניהול screen on the server, but keeps their own Gmail page", async ({ page }) => {
-  await signIn(page, "partner@example.com");
   for (const path of [
     "/settings",
     "/settings/stores",
@@ -28,14 +16,21 @@ test("partner is kept out of every ניהול screen on the server, but keeps th
     "/settings/shopping",
     "/settings/riseup",
     "/settings/monitoring",
+    "/settings/gmail",
   ]) {
     await page.goto(path);
-    await expect(page, path).toHaveURL(/\/$/);
-    await expect(page.getByRole("button", { name: "התנתקות" })).toBeVisible();
+    await expect(page, path).toHaveURL(new RegExp(`${path}$`));
   }
-  await page.goto("/settings/gmail");
-  await expect(page).toHaveURL(/\/settings\/gmail$/);
-  await expect(page.getByTestId("gmail-status")).toBeVisible();
+});
+
+test("partner is asked to connect their own mail on the expenses screen", async ({ page }) => {
+  await signIn(page, "partner@example.com");
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם", { exact: true }).fill("חנות עם מייל");
+  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill("orders@partner-shop.com");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await page.goto("/expenses");
+  await expect(page.getByTestId("expenses-gmail-connect")).toContainText("חיבור המייל שלך");
 });
 
 test("signed out: ניהול sends to login", async ({ page }) => {
