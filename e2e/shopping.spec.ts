@@ -100,6 +100,10 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await page.reload();
     await expect(line(page, `${milk} ×3`)).toBeChecked();
 
+    // The finish button is as wide as the list: the edges line up.
+    const finishBox = await section.getByRole("button", { name: /סיימנו קניות/ }).boundingBox();
+    const listBox = await section.locator(".shop-item").first().boundingBox();
+    expect(Math.abs(finishBox!.width - listBox!.width)).toBeLessThanOrEqual(1);
     await section.getByRole("button", { name: /סיימנו קניות/ }).click();
     // Only the pantry item "returns to stock"; the project item says which project it is for (#324).
     await expect(page.getByText("פריט אחד חוזר למלאי")).toBeVisible();
