@@ -530,7 +530,11 @@ span.month-step { border-color: transparent; }
 .home-date { margin: 4px 0 0; color: var(--ink-soft); }
 .room-live { white-space: pre-line; font-weight: 700; font-size: clamp(0.7rem, 9cqi, 0.9rem); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
 .home-actions { display: flex; gap: 10px; margin-top: 16px; }
-.home-actions .button { flex: 1; }
+.home-actions .button { flex: 1; white-space: nowrap; }
+/* Narrow phones: stack the two buttons so each label stays on one line. */
+@media (max-width: 359px) {
+  .home-actions { flex-direction: column; }
+}
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 /* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
 .home-last-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
