@@ -587,12 +587,12 @@ span.month-step { border-color: transparent; }
   min-height: 56px;
   border-bottom: 1.5px solid var(--ink-soft);
 }
-.inv-name { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 44px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
-.inv-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.inv-name { flex: 1; min-inline-size: 40%; display: flex; align-items: center; min-height: 44px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
+.inv-info { flex: 1; min-inline-size: 40%; display: flex; flex-direction: column; justify-content: center; }
 .inv-info .inv-name { flex: none; min-height: 28px; }
-.inv-sub { color: var(--ink-soft); font-size: 0.875rem; }
+.inv-sub { color: var(--ink-soft); font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inv-rate { color: var(--ink-soft); margin: 16px 0 0; }
-.inv-amount { display: flex; align-items: center; gap: 4px; }
+.inv-amount { display: flex; align-items: center; gap: 8px; }
 .inv-count { min-width: 32px; text-align: center; font-weight: 700; font-size: 1.15rem; }
 .step-btn {
   display: grid;

@@ -353,7 +353,7 @@ describe("storage", () => {
     const id = a.ok ? a.item.id : "";
     await toggleNeedNow(db, id);
     expect(await getItem(db, id)).toMatchObject({ needNow: true, amount: 0 });
-    expect(rowChipText((await getItem(db, id))!)).toBe("נשארו 0");
+    expect(rowChipText((await getItem(db, id))!)).toBe("0");
     const n = await addItem(db, { ...good, name: "מלח", counted: "no" });
     const nid = n.ok ? n.item.id : "";
     await toggleNeedNow(db, nid);
@@ -513,8 +513,8 @@ describe("new item fields", () => {
     expect(lowItems([item("1", { counted: false, state: "out" }), item("2")]).map((i) => i.id)).toEqual(["1"]);
   });
   it("missingText, chipText, chipLow", () => {
-    expect(missingText(item("1", { amount: 0, want: 2 }))).toBe("חסר 2");
-    expect(missingText(item("1", { amount: 1, want: 2, unit: "ק״ג" }))).toBe("חסר 1 ק״ג");
+    expect(missingText(item("1", { amount: 0, want: 2 }))).toBe("חסר 2");
+    expect(missingText(item("1", { amount: 1, want: 2, unit: "ק״ג" }))).toBe("חסר 1 ק״ג");
     expect(missingText(item("1"))).toBe("");
     expect(missingText(item("1", { counted: false, state: "out" }))).toBe("");
     expect(chipText(item("1", { amount: 1, want: 2 }))).toBe("1 מתוך 2");
@@ -528,10 +528,11 @@ describe("new item fields", () => {
   it("rowChipText hides a plain one of one, otherwise says what is left", () => {
     expect(rowChipText(item("1", { amount: 1, want: 1 }))).toBe("");
     expect(showCount(item("1", { amount: 1, want: 1 }))).toBe(false);
-    expect(rowChipText(item("1", { amount: 3, want: 6 }))).toBe("נשארו 3");
-    expect(rowChipText(item("1", { amount: 0, want: 1 }))).toBe("נשארו 0");
-    expect(rowChipText(item("1", { amount: 2, want: 1 }))).toBe("נשארו 2");
-    expect(rowChipText(item("1", { amount: 250, want: 500, unit: "גרם" }))).toBe("נשארו 250 גרם");
+    expect(rowChipText(item("1", { amount: 3, want: 6 }))).toBe("3");
+    expect(rowChipText(item("1", { amount: 0, want: 1 }))).toBe("0");
+    expect(rowChipText(item("1", { amount: 2, want: 1 }))).toBe("2");
+    expect(rowChipText(item("1", { amount: 250, want: 500, unit: "גרם" }))).toBe("250 גרם");
+    expect(rowChipText(item("1", { amount: 0, want: 2, unit: "ק״ג" }))).toBe("0 ק״ג");
     expect(rowChipText(item("1", { counted: false, state: "soon" }))).toBe("נגמר בקרוב");
     expect(rowChipText(item("1", { counted: false }))).toBe("יש");
   });
@@ -542,7 +543,7 @@ describe("new item fields", () => {
   });
   it("subText: place, days left, what is missing", () => {
     expect(subText(item("1"), undefined)).toBe("מקרר");
-    expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · חסר 1");
+    expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · חסר 1");
     expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · ייגמר בעוד ~2 ימים");
     expect(subText(item("1", { counted: false }), 1)).toBe("מקרר");
   });
