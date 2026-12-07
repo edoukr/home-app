@@ -97,7 +97,7 @@ export type MonthView = {
   earlier: DayGroup[];
 };
 
-type DayItem = { id: string; category: string; detail: string; amount: string };
+type DayItem = { id: string; category: string; note: string; who: string; amount: string };
 /** `continued`: the day's heading was already shown in `recent`. */
 type DayGroup = { date: string; label: string; items: DayItem[]; continued?: boolean };
 
@@ -199,7 +199,8 @@ function dayGroups(expenses: Expense[], today: string, names: Record<string, str
     day.items.push({
       id: e.id,
       category: e.category,
-      detail: e.note ? `${e.note} · ${who}` : who,
+      note: e.note,
+      who,
       amount: formatShekel(e.amount),
     });
   }

@@ -84,6 +84,8 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await expect(page.getByText("Test ₪150.50")).toBeVisible();
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
   await expect(page.locator(".expense-row").first()).toContainText("דלק · Test");
+  // note and payer are isolated so mixed-direction notes keep their order
+  await expect(page.locator(".expense-main small bdi")).toHaveText(["דלק", "Test", "סופר", "Test"]);
 
   await page.getByRole("link", { name: /חודש קודם/ }).click();
   await expect(page.getByRole("heading", { name: "פברואר 2020", exact: true })).toBeVisible();

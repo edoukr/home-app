@@ -23,7 +23,15 @@ function ExpenseRow({ item, back }: { item: Item; back: string }) {
       <Link href={withFrom(`/expenses/${item.id}`, back)} className="expense-row">
         <span className="expense-main">
           <strong>{item.category}</strong>
-          <small>{item.detail}</small>
+          <small>
+            {item.note ? (
+              <>
+                <bdi>{item.note}</bdi>
+                {" · "}
+              </>
+            ) : null}
+            <bdi>{item.who}</bdi>
+          </small>
         </span>
         <strong className="expense-amount">{item.amount}</strong>
       </Link>
