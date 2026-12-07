@@ -39,7 +39,7 @@ export type ValidationResult =
 
 /** Hebrew error copy, shown next to the form. */
 export const ERRORS = {
-  amount: "רק מספר גדול מאפס, למשל 12.50",
+  amount: "רק מספר גדול מאפס, עד שתי ספרות אחרי הנקודה, למשל 12.50",
   amountTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   category: "צריך לבחור קטגוריה",
   date: "התאריך לא תקין",
