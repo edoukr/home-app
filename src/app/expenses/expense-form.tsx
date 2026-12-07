@@ -2,7 +2,7 @@
 
 import { BackLink } from "@/app/back-link";
 import { OpenTimer } from "@/app/open-timer";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
 import { dateText, formatDate, shiftDay } from "@/lib/dates";
 import type { CategoryHints } from "@/lib/category-hints";
@@ -49,10 +49,20 @@ export function ExpenseForm({
   const picker = useRef<HTMLInputElement>(null);
   const yesterday = shiftDay(today, -1);
   const other = pastDate ? date !== pastDate : date !== today && date !== yesterday;
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a failed save, bring the first message into view and move focus to it.
+  useEffect(() => {
+    if (!state.gone && !state.errors) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[data-testid="gone"], .field-error');
+    if (!first) return;
+    first.tabIndex = -1;
+    first.scrollIntoView({ block: "center" });
+    first.focus({ preventScroll: true });
+  }, [state]);
   const payers = me && others.length > 0 ? [me, ...others] : [];
 
   return (
-    <form action={action} className="expense-form" noValidate>
+    <form ref={formRef} action={action} className="expense-form" noValidate>
       {state.gone && (
         <div className="confirm" role="alert" data-testid="gone">
           <p><strong>ההוצאה נמחקה בינתיים</strong></p>

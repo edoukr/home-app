@@ -104,6 +104,9 @@ test("editing an expense the other person deleted says so and can save it as new
 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("gone")).toContainText("ההוצאה נמחקה בינתיים");
+  await expect(page.getByTestId("gone")).toBeInViewport();
+  await expect(page.getByTestId("gone")).toBeFocused();
+  await shot(page, "expense-gone");
   await expect(page.getByLabel("סכום (₪)")).toHaveValue("27");
   await page.getByRole("button", { name: "לשמור כהוצאה חדשה" }).click();
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-06$`));
