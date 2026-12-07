@@ -43,7 +43,7 @@ async function cleanup(page: Page, f: { items: string[]; project?: string; store
     if ((await link.count()) === 0) continue;
     await link.click();
     await page.getByRole("button", { name: "מחיקת פריט" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
+    await expect(page.getByTestId("delete-toast")).toBeVisible();
   }
   if (f.project) {
     await page.goto("/projects");
