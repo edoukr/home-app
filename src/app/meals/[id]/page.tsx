@@ -11,7 +11,6 @@ import {
   addDishPrepAction,
   addHouseDefaultsAction,
   addTaskAction,
-  copyDishesAction,
   deleteMealAction,
   removeDishAction,
   removeTaskAction,
@@ -19,6 +18,7 @@ import {
   toggleTaskAction,
 } from "../actions";
 import { CostForm } from "../cost-form";
+import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
 
 /** Prep or house tasks: ticks, a small add form, and what the section needs on top. */
@@ -127,16 +127,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         )}
         <DishForm mealId={id} />
         {copyFrom.length > 0 && (
-          <form action={copyDishesAction} className="expense-form" aria-label="העתקת מנות">
-            <input type="hidden" name="mealId" value={id} />
-            <label className="field">
-              <span>מארוחה</span>
-              <select name="fromId">
-                {copyFrom.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
-            </label>
-            <button type="submit" className="button button-quiet">העתקת מנות מארוחה קודמת</button>
-          </form>
+          <CopyDishesForm mealId={id} meals={copyFrom} />
         )}
       </section>
 
