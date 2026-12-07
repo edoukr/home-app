@@ -45,6 +45,7 @@ const LABELS: Record<string, string> = {
   "/settings/riseup": "רייזאפ",
   "/expenses/trends": "מגמות",
   "/settings/gmail": "מייל",
+  "/settings/notifications": "התראות",
   "/inventory": "מטבח",
   "/inventory/shopping": "מטבח · קניות",
   "/expenses": "חדר עבודה",
