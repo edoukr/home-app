@@ -8,7 +8,7 @@ export type Budgets = Partial<Record<string, number>>;
 
 export const BUDGET_DOC = "household";
 
-export const BUDGET_ERROR = "צריך סכום גדול מאפס, עד שתי ספרות אחרי הנקודה";
+export const BUDGET_ERROR = "רק מספר גדול מאפס, למשל 12.50";
 export const BUDGET_TOO_BIG = "הסכום גדול מדי, המקסימום הוא ₪1,000,000";
 
 export type BudgetResult =
