@@ -112,25 +112,40 @@ describe("budgetedSpent", () => {
 describe("budgetHints", () => {
   const e = (date: string, amount: number, category = "מכולת") => ({ date, amount, category: category as "מכולת" });
 
-  it("averages the months with data (up to 3), skips the running month, rounds to ₪50", () => {
+  it("averages the months since the first expense (up to 3), skips the running month, rounds to ₪50", () => {
     const hints = budgetHints(
       [e("2026-12-02", 99900), e("2026-11-05", 12000), e("2026-10-05", 20000), e("2026-08-01", 90000)],
       "2026-12",
     );
-    // Nov 120 + Oct 200 -> average 160 -> suggested 150. August is outside the 3 months.
-    expect(hints["מכולת"]).toEqual({ suggested: 15000, text: "ממוצע ₪160 · חודש שעבר ₪120" });
+    // First expense in the window is Oct: Nov 120 + Oct 200 over 2 months -> 160 -> 150. August is outside.
+    expect(hints["מכולת"]).toEqual({ suggested: 15000, text: "ממוצע ₪160 בחודש (2 חודשים) · חודש שעבר ₪120" });
+  });
+
+  it("counts zero months after the first expense: one-off car test", () => {
+    const hints = budgetHints([e("2026-09-10", 50000, "רכב")], "2026-12");
+    expect(hints["רכב"]).toEqual({ suggested: 15000, text: "ממוצע ₪167 בחודש (3 חודשים) · חודש שעבר ₪0" });
+  });
+
+  it("uses the household's first expense in any category as the start", () => {
+    const hints = budgetHints([e("2026-09-02", 1000, "בית"), e("2026-11-20", 36000)], "2026-12");
+    expect(hints["מכולת"]).toEqual({ suggested: 10000, text: "ממוצע ₪120 בחודש (3 חודשים) · חודש שעבר ₪360" });
+  });
+
+  it("does not count months before the first expense", () => {
+    const hints = budgetHints([e("2026-11-05", 7000)], "2026-12");
+    expect(hints["מכולת"].text).toBe("ממוצע ₪70 בחודש (חודש אחד) · חודש שעבר ₪70");
   });
 
   it("crosses the year and handles a gap in the last month", () => {
     const hints = budgetHints([e("2026-11-05", 7000), e("2026-10-31", 7000)], "2027-01");
-    expect(hints["מכולת"].text).toBe("ממוצע ₪70 · חודש שעבר ₪0");
+    expect(hints["מכולת"].text).toBe("ממוצע ₪47 בחודש (3 חודשים) · חודש שעבר ₪0");
     expect(hints["מכולת"].suggested).toBe(5000);
   });
 
   it("has no suggestion without history or when it rounds to zero", () => {
     const hints = budgetHints([e("2026-11-05", 1000, "רכב")], "2026-12");
     expect(hints["מכולת"]).toEqual({ text: "" });
-    expect(hints["רכב"]).toEqual({ suggested: undefined, text: "ממוצע ₪10 · חודש שעבר ₪10" });
+    expect(hints["רכב"]).toEqual({ suggested: undefined, text: "ממוצע ₪10 בחודש (חודש אחד) · חודש שעבר ₪10" });
   });
 });
 
