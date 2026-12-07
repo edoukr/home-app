@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pickCategory, shot, signIn, openAdd } from "./helpers";
+import { pickCategory, shot, signIn, openAdd, uid } from "./helpers";
 
 // The server clock is pinned to Wednesday 2026-12-02 12:00 (see playwright.config.ts).
 
@@ -135,13 +135,15 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // Every group title is true for its rows: "כמה פעמים בשבוע" holds 3-6 days, nothing longer.
   await expect(page.getByRole("heading", { name: "כל שבוע", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "כמה פעמים בשבוע" })).toBeVisible();
-  await expect(page.getByTestId("chore-row")).toHaveCount(15);
-  // The circles of the 3 chores done today show as done.
-  await expect(page.locator('.chore-done-small[aria-pressed="true"]')).toHaveCount(3);
+  const rows = page.getByTestId("chore-row");
+  const base = await rows.count();
+  const u = uid();
+  // The circles of the chores done today show as done.
+  expect(await page.locator('.chore-done-small[aria-pressed="true"]').count()).toBeGreaterThanOrEqual(3);
   await shot(page, "chores-all");
 
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
-  await page.getByLabel("שם המטלה").fill("מדיח כלים");
+  await page.getByLabel("שם המטלה").fill(`מדיח כלים ${u}`);
   // One row of chips; the days box and the size question are not there.
   await expect(page.getByLabel("כל כמה ימים")).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "קטנה" })).toHaveCount(0);
@@ -153,17 +155,17 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await shot(page, "chores-new");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
-  await expect(page.getByTestId("chore-row")).toHaveCount(16);
-  await expect(page.getByTestId("chore-row").filter({ hasText: "מדיח כלים" })).toContainText("כל 3 ימים");
+  await expect(rows).toHaveCount(base + 1);
+  await expect(rows.filter({ hasText: u })).toContainText("כל 3 ימים");
 
   // Name and one tap is enough.
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
-  await page.getByLabel("שם המטלה").fill("להשקות עציצים");
+  await page.getByLabel("שם המטלה").fill(`להשקות עציצים ${u}`);
   await page.getByRole("button", { name: "כל שבוע", exact: true }).click();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
-  await expect(page.getByTestId("chore-row").filter({ hasText: "להשקות עציצים" })).toContainText("כל שבוע");
-  await expect(page.getByTestId("chore-row")).toHaveCount(17);
+  await expect(rows.filter({ hasText: `להשקות עציצים ${u}` })).toContainText("כל שבוע");
+  await expect(rows).toHaveCount(base + 2);
 
   // "כל שבוע" is picked from the start. "אחר..." with nothing typed asks to pick; a bad number says so. Nothing is saved.
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
@@ -177,7 +179,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page.locator(".field-error")).toContainText("מספר ימים");
   await page.getByRole("link", { name: "ביטול" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
-  await expect(page.getByTestId("chore-row")).toHaveCount(17);
+  await expect(rows).toHaveCount(base + 2);
 
   // Edit keeps the big-task toggle: an old heavy chore shows it on.
   await page.getByTestId("chore-row").filter({ hasText: "שואב אבק" }).getByRole("link").click();
@@ -186,8 +188,8 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.getByRole("link", { name: "ביטול" }).click();
 
   // Delete the extra one. The other phone deletes it first: saving a rename says so, instead of looking saved.
-  await page.getByTestId("chore-row").filter({ hasText: "להשקות עציצים" }).getByRole("link").click();
-  await page.getByLabel("שם המטלה").fill("להשקות עציצים בבוקר");
+  await rows.filter({ hasText: `להשקות עציצים ${u}` }).getByRole("link").click();
+  await page.getByLabel("שם המטלה").fill(`להשקות עציצים בבוקר ${u}`);
   const other = await page.context().newPage();
   await other.goto(page.url());
   await other.getByRole("button", { name: "מחיקת מטלה" }).click();
@@ -197,23 +199,24 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toHaveText("המטלה נמחקה בינתיים");
   await page.goto("/chores/all");
-  await expect(page.getByTestId("chore-row")).toHaveCount(16);
+  await expect(rows).toHaveCount(base + 1);
 
   // Edit, then delete (only inside edit, at the bottom). Save and delete return to the list.
-  await page.getByTestId("chore-row").filter({ hasText: "מדיח כלים" }).getByRole("link").click();
+  await rows.filter({ hasText: u }).getByRole("link").click();
   await expect(page.getByRole("heading", { name: "עריכת מטלה" })).toBeVisible();
   // The service room is rose, like the other chores screens.
   await expect(page.locator(".room-header")).toHaveAttribute("data-paint", "rose");
-  await page.getByLabel("שם המטלה").fill("מדיח");
+  await page.getByLabel("שם המטלה").fill(`מדיחה ${u}`);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
-  await expect(page.getByTestId("chore-row").filter({ hasText: "מדיח" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: u })).toHaveCount(1);
 
-  await page.getByTestId("chore-row").filter({ hasText: "מדיח" }).getByRole("link").click();
+  await rows.filter({ hasText: u }).getByRole("link").click();
   await page.getByRole("button", { name: "מחיקת מטלה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
-  await expect(page.getByTestId("chore-row")).toHaveCount(15);
+  await expect(rows.filter({ hasText: u })).toHaveCount(0);
+  await expect(rows).toHaveCount(base);
 });
 
 test("chores: order day card shows the list, then saves one expense per store", async ({ page }) => {
@@ -470,6 +473,14 @@ test("chores: today lists what was done and can undo it", async ({ page }) => {
   await signIn(page);
   await page.goto("/chores/all");
   const circle = page.getByRole("button", { name: "סימון כבוצע: זבל ומחזור" });
+  // Start from a known state: a retry (or another spec) may have left it ticked.
+  if ((await circle.getAttribute("aria-pressed")) === "true") {
+    const reset = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
+    await circle.click();
+    await reset;
+    await page.reload();
+  }
+  await expect(circle).toHaveAttribute("aria-pressed", "false");
   await circle.click();
   await expect(page.getByRole("status")).toContainText("זבל ומחזור ✓");
   await expect(circle).toHaveAttribute("aria-pressed", "true");
@@ -494,6 +505,14 @@ test("chores: the list keeps a lasting ✓ and row place, and says when it was d
   const index = order.findIndex((t) => t.includes("ניקוי מקרר"));
 
   const circle = row.getByRole("button", { name: "סימון כבוצע: ניקוי מקרר" });
+  // Start from a known state: a retry (or another spec) may have left it ticked.
+  if ((await circle.getAttribute("aria-pressed")) === "true") {
+    const reset = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
+    await circle.click();
+    await reset;
+    await page.reload();
+  }
+  await expect(circle).toHaveAttribute("aria-pressed", "false");
   await circle.click();
   await expect(circle).toHaveAttribute("aria-pressed", "true");
   await expect(circle).toHaveText("✓");

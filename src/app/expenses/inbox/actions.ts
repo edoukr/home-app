@@ -6,7 +6,7 @@ import { auth } from "@/auth";
 import { approveAll, approveTransaction, rememberPayer, ignoreTransaction, listPending } from "@/lib/bank-inbox";
 import { approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
-import { approvedFlash } from "@/lib/expense-flash";
+import { approvedFlash, approvedLanding } from "@/lib/expense-flash";
 import { todayIso } from "@/lib/expenses";
 import { loadOtherUsers, resolvePayer } from "@/lib/users";
 import { setFlash } from "../flash-cookie";
@@ -49,10 +49,10 @@ export async function approveKnownAction() {
   const count = await approveKnown(db, known);
   const flash = approvedFlash(count, dates, todayIso(new Date()));
   await setFlash(flash);
-  done(flash ? "/expenses" : "/expenses/inbox");
+  done(approvedLanding(flash, (await listPending(db)).length));
 }
 
-/** Approve all, then show the month they landed in with a toast. */
+/** Approve all. Show the month with a toast when the inbox is empty, else stay. */
 export async function approveAllAction() {
   const email = await me();
   const db = getDb();
@@ -61,5 +61,5 @@ export async function approveAllAction() {
   const count = await approveAll(db, email, new Date(), known);
   const flash = approvedFlash(count, dates, todayIso(new Date()));
   await setFlash(flash);
-  done(flash ? "/expenses" : "/expenses/inbox");
+  done(approvedLanding(flash, (await listPending(db)).length));
 }

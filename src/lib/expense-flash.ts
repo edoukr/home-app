@@ -53,6 +53,11 @@ export function approvedFlash(count: number, dates: string[], today: string): Fl
   return { text: `${text} · ${monthTitle(month)} ←`, href: monthHref(month, today) };
 }
 
+/** Where to go after a bulk approve: the month when the inbox is empty, else stay and keep sorting. */
+export function approvedLanding(flash: Flash | undefined, left: number): string {
+  return flash && left === 0 ? "/expenses" : "/expenses/inbox";
+}
+
 export function encodeFlash(flash: Flash): string {
   return Buffer.from(JSON.stringify(flash), "utf8").toString("base64url");
 }

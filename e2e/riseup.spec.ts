@@ -6,6 +6,13 @@ const FAKE = "http://localhost:3101";
 test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({ page }, testInfo) => {
   const year = 2019 + testInfo.retry;
   await signIn(page);
+  // Other specs (and a retry) leave unapproved bank rows in the shared inbox: clear it first.
+  await page.goto("/expenses/inbox");
+  const approveAll = page.getByRole("button", { name: /אשר הכול/ });
+  if (await approveAll.isVisible()) {
+    await approveAll.click();
+    await expect(page).toHaveURL(/\/expenses$/);
+  }
   await page.request.post(`${FAKE}/__reset?year=${year}`);
   await page.request.post(`${FAKE}/__expired?on=0`);
 
@@ -343,9 +350,11 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
 
   const known = page.getByRole("button", { name: /אישור כל המוכרים/ });
   await known.click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  // Items are left: stay in the inbox, with the toast and the count.
+  await expect(page).toHaveURL(/\/expenses\/inbox$/);
   await expect(page.getByTestId("flash-toast")).toContainText("נוספה הוצאה אחת");
-  await page.goto("/expenses/inbox");
+  await expect(page.getByText(/נשארו \d+/)).toBeVisible();
+  await shot(page, "work-069-approve-known");
   await expect(rows.filter({ hasText: "סופר שכונתי" })).toHaveCount(0);
   await expect(rows.filter({ hasText: "מסעדה" }).first()).toBeVisible();
   await expect(known).toHaveCount(0);

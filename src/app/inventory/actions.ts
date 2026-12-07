@@ -24,7 +24,7 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
-import { promoteOneOff } from "@/lib/shopping";
+import { promoteOneOff, takeOverOneOff } from "@/lib/shopping";
 import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
 import { recordAdd } from "@/lib/usage-events";
@@ -76,6 +76,8 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   // Saved from a one-off line on the list: the new item takes the line's place.
   const oneOffId = String(formData.get("oneOff") ?? "");
   if (added?.ok && oneOffId) await promoteOneOff(db, oneOffId, added.item.id, await whoAmI(), actor);
+  // Same name as a one-off line (e.g. added from search): the same swap.
+  else if (added?.ok) await takeOverOneOff(db, added.item.name, added.item.id, await whoAmI(), actor);
   // Deleted while editing: say so and keep what was typed.
   if ("notFound" in result) return { gone: true, values };
   if (result.ok) {
