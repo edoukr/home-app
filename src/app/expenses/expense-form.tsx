@@ -86,12 +86,14 @@ export function ExpenseForm({
         <legend>קטגוריה</legend>
         <div className="chips">
           {(hints?.ordered ?? categories).map((c) => (
-            <label key={c} className="chip">
+            // The key includes the checked state so the radio is re-created with the right
+            // default: React's form reset after an action restores the first-render value.
+            <label key={`${c}:${category === c}`} className="chip">
               <input
                 type="radio"
                 name="category"
                 value={c}
-                checked={category === c}
+                defaultChecked={category === c}
                 onChange={() => {
                   picked.current = true;
                   setCategory(c);

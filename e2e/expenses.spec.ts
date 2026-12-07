@@ -297,3 +297,16 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 });
+
+test("a picked category survives a save error and is what gets saved", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByRole("radio", { name: "רכב" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
+  await page.getByLabel("סכום (₪)").fill("15");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByText("רכב").first()).toBeVisible();
+});
