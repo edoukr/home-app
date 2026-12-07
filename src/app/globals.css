@@ -1446,3 +1446,9 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .stage-sheet { display: grid; gap: 8px; padding: 8px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .stage-sheet summary { cursor: pointer; text-align: center; list-style: none; }
 .proj-line { margin: 4px 0 8px; }
+
+/* ---------- House book ---------- */
+.book-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 64px; padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); }
+.book-row .chore-info { flex: 1 1 60%; }
+.book-row [data-tone="ended"], .book-row [data-tone="soon"] { color: var(--ink); font-weight: 700; }
+.book-call { width: auto; min-height: 44px; padding-inline: 14px; text-decoration: none; }
