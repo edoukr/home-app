@@ -13,6 +13,7 @@ import { dismissConnectLineAction } from "./gmail-prompt-actions";
 import { FloorPlan } from "./floor-plan";
 import { OneTimeNote } from "./one-time-note";
 import { VoiceCapture } from "./capture/voice-capture";
+import { ReceiptPhoto } from "./capture/receipt-photo";
 
 type Props = { searchParams: Promise<{ gmail?: string; mic?: string }> };
 
@@ -75,6 +76,7 @@ export default async function Home({ searchParams }: Props) {
         </Link>
       )}
       <VoiceCapture open={params.mic === "1"} />
+      <ReceiptPhoto />
       <div className="home-actions">
         <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>
         <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>
