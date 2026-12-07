@@ -67,10 +67,12 @@ export type StarterResult = { added: number; skipped: number };
 
 /**
  * Add the ticked basics. Names that are not in the list, repeated, or already in the pantry are skipped.
- * New items start at 0 (want 1), so they are on the shopping list until you say you have them.
+ * Items we have start with a normal amount (1, want 1): not on the shopping list.
+ * Items named in `missing` start at 0 (want 1): out, and on the shopping list.
  */
-export async function addStarterItems(db: Db, names: readonly string[], now: Date = new Date(), addedBy = "", actor = ""): Promise<StarterResult> {
+export async function addStarterItems(db: Db, names: readonly string[], missing: readonly string[] = [], now: Date = new Date(), addedBy = "", actor = ""): Promise<StarterResult> {
   const wanted = new Set(names.map(normalizeName));
+  const out = new Set(missing.map(normalizeName));
   const existing = await listItems(db);
   let added = 0;
   let skipped = 0;
@@ -80,7 +82,7 @@ export async function addStarterItems(db: Db, names: readonly string[], now: Dat
       skipped++;
       continue;
     }
-    await addItem(db, { name: item.name, place: starterPlace(item), category: item.category, amount: "0", unit: item.unit, want: "1", counted: "yes" }, now, addedBy, actor);
+    await addItem(db, { name: item.name, place: starterPlace(item), category: item.category, amount: out.has(normalizeName(item.name)) ? "0" : "1", unit: item.unit, want: "1", counted: "yes" }, now, addedBy, actor);
     added++;
   }
   return { added, skipped };
@@ -90,6 +92,11 @@ export async function addStarterItems(db: Db, names: readonly string[], now: Dat
 export function starterResultText({ added, skipped }: StarterResult): string {
   const base = added === 0 ? "לא נוספו פריטים" : added === 1 ? "נוסף פריט אחד" : `נוספו ${added} פריטים`;
   return skipped > 0 ? `${base} (${skipped} כבר במלאי)` : base;
+}
+
+/** Label of the have/missing switch on a picked item. */
+export function starterStateText(missing: boolean): string {
+  return missing ? "חסר" : "יש לנו";
 }
 
 /** Button text: "הוספת 3 פריטים". */

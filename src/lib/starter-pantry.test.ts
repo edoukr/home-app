@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { addItem, CATEGORIES, isCategory, isPlace, listItems } from "@/lib/inventory";
 import { isUnit } from "@/lib/units";
-import { addStarterItems, starterButtonText, starterGroups, starterPlace, starterResultText, STARTER_ITEMS } from "./starter-pantry";
+import { addStarterItems, starterButtonText, starterGroups, starterPlace, starterResultText, starterStateText, STARTER_ITEMS } from "./starter-pantry";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -37,12 +37,14 @@ describe("starter data", () => {
 describe("addStarterItems", () => {
   it("adds the ticked ones, empty and wanted", async () => {
     const db = getDb();
-    const result = await addStarterItems(db, ["חלב", "ביצים", "חלב", "לא קיים"], new Date(), "דנה", "a@b.c");
+    const result = await addStarterItems(db, ["חלב", "ביצים", "חלב", "לא קיים"], ["ביצים"], new Date(), "דנה", "a@b.c");
     expect(result).toEqual({ added: 2, skipped: 0 });
     const items = await listItems(db);
     expect(items.map((i) => i.name).sort()).toEqual(["ביצים", "חלב"]);
     const milk = items.find((i) => i.name === "חלב")!;
-    expect(milk).toMatchObject({ amount: 0, want: 1, place: "מקרר", category: "מוצרי חלב וביצים", addedBy: "דנה" });
+    const eggs = items.find((i) => i.name === "ביצים")!;
+    expect(eggs).toMatchObject({ amount: 0, want: 1 });
+    expect(milk).toMatchObject({ amount: 1, want: 1, place: "מקרר", category: "מוצרי חלב וביצים", addedBy: "דנה" });
   });
 
   it("skips names already in the pantry", async () => {
@@ -63,6 +65,11 @@ describe("texts", () => {
     expect(starterResultText({ added: 0, skipped: 0 })).toBe("לא נוספו פריטים");
     expect(starterResultText({ added: 1, skipped: 0 })).toBe("נוסף פריט אחד");
     expect(starterResultText({ added: 5, skipped: 2 })).toBe("נוספו 5 פריטים (2 כבר במלאי)");
+  });
+
+  it("labels the have/missing switch", () => {
+    expect(starterStateText(false)).toBe("יש לנו");
+    expect(starterStateText(true)).toBe("חסר");
   });
 
   it("labels the button", () => {
