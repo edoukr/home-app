@@ -26,9 +26,11 @@ test("shopping: recently bought chips put an item back in one tap", async ({ pag
   const chips = page.getByRole("group", { name: "נקנו לאחרונה" });
   const chip = chips.getByRole("button", { name: `להחזיר לרשימה: ${name}` });
   await expect(chip).toBeVisible();
+  await expect(page.getByText("קנינו לאחרונה:")).toBeVisible();
   await shot(page, "shopping-recent-chips");
   await chip.click();
   await expect(line(page, name)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: `נוסף: ${name}` })).toBeVisible();
   // It is on the list now, so the chip is gone.
   await expect(chip).toHaveCount(0);
   await buyIt(page, name);

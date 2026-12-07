@@ -209,7 +209,8 @@ export function needsBuying(item: Item): boolean {
 /** Why a counted item is on the list: "חסר 1". Empty when it is not low. */
 export function missingText(item: Item): string {
   if (!item.counted || !isLow(item)) return "";
-  return `חסר ${formatAmount(toBuy(item), item.unit)}`;
+  // No-break spaces keep "חסר 1 ק״ג" on one line.
+  return `חסר ${formatAmount(toBuy(item), item.unit)}`.replace(/ /g, " ");
 }
 
 /** The small line under the name: place, how fast it runs out, and why it is on the list. */
@@ -233,11 +234,11 @@ export function showCount(item: Item): boolean {
   return item.want !== DEFAULT_WANT || item.amount !== item.want;
 }
 
-/** The row chip: "נשארו 3" for items we count, the state for the rest, "" when there is nothing useful to show. */
+/** The row chip: "3" or "250 גרם" for items we count (no verb, so it fits at 320px), the state for the rest, "" when there is nothing useful to show. */
 export function rowChipText(item: Item): string {
   if (!showCount(item)) return "";
   if (!item.counted) return STATE_LABELS[item.state];
-  return `נשארו ${formatAmount(item.amount, item.unit)}`;
+  return formatAmount(item.amount, item.unit);
 }
 
 /** Pink chip: counted and below want, or not counted and not "יש". */
@@ -419,7 +420,7 @@ export async function adjustWant(db: Db, id: string, direction: number, actor = 
 
 /** "יש לנו הכול": amount = want, and it is no longer marked as needed. */
 export async function haveAll(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false }));
+  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false, ...(item.counted ? {} : { state: "have" as const }) }));
   if (!result) return;
   const { before, after } = result;
   const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
@@ -438,7 +439,7 @@ export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now
   const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
   await log(db, actor, after.needNow ? "list" : "unlist", itemEntity(after), changes, now);
   // "נגמר" teaches the rate; turning it off again is an undo.
-  if (after.needNow) await logOutUse(db, id, now);
+  if (after.needNow) await logOutUse(db, id, now, !needsBuying(before));
   else await removeOutUse(db, id);
 }
 
@@ -460,7 +461,7 @@ export async function cycleState(db: Db, id: string, actor = "", now: Date = new
   if (!result || result.after.state === result.before.state) return;
   const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
   await log(db, actor, result.after.state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
-  if (result.after.state === "out") await logOutUse(db, id, now);
+  if (result.after.state === "out") await logOutUse(db, id, now, !needsBuying(result.before));
   else if (result.before.state === "out") await removeOutUse(db, id);
 }
 

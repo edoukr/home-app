@@ -242,3 +242,29 @@ test("amounts written after the name or in words reach the list as amounts", asy
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
 });
+
+test("copying dishes twice does not duplicate them", async ({ page }) => {
+  await signIn(page);
+  const create = async (name: string, date: string) => {
+    await page.goto("/meals/new");
+    await page.getByLabel("שם הארוחה").fill(name);
+    await page.getByLabel("תאריך", { exact: true }).fill(date);
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  };
+  const addDish = async (name: string) => {
+    await page.getByLabel("שם המנה").fill(name);
+    await page.getByRole("button", { name: "+ מנה" }).click();
+    await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
+  };
+  await create("מקור", "01/11/2036");
+  for (const d of ["אורז", "סלט", "עוף"]) await addDish(d);
+  await create("יעד", "02/11/2036");
+
+  await page.getByLabel("מארוחה").selectOption({ index: 0 });
+  const copy = page.getByRole("button", { name: "העתקת מנות מארוחה אחרת" });
+  await copy.dblclick();
+  await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);
+  await copy.click();
+  await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);
+});

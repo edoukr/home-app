@@ -8,7 +8,8 @@ export type RowData = {
   id: string;
   name: string;
   counted: boolean;
-  needNow: boolean;
+  /** On the shopping list (marked, or low): the row offers "קניתי", not "נגמר". */
+  out: boolean;
   /** "נשארו 2" or the state. "" hides the chip. */
   chip: string;
   low: boolean;
@@ -70,9 +71,11 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
             {item.chip}
           </button>
         )}
-        <button type="button" className="cart-btn" aria-label={`נגמר: ${item.name}`} aria-pressed={item.needNow} onClick={() => run({ kind: "cart" })}>
-          {item.needNow ? "ברשימה ✓" : "נגמר"}
-        </button>
+        {item.out ? (
+          <button type="button" className="cart-btn" aria-label={`קניתי: ${item.name}`} onClick={() => run({ kind: "haveAll" })}>קניתי</button>
+        ) : (
+          <button type="button" className="cart-btn" aria-label={`נגמר: ${item.name}`} onClick={() => run({ kind: "cart" })}>נגמר</button>
+        )}
       </div>
       {open && item.counted && (
         <div className="inv-sheet" role="group" aria-label={`עריכת כמות: ${item.name}`}>

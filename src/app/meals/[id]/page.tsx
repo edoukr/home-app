@@ -6,12 +6,11 @@ import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { getDb } from "@/lib/db";
 import { loadMealPage, onListText, statusText } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
-import { costText, costValue, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
+import { costText, costValue, dishesWithoutPrep, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
   addDishPrepAction,
   addHouseDefaultsAction,
   addTaskAction,
-  copyDishesAction,
   deleteMealAction,
   removeDishAction,
   removeTaskAction,
@@ -19,6 +18,7 @@ import {
   toggleTaskAction,
 } from "../actions";
 import { CostForm } from "../cost-form";
+import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
 
 /** Prep or house tasks: ticks, a small add form, and what the section needs on top. */
@@ -127,16 +127,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         )}
         <DishForm mealId={id} />
         {copyFrom.length > 0 && (
-          <form action={copyDishesAction} className="expense-form" aria-label="העתקת מנות">
-            <input type="hidden" name="mealId" value={id} />
-            <label className="field">
-              <span>מארוחה</span>
-              <select name="fromId">
-                {copyFrom.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
-            </label>
-            <button type="submit" className="button button-quiet">העתקת מנות מארוחה קודמת</button>
-          </form>
+          <CopyDishesForm mealId={id} meals={copyFrom} />
         )}
       </section>
 
@@ -174,9 +165,11 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
       )}
 
       <TaskSection id={id} group="prep" title="הכנות" tasks={taskViews(meal, "prep")} whenDefault="dayBefore">
-        {meal.dishes.length > 0 && (
-          <div className="chips">
-            {meal.dishes.map((d) => (
+        {dishesWithoutPrep(meal).length > 0 && (
+          <>
+          <span className="field-hint" id="prep-label">הכנה למנה:</span>
+          <div className="chips" role="group" aria-labelledby="prep-label">
+            {dishesWithoutPrep(meal).map((d) => (
               <form key={d.id} action={addDishPrepAction}>
                 <input type="hidden" name="mealId" value={id} />
                 <input type="hidden" name="dishId" value={d.id} />
@@ -184,6 +177,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
               </form>
             ))}
           </div>
+          </>
         )}
       </TaskSection>
 

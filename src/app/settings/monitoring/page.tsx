@@ -15,6 +15,7 @@ import {
 import { versionText } from "@/lib/settings-info";
 import { loadWebView } from "@/lib/web-metrics";
 import { loadUsageSummary } from "@/lib/usage-events";
+import { durationText, loadMeasures, percentText } from "@/lib/measures";
 import { todayIso } from "@/lib/expenses";
 import { dayHeading } from "@/lib/sync-history";
 import { failuresText, loadUsageView, runsText } from "@/lib/usage";
@@ -25,12 +26,13 @@ export default async function MonitoringPage({ searchParams }: Props) {
   await connection();
   await requireAdmin();
   const period = parsePeriod((await searchParams).period);
-  const [server, cost, usage, web, appUsage] = await Promise.all([
+  const [server, cost, usage, web, appUsage, measures] =await Promise.all([
     loadServerView(cloudMonitoring(), period),
     loadCostView(getDb()),
     loadUsageView(getDb(), period),
     loadWebView(getDb()),
     loadUsageSummary(getDb(), period),
+    loadMeasures(getDb()),
   ]);
   const today = todayIso(new Date());
   return (
@@ -114,6 +116,34 @@ export default async function MonitoringPage({ searchParams }: Props) {
             <li key={p.key}><span>{p.label}</span><small>{p.text}</small></li>
           ))}
         </ul>
+      </section>
+
+      <h2 className="section-title">ארבעת המדדים</h2>
+      <section className="mon-usage" data-testid="measures">
+        {measures.map((w) => (
+          <div key={w.start} data-testid="measure-week" data-week={w.start}>
+            <h3>{w.label}</h3>
+            <ul className="mon-list">
+              <li data-testid="measure-opens">
+                <span>פתיחות לאדם</span>
+                <strong>{w.opens.length ? w.opens.map((o) => `${o.user}: ${o.count}`).join(" · ") : "—"}</strong>
+              </li>
+              <li data-testid="measure-typed">
+                <span>הוצאות בלי הקלדה ({w.expenses.auto} מתוך {w.expenses.total})</span>
+                <strong>{percentText(w.expenses.percent)}</strong>
+              </li>
+              <li data-testid="measure-time">
+                <span>זמן עד שנוסף משהו ({w.adds.count} הוספות, חציון)</span>
+                <strong>{durationText(w.adds.medianMs)}</strong>
+              </li>
+              <li data-testid="measure-surprises">
+                <span>״נגמר״ על משהו שלא היה ברשימה</span>
+                <strong>{w.surprises}</strong>
+              </li>
+            </ul>
+          </div>
+        ))}
+        <p className="mon-note">פתיחה = טעינת האפליקציה. זמן = מפתיחת מסך ההוספה עד שמירה.</p>
       </section>
 
       <h2 className="section-title">עלות</h2>

@@ -54,9 +54,11 @@ test("search filters the pantry, and נגמר puts the item on the list with und
   const out = page.getByRole("button", { name: `נגמר: ${milk}`, exact: true });
   await expect(out).toHaveText("נגמר");
   await out.click();
-  await expect(out).toHaveText("ברשימה ✓");
+  const bought = page.getByRole("button", { name: `קניתי: ${milk}`, exact: true });
+  await expect(bought).toHaveText("קניתי");
+  await expect(out).toHaveCount(0);
   await shot(page, "pantry-search");
-  await out.click();
+  await bought.click();
   await expect(out).toHaveText("נגמר");
 
   await search.fill("");

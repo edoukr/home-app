@@ -17,6 +17,9 @@ test("add, edit and delete an expense: three events and the full list", async ({
   await page.goto("/settings");
   await page.getByRole("link", { name: "פעולות" }).click();
   await page.getByRole("link", { name: "כל ההוצאות" }).click();
+  // Wait for the all-expenses tab first: text typed on the old tab is lost when the new one swaps in.
+  await expect(page).toHaveURL(/tab=all/);
+  await expect(page.getByTestId("all-filters")).toBeVisible();
   await page.getByLabel("חיפוש").fill(note);
   await page.getByRole("button", { name: "סינון" }).click();
   await expect(page.getByTestId("all-row")).toHaveCount(1);
@@ -91,9 +94,9 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await chip.click();
   const plus = page.getByRole("button", { name: `עוד: ${name}`, exact: true });
   for (let i = 0; i < 3; i++) await plus.click();
-  await expect(chip).toHaveText("נשארו 4");
+  await expect(chip).toHaveText("4");
   await page.reload();
-  await expect(chip).toHaveText("נשארו 4");
+  await expect(chip).toHaveText("4");
 
   // The full list has it, with the current quantity.
   await page.goto("/settings/audit?tab=items");
