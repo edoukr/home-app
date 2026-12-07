@@ -134,7 +134,10 @@ describe("buildMonthView", () => {
       ["2 במרץ", 1],
     ]);
     // newest first inside a day
-    expect(v.recent[0].items.map((i) => i.detail)).toEqual(["bob", "חלב · דנה"]);
+    expect(v.recent[0].items.map((i) => [i.note, i.who])).toEqual([
+      ["", "bob"],
+      ["חלב", "דנה"],
+    ]);
     expect(v.recent[0].items[0]).toMatchObject({ category: "רכב", amount: "₪25.50" });
   });
 
