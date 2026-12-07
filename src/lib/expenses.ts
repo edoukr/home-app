@@ -118,12 +118,20 @@ export async function addExpense(
   input: ExpenseInput,
   now: Date = new Date(),
   source: ExpenseSource = "manual",
+  id = "",
 ): Promise<AddResult> {
   const result = validateExpense(input, now);
   if (!result.ok) return result;
-  const expense = await db
-    .repo<Expense>("expenses")
-    .create({ ...result.value, paidBy, createdAt: now.toISOString(), source });
+  const repo = db.repo<Expense>("expenses");
+  const data = { ...result.value, paidBy, createdAt: now.toISOString(), source };
+  // A given id is the one of an expense deleted meanwhile: reusing it makes the other person's undo refuse.
+  let expense: Expense;
+  if (id) {
+    await repo.set(id, data);
+    expense = { id, ...data };
+  } else {
+    expense = await repo.create(data);
+  }
   await recordEvent(
     db,
     { section: "expenses", action: "add", entityId: expense.id, label: expenseLabel(expense), actor: paidBy, source: sourceName(source) },

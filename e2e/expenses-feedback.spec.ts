@@ -100,7 +100,6 @@ test("editing an expense the other person deleted says so and can save it as new
   await other.getByRole("button", { name: "מחיקת הוצאה" }).click();
   await other.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(other).toHaveURL(new RegExp(`/expenses\\?month=${y}-06$`));
-  await other.close();
 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("gone")).toContainText("ההוצאה נמחקה בינתיים");
@@ -112,4 +111,11 @@ test("editing an expense the other person deleted says so and can save it as new
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-06$`));
   await page.goto(`/expenses?month=${y}-06`);
   await expect(page.getByTestId("month-total")).toHaveText("₪27");
+
+  // The other person's undo comes late: the new copy took the id, so nothing is added twice.
+  await other.getByTestId("flash-toast").getByRole("button", { name: "ביטול" }).click();
+  await other.waitForTimeout(500);
+  await page.goto(`/expenses?month=${y}-06`);
+  await expect(page.getByTestId("month-total")).toHaveText("₪27");
+  await other.close();
 });

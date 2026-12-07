@@ -157,6 +157,18 @@ describe("addExpense", () => {
     });
   });
 
+  it("saves under a given id, so an undo of the old delete is refused", async () => {
+    const db = createMemoryDb();
+    const old = (await addExpense(db, "a@example.com", { amount: "33.5", category: "בית", note: "מתנה" }, NOW)) as { ok: true; expense: Expense };
+    const gone = (await deleteExpense(db, old.expense.id))!;
+    const again = await addExpense(db, "b@example.com", { amount: "35", category: "בית", note: "מתנה" }, NOW, "manual", gone.id);
+    expect(again).toMatchObject({ ok: true, expense: { id: gone.id, amount: 3500 } });
+    expect(await restoreExpense(db, gone)).toBe(false);
+    const all = await db.repo<Expense>("expenses").list();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ id: gone.id, amount: 3500, paidBy: "b@example.com" });
+  });
+
   it("saves nothing when invalid", async () => {
     const db = createMemoryDb();
     const result = await addExpense(db, "a@example.com", { amount: "", category: "רכב" }, NOW);
