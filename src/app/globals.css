@@ -573,7 +573,7 @@ span.month-step { border-color: transparent; }
 /* The buttons sit above the title: leave room (12px + 44px + gap) so they never cover it. */
 .room-header:has(.header-links) { padding-block-start: 72px; }
 .budget-line { font-weight: 700; opacity: 1 !important; }
-.budget-line[data-over="true"] { text-decoration: underline wavy var(--ink); text-underline-offset: 4px; }
+.budget-line[data-over="true"] { border-inline-start: 4px solid var(--rose); padding-inline-start: 8px; }
 .cat-bars li[data-over="true"] .cat-fill { background: var(--rose); }
 .cat-bars li[data-over="true"] .cat-amount { color: var(--ink); font-weight: 700; }
 .cat-track { background: color-mix(in srgb, var(--ink) 12%, var(--paper)); border-radius: var(--radius); }
