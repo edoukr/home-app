@@ -29,6 +29,8 @@ export default defineConfig({
       DATA_BACKEND: "memory",
       // Wednesday 2026-12-02, 12:00 in Jerusalem: chores run the same on any day (no Shabbat).
       CHORES_TEST_NOW: "1796205600000",
+      // A public key only: with it the page shows the "turn on" button.
+      VAPID_PUBLIC_KEY: "BJwxmMMjmSAG2HnA_R93eO8vhCbRxJFS5mNbj36CC2_Ie3Q3_p20CyYz3Zx4lgn13vaOpPGikm07-kANg1-XEmo",
       RISEUP_PAT: "e2e-token",
       RISEUP_API_BASE: "http://localhost:3101",
       // Fake Google (OAuth, Gmail) and Gemini, served by e2e/fake-riseup.mjs.

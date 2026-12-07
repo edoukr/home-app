@@ -91,6 +91,7 @@ export default async function Home({ searchParams }: Props) {
             )}
           </span>
         )}
+        <Link href="/settings/notifications" className="text-button">התראות</Link>
         <Link href="/privacy" className="text-button">פרטיות</Link>
         <form
           action={async () => {
