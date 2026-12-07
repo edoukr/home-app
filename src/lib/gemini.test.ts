@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { geminiModel, geminiUrl, METADATA_TOKEN_URL } from "./gemini";
+import { geminiMediaModel, geminiModel,geminiUrl, METADATA_TOKEN_URL } from "./gemini";
 
 const res = (body: unknown, ok = true, status = 200) => ({ ok, status, json: async () => body }) as Response;
 const answer = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
@@ -56,5 +56,23 @@ describe("geminiModel", () => {
     await expect(model("p", "t")).rejects.toThrow("gemini 500");
     await expect(model("p", "t")).rejects.toThrow("gemini 500");
     expect(onCall).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("geminiMediaModel", () => {
+  it("sends the recording as inline data and returns the JSON answer", async () => {
+    const f = vi.fn(async () => res(answer('{"ok":true}')));
+    const out = await geminiMediaModel({ GEMINI_API_BASE: "http://f" }, f)("prompt", "audio/webm", "QUJD");
+    expect(out).toEqual({ ok: true });
+    const sent = JSON.parse(((f.mock.calls[0] as unknown[])[1] as RequestInit).body as string);
+    expect(sent.contents[0].parts[0]).toEqual({ inlineData: { mimeType: "audio/webm", data: "QUJD" } });
+    expect(sent.systemInstruction.parts[0].text).toBe("prompt");
+  });
+  it("defaults to process.env and fetch", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(res(answer("{}")));
+    process.env.GEMINI_API_BASE = "http://fake";
+    await geminiMediaModel()("p", "audio/mp4", "AA");
+    delete process.env.GEMINI_API_BASE;
+    spy.mockRestore();
   });
 });

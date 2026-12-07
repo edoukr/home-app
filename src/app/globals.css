@@ -1449,3 +1449,9 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .stage-sheet { display: grid; gap: 8px; padding: 8px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .stage-sheet summary { cursor: pointer; text-align: center; list-style: none; }
 .proj-line { margin: 4px 0 8px; }
+
+/* ---------- Voice capture (home) ---------- */
+.voice { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.voice-recording { background: var(--rose); color: var(--on-paint); }
+.voice-expense { display: flex; flex-direction: column; gap: 8px; }
+.voice .field-row { align-items: center; }
