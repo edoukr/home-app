@@ -109,7 +109,7 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   // Delete: it stays in the full list as removed.
   await page.getByTestId("items-row").click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
   await page.goto("/settings/audit?tab=items");
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();

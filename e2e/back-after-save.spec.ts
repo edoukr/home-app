@@ -65,7 +65,7 @@ test("kitchen: back after saving an item edit leaves the stock list", async ({ p
   await page.goto("/inventory");
   await page.getByRole("link", { name: `${name} ירוק`, exact: true }).click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("meals: back after saving a meal edit leaves the meal", async ({ page }) => {

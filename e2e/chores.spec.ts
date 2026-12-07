@@ -41,7 +41,8 @@ async function remove(page: Page, path: string, link: string, button: string) {
   if ((await target.count()) === 0) return;
   await target.click();
   await page.getByRole("button", { name: button }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Pantry items delete at once (with an undo toast); the rest still ask.
+  if (button !== "מחיקת פריט") await page.getByRole("button", { name: "כן, למחוק" }).click();
 }
 
 test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async ({ page }) => {

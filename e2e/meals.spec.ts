@@ -87,8 +87,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await page.goto("/inventory");
   await page.getByRole("link", { name: "טחינה", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("meals say 'tomorrow', the form shows the weekday, and home shows the next meal", async ({ page }) => {
@@ -209,7 +208,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await page.goto("/inventory");
   await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("amounts written after the name or in words reach the list as amounts", async ({ page }) => {

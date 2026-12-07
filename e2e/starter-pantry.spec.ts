@@ -9,8 +9,8 @@ test.afterEach(async ({ page }) => {
     if ((await link.count()) === 0) continue;
     await link.click();
     await page.getByRole("button", { name: "מחיקת פריט" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
-    await expect(page).toHaveURL(/\/inventory$/);
+    await expect(page.getByTestId("delete-toast")).toBeVisible();
+    await expect(page).toHaveURL(/\/inventory(\?|$)/);
   }
 });
 

@@ -3,7 +3,7 @@ import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
 import { listStores, storeLabel } from "@/lib/stores";
-import { DAY_MS, daysLeft, daysLeftText, deleteUses, logOutUse, logUse, removeOutUse, runsOutSoon, type Rates } from "@/lib/inventory-usage";
+import { DAY_MS, daysLeft, daysLeftText, deleteUses, logOutUse, logUse, removeOutUse, runsOutSoon, USES_COLLECTION, type Rates, type Use } from "@/lib/inventory-usage";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
 export type Place = (typeof PLACES)[number];
@@ -507,6 +507,65 @@ export async function deleteItems(db: Db, ids: readonly string[], actor = "", no
   const unique = [...new Set(ids.filter(Boolean))];
   for (const id of unique) await deleteItem(db, id, actor, now);
   return unique.length;
+}
+
+export const TRASH = "inventory-trash";
+/** The undo toast lasts this long; the server allows undo a little longer. */
+export const DELETE_UNDO_SECONDS = 10;
+const TRASH_KEEP_MS = 60 * 60 * 1000;
+/** Deleting more than this many at once still asks first. */
+export const BULK_CONFIRM_OVER = 5;
+
+type TrashRecord = { id: string; by: string; createdAt: string; items: StoredItem[]; uses: Use[] };
+export type DeleteResult = { count: number; text: string; undoId: string };
+
+/** "נמחק: חלב" / "נמחקו 3 פריטים". */
+export function deletedText(names: readonly string[]): string {
+  return names.length === 1 ? `נמחק: ${names[0]}` : `נמחקו ${names.length} פריטים`;
+}
+
+/** Bulk delete asks first only above this many items. */
+export function needsBulkConfirm(count: number): boolean {
+  return count > BULK_CONFIRM_OVER;
+}
+
+/**
+ * Delete items and keep what is needed to bring them back (ids, rates, list state, uses).
+ * Old trash is purged here, no extra job. Missing ids are skipped.
+ */
+export async function deleteItemsWithUndo(db: Db, ids: readonly string[], by: string, actor = "", now: Date = new Date()): Promise<DeleteResult> {
+  const trash = db.repo<TrashRecord>(TRASH);
+  for (const old of await trash.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - TRASH_KEEP_MS).toISOString() }] })) {
+    await trash.delete(old.id);
+  }
+  const items: StoredItem[] = [];
+  const uses: Use[] = [];
+  for (const id of new Set(ids.filter(Boolean))) {
+    const item = await stored(db).get(id);
+    if (!item) continue;
+    items.push(item);
+    uses.push(...(await db.repo<Use>(USES_COLLECTION).list({ where: [{ field: "itemId", op: "==", value: id }] })));
+    await deleteItem(db, id, actor, now);
+  }
+  if (items.length === 0) return { count: 0, text: "", undoId: "" };
+  const record = await trash.create({ by, createdAt: now.toISOString(), items, uses });
+  return { count: items.length, text: deletedText(items.map((i) => i.name)), undoId: record.id };
+}
+
+/** Bring back what one delete removed, with the same ids. False when it is gone, too old or not yours. */
+export async function undoDelete(db: Db, undoId: string, by: string, actor = "", now: Date = new Date()): Promise<boolean> {
+  const trash = db.repo<TrashRecord>(TRASH);
+  const record = await trash.get(String(undoId));
+  if (!record || record.by !== by) return false;
+  // One undo per record, even when two taps arrive together.
+  await trash.delete(record.id);
+  if (now.getTime() - Date.parse(record.createdAt) > (DELETE_UNDO_SECONDS + 20) * 1000) return false;
+  for (const { id, ...item } of record.items) {
+    await stored(db).set(id, item);
+    await log(db, actor, "add", itemEntity(fromStored({ id, ...item })), [], now);
+  }
+  for (const { id, ...use } of record.uses) await db.repo<Use>(USES_COLLECTION).set(id, use);
+  return true;
 }
 
 /** "נבחר פריט אחד" / "נבחרו 3 פריטים" on the select bar. */
