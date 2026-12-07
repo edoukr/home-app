@@ -46,3 +46,15 @@ test("amount fields are left-to-right so a minus stays in front", async ({ page 
   await expect(amount).toHaveCSS("direction", "ltr");
   await expect(amount).toHaveValue("-5");
 });
+
+test("home buttons are one line and 44px+ high at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  await page.goto("/");
+  for (const name of ["+ הוספת הוצאה", "רשימת קניות"]) {
+    const box = (await page.getByRole("link", { name }).boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeLessThan(70);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+});
