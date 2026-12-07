@@ -1467,3 +1467,10 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .voice-recording { background: var(--rose); color: var(--on-paint); }
 .voice-expense { display: flex; flex-direction: column; gap: 8px; }
 .voice .field-row { align-items: center; }
+
+/* Add forms folded behind one quiet line; the empty state keeps them open. */
+.add-more { margin-block: 8px; }
+.add-more > summary { min-height: 44px; font-weight: 700; }
+.add-more[open] > .expense-form { margin-top: 8px; }
+.meal-ing-row .inv-chip { min-inline-size: 8rem; }
+.remove-x { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 1.5rem; cursor: pointer; }

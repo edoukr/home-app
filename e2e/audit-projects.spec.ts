@@ -32,6 +32,7 @@ test("projects: create, rename, change stage, task, delete: events and the full 
   await page.goto("/settings");
   await page.getByRole("link", { name: "פעולות" }).click();
   await page.getByRole("link", { name: "כל הפרויקטים" }).click();
+  await expect(page).toHaveURL(/tab=projects/);
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();
   await expect(page.getByTestId("projects-row")).toHaveCount(1);

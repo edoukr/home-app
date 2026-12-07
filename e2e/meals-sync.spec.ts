@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { shot, signIn, openAdd } from "./helpers";
 
 /** The number in "3 דברים לקנות" on the pantry tab. */
 async function pantryCount(page: Page): Promise<number> {
@@ -24,9 +24,10 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
     await expect(page).toHaveURL(/\/meals\/[^/?]+/);
   };
   const addDish = async (name: string, ingredients: string) => {
+    await openAdd(page, "+ מנה");
     await page.getByLabel("שם המנה").fill(name);
     await page.getByLabel(/מרכיבים/).fill(ingredients);
-    await page.getByRole("button", { name: "+ מנה" }).click();
+    await page.getByRole("button", { name: "הוספה", exact: true }).click();
     await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
   };
 
@@ -104,7 +105,7 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   // Clean up.
   await page.getByRole("link", { name: `מתנה ${id}`, exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
   await page.goto("/meals");
   for (const name of [meal, old]) {
     await page.getByRole("link", { name: new RegExp(name) }).click();
