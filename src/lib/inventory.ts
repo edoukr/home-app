@@ -209,7 +209,8 @@ export function needsBuying(item: Item): boolean {
 /** Why a counted item is on the list: "חסר 1". Empty when it is not low. */
 export function missingText(item: Item): string {
   if (!item.counted || !isLow(item)) return "";
-  return `חסר ${formatAmount(toBuy(item), item.unit)}`;
+  // No-break spaces keep "חסר 1 ק״ג" on one line.
+  return `חסר ${formatAmount(toBuy(item), item.unit)}`.replace(/ /g, " ");
 }
 
 /** The small line under the name: place, how fast it runs out, and why it is on the list. */
@@ -233,11 +234,11 @@ export function showCount(item: Item): boolean {
   return item.want !== DEFAULT_WANT || item.amount !== item.want;
 }
 
-/** The row chip: "נשארו 3" for items we count, the state for the rest, "" when there is nothing useful to show. */
+/** The row chip: "3" or "250 גרם" for items we count (no verb, so it fits at 320px), the state for the rest, "" when there is nothing useful to show. */
 export function rowChipText(item: Item): string {
   if (!showCount(item)) return "";
   if (!item.counted) return STATE_LABELS[item.state];
-  return `נשארו ${formatAmount(item.amount, item.unit)}`;
+  return formatAmount(item.amount, item.unit);
 }
 
 /** Pink chip: counted and below want, or not counted and not "יש". */

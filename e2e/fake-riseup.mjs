@@ -141,6 +141,19 @@ const server = http.createServer(async (req, res) => {
     // A recording (inline audio) is the voice note: "נגמר החלב ושילמתי 40 בשוק במזומן".
     let sent = "";
     for await (const chunk of req) sent += chunk;
+    if (sent.includes("photo of a shopping receipt")) {
+      // A receipt photo: store, date, total in shekels and lines.
+      const receipt = {
+        store: "שופרסל דיל",
+        date: "2026-03-09",
+        total: 87.4,
+        items: [
+          { name: "חלב תנובה 3%", quantity: 2, unit: "יח׳", price: 13.8 },
+          { name: "במבה", quantity: 1, unit: "יח׳", price: 6.9 },
+        ],
+      };
+      return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(receipt) }] } }] });
+    }
     if (sent.includes('"inlineData"')) {
       const voice = { items: ["חלב", "לחם"], expenses: [{ amount: 40, category: "מכולת", note: "שוק, מזומן" }] };
       return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(voice) }] } }] });

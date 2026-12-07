@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Db } from "@/lib/db";
 
 /** The four things we may tell a person about. */
-export const PUSH_TYPES = ["low", "bank", "connection", "chore"] as const;
+export const PUSH_TYPES = ["low", "bank", "connection", "chore", "bill"] as const;
 export type PushType = (typeof PUSH_TYPES)[number];
 
 export const PUSH_LABELS: Record<PushType, { title: string; hint: string }> = {
@@ -10,6 +10,7 @@ export const PUSH_LABELS: Record<PushType, { title: string; hint: string }> = {
   bank: { title: "תנועות מהבנק לאישור", hint: "הודעה אחת ביום, כשיש תנועות חדשות" },
   connection: { title: "חיבור שנפל", hint: "רייזאפ או מייל שלך שצריך לחבר מחדש" },
   chore: { title: "מטלה להיום", hint: "תזכורת בערב, אם משהו עוד לא סומן" },
+  bill: { title: "חשבון שלא הגיע", hint: "חשבון קבוע שעוד לא הגיע ביום הרגיל שלו" },
 };
 
 export const isPushType = (value: unknown): value is PushType => PUSH_TYPES.includes(value as PushType);
@@ -17,7 +18,7 @@ export const isPushType = (value: unknown): value is PushType => PUSH_TYPES.incl
 export type PushPrefs = Record<PushType, boolean>;
 
 /** Everything is on until a person turns it off. */
-export const DEFAULT_PREFS: PushPrefs = { low: true, bank: true, connection: true, chore: true };
+export const DEFAULT_PREFS: PushPrefs = { low: true, bank: true, connection: true, chore: true, bill: true };
 
 /** What the browser gives us when a person allows notifications. */
 export type PushKeys = { endpoint: string; p256dh: string; auth: string };

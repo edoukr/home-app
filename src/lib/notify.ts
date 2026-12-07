@@ -1,4 +1,5 @@
 import { listPending, pendingText } from "@/lib/bank-inbox";
+import { loadBills, overdueBills } from "@/lib/bills";
 import { isPaused, loadPause } from "@/lib/chore-pause";
 import { readChores } from "@/lib/chores";
 import type { Db } from "@/lib/db";
@@ -78,6 +79,19 @@ export function choreMessage(names: readonly string[], sent: ReadonlySet<string>
   return { type: "chore", title: "עוד לא סימנתם להיום", body: listText(names), url: "/chores", keys: [dayKey("chore", day)] };
 }
 
+/** A regular bill that has not come by its usual day. Told once per bill per month, one message a day. */
+export function billMessage(names: readonly string[], month: string, sent: ReadonlySet<string>, day: string): Message | undefined {
+  const fresh = names.filter((n) => !sent.has(`bill:${month}:${n}`));
+  if (fresh.length === 0 || sent.has(dayKey("bill", day))) return undefined;
+  return {
+    type: "bill",
+    title: "חשבון שעוד לא הגיע",
+    body: listText(fresh),
+    url: "/expenses/bills",
+    keys: [...fresh.map((n) => `bill:${month}:${n}`), dayKey("bill", day)],
+  };
+}
+
 export function connectionMessage(what: "gmail" | "riseup", since: string, sent: ReadonlySet<string>): Message | undefined {
   const key = `conn:${what}:${since}`;
   if (sent.has(key)) return undefined;
@@ -96,7 +110,7 @@ export type NotifyResult = { sent: number; skipped?: "quiet" | "off" | "nobody" 
 /**
  * Look at what changed and tell the people who asked to hear about it.
  * Runs after each sync (every 10 minutes). Never at night (22:00-08:00 Jerusalem).
- * Each thing is told once; low, bank and chore at most one message a day each.
+ * Each thing is told once; low, bank, chore and bill at most one message a day each.
  */
 export async function runNotifications(db: Db, send: Sender | undefined, env: Env = process.env, now: Date = new Date()): Promise<NotifyResult> {
   if (!send) return { sent: 0, skipped: "off" };
@@ -119,6 +133,7 @@ export async function runNotifications(db: Db, send: Sender | undefined, env: En
     const data = await readChores(db, now.getTime(), [], paused);
     return data.today.cards.filter((c) => !c.done).map((c) => c.chore.name);
   });
+  const bills = once(async () => overdueBills(await loadBills(db, day), day).map((b) => b.name));
   const riseup = once(async () => ({ state: await loadRiseupState(db), owner: (await loadRiseupAccount(db, env)).owner }));
   const gmail = once(() => listAccounts(db));
 
@@ -129,6 +144,7 @@ export async function runNotifications(db: Db, send: Sender | undefined, env: En
     if (prefs.low) messages.push(lowMessage(await lowItems(), known, day));
     if (prefs.bank) messages.push(bankMessage(await pending(), known, day));
     if (prefs.chore) messages.push(choreMessage(await undone(), known, day, hour));
+    if (prefs.bill) messages.push(billMessage(await bills(), day.slice(0, 7), known, day));
     if (prefs.connection) {
       const r = await riseup();
       if (r.state?.status === "expired" && r.owner === email) messages.push(connectionMessage("riseup", r.state.lastOkAt, known));

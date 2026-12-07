@@ -37,10 +37,11 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
 /** The sheet of one store: how many go back to stock, what we paid. */
 function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: (undoId: string, bought: string[]) => void; onCancel: () => void }) {
   const [error, setError] = useState("");
+  const [amount, setAmount] = useState("");
   const [pending, startTransition] = useTransition();
-  function submit(form: FormData) {
+  function submit() {
     startTransition(async () => {
-      const result = await finishAction(section.storeId, String(form.get("amount") ?? ""));
+      const result = await finishAction(section.storeId, amount);
       if (result.ok) onDone(result.undoId, result.bought);
       else setError(result.error);
     });
@@ -50,7 +51,7 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
       {finishSummary(section).map((text) => <strong key={text}>{text}</strong>)}
       <label className="field">
         <span>כמה שילמנו? (₪, לא חובה)</span>
-        <input name="amount" inputMode="decimal" autoComplete="off" aria-invalid={!!error} autoFocus />
+        <input name="amount" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={!!error} autoFocus />
         {error && <small className="field-error" role="alert">{error}</small>}
       </label>
       <div className="sug-actions">
@@ -125,9 +126,9 @@ function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void })
         })
       }
     >
-      <strong>לשמור במלאי? {names.join(", ")}</strong>
+      <strong>לשמור במלאי?</strong>
       {names.map((n) => (
-        <label key={n} className="check">
+        <label key={n} className="shop-pick">
           <input type="checkbox" checked={picked.includes(n)} onChange={(e) => setPicked(e.target.checked ? [...picked, n] : picked.filter((x) => x !== n))} />
           <span>{n}</span>
         </label>
@@ -180,6 +181,8 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
     <>
       <AddBox suggestions={suggestions} status={status} onResult={added} />
       {recent.length > 0 && (
+        <>
+        <span className="field-hint" id="recent-label">קנינו לאחרונה:</span>
         <div className="chips" role="group" aria-label="נקנו לאחרונה">
           {recent.map((n) => (
             <button
@@ -197,6 +200,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
             </button>
           ))}
         </div>
+        </>
       )}
       {shown.length === 0 && (
         <div className="empty">

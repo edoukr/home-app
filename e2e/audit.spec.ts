@@ -94,9 +94,9 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await chip.click();
   const plus = page.getByRole("button", { name: `עוד: ${name}`, exact: true });
   for (let i = 0; i < 3; i++) await plus.click();
-  await expect(chip).toHaveText("נשארו 4");
+  await expect(chip).toHaveText("4");
   await page.reload();
-  await expect(chip).toHaveText("נשארו 4");
+  await expect(chip).toHaveText("4");
 
   // The full list has it, with the current quantity.
   await page.goto("/settings/audit?tab=items");
