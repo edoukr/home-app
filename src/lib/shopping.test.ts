@@ -25,6 +25,7 @@ import {
   showStoreHeadings,
   lineSub,
   loadSections,
+  addStatusText,
   addToShopping,
   ONE_OFFS,
   type OneOff,
@@ -403,7 +404,7 @@ describe("one-offs", () => {
 
   it("a new name becomes a one-off line under בלי חנות, not a pantry item", async () => {
     const db = getDb();
-    expect(await addToShopping(db, "  נורות   לד ", "דנה", new Date("2026-12-04T10:00:00Z"))).toEqual({ ok: true, kind: "oneoff", name: "נורות לד" });
+    expect(await addToShopping(db, "  נורות   לד ", "דנה", new Date("2026-12-04T10:00:00Z"))).toEqual({ ok: true, kind: "oneoff", name: "נורות לד", already: false, store: "בלי חנות" });
     expect(await oneOffs()).toMatchObject([{ name: "נורות לד", checked: false, addedBy: "דנה", createdAt: "2026-12-04T10:00:00.000Z" }]);
     expect(await db.repo("inventory").list()).toHaveLength(0);
     const sections = await loadSections(db);
@@ -423,9 +424,40 @@ describe("one-offs", () => {
     const db = getDb();
     const milk = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "3", want: "1" });
     if (!milk.ok) throw new Error("setup");
-    expect(await addToShopping(db, " חלב ", "דנה")).toEqual({ ok: true, kind: "pantry", name: "חלב" });
+    expect(await addToShopping(db, " חלב ", "דנה")).toEqual({ ok: true, kind: "pantry", name: "חלב", already: false, store: "בלי חנות" });
     expect(await getItem(db, milk.item.id)).toMatchObject({ needNow: true, addedBy: "דנה", checked: false });
     expect(await oneOffs()).toHaveLength(0);
+  });
+
+  it("says when the name is already on the list, and changes nothing", async () => {
+    const db = getDb();
+    const first = await addToShopping(db, "מתנה", "דנה");
+    if (!first.ok) throw new Error("setup");
+    expect(first.already).toBe(false);
+    expect(addStatusText(first)).toBe("נוסף: מתנה · בלי חנות");
+    const again = await addToShopping(db, "מתנה", "יוסי");
+    expect(again).toEqual({ ok: true, kind: "oneoff", name: "מתנה", already: true, store: "בלי חנות" });
+    if (!again.ok) throw new Error("setup");
+    expect(addStatusText(again)).toBe("מתנה כבר ברשימה");
+    expect(await oneOffs()).toHaveLength(1);
+
+    const milk = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "3", want: "1" });
+    if (!milk.ok) throw new Error("setup");
+    expect(await addToShopping(db, "חלב", "דנה")).toMatchObject({ already: false });
+    expect(await addToShopping(db, "חלב", "יוסי")).toMatchObject({ kind: "pantry", already: true });
+    expect(await getItem(db, milk.item.id)).toMatchObject({ addedBy: "דנה" });
+    // Ticked: adding again puts it back as open.
+    await setLineChecked(db, `i:${milk.item.id}`, true);
+    expect(await addToShopping(db, "חלב", "דנה")).toMatchObject({ already: false });
+  });
+
+  it("names the store of a pantry item", async () => {
+    const db = getDb();
+    const shufersal = await db.repo("stores").create({ ...store("x", "שופרסל"), id: undefined } as never);
+    const milk = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "3", want: "1" });
+    if (!milk.ok) throw new Error("setup");
+    await db.repo("inventory").update(milk.item.id, { storeId: (shufersal as { id: string }).id });
+    expect(await addToShopping(db, "חלב", "דנה")).toMatchObject({ store: "שופרסל" });
   });
 
   it("rejects an empty or too long name", async () => {

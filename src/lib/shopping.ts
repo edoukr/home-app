@@ -292,7 +292,13 @@ export async function setLineChecked(db: Db, key: string, checked: boolean, acto
   if (name !== undefined && was !== checked) await log(db, actor, checked ? "tick" : "untick", { section: "inventory", id, name }, [], now);
 }
 
-export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string } | { ok: false; error: string };
+/** `already`: it was on the list and not ticked, so nothing changed. `store`: where it will be bought. */
+export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string; already: boolean; store: string } | { ok: false; error: string };
+
+/** What to tell the user after an add: "נוסף: חלב · שופרסל" or "חלב כבר ברשימה". */
+export function addStatusText(result: Extract<AddResult, { ok: true }>): string {
+  return result.already ? `${result.name} כבר ברשימה` : `נוסף: ${result.name} · ${result.store}`;
+}
 
 const squash = (s: string) => s.trim().replace(/\s+/g, " ");
 const sameName = (a: string, b: string) => squash(a).toLowerCase() === squash(b).toLowerCase();
@@ -311,18 +317,21 @@ export async function addToShopping(db: Db, name: string, addedBy: string, now: 
   if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.name };
   const match = findPantryItem(await listItems(db), clean);
   if (match) {
+    const store = effectiveStore(match, await listStores(db))?.name ?? NO_STORE_TITLE;
+    if (needsBuying(match) && !match.checked) return { ok: true, kind: "pantry", name: match.name, already: true, store };
     await db.repo<Item>(INVENTORY).mutate(match.id, () => ({ needNow: true, addedBy, checked: false }));
     await log(db, actor, "list", itemEntity(match), [], now);
-    return { ok: true, kind: "pantry", name: match.name };
+    return { ok: true, kind: "pantry", name: match.name, already: false, store };
   }
   const repo = db.repo<OneOff>(ONE_OFFS);
   const existing = (await repo.list()).find((o) => !o.mealId && sameName(o.name, clean));
+  if (existing && !existing.checked) return { ok: true, kind: "oneoff", name: clean, already: true, store: NO_STORE_TITLE };
   if (existing) await repo.update(existing.id, { checked: false });
   else {
     const created = await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
     await log(db, actor, "list", itemEntity(created), [], now);
   }
-  return { ok: true, kind: "oneoff", name: clean };
+  return { ok: true, kind: "oneoff", name: clean, already: false, store: NO_STORE_TITLE };
 }
 
 /** The stock fields a finish changes. */

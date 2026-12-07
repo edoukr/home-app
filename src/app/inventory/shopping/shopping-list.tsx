@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import {
+  addStatusText,
   checkedCount,
   countText,
   finishSummary,
@@ -12,6 +13,7 @@ import {
   showStoreHeadings,
   suggestNames,
   toggleLine,
+  type AddResult,
   type Line,
   type Section,
 } from "@/lib/shopping";
@@ -60,7 +62,7 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
 }
 
 /** One text field: type a name, Enter. No other setup. */
-function AddBox({ suggestions }: { suggestions: string[] }) {
+function AddBox({ suggestions, status, onResult }: { suggestions: string[]; status: string; onResult: (result: AddResult) => void }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -68,6 +70,7 @@ function AddBox({ suggestions }: { suggestions: string[] }) {
   function add(text: string) {
     startTransition(async () => {
       const result = await addLineAction(text);
+      onResult(result);
       if (result.ok) {
         setName("");
         setError("");
@@ -100,6 +103,7 @@ function AddBox({ suggestions }: { suggestions: string[] }) {
         disabled={pending}
       />
       {error && <small className="field-error" role="alert">{error}</small>}
+      {status && <small className="field-hint" role="status">{status}</small>}
     </form>
   );
 }
@@ -144,6 +148,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   const [openStore, setOpenStore] = useState<string | null>(null);
   const [undo, setUndo] = useState<string | null>(null);
   const [offer, setOffer] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
   const headings = showStoreHeadings(shown);
 
   // Both phones see the same ticks: look again when the app comes back to the front.
@@ -157,6 +162,14 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
     };
   }, [router]);
 
+  // What the last add did, for about 3 seconds.
+  useEffect(() => {
+    if (!status) return;
+    const t = setTimeout(() => setStatus(""), 3000);
+    return () => clearTimeout(t);
+  }, [status]);
+  const added = (result: AddResult) => setStatus(result.ok ? addStatusText(result) : "");
+
   const tick = (line: Line) =>
     startTransition(async () => {
       tickNow(line.key);
@@ -165,7 +178,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
 
   return (
     <>
-      <AddBox suggestions={suggestions} />
+      <AddBox suggestions={suggestions} status={status} onResult={added} />
       {recent.length > 0 && (
         <div className="chips" role="group" aria-label="נקנו לאחרונה">
           {recent.map((n) => (
@@ -176,7 +189,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
               aria-label={`להחזיר לרשימה: ${n}`}
               onClick={() =>
                 startTransition(async () => {
-                  await addLineAction(n);
+                  added(await addLineAction(n));
                 })
               }
             >
