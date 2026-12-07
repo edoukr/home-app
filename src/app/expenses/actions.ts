@@ -28,15 +28,20 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
   );
   if (!email) return { errors: { amount: "צריך להתחבר מחדש" }, values };
   // "Save as a new expense" after the old one was deleted: same form, without the id.
-  const id = formData.get("asNew") ? "" : String(formData.get("id") ?? "");
+  // It keeps the old id, so an undo of that delete finds the id taken and adds no second copy.
+  const asNew = !!formData.get("asNew");
+  const id = String(formData.get("id") ?? "");
   const db = getDb();
   const others = await loadOtherUsers(db, email);
-  const result = id
+  let result = id
     ? await updateExpense(db, id, values, new Date(), email, allowedPayer(email, values.paidBy, others))
     : await addExpense(db, resolvePayer(email, values.paidBy, others), values);
+  if (id && asNew && "notFound" in result) {
+    result = await addExpense(db, resolvePayer(email, values.paidBy, others), values, new Date(), "manual", id);
+  }
   const from = safeFrom(formData.get("from"));
   if (result.ok) {
-    if (!id) await recordAdd(db, "expense", formData.get("openMs"), userLabel(email), new Date());
+    if (!id || asNew) await recordAdd(db, "expense", formData.get("openMs"), userLabel(email), new Date());
     await setFlash(savedFlash(result.expense, from, todayIso(new Date())));
     redirect(afterSave(from, "/expenses"), RedirectType.replace);
   }
