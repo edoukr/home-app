@@ -23,6 +23,7 @@ import {
   lineCount,
   lineLabel,
   saveBoughtToPantry,
+  takeOverOneOff,
   showStoreHeadings,
   lineSub,
   loadSections,
@@ -582,5 +583,33 @@ describe("one-offs", () => {
     await addToShopping(db, "אורז", "דנה");
     const sections = await loadSections(db);
     expect((await loadSuggestionNames(db, sections)).sort()).toEqual(["חלב", "מטרייה"]);
+  });
+});
+
+describe("one-off and pantry item with the same name (#553)", () => {
+  it("undo after saving to the pantry keeps one thing: the item, back on the list ticked", async () => {
+    const db = getDb();
+    await addToShopping(db, "בננות", "דנה");
+    for (const l of sectionLines((await loadSections(db))[0])) await setLineChecked(db, l.key, true);
+    const r = await finishShopping(db, { storeId: "", amount: "", paidBy: "a" });
+    if (!r.ok) throw new Error(r.error);
+    await saveBoughtToPantry(db, r.bought, "דנה");
+    expect(await undoFinish(db, r.undoId, "a")).toBe(true);
+    expect(await db.repo<OneOff>(ONE_OFFS).list()).toHaveLength(0);
+    const item = (await (await import("@/lib/inventory")).listItems(db)).find((i) => i.name === "בננות");
+    expect(item).toMatchObject({ needNow: true, checked: true });
+  });
+
+  it("a new pantry item takes the place of a plain one-off with its name", async () => {
+    const db = getDb();
+    await addToShopping(db, "פטרוזיליה", "דנה");
+    await db.repo<OneOff>(ONE_OFFS).create({ name: "מרק", checked: false, addedBy: "", createdAt: "x", mealId: "m1" });
+    const added = await addItem(db, { name: "פטרוזיליה", place: "מקרר", category: "פירות וירקות", amount: "0", want: "1" });
+    if (!added.ok) throw new Error("add");
+    expect(await takeOverOneOff(db, " פטרוזיליה ", added.item.id, "דנה")).toBe(true);
+    expect(await db.repo<OneOff>(ONE_OFFS).list()).toHaveLength(1);
+    expect((await getItem(db, added.item.id))?.needNow).toBe(true);
+    expect(await takeOverOneOff(db, "מרק", added.item.id, "דנה")).toBe(false);
+    expect(await takeOverOneOff(db, "אין", added.item.id, "דנה")).toBe(false);
   });
 });

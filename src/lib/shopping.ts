@@ -530,6 +530,12 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
     await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, (p) => (p.done && !p.checked ? { done: false, checked: true } : undefined));
   }
   for (const o of undo.oneOffs) {
+    const saved = o.mealId ? undefined : findPantryItem(await listItems(db), o.name);
+    if (saved) {
+      // Saved to the pantry after the shop: the item takes the line's place, ticked.
+      await db.repo<Item>(INVENTORY).mutate(saved.id, () => ({ needNow: true, checked: true }));
+      continue;
+    }
     await db.repo<OneOff>(ONE_OFFS).create({ ...o, checked: true });
     if (o.mealId && o.mealKey) await setMealOverride(db, o.mealId, o.mealKey, "buy");
   }
@@ -557,6 +563,12 @@ export async function promoteOneOff(db: Db, oneOffId: string, itemId: string, by
   await repo.delete(oneOffId);
   await addToList(db, itemId, by, actor, now);
   return true;
+}
+
+/** A new pantry item with the name of a plain one-off line takes the line's place on the list. Returns true when it did. */
+export async function takeOverOneOff(db: Db, name: string, itemId: string, by: string, actor = "", now: Date = new Date()): Promise<boolean> {
+  const one = (await db.repo<OneOff>(ONE_OFFS).list()).find((o) => !o.mealId && sameName(o.name, name));
+  return one ? promoteOneOff(db, one.id, itemId, by, actor, now) : false;
 }
 
 /** Remember what was bought (one record per name, newest date wins). Records past the window are dropped. */
