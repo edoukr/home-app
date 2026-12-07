@@ -32,6 +32,9 @@ const NUMBER_WORDS: Record<string, number> = {
   שמונה: 8, תשע: 9, תשעה: 9, עשר: 10, עשרה: 10, תריסר: 12,
 };
 
+/** Bigger numbers are part of a name or a code, not an amount (10 ליטר, 5000 גרם are fine). */
+const MAX_QTY = 99_999;
+
 const FRACTIONS: Record<string, string> = { "½": ".5", "¼": ".25", "¾": ".75" };
 
 /** "1.5", "1,5", "½", "1½", "1/2", "2-3" (the larger), "x6", "6x", "×6". null when it is not a number. */
@@ -45,7 +48,7 @@ function readNumber(token: string): number | null {
   else if (/^\d+\/\d+$/.test(t)) n = Number(t.split("/")[0]) / Number(t.split("/")[1]);
   else if (/^\d+(\.\d+)?-\d+(\.\d+)?$/.test(t)) n = Math.max(...t.split("-").map(Number));
   else return null;
-  return Number.isFinite(n) && n > 0 ? round2(n) : null;
+  return n > 0 && n <= MAX_QTY ? round2(n) : null;
 }
 
 const bare = (word: string) => word.replace(/["'׳״.]/g, "").toLowerCase();

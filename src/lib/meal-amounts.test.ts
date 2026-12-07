@@ -71,6 +71,8 @@ describe("parseLine", () => {
     expect(parseLine("ליטר").qty).toBeNull();
     expect(parseLine("6 ליטר").qty).toBeNull();
     expect(parseLine("1/0 ביצים").qty).toBeNull();
+    expect(parseLine("לימון 1796661946748")).toEqual({ name: "לימון 1796661946748", qty: null, unit: "יח׳" });
+    expect(parseLine("99999 גרם קמח").qty).toBe(99999);
     expect(parseLine("שמן זית").qty).toBeNull();
     expect(parseLine("חלב 3%").qty).toBeNull();
   });
