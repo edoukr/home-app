@@ -3,7 +3,7 @@ import { shot, signIn } from "./helpers";
 
 test("settings: store and days changes show up under הגדרות", async ({ page }, testInfo) => {
   await signIn(page);
-  const name = `סופר-${testInfo.retry}-${Date.now() % 100000}`;
+  const name = `סופר-${testInfo.retry}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
   // Add a store, then change its kind and senders.
   await page.goto("/settings/stores/new");

@@ -486,6 +486,14 @@ test("chores: the list keeps a lasting ✓ and row place, and says when it was d
   const index = order.findIndex((t) => t.includes("ניקוי מקרר"));
 
   const circle = row.getByRole("button", { name: "סימון כבוצע: ניקוי מקרר" });
+  // Start from a known state: a retry (or another spec) may have left it ticked.
+  if ((await circle.getAttribute("aria-pressed")) === "true") {
+    const reset = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
+    await circle.click();
+    await reset;
+    await page.reload();
+  }
+  await expect(circle).toHaveAttribute("aria-pressed", "false");
   await circle.click();
   await expect(circle).toHaveAttribute("aria-pressed", "true");
   await expect(circle).toHaveText("✓");
