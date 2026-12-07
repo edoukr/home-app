@@ -35,10 +35,11 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
 /** The sheet of one store: how many go back to stock, what we paid. */
 function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: (undoId: string, bought: string[]) => void; onCancel: () => void }) {
   const [error, setError] = useState("");
+  const [amount, setAmount] = useState("");
   const [pending, startTransition] = useTransition();
-  function submit(form: FormData) {
+  function submit() {
     startTransition(async () => {
-      const result = await finishAction(section.storeId, String(form.get("amount") ?? ""));
+      const result = await finishAction(section.storeId, amount);
       if (result.ok) onDone(result.undoId, result.bought);
       else setError(result.error);
     });
@@ -48,7 +49,7 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
       {finishSummary(section).map((text) => <strong key={text}>{text}</strong>)}
       <label className="field">
         <span>כמה שילמנו? (₪, לא חובה)</span>
-        <input name="amount" inputMode="decimal" autoComplete="off" aria-invalid={!!error} autoFocus />
+        <input name="amount" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={!!error} autoFocus />
         {error && <small className="field-error" role="alert">{error}</small>}
       </label>
       <div className="sug-actions">

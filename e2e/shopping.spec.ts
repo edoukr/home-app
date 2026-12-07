@@ -107,6 +107,7 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("abc");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("הסכום");
+    await expect(page.getByLabel("כמה שילמנו? (₪, לא חובה)")).toHaveValue("abc");
     await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("87.50");
     await page.getByRole("button", { name: "שמירה" }).click();
 
