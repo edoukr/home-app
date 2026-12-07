@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approvedFlash,
+  budgetsSavedFlash,
   deletedFlash,
   encodeFlash,
   monthHref,
@@ -67,6 +68,12 @@ describe("deletedFlash / approvedFlash", () => {
       href: "/expenses",
     });
     expect(approvedFlash(2, ["2026-02-01", "2026-03-01"], TODAY)).toEqual({ text: "נוספו 2 הוצאות" });
+  });
+});
+
+describe("budgetsSavedFlash", () => {
+  it("says the budget was saved", () => {
+    expect(budgetsSavedFlash()).toEqual({ text: "התקציב נשמר" });
   });
 });
 
