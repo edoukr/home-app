@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, openAdd } from "./helpers";
 
 // The server clock is pinned to Wednesday 2026-12-02 12:00 (see playwright.config.ts).
 
@@ -41,7 +41,8 @@ async function remove(page: Page, path: string, link: string, button: string) {
   if ((await target.count()) === 0) return;
   await target.click();
   await page.getByRole("button", { name: button }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Pantry items delete at once (with an undo toast); the rest still ask.
+  if (button !== "מחיקת פריט") await page.getByRole("button", { name: "כן, למחוק" }).click();
 }
 
 test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async ({ page }) => {
@@ -298,8 +299,9 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(page.getByRole("heading", { name: "ארוחת שבת" })).toBeVisible();
 
   // A dish gets its prep line in one tap, and the house defaults come in one tap.
+  await openAdd(page, "+ מנה");
   await page.getByLabel("שם המנה").fill("חומוס");
-  await page.getByRole("button", { name: "+ מנה" }).click();
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
   await expect(page.getByTestId("dishes").getByRole("heading", { name: "חומוס" })).toBeVisible();
   await page.getByRole("button", { name: "הכנה למנה חומוס" }).click();
   await expect(page.getByTestId("tasks-prep")).toContainText("חומוס");

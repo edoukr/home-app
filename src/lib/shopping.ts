@@ -361,7 +361,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
-  nothing: "אין פריטים מסומנים",
+  nothing: "הקנייה כבר נשמרה",
   amount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
 

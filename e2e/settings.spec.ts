@@ -112,8 +112,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await page.goto("/inventory");
     await page.getByRole("link", { name, exact: true }).click();
     await page.getByRole("button", { name: "מחיקת פריט" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
-    await expect(page).toHaveURL(/\/inventory$/);
+    await expect(page.getByTestId("delete-toast")).toBeVisible();
   }
 });
 
@@ -136,6 +135,5 @@ test("settings: items without a rate say they are still learning", async ({ page
   await page.goto("/inventory");
   await page.getByRole("link", { name }).click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });

@@ -23,8 +23,8 @@ async function removeItem(page: Page, name: string) {
   await page.goto("/inventory");
   await page.getByRole("link", { name, exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
+  await expect(page).toHaveURL(/\/inventory(\?|$)/);
 }
 
 const chip = (page: Page, name: string) => page.getByRole("button", { name: `כמות: ${name}`, exact: true });
@@ -237,7 +237,7 @@ test("suggestions: 'אולי נגמר?' can add to the list or hide", async ({ p
   for (const name of [add, skip]) await removeItem(page, name);
 });
 
-test("edit and delete an item (delete asks first)", async ({ page }) => {
+test("edit and delete an item (deletes at once, with an undo)", async ({ page }) => {
   await signIn(page);
   const name = `קפה ${Date.now()}`;
   await addItem(page, { name, place: "מזווה", amount: "2" });
@@ -248,11 +248,34 @@ test("edit and delete an item (delete asks first)", async ({ page }) => {
 
   await page.getByRole("link", { name: `${name} טורקי`, exact: true }).click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "לא, להשאיר" }).click();
-  await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toContainText(`נמחק: ${name} טורקי`);
+  await expect(page.getByRole("link", { name: `${name} טורקי`, exact: true })).toHaveCount(0);
+  // Undo: it comes back and the toast goes.
+  await page.getByTestId("delete-toast").getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByTestId("delete-toast")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: `${name} טורקי`, exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/inventory$/);
-  await expect(page.getByText(`${name} טורקי`)).toHaveCount(0);
+  await removeItem(page, `${name} טורקי`);
+});
+
+test("undo of a delete brings back the item with its refill rate", async ({ page }) => {
+  await signIn(page);
+  const name = `אורז ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה", amount: "5", want: "1" });
+  await chip(page, name).click();
+  for (const n of [4, 3, 2]) {
+    await sheetButton(page, "פחות", name).click();
+    await expect(chip(page, name)).toHaveText(`${n}`);
+  }
+  await page.getByRole("link", { name, exact: true }).first().click();
+  await expect(page.getByTestId("rate")).toContainText("קצב: ~");
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await page.getByTestId("delete-toast").getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();
+  await page.getByRole("link", { name, exact: true }).first().click();
+  await expect(page.getByTestId("rate")).toContainText("קצב: ~");
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("quick add: name and Save, place follows the category, then a fresh form", async ({ page }) => {
@@ -373,8 +396,8 @@ test("the edit page shows how fast an item is used", async ({ page }) => {
   await page.getByRole("link", { name, exact: true }).first().click();
   await expect(page.getByTestId("rate")).toContainText("קצב: ~");
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
+  await expect(page).toHaveURL(/\/inventory(\?|$)/);
 });
 
 test("320px: a long name stays on one line next to its chip and cart", async ({ page }) => {
@@ -529,8 +552,7 @@ test("editing an item the other person deleted says so and can add it again", as
   const other = await context.newPage();
   await other.goto(page.url());
   await other.getByRole("button", { name: "מחיקת פריט" }).click();
-  await other.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(other).toHaveURL(/\/inventory$/);
+  await expect(other.getByTestId("delete-toast")).toBeVisible();
   await other.close();
 
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -543,8 +565,7 @@ test("editing an item the other person deleted says so and can add it again", as
   await page.getByRole("link", { name, exact: true }).first().click();
   await expect(page.getByLabel("כמות", { exact: true })).toHaveValue("5");
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("new item: plurals and staples get a category guess", async ({ page }) => {
@@ -576,7 +597,7 @@ test("one tap on a row does not refetch the whole app in the background", async 
   expect(gets.filter((u) => /\/inventory\/[^/?]+(\?|$)/.test(u) && !u.includes("/shopping"))).toEqual([]);
 });
 
-test("select mode: pick several items and delete them together (asks first)", async ({ page }) => {
+test("select mode: pick several items and delete them together (at once, with undo)", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
   const names = [`בחירה א ${id}`, `בחירה ב ${id}`, `בחירה ג ${id}`];
@@ -592,26 +613,55 @@ test("select mode: pick several items and delete them together (asks first)", as
   await expect(page.getByTestId("picked-count")).toHaveText("נבחרו 2 פריטים");
   await shot(page, "inventory-select");
 
-  // Asks first; "no" keeps everything.
+  // Up to 5 items delete at once, with an undo toast.
   await page.getByRole("button", { name: "מחיקה", exact: true }).click();
-  await expect(page.getByRole("alertdialog", { name: "אישור מחיקה" })).toContainText("למחוק 2 פריטים?");
-  await page.getByRole("button", { name: "לא, להשאיר" }).click();
-  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByRole("alertdialog", { name: "אישור מחיקה" })).toHaveCount(0);
+  await expect(page.getByTestId("delete-toast")).toContainText("נמחקו 2 פריטים");
+  await shot(page, "inventory-deleted-undo");
 
   // Back to the normal list: the two are gone, the third stays.
   await expect(page.getByRole("button", { name: "בחירה", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("link", { name: names[0], exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: names[1], exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: names[2], exact: true })).toBeVisible();
+
+  // Undo brings both back.
+  await page.getByTestId("delete-toast").getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByRole("link", { name: names[0], exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: names[1], exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("link", { name: names[0], exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: names[0], exact: true })).toBeVisible();
 
   // "בחירת הכול" picks what the search shows.
   await page.getByRole("searchbox", { name: "חיפוש במלאי" }).fill(String(id));
   await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await page.getByRole("button", { name: "בחירת הכול" }).click();
-  await expect(page.getByTestId("picked-count")).toHaveText("נבחר פריט אחד");
+  await expect(page.getByTestId("picked-count")).toHaveText("נבחרו 3 פריטים");
+  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await expect(page.getByTestId("no-match")).toBeVisible();
+});
+
+test("select mode: deleting more than 5 items asks first", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const names = [1, 2, 3, 4, 5, 6].map((n) => `מחיקה המונית ${n} ${id}`);
+  for (const name of names) await addItem(page, { name, place: "מזווה" });
+  await page.goto("/inventory");
+  await page.getByRole("searchbox", { name: "חיפוש במלאי" }).fill(String(id));
+  await page.getByRole("button", { name: "בחירה", exact: true }).click();
+  await page.getByRole("button", { name: "בחירת הכול" }).click();
+  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await expect(page.getByRole("alertdialog", { name: "אישור מחיקה" })).toContainText("למחוק 6 פריטים?");
+  await page.getByRole("button", { name: "לא, להשאיר" }).click();
+  await expect(page.getByRole("checkbox", { name: `בחירה: ${names[0]}` })).toBeVisible();
+  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toContainText("נמחקו 6 פריטים");
+  await page.getByTestId("delete-toast").getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByRole("link", { name: names[5], exact: true })).toBeVisible();
+  // Clean up.
+  await page.getByRole("button", { name: "בחירה", exact: true }).click();
+  await page.getByRole("button", { name: "בחירת הכול" }).click();
   await page.getByRole("button", { name: "מחיקה", exact: true }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page.getByTestId("no-match")).toBeVisible();
