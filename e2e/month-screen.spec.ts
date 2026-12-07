@@ -76,3 +76,16 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await expect(page.locator(".split-legend li")).toHaveCount(1);
   await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
 });
+
+test("month screen: a day split between recent and the rest keeps a date heading", async ({ page }, testInfo) => {
+  const y = 2005 + testInfo.retry;
+  await signIn(page);
+  for (let i = 1; i <= 6; i++) {
+    await add(page, { amount: "10", category: "מכולת", note: `יום עמוס ${i}`, date: `${y}-03-10` });
+  }
+  await page.goto(`/expenses?month=${y}-03`);
+  await expect(page.getByTestId("recent-list").locator(".day-title")).toHaveCount(1);
+  const rest = page.locator(".day-title", { hasText: "(המשך)" });
+  await expect(rest).toHaveCount(1);
+  await expect(rest).toContainText("10");
+});
