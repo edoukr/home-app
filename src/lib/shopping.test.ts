@@ -13,6 +13,7 @@ import {
   expenseNote,
   finishShopping,
   finishSummary,
+  splitExpense,
   forMealText,
   loadSuggestionNames,
   mealsText,
@@ -286,6 +287,43 @@ describe("storage", () => {
     expect(expenses).toHaveLength(1);
     expect(expenses[0]).toMatchObject({ amount: 8750, category: "מכולת", paidBy: "a@x.com", date: "2026-12-04", note: "שופרסל · קניות: 2 פריטים" });
     expect((await record(s.db, r.undoId)).expenseId).toBe(expenses[0].id);
+  });
+
+  it("finish: priced project items are split from the groceries, and undo removes both", async () => {
+    const s = await setup();
+    await s.db.repo("project-items").update(s.paint.id, { price: 3000 });
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "87.50", paidBy: "a@x.com" }, new Date("2026-12-04T10:00:00Z"));
+    if (!r.ok) throw new Error(r.error);
+    const rows = (await s.db.repo<Expense>("expenses").list()).map((e) => [e.amount, e.category, e.note]);
+    expect(rows).toEqual([
+      [3000, "בית", "שופרסל · קניות: פרויקט " + s.project.name],
+      [5750, "מכולת", "שופרסל · קניות: פריט אחד"],
+    ]);
+    expect(await undoFinish(s.db, r.undoId, "a@x.com", new Date("2026-12-04T10:01:00Z"))).toBe(true);
+    expect(await s.db.repo("expenses").list()).toHaveLength(0);
+  });
+
+  it("finish: project prices equal to the sum make only the project expense; a smaller sum keeps one expense", async () => {
+    const s = await setup();
+    await s.db.repo("project-items").update(s.paint.id, { price: 3000 });
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    await finishShopping(s.db, { storeId: s.shop.id, amount: "30", paidBy: "a" });
+    expect((await s.db.repo<Expense>("expenses").list()).map((e) => [e.amount, e.category])).toEqual([[3000, "בית"]]);
+    await s.db.repo("project-items").update(s.paint.id, { done: false, checked: true });
+    await s.db.repo("expenses").list().then((l) => Promise.all(l.map((e) => s.db.repo("expenses").delete(e.id))));
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await finishShopping(s.db, { storeId: s.shop.id, amount: "20", paidBy: "a" });
+    expect(await s.db.repo<Expense>("expenses").list()).toMatchObject([{ amount: 2000, category: "מכולת", note: "שופרסל · קניות: 2 פריטים" }]);
+  });
+
+  it("splitExpense: only project items ticked and a larger sum, no store", () => {
+    expect(splitExpense(5000, [{ project: "מטבח", price: 3000 }, { project: "מטבח", price: 500 }], [{ key: "p:1" }, { key: "p:2" }], "")).toEqual([
+      { agorot: 3500, category: "בית", note: "קניות: פרויקט מטבח" },
+      { agorot: 1500, category: "בית", note: "קניות: 2 פריטים" },
+    ]);
+    expect(splitExpense(100, [], [{ key: "p:1" }], "")).toBeNull();
   });
 
   it("finish: no sum, no expense; not counted items go back to יש; extra stock stays", async () => {
