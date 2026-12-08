@@ -200,8 +200,9 @@ async function main() {
   if (!next) return console.log("queue empty");
   console.log(`build: ${next.number} ${next.title}`);
   if (!dry) {
-    gh("issue", "edit", String(next.number), "--add-label", "agent:build");
+    // Start first: if the dispatch fails, the issue stays in the queue.
     gh("workflow", "run", "claude.yml", "-f", `issue=${next.number}`);
+    gh("issue", "edit", String(next.number), "--add-label", "agent:build");
   }
 }
 
