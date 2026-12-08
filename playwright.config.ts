@@ -52,6 +52,9 @@ export default defineConfig({
       MONITORING_API_BASE: "http://localhost:3101",
       GITHUB_FEEDBACK_TOKEN: "e2e-token",
       GITHUB_API_BASE: "http://localhost:3101",
+      // Fake Home Assistant (e2e/fake-ha.mjs), same server.
+      HA_URL: "http://localhost:3101",
+      HA_TOKEN: "e2e-token",
     },
   },
   ],
