@@ -1,0 +1,413 @@
+/**
+ * The smart-home page: Hebrew names for Home Assistant entities, the view the
+ * page shows, and the only actions the page may send to Home Assistant.
+ */
+import { dateText } from "@/lib/dates";
+import { todayIso } from "@/lib/expenses";
+import { callService, getStates, haConfig, type FetchFn, type HaCall, type HaState } from "@/lib/ha";
+
+type Env = Record<string, string | undefined>;
+
+/** Rooms in the order the page shows them. */
+export const ROOMS = [
+  { key: "living", name: "סלון" },
+  { key: "kitchen", name: "מטבח" },
+  { key: "bedroom", name: "חדר שינה" },
+  { key: "office", name: "משרד" },
+  { key: "workshop", name: "סדנה" },
+  { key: "entrance", name: "כניסה" },
+  { key: "bathroom", name: "אמבטיה" },
+  { key: "small-bathroom", name: "שירותים" },
+  { key: "other", name: "עוד" },
+] as const;
+
+export type RoomKey = (typeof ROOMS)[number]["key"];
+
+type Named = { name: string; room?: RoomKey };
+
+/**
+ * Hebrew names. Home Assistant keeps its English names; anything not listed here
+ * shows with its HA name (lights and ACs under "עוד").
+ */
+export const NAMES: Readonly<Record<string, Named>> = {
+  // Lights
+  "light.wiz_tunable_white_5cf14a": { name: "ליד החלון", room: "living" },
+  "light.wiz_tunable_white_5b4ca4": { name: "פנימית", room: "living" },
+  "light.wiz_dimmable_white_5a76d2": { name: "מנורה עומדת", room: "living" },
+  "light.wiz_tunable_white_5b299e": { name: "ליד החלון", room: "kitchen" },
+  "light.wiz_tunable_white_6fd8d2": { name: "פנימית", room: "kitchen" },
+  "light.wiz_tunable_white_2b87a0": { name: "שולחן האוכל", room: "kitchen" },
+  "light.wiz_tunable_white_5b2620": { name: "תקרה", room: "bedroom" },
+  "light.wiz_tunable_white_2677e2": { name: "תקרה", room: "office" },
+  "light.workshop_wiz_tunable_white_2b85fc": { name: "תקרה", room: "workshop" },
+  "light.wiz_tunable_white_5b1382": { name: "כניסה", room: "entrance" },
+  "light.wiz_tunable_white_800e72": { name: "מדרגות", room: "entrance" },
+  "light.wiz_tunable_white_2673a0": { name: "תקרה", room: "bathroom" },
+  "light.wiz_dimmable_white_5a70a0": { name: "תקרה", room: "small-bathroom" },
+  // ACs
+  "climate.living_room_living_room_ac": { name: "מזגן", room: "living" },
+  "climate.bedroom_bedroom_ac": { name: "מזגן", room: "bedroom" },
+  "climate.office_office_ac": { name: "מזגן", room: "office" },
+  // Thermometers (inside the ACs)
+  "sensor.living_room_living_room_ac_indoor_temperature": { name: "סלון", room: "living" },
+  "sensor.bedroom_bedroom_ac_indoor_temperature": { name: "חדר שינה", room: "bedroom" },
+  "sensor.office_office_ac_indoor_temperature": { name: "משרד", room: "office" },
+  "sensor.living_room_living_room_ac_outdoor_temperature": { name: "בחוץ" },
+  // Scripts, in button order
+  "script.evening_lights": { name: "אורות ערב" },
+  "script.dinner_lights": { name: "ארוחת ערב" },
+  "script.night_lights": { name: "לילה" },
+  "script.restore_current_mode": { name: "אורות לפי השעה" },
+  "script.all_lights_off": { name: "לכבות הכל" },
+  // Automations, in list order
+  "automation.lights_1_evening_90_min_before_sunset": { name: "ערב (שעה וחצי לפני השקיעה)" },
+  "automation.lights_2_dinner_time_19_00": { name: "ארוחת ערב (19:00)" },
+  "automation.lights_3_night_21_00": { name: "לילה (21:00)" },
+  "automation.lights_4_all_off_00_00": { name: "כיבוי הכל (00:00)" },
+  "automation.presence_coming_home_lights_back_on": { name: "חוזרים הביתה: האורות נדלקים" },
+  "automation.presence_everyone_left_lights_off": { name: "כולם יצאו: האורות כבים" },
+  "automation.rule_standing_entrance_max_50": { name: "כלל: עוצמה מרבית (עומדת וכניסה 50%, שולחן 40%)" },
+  "automation.rule_always_warmest_colour": { name: "כלל: הגוון הכי חם" },
+  "automation.rule_living_room_internal_never_on": { name: "כלל: הפנימית בסלון לא נדלקת" },
+};
+
+/**
+ * Never shown and never called: scripts that need inputs, and automations that only
+ * answer a notification button.
+ */
+export const HIDDEN: ReadonlySet<string> = new Set([
+  "script.fade_lights",
+  "automation.presence_undo_notification_button",
+  "automation.presence_turn_off_notification_button",
+]);
+
+export const MODES: Readonly<Record<string, string>> = {
+  cool: "קירור",
+  heat: "חימום",
+  auto: "אוטומטי",
+  dry: "ייבוש",
+  fan_only: "מאוורר",
+};
+
+export const FANS: Readonly<Record<string, string>> = {
+  auto: "אוטומטי",
+  silent: "שקט",
+  low: "נמוך",
+  medium: "בינוני",
+  high: "גבוה",
+  full: "מלא",
+};
+
+export type Option = { value: string; label: string };
+
+export type LightView = {
+  id: string;
+  name: string;
+  on: boolean;
+  /** 1-100, null when off or not dimmable. */
+  brightness: number | null;
+  dimmable: boolean;
+  available: boolean;
+};
+
+export type AcView = {
+  id: string;
+  name: string;
+  on: boolean;
+  /** The running mode ("cool"), "" when off. */
+  mode: string;
+  target: number | null;
+  min: number;
+  max: number;
+  step: number;
+  modes: Option[];
+  fan: string;
+  fans: Option[];
+  available: boolean;
+};
+
+export type RoomView = { key: RoomKey; name: string; lights: LightView[]; acs: AcView[] };
+export type ScriptView = { id: string; name: string; running: boolean; available: boolean };
+export type AutomationView = { id: string; name: string; on: boolean; last: string; available: boolean };
+export type Reading = { id: string; name: string; value: string };
+
+export type SmartHomeView = {
+  temperatures: Reading[];
+  scripts: ScriptView[];
+  automations: AutomationView[];
+  rooms: RoomView[];
+  lightsOn: number;
+};
+
+const degrees = new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 });
+
+/** "17°", "16.5°". */
+export function formatDegrees(value: number): string {
+  return `${degrees.format(value)}°`;
+}
+
+const clock = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Jerusalem",
+});
+
+/** "היום 19:00", "אתמול 21:00", "03/12/2026 19:00"; "עוד לא רץ" when never. */
+export function lastRunText(iso: unknown, now: Date): string {
+  const when = typeof iso === "string" ? new Date(iso) : null;
+  if (!when || Number.isNaN(when.getTime())) return "עוד לא רץ";
+  return `${dateText(todayIso(when), todayIso(now))} ${clock.format(when)}`;
+}
+
+function num(value: unknown): number | null {
+  const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+function nameOf(s: HaState): string {
+  const friendly = s.attributes.friendly_name;
+  return NAMES[s.entity_id]?.name ?? (typeof friendly === "string" && friendly ? friendly : s.entity_id);
+}
+
+function roomOf(id: string): RoomKey {
+  return NAMES[id]?.room ?? "other";
+}
+
+/** Listed entities first, in table order; the rest after, by name. */
+function byTable<T extends { id: string; name: string }>(items: T[]): T[] {
+  const order = Object.keys(NAMES);
+  const rank = (id: string) => {
+    const i = order.indexOf(id);
+    return i === -1 ? order.length : i;
+  };
+  return [...items].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name, "he"));
+}
+
+const usable = (s: HaState) => s.state !== "unavailable" && s.state !== "unknown";
+
+function light(s: HaState): LightView {
+  const modes = strings(s.attributes.supported_color_modes);
+  const dimmable = modes.some((m) => m !== "onoff");
+  const raw = num(s.attributes.brightness);
+  const on = s.state === "on";
+  return {
+    id: s.entity_id,
+    name: nameOf(s),
+    on,
+    brightness: on && dimmable && raw !== null ? Math.max(1, Math.round((raw / 255) * 100)) : null,
+    dimmable,
+    available: usable(s),
+  };
+}
+
+function options(values: string[], labels: Readonly<Record<string, string>>): Option[] {
+  return values.filter((v) => v !== "off").map((v) => ({ value: v, label: labels[v] ?? v }));
+}
+
+function ac(s: HaState): AcView {
+  const on = usable(s) && s.state !== "off";
+  return {
+    id: s.entity_id,
+    name: nameOf(s),
+    on,
+    mode: on ? s.state : "",
+    target: num(s.attributes.temperature),
+    min: num(s.attributes.min_temp) ?? 16,
+    max: num(s.attributes.max_temp) ?? 30,
+    step: num(s.attributes.target_temp_step) ?? 1,
+    modes: options(strings(s.attributes.hvac_modes), MODES),
+    fan: typeof s.attributes.fan_mode === "string" ? s.attributes.fan_mode : "",
+    fans: options(strings(s.attributes.fan_modes), FANS),
+    available: usable(s),
+  };
+}
+
+export function buildView(states: readonly HaState[], now: Date): SmartHomeView {
+  const shown = states.filter((s) => !HIDDEN.has(s.entity_id));
+  const domain = (d: string) => shown.filter((s) => s.entity_id.startsWith(`${d}.`));
+
+  const lights = domain("light").map(light);
+  const acs = domain("climate").map(ac);
+  const rooms = ROOMS.map(({ key, name }) => ({
+    key,
+    name,
+    lights: byTable(lights.filter((l) => roomOf(l.id) === key)),
+    acs: byTable(acs.filter((a) => roomOf(a.id) === key)),
+  })).filter((r) => r.lights.length > 0 || r.acs.length > 0);
+
+  // Only the listed thermometers: HA has dozens of other sensors.
+  const temperatures = byTable(
+    domain("sensor")
+      .filter((s) => NAMES[s.entity_id] && num(s.state) !== null)
+      .map((s) => ({ id: s.entity_id, name: nameOf(s), value: formatDegrees(num(s.state)!) })),
+  );
+
+  const scripts = byTable(
+    domain("script").map((s) => ({ id: s.entity_id, name: nameOf(s), running: s.state === "on", available: usable(s) })),
+  );
+  const automations = byTable(
+    domain("automation").map((s) => ({
+      id: s.entity_id,
+      name: nameOf(s),
+      on: s.state === "on",
+      last: lastRunText(s.attributes.last_triggered, now),
+      available: usable(s),
+    })),
+  );
+
+  return { temperatures, scripts, automations, rooms, lightsOn: lights.filter((l) => l.on).length };
+}
+
+/** "3 אורות דולקים", "אור אחד דולק", "כל האורות כבויים". */
+export function lightsOnText(count: number): string {
+  if (count === 0) return "כל האורות כבויים";
+  if (count === 1) return "אור אחד דולק";
+  return `${count} אורות דולקים`;
+}
+
+// ---------- Actions ----------
+
+export const COMMAND_KINDS = [
+  "script.run",
+  "automation.trigger",
+  "automation.on",
+  "automation.off",
+  "light.on",
+  "light.off",
+  "light.brightness",
+  "ac.on",
+  "ac.off",
+  "ac.temp",
+  "ac.mode",
+  "ac.fan",
+] as const;
+
+export type CommandKind = (typeof COMMAND_KINDS)[number];
+export type Command = { kind: CommandKind; entity: string; value?: number | string };
+
+const DOMAIN: Record<string, string> = { script: "script", automation: "automation", light: "light", ac: "climate" };
+
+/**
+ * Turn what the page sent into one Home Assistant call. Anything else is null:
+ * the page can never call a service or touch an entity outside this list.
+ */
+export function toCall(input: unknown): HaCall | null {
+  const cmd = input as Partial<Command> | null;
+  if (!cmd || typeof cmd !== "object" || !COMMAND_KINDS.includes(cmd.kind as CommandKind)) return null;
+  const kind = cmd.kind as CommandKind;
+  const domain = DOMAIN[kind.split(".")[0]];
+  const entity = cmd.entity;
+  if (typeof entity !== "string" || !new RegExp(`^${domain}\\.[a-z0-9_]{1,100}$`).test(entity) || HIDDEN.has(entity)) {
+    return null;
+  }
+  const at = (service: string, data: Record<string, unknown> = {}): HaCall => ({
+    domain,
+    service,
+    data: { entity_id: entity, ...data },
+  });
+  const value = cmd.value;
+
+  switch (kind) {
+    case "script.run":
+      return at("turn_on");
+    case "automation.trigger":
+      return at("trigger");
+    case "automation.on":
+    case "light.on":
+    case "ac.on":
+      return at("turn_on");
+    case "automation.off":
+    case "light.off":
+    case "ac.off":
+      return at("turn_off");
+    case "light.brightness":
+      return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 100
+        ? at("turn_on", { brightness_pct: value })
+        : null;
+    case "ac.temp":
+      return typeof value === "number" && value >= 10 && value <= 35 && Number.isInteger(value * 2)
+        ? at("set_temperature", { temperature: value })
+        : null;
+    case "ac.mode":
+      return typeof value === "string" && value in MODES ? at("set_hvac_mode", { hvac_mode: value }) : null;
+    case "ac.fan":
+      return typeof value === "string" && value in FANS ? at("set_fan_mode", { fan_mode: value }) : null;
+  }
+}
+
+/** What the page shows right after a tap, before Home Assistant answers. */
+export function applyCommand(view: SmartHomeView, cmd: Command): SmartHomeView {
+  const rooms = view.rooms.map((r) => ({
+    ...r,
+    lights: r.lights.map((l): LightView => {
+      if (l.id !== cmd.entity) return l;
+      if (cmd.kind === "light.on") return { ...l, on: true, brightness: l.dimmable ? (l.brightness ?? 100) : null };
+      if (cmd.kind === "light.off") return { ...l, on: false, brightness: null };
+      if (cmd.kind === "light.brightness") return { ...l, on: true, brightness: Number(cmd.value) };
+      return l;
+    }),
+    acs: r.acs.map((a): AcView => {
+      if (a.id !== cmd.entity) return a;
+      if (cmd.kind === "ac.on") return { ...a, on: true };
+      if (cmd.kind === "ac.off") return { ...a, on: false, mode: "" };
+      if (cmd.kind === "ac.temp") return { ...a, target: Number(cmd.value) };
+      if (cmd.kind === "ac.mode") return { ...a, on: true, mode: String(cmd.value) };
+      if (cmd.kind === "ac.fan") return { ...a, fan: String(cmd.value) };
+      return a;
+    }),
+  }));
+  const scripts = view.scripts.map((s) => (s.id === cmd.entity && cmd.kind === "script.run" ? { ...s, running: true } : s));
+  const automations = view.automations.map((a) => {
+    if (a.id !== cmd.entity) return a;
+    if (cmd.kind === "automation.on") return { ...a, on: true };
+    if (cmd.kind === "automation.off") return { ...a, on: false };
+    return a;
+  });
+  const lightsOn = rooms.reduce((n, r) => n + r.lights.filter((l) => l.on).length, 0);
+  return { ...view, rooms, scripts, automations, lightsOn };
+}
+
+/** The next target temperature, one step up or down, kept inside the AC's range. */
+export function stepTemperature(a: Pick<AcView, "target" | "min" | "max" | "step">, direction: 1 | -1): number {
+  const from = a.target ?? Math.round((a.min + a.max) / 2);
+  const next = Math.round((from + direction * a.step) * 2) / 2;
+  return Math.min(a.max, Math.max(a.min, next));
+}
+
+// ---------- Loading ----------
+
+/** "session": the person's own login ran out (not Home Assistant's token). */
+export type Failure = "off" | "auth" | "down" | "bad" | "session";
+export type SmartHomeResult = { ok: true; view: SmartHomeView } | { ok: false; reason: Failure };
+
+type Options = { env?: Env; fetchFn?: FetchFn; now?: Date };
+
+export async function loadSmartHome({ env = process.env, fetchFn = fetch, now = new Date() }: Options = {}): Promise<SmartHomeResult> {
+  const cfg = haConfig(env);
+  if (!cfg) return { ok: false, reason: "off" };
+  const res = await getStates(cfg, fetchFn);
+  return res.ok ? { ok: true, view: buildView(res.states, now) } : res;
+}
+
+/** Send one action, then read the house again. */
+export async function runSmartHome(input: unknown, options: Options = {}): Promise<SmartHomeResult> {
+  const call = toCall(input);
+  if (!call) return { ok: false, reason: "bad" };
+  const cfg = haConfig(options.env ?? process.env);
+  if (!cfg) return { ok: false, reason: "off" };
+  const res = await callService(cfg, call, options.fetchFn);
+  return res.ok ? loadSmartHome(options) : res;
+}
+
+export const FAILURE_TEXT: Readonly<Record<Failure, { title: string; hint: string }>> = {
+  off: { title: "הבית החכם עוד לא מחובר", hint: "צריך להוסיף את הטוקן של Home Assistant." },
+  auth: { title: "Home Assistant לא מקבל את הטוקן", hint: "צריך טוקן חדש של Home Assistant." },
+  down: { title: "אין חיבור לבית כרגע", hint: "Home Assistant לא עונה. נסו שוב עוד מעט." },
+  bad: { title: "הפעולה לא מוכרת", hint: "רעננו את הדף ונסו שוב." },
+  session: { title: "צריך להתחבר מחדש", hint: "רעננו את הדף." },
+};

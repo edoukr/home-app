@@ -53,6 +53,7 @@ const LABELS: Record<string, string> = {
   "/expenses/inbox": "תנועות מהבנק לאישור",
   "/meals": "מטבח · ארוחות",
   "/projects": "סדנה",
+  "/smart-home": "בית חכם",
   "/chores": "שירות",
   "/chores/all": "כל המטלות",
   "/house-book": "ספר הבית",

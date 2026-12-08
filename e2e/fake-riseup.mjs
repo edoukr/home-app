@@ -7,8 +7,10 @@
 //   POST /token, /revoke      OAuth token endpoint (refresh fails with invalid_grant after /__grant?bad=1)
 //   GET  /gmail/v1/users/me/{profile,messages,messages/:id}
 //   POST /v1/projects/...:generateContent   Gemini
+//   Home Assistant: see e2e/fake-ha.mjs
 //   POST /__gmail?n=1&sender=a@b.com&pages=3   which mail Gmail has (pages: 60-day backfill pages of 2); GET /__state for what was seen
 import http from "node:http";
+import { handleHa } from "./fake-ha.mjs";
 
 const TOKEN = "e2e-token";
 let generation = 0;
@@ -55,6 +57,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify(body));
   };
   if (url.pathname === "/health") return send(200, { ok: true });
+  if (await handleHa(req, res, url)) return;
   if (url.pathname === "/__reset") {
     generation += 1;
     year = Number(url.searchParams.get("year") ?? 2019);

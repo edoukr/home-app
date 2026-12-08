@@ -43,6 +43,7 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
     <main>
       {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
       <header className="room-header" data-paint="sky">
+        <Link href="/smart-home" className="header-link">בית חכם ←</Link>
         <h1>סדנה</h1>
       </header>
 

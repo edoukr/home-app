@@ -1,0 +1,23 @@
+[
+  { "entity_id": "light.wiz_tunable_white_5cf14a", "state": "on", "attributes": { "friendly_name": "Living Room Light - Window", "brightness": 128, "supported_color_modes": ["color_temp"] } },
+  { "entity_id": "light.wiz_tunable_white_5b4ca4", "state": "off", "attributes": { "friendly_name": "Living Room Light - Internal", "brightness": null, "supported_color_modes": ["color_temp"] } },
+  { "entity_id": "light.wiz_dimmable_white_5a76d2", "state": "unavailable", "attributes": { "friendly_name": "Standing Light", "supported_color_modes": ["brightness"] } },
+  { "entity_id": "light.wiz_tunable_white_2b87a0", "state": "off", "attributes": { "friendly_name": "Dining Table Light", "supported_color_modes": ["color_temp"] } },
+  { "entity_id": "light.wiz_tunable_white_5b2620", "state": "off", "attributes": { "friendly_name": "Bedroom Light", "supported_color_modes": ["color_temp"] } },
+  { "entity_id": "light.balcony", "state": "on", "attributes": { "friendly_name": "Balcony", "supported_color_modes": ["onoff"] } },
+  { "entity_id": "climate.living_room_living_room_ac", "state": "cool", "attributes": { "friendly_name": "Living Room AC", "hvac_modes": ["off", "auto", "cool", "dry", "heat", "fan_only"], "fan_modes": ["silent", "low", "medium", "high", "full", "auto"], "fan_mode": "auto", "min_temp": 16, "max_temp": 30, "target_temp_step": 1, "temperature": 24, "current_temperature": 17 } },
+  { "entity_id": "climate.bedroom_bedroom_ac", "state": "off", "attributes": { "friendly_name": "Bedroom AC", "hvac_modes": ["off", "auto", "cool", "dry", "heat", "fan_only"], "fan_modes": ["silent", "low", "medium", "high", "full", "auto"], "fan_mode": "low", "min_temp": 16, "max_temp": 30, "target_temp_step": 1, "temperature": 26, "current_temperature": 15.5 } },
+  { "entity_id": "sensor.living_room_living_room_ac_indoor_temperature", "state": "17.0", "attributes": { "friendly_name": "Living Room AC Indoor temperature" } },
+  { "entity_id": "sensor.bedroom_bedroom_ac_indoor_temperature", "state": "15.5", "attributes": { "friendly_name": "Bedroom AC Indoor temperature" } },
+  { "entity_id": "sensor.office_office_ac_indoor_temperature", "state": "unavailable", "attributes": { "friendly_name": "Office AC Indoor temperature" } },
+  { "entity_id": "sensor.living_room_living_room_ac_outdoor_temperature", "state": "13.5", "attributes": { "friendly_name": "Living Room AC Outdoor temperature" } },
+  { "entity_id": "sensor.home_season", "state": "winter", "attributes": {} },
+  { "entity_id": "script.all_lights_off", "state": "off", "attributes": { "friendly_name": "All lights off" } },
+  { "entity_id": "script.evening_lights", "state": "off", "attributes": { "friendly_name": "Evening lights" } },
+  { "entity_id": "script.fade_lights", "state": "off", "attributes": { "friendly_name": "Fade lights" } },
+  { "entity_id": "script.dinner_lights", "state": "on", "attributes": { "friendly_name": "Dinner lights" } },
+  { "entity_id": "automation.lights_2_dinner_time_19_00", "state": "on", "attributes": { "friendly_name": "Lights 2 · Dinner time (19:00)", "last_triggered": "2026-12-01T17:00:00.385928+00:00" } },
+  { "entity_id": "automation.lights_1_evening_90_min_before_sunset", "state": "on", "attributes": { "friendly_name": "Lights 1 · Evening", "last_triggered": null } },
+  { "entity_id": "automation.presence_everyone_left_lights_off", "state": "off", "attributes": { "friendly_name": "Presence · Everyone left → lights off" } },
+  { "entity_id": "automation.presence_undo_notification_button", "state": "on", "attributes": { "friendly_name": "Presence · Undo" } }
+]

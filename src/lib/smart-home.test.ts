@@ -1,0 +1,287 @@
+import { describe, expect, it, vi } from "vitest";
+import fixture from "../../e2e/fixtures/ha-states.json";
+import type { FetchFn, HaState } from "./ha";
+import {
+  applyCommand,
+  buildView,
+  COMMAND_KINDS,
+  FAILURE_TEXT,
+  formatDegrees,
+  lastRunText,
+  lightsOnText,
+  loadSmartHome,
+  runSmartHome,
+  stepTemperature,
+  toCall,
+  type Command,
+} from "./smart-home";
+
+const STATES = fixture as HaState[];
+// Tuesday 2026-12-01, 21:00 in Jerusalem.
+const NOW = new Date("2026-12-01T19:00:00Z");
+const ENV = { HA_URL: "https://ha.example", HA_TOKEN: "tok" };
+
+const view = () => buildView(STATES, NOW);
+
+describe("formatting", () => {
+  it("writes degrees without trailing zeros", () => {
+    expect(formatDegrees(17)).toBe("17°");
+    expect(formatDegrees(16.5)).toBe("16.5°");
+    expect(formatDegrees(16.54)).toBe("16.5°");
+  });
+
+  it("says when an automation last ran, in Jerusalem time", () => {
+    expect(lastRunText("2026-12-01T17:00:00.385928+00:00", NOW)).toBe("היום 19:00");
+    expect(lastRunText("2026-11-30T22:30:00Z", NOW)).toBe("היום 00:30");
+    expect(lastRunText("2026-11-30T19:00:00Z", NOW)).toBe("אתמול 21:00");
+    expect(lastRunText("2026-11-20T08:05:00Z", NOW)).toBe("20/11/2026 10:05");
+    expect(lastRunText(null, NOW)).toBe("עוד לא רץ");
+    expect(lastRunText("not a date", NOW)).toBe("עוד לא רץ");
+  });
+
+  it("counts lights in words", () => {
+    expect(lightsOnText(0)).toBe("כל האורות כבויים");
+    expect(lightsOnText(1)).toBe("אור אחד דולק");
+    expect(lightsOnText(4)).toBe("4 אורות דולקים");
+  });
+});
+
+describe("buildView", () => {
+  it("lists temperatures by room then outside, skipping sensors with no number", () => {
+    expect(view().temperatures).toEqual([
+      { id: "sensor.living_room_living_room_ac_indoor_temperature", name: "סלון", value: "17°" },
+      { id: "sensor.bedroom_bedroom_ac_indoor_temperature", name: "חדר שינה", value: "15.5°" },
+      { id: "sensor.living_room_living_room_ac_outdoor_temperature", name: "בחוץ", value: "13.5°" },
+    ]);
+  });
+
+  it("orders scripts as the table does and hides the ones that need inputs", () => {
+    expect(view().scripts).toEqual([
+      { id: "script.evening_lights", name: "אורות ערב", running: false, available: true },
+      { id: "script.dinner_lights", name: "ארוחת ערב", running: true, available: true },
+      { id: "script.all_lights_off", name: "לכבות הכל", running: false, available: true },
+    ]);
+  });
+
+  it("shows automations with their switch and last run, without the notification buttons", () => {
+    expect(view().automations).toEqual([
+      { id: "automation.lights_1_evening_90_min_before_sunset", name: "ערב (שעה וחצי לפני השקיעה)", on: true, last: "עוד לא רץ", available: true },
+      { id: "automation.lights_2_dinner_time_19_00", name: "ארוחת ערב (19:00)", on: true, last: "היום 19:00", available: true },
+      { id: "automation.presence_everyone_left_lights_off", name: "כולם יצאו: האורות כבים", on: false, last: "עוד לא רץ", available: true },
+    ]);
+  });
+
+  it("groups lights and ACs by room, unknown ones under עוד", () => {
+    const v = view();
+    expect(v.rooms.map((r) => r.name)).toEqual(["סלון", "מטבח", "חדר שינה", "עוד"]);
+    expect(v.lightsOn).toBe(2);
+
+    const living = v.rooms[0];
+    expect(living.lights).toEqual([
+      { id: "light.wiz_tunable_white_5cf14a", name: "ליד החלון", on: true, brightness: 50, dimmable: true, available: true },
+      { id: "light.wiz_tunable_white_5b4ca4", name: "פנימית", on: false, brightness: null, dimmable: true, available: true },
+      { id: "light.wiz_dimmable_white_5a76d2", name: "מנורה עומדת", on: false, brightness: null, dimmable: true, available: false },
+    ]);
+    expect(living.acs[0]).toMatchObject({ name: "מזגן", on: true, mode: "cool", target: 24, min: 16, max: 30, step: 1, fan: "auto" });
+    expect(living.acs[0].modes.map((m) => m.label)).toEqual(["אוטומטי", "קירור", "ייבוש", "חימום", "מאוורר"]);
+    expect(living.acs[0].fans.map((m) => m.label)).toEqual(["שקט", "נמוך", "בינוני", "גבוה", "מלא", "אוטומטי"]);
+
+    const bedroom = v.rooms[2];
+    expect(bedroom.acs[0]).toMatchObject({ on: false, mode: "", target: 26, fan: "low" });
+
+    expect(v.rooms[3].lights).toEqual([
+      { id: "light.balcony", name: "Balcony", on: true, brightness: null, dimmable: false, available: true },
+    ]);
+  });
+
+  it("copes with missing attributes and unknown values", () => {
+    const v = buildView(
+      [
+        { entity_id: "climate.attic", state: "unavailable", attributes: { hvac_modes: ["off", "turbo", 3], temperature: "22.5" } },
+        { entity_id: "light.attic_b", state: "on", attributes: { supported_color_modes: ["brightness"], brightness: 1 } },
+        { entity_id: "light.attic_a", state: "on", attributes: { friendly_name: "", supported_color_modes: "x" } },
+        { entity_id: "script.zz", state: "unknown", attributes: { friendly_name: "Zz" } },
+        { entity_id: "script.aa", state: "off", attributes: { friendly_name: "Aa" } },
+      ],
+      NOW,
+    );
+    expect(v.rooms[0].acs[0]).toMatchObject({
+      name: "climate.attic",
+      on: false,
+      available: false,
+      target: 22.5,
+      min: 16,
+      max: 30,
+      step: 1,
+      fan: "",
+      fans: [],
+      modes: [{ value: "turbo", label: "turbo" }],
+    });
+    expect(v.rooms[0].lights.map((l) => [l.name, l.brightness, l.dimmable])).toEqual([
+      ["light.attic_a", null, false],
+      ["light.attic_b", 1, true],
+    ]);
+    expect(v.scripts.map((s) => [s.name, s.available])).toEqual([
+      ["Aa", true],
+      ["Zz", false],
+    ]);
+    expect(v.temperatures).toEqual([]);
+  });
+});
+
+describe("toCall", () => {
+  const call = (kind: string, entity: string, value?: unknown) => toCall({ kind, entity, value });
+
+  it("maps each allowed action to one service", () => {
+    expect(call("script.run", "script.evening_lights")).toEqual({
+      domain: "script",
+      service: "turn_on",
+      data: { entity_id: "script.evening_lights" },
+    });
+    expect(call("automation.trigger", "automation.x")?.service).toBe("trigger");
+    expect(call("automation.on", "automation.x")?.service).toBe("turn_on");
+    expect(call("automation.off", "automation.x")?.service).toBe("turn_off");
+    expect(call("light.on", "light.x")?.service).toBe("turn_on");
+    expect(call("light.off", "light.x")?.service).toBe("turn_off");
+    expect(call("light.brightness", "light.x", 40)?.data).toEqual({ entity_id: "light.x", brightness_pct: 40 });
+    expect(call("ac.on", "climate.x")).toEqual({ domain: "climate", service: "turn_on", data: { entity_id: "climate.x" } });
+    expect(call("ac.off", "climate.x")?.service).toBe("turn_off");
+    expect(call("ac.temp", "climate.x", 23.5)?.data).toEqual({ entity_id: "climate.x", temperature: 23.5 });
+    expect(call("ac.mode", "climate.x", "heat")?.data).toEqual({ entity_id: "climate.x", hvac_mode: "heat" });
+    expect(call("ac.fan", "climate.x", "silent")?.data).toEqual({ entity_id: "climate.x", fan_mode: "silent" });
+    expect(COMMAND_KINDS).toHaveLength(12);
+  });
+
+  it("refuses anything else", () => {
+    expect(toCall(null)).toBeNull();
+    expect(toCall("light.on")).toBeNull();
+    expect(call("homeassistant.restart", "light.x")).toBeNull();
+    expect(call("light.on", 3 as unknown as string)).toBeNull();
+    expect(call("light.on", "switch.x")).toBeNull();
+    expect(call("light.on", "light.x; rm")).toBeNull();
+    expect(call("light.on", "light.")).toBeNull();
+    expect(call("script.run", "script.fade_lights")).toBeNull();
+    expect(call("light.brightness", "light.x", 0)).toBeNull();
+    expect(call("light.brightness", "light.x", 101)).toBeNull();
+    expect(call("light.brightness", "light.x", 50.5)).toBeNull();
+    expect(call("light.brightness", "light.x", "50")).toBeNull();
+    expect(call("ac.temp", "climate.x", 9)).toBeNull();
+    expect(call("ac.temp", "climate.x", 36)).toBeNull();
+    expect(call("ac.temp", "climate.x", 23.3)).toBeNull();
+    expect(call("ac.temp", "climate.x", "23")).toBeNull();
+    expect(call("ac.mode", "climate.x", "off")).toBeNull();
+    expect(call("ac.mode", "climate.x", 1)).toBeNull();
+    expect(call("ac.fan", "climate.x", "turbo")).toBeNull();
+    expect(call("ac.fan", "climate.x", 1)).toBeNull();
+  });
+});
+
+describe("applyCommand", () => {
+  const apply = (cmd: Command) => applyCommand(view(), cmd);
+  const lightOf = (v: ReturnType<typeof view>, id: string) => v.rooms.flatMap((r) => r.lights).find((l) => l.id === id)!;
+  const acOf = (v: ReturnType<typeof view>, id: string) => v.rooms.flatMap((r) => r.acs).find((a) => a.id === id)!;
+
+  it("turns lights on and off and sets brightness", () => {
+    const inner = "light.wiz_tunable_white_5b4ca4";
+    let v = apply({ kind: "light.on", entity: inner });
+    expect(lightOf(v, inner)).toMatchObject({ on: true, brightness: 100 });
+    expect(v.lightsOn).toBe(3);
+    v = apply({ kind: "light.off", entity: "light.wiz_tunable_white_5cf14a" });
+    expect(lightOf(v, "light.wiz_tunable_white_5cf14a")).toMatchObject({ on: false, brightness: null });
+    v = apply({ kind: "light.brightness", entity: inner, value: 30 });
+    expect(lightOf(v, inner)).toMatchObject({ on: true, brightness: 30 });
+    v = apply({ kind: "light.on", entity: "light.wiz_tunable_white_5cf14a" });
+    expect(lightOf(v, "light.wiz_tunable_white_5cf14a").brightness).toBe(50);
+    v = apply({ kind: "light.on", entity: "light.balcony" });
+    expect(lightOf(v, "light.balcony").brightness).toBeNull();
+    v = apply({ kind: "ac.on", entity: inner });
+    expect(lightOf(v, inner)).toEqual(lightOf(view(), inner));
+  });
+
+  it("changes ACs", () => {
+    const bed = "climate.bedroom_bedroom_ac";
+    expect(acOf(apply({ kind: "ac.on", entity: bed }), bed).on).toBe(true);
+    expect(acOf(apply({ kind: "ac.off", entity: "climate.living_room_living_room_ac" }), "climate.living_room_living_room_ac")).toMatchObject({
+      on: false,
+      mode: "",
+    });
+    expect(acOf(apply({ kind: "ac.temp", entity: bed, value: 22 }), bed).target).toBe(22);
+    expect(acOf(apply({ kind: "ac.mode", entity: bed, value: "heat" }), bed)).toMatchObject({ on: true, mode: "heat" });
+    expect(acOf(apply({ kind: "ac.fan", entity: bed, value: "high" }), bed).fan).toBe("high");
+    expect(acOf(apply({ kind: "light.on", entity: bed }), bed)).toEqual(acOf(view(), bed));
+  });
+
+  it("marks a script running and flips automations", () => {
+    expect(apply({ kind: "script.run", entity: "script.evening_lights" }).scripts[0].running).toBe(true);
+    expect(apply({ kind: "automation.on", entity: "script.evening_lights" }).scripts[0].running).toBe(false);
+    const left = "automation.presence_everyone_left_lights_off";
+    expect(apply({ kind: "automation.on", entity: left }).automations[2].on).toBe(true);
+    expect(apply({ kind: "automation.off", entity: "automation.lights_2_dinner_time_19_00" }).automations[1].on).toBe(false);
+    expect(apply({ kind: "automation.trigger", entity: left }).automations).toEqual(view().automations);
+  });
+});
+
+describe("stepTemperature", () => {
+  const ac = { target: 24, min: 16, max: 30, step: 1 };
+  it("moves one step inside the range", () => {
+    expect(stepTemperature(ac, 1)).toBe(25);
+    expect(stepTemperature(ac, -1)).toBe(23);
+    expect(stepTemperature({ ...ac, target: 30 }, 1)).toBe(30);
+    expect(stepTemperature({ ...ac, target: 16 }, -1)).toBe(16);
+    expect(stepTemperature({ ...ac, target: 24, step: 0.5 }, 1)).toBe(24.5);
+    expect(stepTemperature({ ...ac, target: null }, 1)).toBe(24);
+  });
+});
+
+describe("loading and running", () => {
+  const ok = (body: unknown = STATES): FetchFn => vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
+
+  it("is off without a token", async () => {
+    expect(await loadSmartHome({ env: {} })).toEqual({ ok: false, reason: "off" });
+    expect(await runSmartHome({ kind: "light.on", entity: "light.x" }, { env: {} })).toEqual({ ok: false, reason: "off" });
+  });
+
+  it("loads the view", async () => {
+    const res = await loadSmartHome({ env: ENV, fetchFn: ok(), now: NOW });
+    expect(res.ok && res.view.lightsOn).toBe(2);
+  });
+
+  it("passes failures on", async () => {
+    const down: FetchFn = vi.fn(async () => new Response("", { status: 500 }));
+    expect(await loadSmartHome({ env: ENV, fetchFn: down })).toEqual({ ok: false, reason: "down" });
+    expect(await runSmartHome({ kind: "light.on", entity: "light.x" }, { env: ENV, fetchFn: down })).toEqual({
+      ok: false,
+      reason: "down",
+    });
+  });
+
+  it("refuses unknown actions before calling the house", async () => {
+    const fetchFn = ok();
+    expect(await runSmartHome({ kind: "nope", entity: "light.x" }, { env: ENV, fetchFn })).toEqual({ ok: false, reason: "bad" });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("calls the service, then reads the house again", async () => {
+    const fetchFn = ok();
+    const res = await runSmartHome({ kind: "script.run", entity: "script.evening_lights" }, { env: ENV, fetchFn, now: NOW });
+    expect(res.ok).toBe(true);
+    expect(vi.mocked(fetchFn).mock.calls.map((c) => c[0])).toEqual([
+      "https://ha.example/api/services/script/turn_on",
+      "https://ha.example/api/states",
+    ]);
+  });
+
+  it("uses process.env and the global fetch by default", async () => {
+    vi.stubEnv("HA_URL", "https://ha.example");
+    vi.stubEnv("HA_TOKEN", "tok");
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]", { status: 200 }));
+    expect((await loadSmartHome()).ok).toBe(true);
+    expect((await runSmartHome({ kind: "light.on", entity: "light.x" })).ok).toBe(true);
+    spy.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+  it("has words for every failure", () => {
+    expect(Object.keys(FAILURE_TEXT)).toEqual(["off", "auth", "down", "bad", "session"]);
+  });
+});
