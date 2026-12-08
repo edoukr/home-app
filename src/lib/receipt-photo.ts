@@ -83,7 +83,8 @@ export async function understandPhoto(model: MediaModel, bytes: ArrayBuffer, con
   let answer: unknown;
   try {
     answer = await model(PHOTO_PROMPT, type, Buffer.from(bytes).toString("base64"));
-  } catch {
+  } catch (e) {
+    console.error("receipt-photo: model call failed", e instanceof Error ? e.message : String(e));
     return { status: 502, body: { error: PHOTO_ERRORS.failed } };
   }
   const review = parsePhoto(answer, todayIso(now));
