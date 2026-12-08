@@ -141,7 +141,10 @@ for (const path of ["/chores/all", "/projects/new", "/expenses/new", "/expenses/
   test(`back link is at least 44px tall on ${path}`, async ({ page }) => {
     await signIn(page);
     await page.goto(path);
-    const box = await page.locator("a.back").first().boundingBox();
+    const back = page.locator("a.back").first();
+    // boundingBox() does not wait: on a slow first load it is null.
+    await expect(back).toBeVisible();
+    const box = await back.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
   });
 }
