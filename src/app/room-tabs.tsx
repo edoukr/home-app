@@ -16,9 +16,9 @@ export function RoomTabs<R extends RoomKey>({ room, current }: { room: R; curren
   const [shown, setShown] = useOptimistic<string>(current);
   const [pending, startTransition] = useTransition();
   const { title, paint, tabs } = ROOMS[room];
-  // Fetch the other tabs' loading screens now, so a tap shows the band and rows at once.
+  // Fetch the other tabs in full now (data too), so a tap shows the real page at once.
   useEffect(() => {
-    for (const t of tabs as readonly RoomTab[]) if (t.key !== current) router.prefetch(tabTarget(t));
+    for (const t of tabs as readonly RoomTab[]) if (t.key !== current) router.prefetch(tabTarget(t), { kind: "full" });
   }, [router, tabs, current]);
   return (
     <div className="room-tabs" role="group" aria-label={title} data-paint={paint} aria-busy={pending || undefined}>

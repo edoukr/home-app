@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { shot, signIn } from "./helpers";
 
-/** Hold the page's answer by a second (prefetches pass), to see what the tap shows meanwhile. */
-async function slow(page: Page, path: RegExp) {
+/** Tabs are prefetched in full. Hold every request for `path` by a second: a page that still shows at once came from the prefetch. */
+async function hold(page: Page, path: RegExp) {
   await page.route(path, async (route) => {
-    if (!route.request().headers()["next-router-prefetch"]) await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 1000));
     await route.continue();
   });
 }
@@ -38,21 +38,18 @@ test("each room has its tabs under the band, the first pressed in the room's pai
   await shot(page, "office-tabs");
 });
 
-test("משרד: a tab lights up at once; while it loads the band and tabs stay put; back leaves the room", async ({ page }) => {
+test("משרד: a tab lights up and its page shows at once; back leaves the room", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   await page.locator(".plan").getByRole("link", { name: /משרד/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await page.waitForLoadState("networkidle");
-  await slow(page, /\/expenses\/trends/);
+  await hold(page, /\/expenses\/trends/);
 
   await page.getByRole("button", { name: "מגמות", exact: true }).click();
   await expect(page.getByRole("button", { name: "מגמות", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 150 });
-  const loading = page.getByTestId("expenses-loading");
-  await expect(loading.locator(".room-header h1")).toHaveText("משרד", { timeout: 800 });
-  await expect(loading.locator(".room-tab[aria-pressed=true]")).toHaveText("מגמות");
-
-  await expect(page).toHaveURL(/\/expenses\/trends\?from=%2F$/);
+  await expect(page).toHaveURL(/\/expenses\/trends\?from=%2F$/, { timeout: 500 });
+  await expect(page.locator("main:not([aria-busy])")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("expenses-loading")).toHaveCount(0);
   await page.getByRole("link", { name: "→ כל החדרים" }).click();
   await expect(page).toHaveURL(/\/$/);

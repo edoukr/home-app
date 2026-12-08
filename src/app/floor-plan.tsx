@@ -2,7 +2,10 @@ import Link from "next/link";
 import { withFrom } from "@/lib/nav";
 import { SECTIONS } from "@/lib/sections";
 
-/** The home screen: the house as a floor plan, 4 rooms. */
+/**
+ * The home screen: the house as a floor plan, 4 rooms. Each room is prefetched in full (data too),
+ * so a tap opens the real room at once, not its loading screen.
+ */
 export function FloorPlan({
   painted = true,
   info,
@@ -27,7 +30,7 @@ export function FloorPlan({
         if (painted && meal && s.slug === "kitchen") {
           return (
             <div key={s.slug} className={`room room-${s.slug}`} data-paint={s.paint} data-testid="room-kitchen">
-              <Link href={s.href} className="room-main">{inside}</Link>
+              <Link href={s.href} className="room-main" prefetch>{inside}</Link>
               <Link href={withFrom(meal.href, "/")} className="room-meal" data-testid="home-meal" prefetch={false}>
                 {meal.text}
               </Link>
@@ -36,7 +39,7 @@ export function FloorPlan({
           );
         }
         return painted ? (
-          <Link key={s.slug} href={s.href} className={`room room-${s.slug}`} data-paint={s.paint}>
+          <Link key={s.slug} href={s.href} className={`room room-${s.slug}`} data-paint={s.paint} prefetch>
             {inside}
             <span className="door" aria-hidden />
           </Link>

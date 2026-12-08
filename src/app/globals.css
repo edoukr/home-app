@@ -1638,6 +1638,8 @@ main:not([aria-busy="true"]) > :nth-child(5) { animation-delay: 90ms; }
 main:not([aria-busy="true"]) > :nth-child(n + 6) { animation-delay: 120ms; }
 .room-header h1, .room-header p { animation: fade-in 200ms ease backwards; }
 .toast { animation: toast-in 320ms var(--ease-spring) backwards; }
+/* A room's numbers ease in on the floor plan, never pop (the loading screen draws the plan without them). */
+.room-live { animation: fade-in 240ms ease backwards; }
 :where(.inv-sheet, .shop-sheet, .stage-sheet, .chore-order-sheet),
 details[open] > :not(summary) { animation: sheet-in 220ms var(--ease-out) backwards; }
 
@@ -1649,6 +1651,9 @@ details[open] > :not(summary) { animation: sheet-in 220ms var(--ease-out) backwa
 main[aria-busy="true"] .loading-row { animation: loading-pulse 1100ms ease-in-out infinite alternate; }
 main[aria-busy="true"] .loading-row:nth-child(2n) { animation-delay: 150ms; }
 @keyframes loading-pulse { from { opacity: 0.3; } to { opacity: 0.12; } }
+/* Blank rows show only when the page is slow: a fast answer never flashes an empty screen.
+   The band, tabs and floor plan are real and show at once. */
+main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 200ms ease 250ms backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
