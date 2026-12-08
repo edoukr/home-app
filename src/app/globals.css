@@ -529,7 +529,7 @@ span.month-step { border-color: transparent; }
 .text-button { align-self: center; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ---------- Home: live info ---------- */
-.home-date { margin: 4px 0 0; color: var(--ink-soft); }
+.home-date { margin: 4px 0 20px; color: var(--ink-soft); }
 .room-live { white-space: pre-line; font-weight: 700; font-size: clamp(0.7rem, 9cqi, 0.9rem); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
 .home-actions { display: flex; gap: 10px; margin-top: 16px; }
 .home-actions .button { flex: 1; white-space: nowrap; }
@@ -537,6 +537,16 @@ span.month-step { border-color: transparent; }
 @media (max-width: 359px) {
   .home-actions { flex-direction: column; }
 }
+/* Lines that need you sit above the floor plan; their 44px links need room before it. */
+:is(.home-last, .home-note) + .plan { margin-top: 16px; }
+/* Home quick buttons, two per row. A lone last one takes the whole row, and so does an open
+   voice or receipt review (it needs the width). */
+.home-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.home-quick > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.home-quick .button { padding-inline: 8px; white-space: nowrap; }
+.home-quick .voice { margin-top: 0; }
+.home-quick > .voice:has(.flash, .field-error, .home-last) { grid-column: 1 / -1; }
+.home-quick .voice-button:not(.voice-recording) { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 /* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
 .home-last-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1002,6 +1012,9 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .manage-need .section-title { margin-top: 8px; }
 .manage-need .manage-list > li[data-failed="true"] { border-inline-start: 0; padding-inline-start: 0; }
 .manage-version { margin-top: 28px; color: var(--ink-soft); }
+.manage-foot { display: flex; gap: 24px; align-items: center; }
+.manage-foot form { display: contents; }
+.manage-hint { margin: 0 0 4px; color: var(--ink-soft); }
 /* Stores list: name and tags on line 1, muted categories on line 2. */
 .store-row { align-items: center; }
 .manage-row span.store-main { flex: 1; min-width: 0; display: grid; gap: 2px; color: var(--ink); }

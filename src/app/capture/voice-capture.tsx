@@ -105,7 +105,7 @@ export function VoiceCapture({ open = false }: { open?: boolean }) {
           disabled={phase === "thinking"}
           data-testid="voice-button"
         >
-          {phase === "idle" && "להגיד במקום להקליד"}
+          {phase === "idle" && "להגיד"}
           {phase === "recording" && "⏹ סיימתי"}
           {phase === "thinking" && "מבין…"}
         </button>

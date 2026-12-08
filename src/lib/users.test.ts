@@ -18,6 +18,12 @@ describe("recordSignIn", () => {
     await recordSignIn(db, "a@x.com", " Dana C ");
     expect(await db.repo<User>("users").list()).toEqual([{ id: "a@x.com", name: "Dana C" }]);
   });
+  it("keeps the hidden home buttons", async () => {
+    const db = createMemoryDb();
+    await db.repo<User>("users").set("a@x.com", { name: "", homeHidden: ["voice"] });
+    await recordSignIn(db, "a@x.com", "Dana");
+    expect(await db.repo<User>("users").get("a@x.com")).toEqual({ id: "a@x.com", name: "Dana", homeHidden: ["voice"] });
+  });
   it("ignores a missing name", async () => {
     const db = createMemoryDb();
     await recordSignIn(db, "a@x.com", undefined);
