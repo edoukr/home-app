@@ -54,7 +54,8 @@ jobs:
           # The SRE agent (claude[bot]) labels its fix issues agent:build (owner decision 2026-12-04).
           allowed_bots: "claude[bot]"
           track_progress: ${{ github.event_name != 'workflow_dispatch' }}
-          prompt: ${{ github.event_name == 'workflow_dispatch' && format('Build issue #{0} (gh issue view {0} --comments; comments from the owner are part of the ask). Follow your dev instructions end to end.', inputs.issue) || '' }}
+          # Quoted: a bare ` #` would start a YAML comment.
+          prompt: "${{ github.event_name == 'workflow_dispatch' && format('Build issue #{0} (gh issue view {0} --comments; comments from the owner are part of the ask). Follow your dev instructions end to end.', inputs.issue) || '' }}"
           claude_args: >-
             --agent dev
             --max-turns 250
