@@ -333,7 +333,8 @@ a.button:visited {
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
 .chip { position: relative; }
-.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+/* z-index: the hidden input stays above its span even while the span is pressed (a transform lifts it). */
+.chip input { position: absolute; z-index: 1; opacity: 0; inset: 0; margin: 0; }
 .chip span {
   display: inline-flex;
   align-items: center;
@@ -1569,3 +1570,100 @@ a:has(> .link-pending) { opacity: 0.5; }
 .ha-ac-controls { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; padding-block: 4px 8px; }
 .ha-ac-controls .chips { align-items: center; margin-block: 4px; }
 .ha-label { min-inline-size: 52px; color: var(--ink-soft); font-size: 0.875rem; }
+
+/* ---------- Feel: every tap answers at once ----------
+   Motion is feedback: a press the moment a finger lands, a soft rise when a screen or sheet
+   arrives. Short, no bounce on content, flat (no shadows). Off with reduced motion. */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+html { -webkit-tap-highlight-color: transparent; }
+/* No double-tap zoom wait on controls. */
+a, button, summary, label, select, [role="button"] { touch-action: manipulation; }
+
+/* Small controls press in. */
+:where(.button, .chip-btn, .chip span, .room-tab, .header-link, .toast-btn, .step-btn, .month-step,
+  .week-arrow, .admin-badge, .ha-script, .cart-btn, .chore-done, .chore-done-small, .inbox-approve,
+  .inbox-chip, .shop-box, .bottom-nav svg, .room) {
+  transition:
+    transform 180ms var(--ease-spring),
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease;
+}
+:where(.button, .chip-btn, .room-tab, .header-link, .toast-btn, .step-btn, .month-step, .week-arrow,
+  .admin-badge, .ha-script, .cart-btn, .chore-done, .chore-done-small, .inbox-approve, .inbox-chip):active:not(:disabled),
+.chip:active span,
+.shop-item:active .shop-box {
+  transform: scale(0.95);
+  transition-duration: 60ms;
+}
+.plan[data-painted="true"] .room:active { transform: scale(0.97); transition-duration: 60ms; }
+.bottom-nav a:active svg { transform: scale(0.86); transition-duration: 60ms; }
+.text-button:active, .back:active { opacity: 0.55; }
+
+/* Rows and cards that open a screen: a quiet tint under the finger. */
+:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .inv-tile-link, .proj-tile,
+  .proj-card, .book-row, .store-row, .sync-row, .inv-low-link, .chore-order-link, .inbox-strip,
+  .shop-item, .chore-card, .inv-row, .history-row) {
+  transition: background-color 160ms ease, opacity 160ms ease;
+}
+:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .inv-tile-link, .proj-tile,
+  .proj-card, .book-row, .store-row, .sync-row, .inv-low-link, .chore-order-link, .inbox-strip,
+  .shop-item):active {
+  background-color: color-mix(in srgb, var(--ink) 8%, transparent);
+  transition-duration: 40ms;
+}
+
+/* A submitted form's button breathes until the answer comes (see press-feedback.tsx). */
+[data-sending] { animation: sending 900ms ease-in-out infinite alternate; }
+@keyframes sending { to { opacity: 0.55; } }
+
+/* Bottom bar: a mark in the room's paint slides along the wall to the current tab. */
+.bottom-nav-mark {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--wall));
+  inset-inline-start: calc(var(--i) * 20%);
+  inline-size: 20%;
+  block-size: var(--wall);
+  background: var(--ink);
+  transition: inset-inline-start 320ms var(--ease-spring), background-color 200ms ease, opacity 200ms ease;
+  pointer-events: none;
+}
+.bottom-nav-mark[data-tab="/inventory"] { background: var(--sage); }
+.bottom-nav-mark[data-tab="/expenses"] { background: var(--ochre); }
+.bottom-nav-mark[data-tab="/projects"] { background: var(--sky); }
+.bottom-nav-mark[data-tab="/chores"] { background: var(--rose); }
+.bottom-nav-mark[data-tab="none"] { opacity: 0; }
+.bottom-nav a[data-active="true"] svg { transform: translateY(-1px); }
+
+/* A new screen: what the loading screen already showed (band, tabs, floor plan) stays put, the rest rises in. */
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(24px); } }
+/* `backwards`, never `both`: a kept transform would trap fixed children (toasts) inside. */
+main:not([aria-busy="true"]) > :not(.room-header, .back, .toast, .room-tabs, .plan) { animation: rise-in 280ms var(--ease-out) backwards; }
+main:not([aria-busy="true"]) > :nth-child(3) { animation-delay: 30ms; }
+main:not([aria-busy="true"]) > :nth-child(4) { animation-delay: 60ms; }
+main:not([aria-busy="true"]) > :nth-child(5) { animation-delay: 90ms; }
+main:not([aria-busy="true"]) > :nth-child(n + 6) { animation-delay: 120ms; }
+.room-header h1, .room-header p { animation: fade-in 200ms ease backwards; }
+.toast { animation: toast-in 320ms var(--ease-spring) backwards; }
+:where(.inv-sheet, .shop-sheet, .stage-sheet, .chore-order-sheet),
+details[open] > :not(summary) { animation: sheet-in 220ms var(--ease-out) backwards; }
+
+/* Loading: the screen's skeleton shows the moment it is tapped (route-loading.tsx). */
+.loading-band { min-block-size: 112px; }
+.loading-line { block-size: 20px; inline-size: 40%; margin-block: 6px; border-radius: var(--radius); background: var(--ink-soft); opacity: 0.15; }
+.loading-greeting { block-size: 40px; inline-size: 55%; margin-block: 8px 10px; }
+.loading-gap { block-size: 28px; }
+main[aria-busy="true"] .loading-row { animation: loading-pulse 1100ms ease-in-out infinite alternate; }
+main[aria-busy="true"] .loading-row:nth-child(2n) { animation-delay: 150ms; }
+@keyframes loading-pulse { from { opacity: 0.3; } to { opacity: 0.12; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

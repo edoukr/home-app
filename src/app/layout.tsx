@@ -6,6 +6,7 @@ import { feedbackEnabled } from "@/lib/feedback";
 import { FeedbackButton } from "./feedback/feedback-button";
 import { BottomNav } from "./bottom-nav";
 import { NavTracker } from "./nav-tracker";
+import { PressFeedback } from "./press-feedback";
 import { Suspense } from "react";
 import { WebMetricsReporter } from "./web-metrics-reporter";
 import { UsageTracker } from "./usage-tracker";
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="he" dir="rtl" className={miriam.variable}>
       <body>
         <NavTracker />
+        <PressFeedback />
         {signedIn && <WebMetricsReporter />}
         {signedIn && (
           <Suspense fallback={null}>
