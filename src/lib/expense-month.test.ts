@@ -141,6 +141,24 @@ describe("buildMonthView", () => {
     expect(v.recent[0].items[0]).toMatchObject({ category: "רכב", amount: "₪25.50" });
   });
 
+  it("titles a row by its note, else its category", () => {
+    const list = [
+      exp({ id: "a", category: "מכולת", note: "רמי לוי", date: "2026-03-10", createdAt: "2026-03-10T09:00:00Z" }),
+      exp({ id: "b", category: "רכב", note: "", date: "2026-03-10", createdAt: "2026-03-10T08:00:00Z" }),
+    ];
+    const items = buildMonthView("2026-03", list, [], names, "2026-03-10").recent[0].items;
+    expect(items.map((i) => [i.title, i.sub])).toEqual([
+      ["רמי לוי", "מכולת · דנה"],
+      ["רכב", "דנה"],
+    ]);
+  });
+
+  it("in the category view the small line is just who paid", () => {
+    const list = [exp({ category: "מכולת", note: "רמי לוי" })];
+    const v = buildCategoryView(list, "מכולת", names, "2026-03-10");
+    expect(v?.days[0].items[0]).toMatchObject({ title: "רמי לוי", sub: "דנה" });
+  });
+
   it("shows every category, sorted by amount", () => {
     const list = [
       exp({ category: "מכולת", amount: 700 }),

@@ -51,8 +51,9 @@ export function lastExpenseText(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
   )[0];
   if (!last) return undefined;
-  const name = last.note || names[last.paidBy] || firstName(undefined, last.paidBy);
-  return `אחרונה: ${last.category} ${formatShekel(last.amount)} · ${name} · ${dayLabel(last.date, today)}`;
+  const who = names[last.paidBy] || firstName(undefined, last.paidBy);
+  const [title, rest] = last.note ? [last.note, last.category] : [last.category, who];
+  return `אחרונה: ${title} ${formatShekel(last.amount)} · ${rest} · ${dayLabel(last.date, today)}`;
 }
 
 export type HomeInfo = {

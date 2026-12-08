@@ -97,7 +97,8 @@ export type MonthView = {
   earlier: DayGroup[];
 };
 
-type DayItem = { id: string; category: string; note: string; who: string; amount: string };
+/** `title`: the note, else the category. `sub`: the small line (category and who, or just who). */
+type DayItem = { id: string; category: string; note: string; who: string; amount: string; title: string; sub: string };
 /** `continued`: the day's heading was already shown in `recent`. */
 type DayGroup = { date: string; label: string; items: DayItem[]; continued?: boolean };
 
@@ -184,7 +185,7 @@ function payerSplit(
     }));
 }
 
-function dayGroups(expenses: Expense[], today: string, names: Record<string, string>): DayGroup[] {
+function dayGroups(expenses: Expense[], today: string, names: Record<string, string>, inCategory = false): DayGroup[] {
   const sorted = [...expenses].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
   );
@@ -202,6 +203,8 @@ function dayGroups(expenses: Expense[], today: string, names: Record<string, str
       note: e.note,
       who,
       amount: formatShekel(e.amount),
+      title: e.note || e.category,
+      sub: e.note && !inCategory ? `${e.category} · ${who}` : who,
     });
   }
   return days;
@@ -265,7 +268,7 @@ export function buildCategoryView(
     category,
     title: `${category} · ${formatShekel(sum(rows))}`,
     count: rows.length,
-    days: dayGroups(rows, today, names),
+    days: dayGroups(rows, today, names, true),
   };
 }
 
