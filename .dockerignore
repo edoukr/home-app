@@ -6,6 +6,7 @@ coverage
 test-results
 playwright-report
 infra
-e2e
+e2e/*
+!e2e/fixtures
 .claude
 .github
