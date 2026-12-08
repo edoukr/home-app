@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pickCategory, shot, signIn, openAdd, uid } from "./helpers";
+import { hydrateOnGoto, pickCategory, shot, signIn, openAdd, uid } from "./helpers";
+
+test.beforeEach(({ page }) => hydrateOnGoto(page));
 
 // The server clock is pinned to Wednesday 2026-12-02 12:00 (see playwright.config.ts).
 
