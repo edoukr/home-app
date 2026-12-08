@@ -2,17 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  applyCommand,
+  CONFIRM_MS,
+  CONFIRM_POLL_MS,
+  DONE_MS,
   FAILURE_TEXT,
+  isApplied,
   lightsOnText,
   stepTemperature,
   formatDegrees,
+  tapText,
+  withTaps,
   type AcView,
   type Command,
   type Failure,
   type LightView,
   type SmartHomeResult,
   type SmartHomeView,
+  type Tap,
 } from "@/lib/smart-home";
 import { smartHomeAction } from "./actions";
 
@@ -20,12 +26,86 @@ const POLL_MS = 10_000;
 const BRIGHTNESS_DELAY_MS = 400;
 
 type Send = (cmd: Command) => void;
+type Taps = Readonly<Record<string, Tap>>;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function readHouse(): Promise<SmartHomeResult> {
+  return fetch("/api/smart-home", { cache: "no-store" })
+    .then((r) => r.json() as Promise<SmartHomeResult>)
+    .catch(() => ({ ok: false, reason: "down" }) as const);
+}
+
+/**
+ * The status line of a row: "שולח…", "מחכה למכשיר…", "בוצע ✓", "לא הגיב".
+ * A failed tap gets a "שוב" button that sends it again.
+ */
+function TapLine({ tap, fallback, send }: { tap: Tap | undefined; fallback: string; send: Send }) {
+  return (
+    <>
+      <small className="ha-tap" data-phase={tap?.phase} role={tap ? "status" : undefined}>
+        {tap ? tapText(tap) : fallback}
+      </small>
+      {tap?.phase === "failed" && (
+        <button type="button" className="text-button ha-retry" onClick={() => send(tap.cmd)}>
+          שוב
+        </button>
+      )}
+    </>
+  );
+}
 
 export function SmartHome({ initial }: { initial: SmartHomeView }) {
-  const [view, setView] = useState(initial);
+  // The house as Home Assistant last said. Taps on their way are drawn over it (withTaps).
+  const [house, setView] = useState(initial);
   const [error, setError] = useState<Failure | null>(null);
+  // One tap per device: the last one. Each tap has a number, so an older one never writes over a newer.
+  const [taps, setTaps] = useState<Taps>({});
+  const latest = useRef<Record<string, number>>({});
+  const seq = useRef(0);
   // Bumped on every tap: a poll that started before it is older than what the tap shows.
   const generation = useRef(0);
+  const view = withTaps(house, Object.values(taps));
+
+  const setTap = (entity: string, id: number, tap: Tap | null) => {
+    if (latest.current[entity] !== id) return;
+    setTaps((prev) => {
+      const next = { ...prev };
+      if (tap) next[entity] = tap;
+      else delete next[entity];
+      return next;
+    });
+  };
+
+  /** Follow one tap until the house shows it done, or it fails, or the device takes too long. */
+  const follow = async (cmd: Command, id: number, first: SmartHomeResult) => {
+    const started = Date.now();
+    let res = first;
+    for (;;) {
+      if (latest.current[cmd.entity] !== id) return;
+      if (!res.ok) {
+        setError(res.reason);
+        setTap(cmd.entity, id, { cmd, phase: "failed", reason: res.reason });
+        return;
+      }
+      setView(res.view);
+      setError(null);
+      if (isApplied(res.view, cmd)) {
+        setTap(cmd.entity, id, { cmd, phase: "done" });
+        await sleep(DONE_MS);
+        setTap(cmd.entity, id, null);
+        return;
+      }
+      if (Date.now() - started >= CONFIRM_MS) {
+        // The row now shows the house as it really is, with "לא הגיב".
+        setTap(cmd.entity, id, { cmd, phase: "failed", reason: "timeout" });
+        return;
+      }
+      setTap(cmd.entity, id, { cmd, phase: "waiting" });
+      await sleep(CONFIRM_POLL_MS);
+      res = await readHouse();
+    }
+  };
 
   const take = (res: SmartHomeResult, gen: number) => {
     if (gen !== generation.current) return;
@@ -38,11 +118,13 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
   };
 
   const send: Send = (cmd) => {
-    const gen = ++generation.current;
-    setView((v) => applyCommand(v, cmd));
+    ++generation.current;
+    const id = ++seq.current;
+    latest.current[cmd.entity] = id;
+    setTaps((prev) => ({ ...prev, [cmd.entity]: { cmd, phase: "sending" } }));
     smartHomeAction(cmd).then(
-      (res) => take(res, gen),
-      () => take({ ok: false, reason: "down" }, gen),
+      (res) => follow(cmd, id, res),
+      () => follow(cmd, id, { ok: false, reason: "down" }),
     );
   };
 
@@ -50,12 +132,7 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
     const poll = () => {
       if (document.visibilityState !== "visible") return;
       const gen = generation.current;
-      fetch("/api/smart-home", { cache: "no-store" })
-        .then((r) => r.json() as Promise<SmartHomeResult>)
-        .then(
-          (res) => take(res, gen),
-          () => take({ ok: false, reason: "down" }, gen),
-        );
+      void readHouse().then((res) => take(res, gen));
     };
     const timer = setInterval(poll, POLL_MS);
     document.addEventListener("visibilitychange", poll);
@@ -99,11 +176,16 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
                 type="button"
                 className="ha-script"
                 disabled={!s.available}
-                aria-busy={s.running}
+                aria-busy={s.running || taps[s.id]?.phase === "sending"}
+                data-phase={taps[s.id]?.phase}
                 onClick={() => send({ kind: "script.run", entity: s.id })}
               >
                 <strong>{s.name}</strong>
-                {s.running && <small>רץ עכשיו</small>}
+                {taps[s.id] ? (
+                  <small role="status">{tapText(taps[s.id])}</small>
+                ) : (
+                  s.running && <small>רץ עכשיו</small>
+                )}
               </button>
             ))}
           </div>
@@ -117,10 +199,10 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
           </h2>
           <ul className="ha-list">
             {room.lights.map((l) => (
-              <LightRow key={l.id} light={l} room={room.name} send={send} />
+              <LightRow key={l.id} light={l} room={room.name} send={send} tap={taps[l.id]} />
             ))}
             {room.acs.map((a) => (
-              <AcRow key={a.id} ac={a} room={room.name} send={send} />
+              <AcRow key={a.id} ac={a} room={room.name} send={send} tap={taps[a.id]} />
             ))}
           </ul>
         </section>
@@ -136,7 +218,7 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
               <li key={a.id} className="ha-row" data-testid="automation">
                 <span className="ha-info">
                   <strong>{a.name}</strong>
-                  <small>רץ לאחרונה: {a.last}</small>
+                  <TapLine tap={taps[a.id]} fallback={`רץ לאחרונה: ${a.last}`} send={send} />
                 </span>
                 <button
                   type="button"
@@ -178,7 +260,7 @@ function Switch({ on, label, disabled, onChange }: { on: boolean; label: string;
   );
 }
 
-function LightRow({ light, room, send }: { light: LightView; room: string; send: Send }) {
+function LightRow({ light, room, send, tap }: { light: LightView; room: string; send: Send; tap?: Tap }) {
   const label = `${room}: ${light.name}`;
   const [level, setLevel] = useState(light.brightness ?? 100);
   // While the finger moves, show the slider's own value; send it once it rests.
@@ -202,7 +284,11 @@ function LightRow({ light, room, send }: { light: LightView; room: string; send:
     <li className="ha-row ha-light" data-testid="light" data-on={light.on}>
       <span className="ha-info">
         <strong>{light.name}</strong>
-        <small>{!light.available ? "לא מחובר" : light.on ? (light.brightness ? `${light.brightness}%` : "דולק") : "כבוי"}</small>
+        <TapLine
+          tap={tap}
+          fallback={!light.available ? "לא מחובר" : light.on ? (light.brightness ? `${light.brightness}%` : "דולק") : "כבוי"}
+          send={send}
+        />
       </span>
       <Switch
         on={light.on}
@@ -226,7 +312,7 @@ function LightRow({ light, room, send }: { light: LightView; room: string; send:
   );
 }
 
-function AcRow({ ac, room, send }: { ac: AcView; room: string; send: Send }) {
+function AcRow({ ac, room, send, tap }: { ac: AcView; room: string; send: Send; tap?: Tap }) {
   const label = `${room}: ${ac.name}`;
   const temp = (direction: 1 | -1) => send({ kind: "ac.temp", entity: ac.id, value: stepTemperature(ac, direction) });
   const modeLabel = ac.modes.find((m) => m.value === ac.mode)?.label;
@@ -234,7 +320,7 @@ function AcRow({ ac, room, send }: { ac: AcView; room: string; send: Send }) {
     <li className="ha-row ha-ac" data-testid="ac" data-on={ac.on}>
       <span className="ha-info">
         <strong>{ac.name}</strong>
-        <small>{!ac.available ? "לא מחובר" : ac.on ? modeLabel : "כבוי"}</small>
+        <TapLine tap={tap} fallback={!ac.available ? "לא מחובר" : ac.on ? (modeLabel ?? "דולק") : "כבוי"} send={send} />
       </span>
       <Switch
         on={ac.on}

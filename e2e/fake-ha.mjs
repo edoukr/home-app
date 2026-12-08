@@ -3,6 +3,7 @@
 //   POST /api/services/<domain>/<service> changes the fake states
 //   POST /__ha/reset                      back to src/lib/fixtures/ha-states.json, status 200
 //   POST /__ha/status?code=502            answer every HA call with this status
+//   POST /__ha/lag?ms=1500                devices show a change this late (-1: never, a stuck device)
 //   GET  /__ha/calls                      the service calls seen since the last reset
 import { readFileSync } from "node:fs";
 
@@ -12,11 +13,13 @@ const FIXTURE = new URL("../src/lib/fixtures/ha-states.json", import.meta.url);
 let states = [];
 let calls = [];
 let status = 200;
+let lag = 0;
 
 function reset() {
   states = JSON.parse(readFileSync(FIXTURE, "utf8"));
   calls = [];
   status = 200;
+  lag = 0;
 }
 reset();
 
@@ -69,6 +72,7 @@ export async function handleHa(req, res, url) {
   };
   if (url.pathname === "/__ha/reset") return reset(), send(200, { ok: true }), true;
   if (url.pathname === "/__ha/status") return (status = Number(url.searchParams.get("code") ?? 200)), send(200, { status }), true;
+  if (url.pathname === "/__ha/lag") return (lag = Number(url.searchParams.get("ms") ?? 0)), send(200, { lag }), true;
   if (url.pathname === "/__ha/calls") return send(200, calls), true;
 
   const service = url.pathname.match(/^\/api\/services\/([a-z_]+)\/([a-z_]+)$/);
@@ -79,6 +83,8 @@ export async function handleHa(req, res, url) {
 
   const data = await readJson(req);
   calls.push({ domain: service[1], service: service[2], data });
-  apply(service[1], service[2], data);
+  // Like real bulbs: Home Assistant takes the call at once, the device shows it later (or never).
+  if (lag === 0) apply(service[1], service[2], data);
+  else if (lag > 0) setTimeout(() => apply(service[1], service[2], data), lag);
   return send(200, []), true;
 }

@@ -411,3 +411,58 @@ export const FAILURE_TEXT: Readonly<Record<Failure, { title: string; hint: strin
   bad: { title: "הפעולה לא מוכרת", hint: "רעננו את הדף ונסו שוב." },
   session: { title: "צריך להתחבר מחדש", hint: "רעננו את הדף." },
 };
+
+// ---------- Status of a tap ----------
+
+/** How long a device has to show a change before the page says it did not answer. */
+export const CONFIRM_MS = 8000;
+/** How often the page reads the house while it waits for a device. */
+export const CONFIRM_POLL_MS = 1000;
+/** How long "בוצע" stays on the row. */
+export const DONE_MS = 2500;
+
+/**
+ * Does the house, as Home Assistant reports it, show this command done?
+ * Scripts and "run now" leave no state to compare: Home Assistant taking the call is the answer.
+ * An entity that is gone counts as done (nothing left to wait for).
+ */
+export function isApplied(view: SmartHomeView, cmd: Command): boolean {
+  if (cmd.kind === "script.run" || cmd.kind === "automation.trigger") return true;
+  const light = view.rooms.flatMap((r) => r.lights).find((l) => l.id === cmd.entity);
+  if (light) {
+    if (cmd.kind === "light.on") return light.on;
+    if (cmd.kind === "light.off") return !light.on;
+    // Home Assistant keeps brightness in 255 steps: a percent may come back one or two off.
+    return light.on && light.brightness !== null && Math.abs(light.brightness - Number(cmd.value)) <= 2;
+  }
+  const ac = view.rooms.flatMap((r) => r.acs).find((a) => a.id === cmd.entity);
+  if (ac) {
+    if (cmd.kind === "ac.on") return ac.on;
+    if (cmd.kind === "ac.off") return !ac.on;
+    if (cmd.kind === "ac.temp") return ac.target === Number(cmd.value);
+    if (cmd.kind === "ac.mode") return ac.mode === cmd.value;
+    return ac.fan === cmd.value;
+  }
+  const automation = view.automations.find((a) => a.id === cmd.entity);
+  if (automation) return cmd.kind === "automation.on" ? automation.on : !automation.on;
+  return true;
+}
+
+/** Where a tap is: sent, waiting for the device, done, or failed (with why). */
+export type TapPhase = "sending" | "waiting" | "done" | "failed";
+export type TapFailure = Failure | "timeout";
+export type Tap = { cmd: Command; phase: TapPhase; reason?: TapFailure };
+
+/** The house as the server says, with taps still on their way shown as asked (no jump back). */
+export function withTaps(view: SmartHomeView, taps: readonly Tap[]): SmartHomeView {
+  return taps.filter((t) => t.phase === "sending" || t.phase === "waiting").reduce((v, t) => applyCommand(v, t.cmd), view);
+}
+
+/** The short line on the row while a tap is on its way, or after it. */
+export function tapText(tap: Tap): string {
+  if (tap.phase === "sending") return "שולח…";
+  if (tap.phase === "waiting") return "מחכה למכשיר…";
+  if (tap.phase === "done") return tap.cmd.kind === "script.run" || tap.cmd.kind === "automation.trigger" ? "הופעל ✓" : "בוצע ✓";
+  // Why it did not go is in the page's error line.
+  return tap.reason === "timeout" ? "לא הגיב" : "לא נשלח";
+}

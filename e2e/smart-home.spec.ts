@@ -155,6 +155,57 @@ test("a failed tap shows an error on the page", async ({ page }) => {
   await expect(page.getByTestId("ha-error")).toContainText("אין חיבור לבית כרגע");
 });
 
+test("a slow light: the switch stays where tapped, then says done", async ({ page }) => {
+  await page.goto("/smart-home");
+  await page.request.post(`${FAKE}/__ha/lag?ms=2000`);
+  const inner = page.getByRole("switch", { name: "סלון: פנימית" });
+  const row = page.getByTestId("light").filter({ has: inner });
+  await inner.click();
+  await expect(row.getByRole("status")).toHaveText(/שולח…|מחכה למכשיר…/);
+  // While the bulb is slow, the switch never jumps back.
+  for (let i = 0; i < 6; i++) {
+    await expect(inner).toHaveAttribute("aria-checked", "true");
+    await page.waitForTimeout(250);
+  }
+  await expect(row.getByRole("status")).toHaveText("בוצע ✓", { timeout: 6000 });
+  await expect(inner).toHaveAttribute("aria-checked", "true");
+  await shot(page, "smart-home-done");
+  // The line goes back to the light's own state.
+  await expect(row.getByRole("status")).toHaveCount(0, { timeout: 5000 });
+});
+
+test("a stuck light: says it did not answer, shows the real state, and can try again", async ({ page }) => {
+  await page.goto("/smart-home");
+  await page.request.post(`${FAKE}/__ha/lag?ms=-1`);
+  const inner = page.getByRole("switch", { name: "סלון: פנימית" });
+  const row = page.getByTestId("light").filter({ has: inner });
+  await inner.click();
+  await expect(row.getByRole("status")).toHaveText("מחכה למכשיר…");
+  await expect(row.getByRole("status")).toHaveText("לא הגיב", { timeout: 12_000 });
+  await expect(inner).toHaveAttribute("aria-checked", "false");
+  await shot(page, "smart-home-no-answer");
+
+  await page.request.post(`${FAKE}/__ha/lag?ms=0`);
+  await row.getByRole("button", { name: "שוב" }).click();
+  await expect(row.getByRole("status")).toHaveText("בוצע ✓");
+  await expect(inner).toHaveAttribute("aria-checked", "true");
+});
+
+test("a script says it ran; a tap that could not go says so on its row", async ({ page }) => {
+  await page.goto("/smart-home");
+  const evening = page.getByRole("button", { name: /^אורות ערב/ });
+  await evening.click();
+  await expect(evening.getByRole("status")).toHaveText("הופעל ✓");
+
+  await page.request.post(`${FAKE}/__ha/status?code=502`);
+  const inner = page.getByRole("switch", { name: "סלון: פנימית" });
+  const row = page.getByTestId("light").filter({ has: inner });
+  await inner.click();
+  await expect(row.getByRole("status")).toHaveText("לא נשלח");
+  await expect(row.getByRole("button", { name: "שוב" })).toBeVisible();
+  await expect(page.getByTestId("ha-error")).toContainText("אין חיבור לבית כרגע");
+});
+
 test("the API needs a session", async ({ playwright }) => {
   const anon = await playwright.request.newContext({ baseURL: "http://localhost:3100" });
   const res = await anon.get("/api/smart-home", { maxRedirects: 0 });
