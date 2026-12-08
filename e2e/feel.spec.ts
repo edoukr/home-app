@@ -2,57 +2,79 @@ import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers";
 
 /**
- * Hold the server's answer for `path` by a second, so we can see what the tap shows meanwhile.
- * Prefetches pass: they bring the loading screen, which is what a tap should show at once.
+ * Rooms are prefetched in full once a page settles. After that, hold every request for `path`
+ * by a second: if the tapped page still shows at once, it came from the prefetch, not the server.
  */
-async function slow(page: Page, path: RegExp) {
+async function hold(page: Page, path: RegExp) {
   await page.route(path, async (route) => {
-    if (!route.request().headers()["next-router-prefetch"]) await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 1000));
     await route.continue();
   });
 }
 
-test("bottom bar: the tapped room lights up and its loading band shows before the page arrives", async ({ page }) => {
+test("bottom bar: the tapped room lights up and opens at once, no empty loading screen", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  // The loading screen also draws the plan for a moment: wait for the real home.
   await expect(page.locator("main:not([aria-busy]) .plan")).toBeVisible();
-  // The rooms' loading screens come with the link prefetch, once the page has settled.
   await page.waitForLoadState("networkidle");
-  await slow(page, /\/chores(\?|$)/);
+  await hold(page, /\/chores(\?|$)/);
 
   const nav = page.getByRole("navigation", { name: "חדרים" });
   await nav.getByRole("link", { name: "שירות" }).click();
   await expect(nav.getByRole("link", { name: "שירות" })).toHaveAttribute("data-active", "true", { timeout: 150 });
   await expect(page.locator(".bottom-nav-mark")).toHaveAttribute("data-tab", "/chores", { timeout: 150 });
-  await expect(page.locator("[data-testid=route-loading] .room-header[data-paint=rose]")).toBeAttached({ timeout: 800 });
-
-  await expect(page.getByRole("heading", { name: "שירות", level: 1 })).toBeVisible();
+  // The real page (its date, which the loading screen does not have), well before the held answer could come.
+  await expect(page.getByTestId("chores-date")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("route-loading")).toHaveCount(0);
 });
 
-test("kitchen tabs: the tapped tab is pressed at once and stays put while its page loads", async ({ page }) => {
+test("floor plan: a room opens at once, its page already there", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await expect(page.locator("main:not([aria-busy]) .plan")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await hold(page, /\/projects(\?|$)/);
+  await page.locator(".plan").getByRole("link", { name: /סדנה/ }).click();
+  await expect(page.getByRole("link", { name: "+ פרויקט" })).toBeVisible({ timeout: 500 });
+  await expect(page.getByTestId("route-loading")).toHaveCount(0);
+});
+
+test("kitchen tabs: the tapped tab is pressed and its page shows at once", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory");
   await expect(page.getByRole("button", { name: "מלאי" })).toHaveAttribute("aria-pressed", "true");
   await page.waitForLoadState("networkidle");
-  await slow(page, /\/inventory\/shopping/);
+  await hold(page, /\/inventory\/shopping/);
 
   await page.getByRole("button", { name: "קניות" }).click();
   await expect(page.getByRole("button", { name: "קניות" })).toHaveAttribute("aria-pressed", "true", { timeout: 150 });
-  await expect(page).toHaveURL(/\/inventory\/shopping/);
-  await expect(page.getByRole("button", { name: "קניות" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/\/inventory\/shopping/, { timeout: 500 });
+  await expect(page.locator("main:not([aria-busy])")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("route-loading")).toHaveCount(0);
 });
 
-test("home loads with the floor plan already there, its doors working", async ({ page }) => {
+test("home opens at once from a room, rooms and numbers already there", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects");
   await page.waitForLoadState("networkidle");
-  await slow(page, /localhost:\d+\/(\?|$)/);
+  await hold(page, /localhost:\d+\/(\?|$)/);
   await page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "בית" }).click();
-  await expect(page.locator("[data-testid=route-loading] .plan")).toBeVisible({ timeout: 800 });
-  await expect(page.getByTestId("home-date")).toBeVisible();
+  await expect(page.getByTestId("home-date")).toBeVisible({ timeout: 500 });
+  await expect(page.getByTestId("route-loading")).toHaveCount(0);
+});
+
+test("a slow page shows its blank rows only after a moment, never as a flash", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  // The loading screen's markup, as route-loading.tsx draws it.
+  const delay = await page.evaluate(() => {
+    const main = document.createElement("main");
+    main.setAttribute("aria-busy", "true");
+    main.innerHTML = '<ul class="loading-rows"><li class="loading-row"></li></ul>';
+    document.body.append(main);
+    return getComputedStyle(main.querySelector(".loading-rows")!).animationDelay;
+  });
+  expect(delay).toBe("0.25s");
 });
 
 test.describe("with motion", () => {

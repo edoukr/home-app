@@ -25,6 +25,9 @@ export function BottomNav() {
           <Link
             key={t.href}
             href={t.href}
+            // Home in full (data too): it opens with its numbers, not an empty floor plan.
+            // The rooms keep the light prefetch (their loading band), to keep the server free.
+            prefetch={t.href === "/" ? true : undefined}
             aria-current={active ? "page" : undefined}
             data-active={active ? "true" : "false"}
             onClick={(e) => {
