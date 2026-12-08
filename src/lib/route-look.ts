@@ -1,5 +1,7 @@
 /** What a screen looks like while it loads, so a tap answers at once in the right room color. */
 
+import { ROOMS } from "./room-tabs";
+
 export type Paint = "ochre" | "sage" | "sky" | "rose";
 
 export type RouteLook =
@@ -19,8 +21,8 @@ const PAINT: Record<string, Paint> = {
   "house-book": "rose",
 };
 
-/** The screens the bottom bar opens: they start with the band, no back link above it. */
-const ROOM_ROOTS = new Set(["/expenses", "/inventory", "/inventory/shopping", "/meals", "/projects", "/chores"]);
+/** The screens the bottom bar opens (each room's first tab): they start with the band, no back link above it. */
+const ROOM_ROOTS = new Set<string>(Object.values(ROOMS).map((r) => r.tabs[0].href));
 
 export function routeLook(path: string): RouteLook {
   const pathname = path.split(/[?#]/)[0].replace(/(.)\/$/, "$1");

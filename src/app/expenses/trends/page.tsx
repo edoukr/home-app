@@ -1,5 +1,7 @@
 import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
+import { RoomTabs } from "@/app/room-tabs";
+import { safeFrom } from "@/lib/nav";
 import { getDb } from "@/lib/db";
 import { monthOf, parseMonth } from "@/lib/expense-month";
 import { listRangeExpenses, lookbackStart, parsePeriod, toTrendExpenses } from "@/lib/expense-trends";
@@ -19,11 +21,12 @@ export default async function TrendsPage(props: PageProps<"/expenses/trends">) {
 
   return (
     <main className="month-screen">
-      <BackLink href="/expenses" />
+      <BackLink href="/expenses" from={safeFrom(params.from)} />
       <header className="room-header" data-paint="ochre">
-        <h1>מגמות</h1>
+        <h1>משרד</h1>
         <p>איך ההוצאות מתפתחות לאורך זמן</p>
       </header>
+      <RoomTabs room="office" current="trends" />
       <TrendsView
         expenses={expenses}
         today={today}

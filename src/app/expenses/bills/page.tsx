@@ -4,20 +4,24 @@ import { connection } from "next/server";
 import { billsView, loadBills } from "@/lib/bills";
 import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
-import { withFrom } from "@/lib/nav";
+import { safeFrom, withFrom } from "@/lib/nav";
+import { RoomTabs } from "@/app/room-tabs";
 
-export default async function BillsPage() {
+export default async function BillsPage(props: PageProps<"/expenses/bills">) {
   await connection();
+  const from = safeFrom((await props.searchParams).from);
   const today = todayIso(new Date());
   const view = billsView(await loadBills(getDb(), today), today);
 
   return (
     <main className="month-screen">
-      <BackLink href="/expenses" />
+      <BackLink href="/expenses" from={from} />
       <header className="room-header" data-paint="ochre">
-        <h1>{view.title}</h1>
+        <h1>משרד</h1>
+        <p data-testid="bills-title">{view.title}</p>
         {view.summary && <p data-testid="bills-summary">{view.summary}</p>}
       </header>
+      <RoomTabs room="office" current="bills" />
       {view.rows.length === 0 ? (
         <div className="empty">
           <strong>עוד אין חשבונות</strong>

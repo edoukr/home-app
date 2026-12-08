@@ -11,8 +11,6 @@ describe("routeLook", () => {
     expect(routeLook("/expenses")).toEqual({ kind: "room", paint: "ochre", back: false });
     expect(routeLook("/expenses?month=2026-11")).toEqual({ kind: "room", paint: "ochre", back: false });
     expect(routeLook("/inventory/")).toEqual({ kind: "room", paint: "sage", back: false });
-    expect(routeLook("/inventory/shopping")).toEqual({ kind: "room", paint: "sage", back: false });
-    expect(routeLook("/meals")).toEqual({ kind: "room", paint: "sage", back: false });
     expect(routeLook("/projects")).toEqual({ kind: "room", paint: "sky", back: false });
     expect(routeLook("/chores")).toEqual({ kind: "room", paint: "rose", back: false });
   });
@@ -21,6 +19,10 @@ describe("routeLook", () => {
     expect(routeLook("/expenses/new?from=%2F")).toEqual({ kind: "room", paint: "ochre", back: true });
     expect(routeLook("/projects/abc")).toEqual({ kind: "room", paint: "sky", back: true });
     expect(routeLook("/smart-home")).toEqual({ kind: "room", paint: "sky", back: true });
+    // Other tabs of a room keep their back link.
+    expect(routeLook("/inventory/shopping")).toEqual({ kind: "room", paint: "sage", back: true });
+    expect(routeLook("/meals")).toEqual({ kind: "room", paint: "sage", back: true });
+    expect(routeLook("/expenses/trends")).toEqual({ kind: "room", paint: "ochre", back: true });
     expect(routeLook("/settings/stores")).toEqual({ kind: "room", paint: "sky", back: true });
     expect(routeLook("/house-book#x")).toEqual({ kind: "room", paint: "rose", back: true });
   });

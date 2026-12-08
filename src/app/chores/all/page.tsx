@@ -3,21 +3,24 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { doneTodayBy, groupChores, loadChores, rowOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
-import { withFrom } from "@/lib/nav";
+import { safeFrom, withFrom } from "@/lib/nav";
+import { RoomTabs } from "@/app/room-tabs";
 import { AllList } from "./all-list";
 
-export default async function AllChoresPage() {
+export default async function AllChoresPage(props: PageProps<"/chores/all">) {
   await connection();
+  const from = safeFrom((await props.searchParams).from);
   const { chores, now } = await loadChores(getDb());
   const doneBy = await doneTodayBy(getDb(), now);
   const groups = groupChores(chores, now).map((g) => ({ title: g.title, rows: g.chores.map((c) => rowOf(c, now)) }));
 
   return (
     <main>
-      <BackLink href="/chores" />
+      <BackLink href="/chores" from={from} />
       <header className="room-header" data-paint="rose">
-        <h1>כל המטלות</h1>
+        <h1>שירות</h1>
       </header>
+      <RoomTabs room="service" current="all" />
       <div className="chore-add">
         <Link href={withFrom("/chores/new", "/chores/all")} className="button">+ מטלה חדשה</Link>
       </div>

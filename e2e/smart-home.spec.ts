@@ -26,9 +26,10 @@ async function expectCall(page: Page, call: Call) {
 
 test("reached from סדנה; shows temperatures, scripts, rooms and automations", async ({ page }) => {
   await page.goto("/projects");
-  await page.getByRole("link", { name: "בית חכם ←" }).click();
-  await expect(page).toHaveURL(/\/smart-home$/);
-  await expect(page.getByRole("heading", { name: "בית חכם", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "בית חכם", exact: true }).click();
+  await expect(page).toHaveURL(/\/smart-home\?from=%2F$/);
+  await expect(page.getByRole("heading", { name: "סדנה", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "בית חכם", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   await expect(page.getByTestId("lights-on")).toHaveText("2 אורות דולקים");
   const temps = page.getByRole("list", { name: "טמפרטורות" }).getByRole("listitem");

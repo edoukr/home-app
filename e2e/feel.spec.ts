@@ -15,7 +15,8 @@ async function slow(page: Page, path: RegExp) {
 test("bottom bar: the tapped room lights up and its loading band shows before the page arrives", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  await expect(page.locator(".plan")).toBeVisible();
+  // The loading screen also draws the plan for a moment: wait for the real home.
+  await expect(page.locator("main:not([aria-busy]) .plan")).toBeVisible();
   // The rooms' loading screens come with the link prefetch, once the page has settled.
   await page.waitForLoadState("networkidle");
   await slow(page, /\/chores(\?|$)/);

@@ -128,8 +128,8 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // All chores: grouped, add one.
   await page.goto("/chores");
-  await page.getByRole("link", { name: /עוד \d+ ←|כל המטלות ←/ }).click();
-  await expect(page).toHaveURL(/\/chores\/all$/);
+  await page.getByRole("button", { name: "כל המטלות", exact: true }).click();
+  await expect(page).toHaveURL(/\/chores\/all\?from=%2F$/);
   await expect(page.getByRole("heading", { name: "כל יום-יומיים" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "פעם בכמה זמן" })).toBeVisible();
   // Every group title is true for its rows: "כמה פעמים בשבוע" holds 3-6 days, nothing longer.

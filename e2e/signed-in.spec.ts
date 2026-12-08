@@ -5,16 +5,16 @@ test("signed-in user sees the floor plan", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "היי Test" })).toBeVisible();
-  await expect(page.locator(".plan").getByRole("link", { name: /חדר עבודה/ })).toBeVisible();
+  await expect(page.locator(".plan").getByRole("link", { name: /משרד/ })).toBeVisible();
 });
 
 test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   const rooms = [
-    ["חדר עבודה", "/expenses", "הוצאות · תקציב · מגמות"],
+    ["משרד", "/expenses", "הוצאות · תקציב · מגמות"],
     ["מטבח", "/inventory", "מלאי · קניות · ארוחות"],
-    ["סדנה", "/projects", "פרויקטים"],
+    ["סדנה", "/projects", "פרויקטים · בית חכם"],
     ["שירות", "/chores", "מטלות · תחזוקה"],
   ] as const;
   await expect(page.locator(".plan a.room")).toHaveCount(4);
@@ -24,7 +24,6 @@ test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }
     await expect(room.locator(".room-holds")).toHaveText(holds);
     await expect(room.locator(".room-live")).not.toBeEmpty();
   }
-  await expect(page.getByText("בית חכם")).toHaveCount(0);
   await expect(page.getByTestId("chore-home")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "+ הוספת הוצאה" })).toBeVisible();
   await expect(page.getByRole("link", { name: "רשימת קניות" })).toBeVisible();
@@ -48,9 +47,9 @@ test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }
 test("signed-in user can open a room", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  await page.locator(".plan").getByRole("link", { name: /חדר עבודה/ }).click();
+  await page.locator(".plan").getByRole("link", { name: /משרד/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByRole("heading", { name: "חדר עבודה", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "משרד", level: 1 })).toBeVisible();
 });
 
 test("unknown email cannot use the test sign-in", async ({ page }) => {

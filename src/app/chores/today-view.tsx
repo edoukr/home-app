@@ -188,11 +188,13 @@ export function TodayView({
 
       {weekLine && <p className="chore-week-line" data-testid="week-line">{weekLine}</p>}
 
-      <div className="chore-more">
-        <Link href="/chores/all" className="text-button">
-          {more > 0 ? `עוד ${more} ←` : "כל המטלות ←"}
-        </Link>
-      </div>
+      {more > 0 && (
+        <div className="chore-more">
+          <Link href="/chores/all" className="text-button" data-testid="chores-more">
+            {`עוד ${more} ←`}
+          </Link>
+        </div>
+      )}
       {toastView}
     </>
   );

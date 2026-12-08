@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
 import { FlashToast } from "./flash-toast";
 import { PendingLink } from "../pending-link";
+import { RoomTabs } from "../room-tabs";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
@@ -85,12 +86,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   return (
     <main className="month-screen">
       <header className="room-header" data-paint="ochre">
-        <h1>חדר עבודה</h1>
-        <div className="header-links">
-          <Link href="/expenses/bills" className="header-link">חשבונות</Link>
-          <Link href="/expenses/trends" className="header-link">מגמות</Link>
-          <Link href={withFrom("/expenses/budgets", "/expenses")} className="header-link">תקציב</Link>
-        </div>
+        <h1>משרד</h1>
         <div className="month-nav">
           <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>
           <h2 className="month-title">{view.title}</h2>
@@ -108,6 +104,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           </p>
         )}
       </header>
+      <RoomTabs room="office" current="month" />
 
       {reconnect && (
         <p className="home-last" data-testid="expenses-gmail-reconnect">

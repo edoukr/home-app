@@ -6,7 +6,7 @@ describe("bottom bar", () => {
     expect(NAV_TABS.map((t) => [t.label, t.href])).toEqual([
       ["בית", "/"],
       ["מטבח", "/inventory"],
-      ["חדר עבודה", "/expenses"],
+      ["משרד", "/expenses"],
       ["סדנה", "/projects"],
       ["שירות", "/chores"],
     ]);

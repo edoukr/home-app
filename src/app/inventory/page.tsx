@@ -23,7 +23,7 @@ import { allLines } from "@/lib/shopping";
 import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount } from "@/lib/units";
 import { STARTER_TITLE } from "@/lib/starter-pantry";
-import { KitchenTabs } from "@/app/kitchen-tabs";
+import { RoomTabs } from "@/app/room-tabs";
 import { setViewAction } from "./actions";
 import { SheetProvider, SuggestionRow, type RowData } from "./item-row";
 import { ItemGroups } from "./item-groups";
@@ -67,7 +67,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       <header className="room-header" data-paint="sage">
         <h1>מטבח</h1>
       </header>
-      <KitchenTabs current="inventory" />
+      <RoomTabs room="kitchen" current="inventory" />
 
       <div className="inv-actions">
         <Link href="/inventory/new" className="button">+ פריט</Link>

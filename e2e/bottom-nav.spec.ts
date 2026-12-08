@@ -4,7 +4,7 @@ import { shot, signIn } from "./helpers";
 const TABS = [
   { label: "בית", href: "/" },
   { label: "מטבח", href: "/inventory" },
-  { label: "חדר עבודה", href: "/expenses" },
+  { label: "משרד", href: "/expenses" },
   { label: "סדנה", href: "/projects" },
   { label: "שירות", href: "/chores" },
 ];
@@ -60,7 +60,7 @@ for (const width of [320, 412]) {
       expect(b.h).toBeGreaterThanOrEqual(48);
     }
     await expect(nav.locator("[data-active=true]")).toHaveCount(1);
-    await expect(nav.getByRole("link", { name: "חדר עבודה" })).toHaveAttribute("data-active", "true");
+    await expect(nav.getByRole("link", { name: "משרד" })).toHaveAttribute("data-active", "true");
     const fills = await nav.locator("a > svg").evaluateAll((els) => els.map((el) => el.getAttribute("fill")));
     expect(fills.filter((f) => f === "currentColor")).toHaveLength(1);
   });

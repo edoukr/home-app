@@ -1,20 +1,24 @@
 import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
+import { RoomTabs } from "@/app/room-tabs";
+import { safeFrom } from "@/lib/nav";
 import { FAILURE_TEXT, loadSmartHome } from "@/lib/smart-home";
 import { TodoList } from "../todo-list";
 import { SmartHome } from "./smart-home";
 
-export default async function SmartHomePage() {
+export default async function SmartHomePage(props: PageProps<"/smart-home">) {
   await connection();
+  const from = safeFrom((await props.searchParams).from);
   const result = await loadSmartHome();
 
   return (
     <main>
-      <BackLink href="/projects" />
+      <BackLink href="/projects" from={from} />
       <header className="room-header" data-paint="sky">
-        <h1>בית חכם</h1>
-        <p>אורות · מזגנים · אוטומציות</p>
+        <h1>סדנה</h1>
+        <p>בית חכם: אורות · מזגנים · אוטומציות</p>
       </header>
+      <RoomTabs room="workshop" current="smart-home" />
       {result.ok ? (
         <SmartHome initial={result.view} />
       ) : (
