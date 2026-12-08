@@ -9,11 +9,11 @@ import { loadAdminBadge } from "@/lib/admin";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { riseupConfigured } from "@/lib/riseup";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
-import { dismissConnectLineAction } from "./gmail-prompt-actions";
-import { FloorPlan } from "./floor-plan";
-import { OneTimeNote } from "./one-time-note";
-import { VoiceCapture } from "./capture/voice-capture";
-import { ReceiptPhoto } from "./capture/receipt-photo";
+import { dismissConnectLineAction } from "../gmail-prompt-actions";
+import { FloorPlan } from "../floor-plan";
+import { OneTimeNote } from "../one-time-note";
+import { VoiceCapture } from "../capture/voice-capture";
+import { ReceiptPhoto } from "../capture/receipt-photo";
 
 type Props = { searchParams: Promise<{ gmail?: string; mic?: string }> };
 
