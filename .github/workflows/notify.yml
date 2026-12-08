@@ -1,6 +1,6 @@
 # Owner alerts on Telegram. Only what matters:
 #  - daily summary (20:00 Israel)
-#  - an issue labelled `question` (an agent needs a decision)
+#  - decisions are asked by build-queue.yml (Telegram buttons)
 #  - hourly: site down, or an SRE incident still open after an hour
 # "Feature is live", "deploy failed" and "PR needs you" are sent from ci.yml
 # and claude-review.yml. Budget alerts come from the billing kill switch.
@@ -10,8 +10,6 @@ on:
   schedule:
     - cron: "0 18 * * *" # daily summary, 20:00 Israel (winter)
     - cron: "17 * * * *" # hourly health
-  issues:
-    types: [labeled]
   workflow_dispatch:
 
 permissions:
@@ -29,19 +27,6 @@ env:
   APP_URL: https://home-app-619581499934.me-west1.run.app
 
 jobs:
-  question:
-    if: github.event_name == 'issues' && github.event.label.name == 'question'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@v7
-      # Title goes through env, never inline: it is user-controlled text.
-      - env:
-          TITLE: ${{ github.event.issue.title }}
-          URL: ${{ github.event.issue.html_url }}
-        run: |
-          .github/scripts/telegram.sh "$(printf '🙋 צריך החלטה שלך: %s\n%s' "$TITLE" "$URL")"
-
   summary:
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 18 * * *'
     runs-on: ubuntu-latest

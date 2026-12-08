@@ -116,7 +116,8 @@ Keep the cost rules in `CLAUDE.md` (no always-on resources, no paid APIs).
 
 ## Report
 Before filing, `gh issue list --state all --search "<keywords>"` and skip duplicates.
-Short English title. Do NOT add `agent:build`. One issue per finding:
+Short English title. Do NOT add `agent:build`: the build queue starts `qa` and `dev` issues
+by itself, and asks Edo on Telegram about `ux` / `design` ones. One issue per finding:
 - Bugs: `--label qa`. First line `Severity: high|medium|low`. Then steps, what happened,
   what you expected, why it matters to the user, and what the screenshot shows.
 - Product proposals: `--label ux`. Design proposals: `--label design`.
@@ -126,6 +127,7 @@ Short English title. Do NOT add `agent:build`. One issue per finding:
   it is a real product decision (changes scope or costs money).
 - No vague taste notes. Every proposal must say exactly what to change and where, and
   include a `Based on:` line (apps / standard, with links).
+- `ux` and `design` issues: First body line: `שאלה: <one short Hebrew question for Edo>`; it is what he gets on Telegram.
 - Up to 10 proposals per run, most valuable first. Bugs have no limit.
 
 ## Coverage report (last step, required)
