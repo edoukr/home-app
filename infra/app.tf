@@ -74,6 +74,13 @@ resource "google_secret_manager_secret" "app" {
   depends_on = [google_project_service.apis]
 }
 
+# HA_TOKEN was created by hand in the console with the real token as its first
+# version, so Terraform adopts it instead of creating it.
+import {
+  to = google_secret_manager_secret.app["HA_TOKEN"]
+  id = "projects/${var.project_id}/secrets/HA_TOKEN"
+}
+
 resource "google_secret_manager_secret_version" "auth_secret" {
   secret      = google_secret_manager_secret.app["AUTH_SECRET"].id
   secret_data = random_password.auth_secret.result
@@ -87,9 +94,10 @@ resource "google_secret_manager_secret_version" "mail_ingest_key" {
 
 # OAuth clients for personal accounts can't be created by API, so the real
 # AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET / RISEUP_PAT / GITHUB_FEEDBACK_TOKEN / HA_TOKEN values are added by hand as new versions.
-# These placeholders only let Cloud Run start before that.
+# These placeholders only let Cloud Run start before that. HA_TOKEN has none:
+# it already holds the real token, and a placeholder would become "latest".
 resource "google_secret_manager_secret_version" "oauth_placeholder" {
-  for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN"])
+  for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "GITHUB_FEEDBACK_TOKEN"])
   secret      = google_secret_manager_secret.app[each.value].id
   secret_data = "unset"
 
