@@ -8,6 +8,7 @@ const issue = (number, labels, body = "", extra = {}) => ({
   labels: labels.map((name) => ({ name })),
   url: `https://github.com/x/y/issues/${number}`,
   updatedAt: "2026-12-08T10:00:00Z",
+  author: { login: "app/claude" },
   ...extra,
 });
 
@@ -99,6 +100,15 @@ describe("answers from Telegram", () => {
       { kind: "no", issue: 705, chatId: 123, messageId: 51, callbackId: "b" },
       { kind: "note", issue: 704, chatId: 123, messageId: 60, text: "רק שורה אחת" },
     ]);
+  });
+});
+
+describe("strangers", () => {
+  it("are never built or asked about", () => {
+    const stranger = { author: { login: "someone" } };
+    expect(nextToBuild([issue(1, ["qa"], "Severity: high", stranger)])).toBeNull();
+    expect(nextToBuild([issue(2, ["ux", "approved"], "", { author: undefined })])).toBeNull();
+    expect(toAsk([issue(3, ["ux"], "", stranger)])).toEqual([]);
   });
 });
 

@@ -23,10 +23,16 @@ export function severity(body) {
 
 const isRunLog = (issue) => /^QA run /.test(issue.title);
 
+// Only issues the owner or our agents opened. Labels already need write access;
+// this keeps a stranger's issue out even if it gets one by mistake.
+export const TRUSTED = ["app/claude", "claude", "edoukr"];
+const trusted = (issue) => TRUSTED.includes(issue.author?.login);
+
 /** Next issue to build, or null. Owner-approved first, then bugs by severity. */
 export function nextToBuild(issues) {
   const ready = issues.filter(
     (i) =>
+      trusted(i) &&
       !has(i, "agent:build", "needs-human", "wontfix") &&
       !isRunLog(i) &&
       (has(i, "approved") || (has(i, "qa", "dev") && !has(i, "question", "ux", "design", "ready"))),
@@ -41,6 +47,7 @@ export function toAsk(issues) {
   return issues
     .filter(
       (i) =>
+        trusted(i) &&
         has(i, "ux", "design", "question", "ready") &&
         !has(i, "asked", "approved", "agent:build") &&
         !isRunLog(i),
@@ -168,7 +175,7 @@ async function main() {
   await readAnswers(chatId, dry);
 
   const issues = json("issue", "list", "--state", "open", "--limit", "200",
-    "--json", "number,title,body,labels,url,updatedAt");
+    "--json", "number,title,body,labels,url,updatedAt,author");
   const runs = json("run", "list", "--workflow", "claude.yml", "--limit", "20", "--json", "status");
   const devRunning = runs.some((r) => r.status !== "completed");
   const prs = json("pr", "list", "--state", "open", "--json", "number,body,statusCheckRollup");
