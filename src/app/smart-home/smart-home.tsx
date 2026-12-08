@@ -21,6 +21,7 @@ import {
   type Tap,
 } from "@/lib/smart-home";
 import { smartHomeAction } from "./actions";
+import { reloadIfNewVersion } from "../new-version";
 
 const POLL_MS = 10_000;
 const BRIGHTNESS_DELAY_MS = 400;
@@ -124,7 +125,10 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
     setTaps((prev) => ({ ...prev, [cmd.entity]: { cmd, phase: "sending" } }));
     smartHomeAction(cmd).then(
       (res) => follow(cmd, id, res),
-      () => follow(cmd, id, { ok: false, reason: "down" }),
+      (err: unknown) => {
+        // Not the house: the app was updated while the page was open.
+        if (!reloadIfNewVersion(err)) void follow(cmd, id, { ok: false, reason: "down" });
+      },
     );
   };
 

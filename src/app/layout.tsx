@@ -7,6 +7,7 @@ import { FeedbackButton } from "./feedback/feedback-button";
 import { BottomNav } from "./bottom-nav";
 import { NavTracker } from "./nav-tracker";
 import { PressFeedback } from "./press-feedback";
+import { NewVersion } from "./new-version";
 import { Suspense } from "react";
 import { WebMetricsReporter } from "./web-metrics-reporter";
 import { UsageTracker } from "./usage-tracker";
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <NavTracker />
         <PressFeedback />
+        <NewVersion />
         {signedIn && <WebMetricsReporter />}
         {signedIn && (
           <Suspense fallback={null}>

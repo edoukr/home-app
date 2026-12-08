@@ -7,7 +7,9 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+ARG APP_VERSION=dev
+# Each deploy gets its own id: a page from an older deploy reloads instead of failing (version skew).
+ENV NEXT_TELEMETRY_DISABLED=1 NEXT_DEPLOYMENT_ID=$APP_VERSION
 RUN npm run build
 
 FROM node:24-alpine AS run
