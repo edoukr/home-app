@@ -71,7 +71,7 @@ export default async function InboxPage() {
                             <strong className="expense-amount">{r.amount}</strong>
                           </div>
                           <div className="inbox-meta">
-                            <select name="category" defaultValue={choiceOf(r.businessKey)?.category ?? r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
+                            <select name="category" key={choiceOf(r.businessKey)?.category ?? r.category} defaultValue={choiceOf(r.businessKey)?.category ?? r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
                               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                             {payers.length > 1 && (

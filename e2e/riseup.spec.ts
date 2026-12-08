@@ -326,7 +326,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await page.goto("/expenses/inbox");
   const all = page.getByRole("button", { name: /אשר הכול/ });
   if (await all.count()) await all.click();
-  await page.request.post(reset);
+  await page.request.post(`${reset}&twin=1`);
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
   await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
@@ -335,8 +335,15 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await page.goto("/expenses/inbox");
   const rows = page.getByTestId("inbox").getByRole("listitem");
   const shop = rows.filter({ hasText: shopName });
-  await shop.getByLabel(/קטגוריה/).selectOption("אוכל בחוץ");
-  await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
+  await shop.first().getByLabel(/קטגוריה/).selectOption("אוכל בחוץ");
+  await shop.first().getByLabel(/מי שילם/).selectOption({ label: "Partner" });
+  // The shop has two rows: approve only the first one.
+  await expect(shop).toHaveCount(2);
+  await shop.first().getByRole("button", { name: /^אישור/ }).click();
+  // The other row shows the remembered category right away, without a reload.
+  await expect(shop).toHaveCount(1);
+  await expect(shop).toContainText("מוכר מהפעם הקודמת");
+  await expect(shop.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
   await shop.getByRole("button", { name: /^אישור/ }).click();
   await expect(shop).toHaveCount(0);
 
