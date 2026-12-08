@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { shot, signIn, uid } from "./helpers";
 
 async function addExpense(page: Page, f: { amount: string; category: string; note?: string; date?: string }) {
   await page.goto("/expenses/new");
@@ -18,10 +18,11 @@ test("add button opens the form, saving returns to the month screen", async ({ p
   await expect(page).toHaveURL(/\/expenses\/new$/);
   await page.getByLabel("סכום (₪)").fill("45.90");
   await page.getByRole("radio", { name: "מכולת" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill("חלב ולחם");
+  const note = `חלב ולחם ${uid()}`;
+  await page.getByLabel("הערה (לא חובה)").fill(note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByText("מכולת · Test")).toBeVisible();
+  await expect(page.getByText(note)).toBeVisible();
   await expect(page.getByRole("heading", { name: "היום" })).toBeVisible();
 });
 
@@ -248,8 +249,8 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
 
 test("repeat expense: common category first and pre-selected, note picks the category", async ({ page }) => {
   await signIn(page);
-  // "בילויים" is used by no other test, so 4 of them today make it the most common.
-  for (let i = 0; i < 4; i++) await addExpense(page, { amount: "30", category: "בילויים", note: "קולנוע" });
+  // "בילויים" is used by no other test, so 10 of them make it the most common even with shared history.
+  for (let i = 0; i < 10; i++) await addExpense(page, { amount: "30", category: "בילויים", note: "קולנוע" });
   await addExpense(page, { amount: "12", category: "רכב", note: "חניון פנגו" });
 
   await page.goto("/expenses/new");

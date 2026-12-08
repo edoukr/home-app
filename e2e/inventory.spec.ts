@@ -49,8 +49,9 @@ test("add items, run one low, see it in the low list, shopping list and home roo
   await expect(row(page, milk)).not.toContainText("מתוך");
   await expect(chip(page, soap)).toHaveText("4");
 
+  // Other specs' items share the store, so only check the room shows a stock line.
   await page.goto("/");
-  await expect(page.locator(".room-kitchen .room-live")).toHaveText("הכול במלאי");
+  await expect(page.locator(".room-kitchen .room-live")).toHaveText(/במלאי|להיגמר|חסר/);
 
   // "נגמר" means none left: the row says so, and it is on the list.
   await page.goto("/inventory");
