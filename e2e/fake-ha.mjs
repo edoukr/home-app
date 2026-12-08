@@ -1,13 +1,13 @@
 // A tiny fake Home Assistant for Playwright, served by e2e/fake-riseup.mjs. Test-only.
 //   GET  /api/states                      (needs the e2e token)
 //   POST /api/services/<domain>/<service> changes the fake states
-//   POST /__ha/reset                      back to e2e/fixtures/ha-states.json, status 200
+//   POST /__ha/reset                      back to src/lib/fixtures/ha-states.json, status 200
 //   POST /__ha/status?code=502            answer every HA call with this status
 //   GET  /__ha/calls                      the service calls seen since the last reset
 import { readFileSync } from "node:fs";
 
 const TOKEN = "e2e-token";
-const FIXTURE = new URL("./fixtures/ha-states.json", import.meta.url);
+const FIXTURE = new URL("../src/lib/fixtures/ha-states.json", import.meta.url);
 
 let states = [];
 let calls = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import fixture from "../../e2e/fixtures/ha-states.json";
+import fixture from "./fixtures/ha-states.json";
 import type { FetchFn, HaState } from "./ha";
 import {
   applyCommand,
