@@ -504,6 +504,7 @@ span.month-step { border-color: transparent; }
   text-decoration: none;
 }
 .expense-main { display: flex; flex-direction: column; min-width: 0; }
+.expense-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expense-main small { color: var(--ink-soft); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expense-amount { white-space: nowrap; }
 
@@ -530,7 +531,11 @@ span.month-step { border-color: transparent; }
 .home-date { margin: 4px 0 0; color: var(--ink-soft); }
 .room-live { white-space: pre-line; font-weight: 700; font-size: clamp(0.7rem, 9cqi, 0.9rem); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
 .home-actions { display: flex; gap: 10px; margin-top: 16px; }
-.home-actions .button { flex: 1; }
+.home-actions .button { flex: 1; white-space: nowrap; }
+/* Narrow phones: stack the two buttons so each label stays on one line. */
+@media (max-width: 359px) {
+  .home-actions { flex-direction: column; }
+}
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 /* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
 .home-last-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -569,7 +574,7 @@ span.month-step { border-color: transparent; }
 /* The buttons sit above the title: leave room (12px + 44px + gap) so they never cover it. */
 .room-header:has(.header-links) { padding-block-start: 72px; }
 .budget-line { font-weight: 700; opacity: 1 !important; }
-.budget-line[data-over="true"] { text-decoration: underline wavy var(--ink); text-underline-offset: 4px; }
+.budget-line[data-over="true"] { border-inline-start: 4px solid var(--rose); padding-inline-start: 8px; }
 .cat-bars li[data-over="true"] .cat-fill { background: var(--rose); }
 .cat-bars li[data-over="true"] .cat-amount { color: var(--ink); font-weight: 700; }
 .cat-track { background: color-mix(in srgb, var(--ink) 12%, var(--paper)); border-radius: var(--radius); }
@@ -900,7 +905,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .shop-item[data-checked="true"] .shop-name { text-decoration: line-through; font-weight: 400; }
 .shop-item[data-checked="true"] .shop-box { background: var(--sage); color: var(--on-paint); border-color: var(--sage); }
 .shop-finish { position: sticky; bottom: calc(12px + var(--nav-h) + env(safe-area-inset-bottom)); padding-top: 12px; }
-.shop-finish .button { width: 100%; border: 2px solid var(--paper); }
+.shop-finish .button { width: 100%; box-shadow: 0 0 0 2px var(--paper); }
 .shop-sheet { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .shop-pick { display: flex; align-items: center; gap: 12px; min-height: 56px; font-weight: 700; overflow-wrap: anywhere; }
 .shop-pick input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--ink); }
@@ -942,12 +947,31 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .inbox-day { font-size: 0.9rem; color: var(--ink-soft); margin: 16px 0 0; }
 .inbox-row { padding: 6px 0; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
 .inbox-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.inbox-text { flex: 1; min-width: 0; }
-.inbox-head { display: flex; justify-content: space-between; gap: 12px; }
-.inbox-business { overflow-wrap: anywhere; }
-.inbox-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--ink-soft); }
-.inbox-chip { width: auto; min-height: 44px; padding: 2px 8px; border-radius: 16px; font-size: 0.85rem; }
-.inbox-approve { width: auto; min-height: 44px; padding: 0 14px; }
+/* Name + amount take the full first line; chips, approve and ⋯ share the next one. */
+.inbox-text, .inbox-meta { display: contents; }
+.inbox-head { flex: 1 0 100%; min-width: 0; display: flex; justify-content: space-between; gap: 12px; }
+.inbox-business { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-meta small { color: var(--ink-soft); }
+.inbox-chip {
+  width: auto;
+  min-height: 44px;
+  padding: 2px 8px;
+  padding-inline-end: 26px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background-color: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  appearance: none;
+  /* Small ink chevron at the inline-end. */
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-size: 5px 5px, 5px 5px;
+  background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%;
+  background-repeat: no-repeat;
+}
+[dir="rtl"] .inbox-chip { background-position: 8px 55%, 13px 55%; }
+.inbox-approve { width: auto; min-height: 44px; padding: 0 14px; margin-inline-start: auto; }
 .inbox-more { position: relative; }
 .inbox-more summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
 /* Open: the menu takes its own line, so it pushes the rows below down and never covers them. */
@@ -1452,11 +1476,29 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .stage-sheet summary { cursor: pointer; text-align: center; list-style: none; }
 .proj-line { margin: 4px 0 8px; }
 
+/* ---------- House book ---------- */
+.book-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 64px; padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); }
+.book-row .chore-info { flex: 1 1 60%; }
+.book-row [data-tone="ended"], .book-row [data-tone="soon"] { color: var(--ink); font-weight: 700; }
+.book-call { width: auto; min-height: 44px; padding-inline: 14px; text-decoration: none; }
+
 /* ---------- Voice capture (home) ---------- */
 .voice { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .voice-recording { background: var(--rose); color: var(--on-paint); }
 .voice-expense { display: flex; flex-direction: column; gap: 8px; }
 .voice .field-row { align-items: center; }
+
+/* Add forms folded behind one quiet line; the empty state keeps them open. */
+.add-more { margin-block: 8px; }
+.add-more > summary { min-height: 44px; font-weight: 700; }
+.add-more[open] > .expense-form { margin-top: 8px; }
+.meal-ing-row .inv-chip { min-inline-size: 8rem; }
+.remove-x { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 1.5rem; cursor: pointer; }
+
+/* Tapped link whose page is still loading: dimmed at once (see PendingLink). */
+a:has(> .link-pending) { opacity: 0.5; }
+.loading-rows { margin-top: 24px; display: grid; gap: 12px; }
+.loading-row { height: 56px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); opacity: 0.3; }
 
 /* ---------- Smart home (/smart-home) ---------- */
 .ha-status { margin: 0 0 10px; font-weight: 700; }

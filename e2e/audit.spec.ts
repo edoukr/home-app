@@ -3,7 +3,7 @@ import { pickCategory, shot, signIn } from "./helpers";
 
 test("add, edit and delete an expense: three events and the full list", async ({ page }, testInfo) => {
   await signIn(page);
-  const note = `חשמל-${testInfo.retry}-${Date.now() % 100000}`;
+  const note = `חשמל-${testInfo.retry}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
   await page.goto("/expenses/new");
   await page.getByLabel("סכום (₪)").fill("240");
@@ -22,6 +22,8 @@ test("add, edit and delete an expense: three events and the full list", async ({
   await expect(page.getByTestId("all-filters")).toBeVisible();
   await page.getByLabel("חיפוש").fill(note);
   await page.getByRole("button", { name: "סינון" }).click();
+  // Wait for the filter to apply, so only our own row is counted.
+  await expect(page).toHaveURL(/tab=all.*q=/);
   await expect(page.getByTestId("all-row")).toHaveCount(1);
   await expect(page.getByTestId("all-row")).toContainText("02/04/2019");
   await expect(page.getByTestId("all-total")).toContainText("₪240");
@@ -76,7 +78,7 @@ test("the audit view is only in ניהול, not on the expenses screen", async (
 
 test("inventory: add, tap quantity (batched), delete: events and the full products list", async ({ page }, testInfo) => {
   await signIn(page);
-  const name = `חלב-${testInfo.retry}-${Date.now() % 100000}`;
+  const name = `חלב-${testInfo.retry}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(name);
@@ -109,7 +111,7 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   // Delete: it stays in the full list as removed.
   await page.getByTestId("items-row").click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
   await page.goto("/settings/audit?tab=items");
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import {
+  addStatusText,
   checkedCount,
   countText,
   finishSummary,
@@ -12,6 +13,7 @@ import {
   showStoreHeadings,
   suggestNames,
   toggleLine,
+  type AddResult,
   type Line,
   type Section,
 } from "@/lib/shopping";
@@ -37,11 +39,19 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
   const [error, setError] = useState("");
   const [amount, setAmount] = useState("");
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  // Re-read the list on open: the other phone may have ticked or finished already.
+  useEffect(() => {
+    router.refresh();
+  }, [router]);
   function submit() {
     startTransition(async () => {
       const result = await finishAction(section.storeId, amount);
       if (result.ok) onDone(result.undoId, result.bought);
-      else setError(result.error);
+      else {
+        setError(result.error);
+        router.refresh();
+      }
     });
   }
   return (
@@ -61,7 +71,7 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
 }
 
 /** One text field: type a name, Enter. No other setup. */
-function AddBox({ suggestions, onAdded }: { suggestions: string[]; onAdded: (name: string) => void }) {
+function AddBox({ suggestions, status, onResult }: { suggestions: string[]; status: string; onResult: (result: AddResult) => void }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -69,10 +79,10 @@ function AddBox({ suggestions, onAdded }: { suggestions: string[]; onAdded: (nam
   function add(text: string) {
     startTransition(async () => {
       const result = await addLineAction(text);
+      onResult(result);
       if (result.ok) {
         setName("");
         setError("");
-        onAdded(text.trim());
       } else setError(result.error);
     });
   }
@@ -102,6 +112,7 @@ function AddBox({ suggestions, onAdded }: { suggestions: string[]; onAdded: (nam
         disabled={pending}
       />
       {error && <small className="field-error" role="alert">{error}</small>}
+      {status && <small className="field-hint" role="status">{status}</small>}
     </form>
   );
 }
@@ -145,8 +156,8 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   const [, startTransition] = useTransition();
   const [openStore, setOpenStore] = useState<string | null>(null);
   const [undo, setUndo] = useState<string | null>(null);
-  const [added, setAdded] = useState("");
   const [offer, setOffer] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
   const headings = showStoreHeadings(shown);
 
   // Both phones see the same ticks: look again when the app comes back to the front.
@@ -160,6 +171,14 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
     };
   }, [router]);
 
+  // What the last add did, for about 3 seconds.
+  useEffect(() => {
+    if (!status) return;
+    const t = setTimeout(() => setStatus(""), 3000);
+    return () => clearTimeout(t);
+  }, [status]);
+  const added = (result: AddResult) => setStatus(result.ok ? addStatusText(result) : "");
+
   const tick = (line: Line) =>
     startTransition(async () => {
       tickNow(line.key);
@@ -168,8 +187,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
 
   return (
     <>
-      <AddBox suggestions={suggestions} onAdded={setAdded} />
-      {added && <small className="field-hint" role="status">נוסף: {added}</small>}
+      <AddBox suggestions={suggestions} status={status} onResult={added} />
       {recent.length > 0 && (
         <>
         <span className="field-hint" id="recent-label">קנינו לאחרונה:</span>
@@ -182,8 +200,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
               aria-label={`להחזיר לרשימה: ${n}`}
               onClick={() =>
                 startTransition(async () => {
-                  const result = await addLineAction(n);
-                  if (result.ok) setAdded(n);
+                  added(await addLineAction(n));
                 })
               }
             >

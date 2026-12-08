@@ -271,7 +271,7 @@ describe("shopping events", () => {
     await setLineChecked(db, "x:1", true, A);
     await setLineChecked(db, `i:${item.id}`, true, "", at(9));
     const rest = (await events(db)).filter((e) => e.action !== "add");
-    expect(rest.map((e) => `${e.label}:${e.action}`)).toEqual(["נורות:list", "חלב:list", "חלב:tick", "חלב:untick", "נורות:tick", "צבע:tick"]);
+    expect(rest.map((e) => `${e.label}:${e.action}`)).toEqual(["נורות:list", "חלב:tick", "חלב:untick", "נורות:tick", "צבע:tick"]);
   });
 
   it("finishing shopping logs a restock per item", async () => {

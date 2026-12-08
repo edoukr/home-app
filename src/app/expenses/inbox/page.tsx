@@ -1,13 +1,16 @@
 import { BackLink } from "@/app/back-link";
 import { auth } from "@/auth";
 import { firstName, loadOtherUsers, type Payer } from "@/lib/users";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { defaultPayer, groupByDay, loadAccountPayers, listPending, toInboxRow } from "@/lib/bank-inbox";
 import { knownChoice, loadBusinessChoices } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { CATEGORIES, todayIso } from "@/lib/expenses";
+import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
 import { riseupConfigured } from "@/lib/riseup";
+import { FlashToast } from "../flash-toast";
 import { approveAction, approveAllAction, approveKnownAction, ignoreAction } from "./actions";
 
 export default async function InboxPage() {
@@ -25,6 +28,8 @@ export default async function InboxPage() {
   const choiceOf = (key: string) => knownChoice(key, choices, known);
   const rows = (await listPending(getDb())).map((tx) => toInboxRow(tx, today));
 
+  const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = parseFlash(flashRaw);
   const knownCount = rows.filter((r) => choiceOf(r.businessKey)).length;
 
   return (
@@ -32,7 +37,7 @@ export default async function InboxPage() {
       <BackLink href="/expenses" />
       <header className="room-header" data-paint="ochre">
         <h1>לאישור מהבנק</h1>
-        <p>תנועות מהבנק ומהכרטיסים</p>
+        <p>{rows.length > 0 ? `נשארו ${rows.length}` : "תנועות מהבנק ומהכרטיסים"}</p>
       </header>
 
       {rows.length === 0 ? (
@@ -62,11 +67,11 @@ export default async function InboxPage() {
                         <input type="hidden" name="id" value={r.id} />
                         <div className="inbox-text">
                           <div className="inbox-head">
-                            <strong className="inbox-business">{r.business}</strong>
+                            <strong className="inbox-business" title={r.business}>{r.business}</strong>
                             <strong className="expense-amount">{r.amount}</strong>
                           </div>
                           <div className="inbox-meta">
-                            <select name="category" defaultValue={choiceOf(r.businessKey)?.category ?? r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
+                            <select name="category" key={choiceOf(r.businessKey)?.category ?? r.category} defaultValue={choiceOf(r.businessKey)?.category ?? r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
                               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                             {payers.length > 1 && (
@@ -101,6 +106,7 @@ export default async function InboxPage() {
           </div>
         </>
       )}
+      {flash && <FlashToast key={flashRaw} flash={flash} />}
     </main>
   );
 }

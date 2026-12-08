@@ -1,6 +1,6 @@
 // A tiny fake RiseUp server for Playwright. Test-only.
 //   GET  /api/external/transactions?cashflowMonth=YYYY-MM   (needs the e2e token)
-//   POST /__reset?year=2019   new transaction ids and dates in that year
+//   POST /__reset?year=2019&shop=NAME   new transaction ids and dates in that year (shop: name of the first business; twin=1: a second row from the same shop)
 //   POST /__expired?on=1|0    make the token look expired (401)
 // It also fakes Google (OAuth, Gmail) and Gemini for the Gmail tests:
 //   GET  /o/oauth2/v2/auth    -> redirects back with a code
@@ -15,6 +15,8 @@ import { handleHa } from "./fake-ha.mjs";
 const TOKEN = "e2e-token";
 let generation = 0;
 let year = 2019;
+let shop = "סופר שכונתי";
+let twin = false;
 let expired = false;
 let monitoring = true;
 let badGrant = false;
@@ -31,7 +33,8 @@ function transactions() {
     ...extra,
   });
   return [
-    base("a", { businessName: "סופר שכונתי", amount: 77.77, categoryLabel: "סופר" }),
+    base("a", { businessName: shop, amount: 77.77, categoryLabel: "סופר" }),
+    ...(twin ? [base("d", { businessName: shop, amount: 33.33, categoryLabel: "סופר" })] : []),
     base("b", { businessName: "מסעדה <b>x</b>", amount: 88.88, categoryLabel: "מסעדות" }),
     base("c", { businessName: "קפה", amount: 50, categoryLabel: "אחר", isInstallment: true, installmentNumber: 2, totalNumberOfInstallments: 6 }),
     base("income", { businessName: "משכורת", amount: 9000, isIncome: true }),
@@ -58,6 +61,8 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/__reset") {
     generation += 1;
     year = Number(url.searchParams.get("year") ?? 2019);
+    shop = url.searchParams.get("shop") ?? "סופר שכונתי";
+    twin = url.searchParams.get("twin") === "1";
     return send(200, { generation });
   }
   if (url.pathname === "/__expired") {

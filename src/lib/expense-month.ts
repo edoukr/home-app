@@ -97,7 +97,8 @@ export type MonthView = {
   earlier: DayGroup[];
 };
 
-type DayItem = { id: string; category: string; detail: string; amount: string };
+/** `title`: the note, else the category. `sub`: the small line (category and who, or just who). */
+type DayItem = { id: string; category: string; note: string; who: string; amount: string; title: string; sub: string };
 /** `continued`: the day's heading was already shown in `recent`. */
 type DayGroup = { date: string; label: string; items: DayItem[]; continued?: boolean };
 
@@ -108,15 +109,16 @@ const sum = (list: Expense[]) => list.reduce((t, e) => t + e.amount, 0);
  * dates last month; for a past month it compares with the whole previous month.
  */
 function summaryLine(count: number, total: number, prev: Expense[], month: string, today: string): string {
-  const countText = count === 0 ? "אין הוצאות החודש" : count === 1 ? "הוצאה אחת החודש" : `${count} הוצאות החודש`;
+  const running = monthOf(today) === month;
+  const bare = count === 0 ? "אין הוצאות" : count === 1 ? "הוצאה אחת" : `${count} הוצאות`;
+  const countText = running ? `${bare} החודש` : bare;
   if (count === 0 || prev.length === 0) return countText;
   const prevMonth = shiftMonth(month, -1);
-  const running = monthOf(today) === month;
   const prevName = monthName(prevMonth);
   const upTo = running ? `${prevMonth}-${today.slice(8)}` : undefined;
   const compared = upTo ? prev.filter((e) => e.date <= upTo) : prev;
   const diff = total - sum(compared);
-  const label = running ? `${countText.replace(" החודש", "")} עד ${dayFormat.format(utc(today))}` : countText;
+  const label = running ? `${bare} עד ${dayFormat.format(utc(today))}` : bare;
   const point = running ? `אותה נקודה ב${prevName}` : prevName;
   if (diff === 0) return `${label} · בדיוק כמו ${running ? "" : "ב"}${point}`;
   return `${label} · ${formatShekel(Math.abs(diff))} ${diff < 0 ? "פחות" : "יותר"} מ${point}`;
@@ -183,7 +185,7 @@ function payerSplit(
     }));
 }
 
-function dayGroups(expenses: Expense[], today: string, names: Record<string, string>): DayGroup[] {
+function dayGroups(expenses: Expense[], today: string, names: Record<string, string>, inCategory = false): DayGroup[] {
   const sorted = [...expenses].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
   );
@@ -198,8 +200,11 @@ function dayGroups(expenses: Expense[], today: string, names: Record<string, str
     day.items.push({
       id: e.id,
       category: e.category,
-      detail: e.note ? `${e.note} · ${who}` : who,
+      note: e.note,
+      who,
       amount: formatShekel(e.amount),
+      title: e.note || e.category,
+      sub: e.note && !inCategory ? `${e.category} · ${who}` : who,
     });
   }
   return days;
@@ -263,7 +268,7 @@ export function buildCategoryView(
     category,
     title: `${category} · ${formatShekel(sum(rows))}`,
     count: rows.length,
-    days: dayGroups(rows, today, names),
+    days: dayGroups(rows, today, names, true),
   };
 }
 

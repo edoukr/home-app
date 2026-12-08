@@ -77,12 +77,12 @@ test("who paid can be changed when editing", async ({ page }, testInfo) => {
   const y = year(testInfo.retry, 2);
   await addExpense(page, { amount: "60", note: "חשמל", date: `${y}-04-04` });
   await page.goto(`/expenses?month=${y}-04`);
-  await expect(page.getByText("חשמל · Test")).toBeVisible();
+  await expect(page.getByText("בית · Test")).toBeVisible();
   await page.getByRole("link", { name: /חשמל/ }).click();
   await expect(page.getByRole("radio", { name: "אני" })).toBeChecked();
   await page.getByRole("radio", { name: "Partner" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByText("חשמל · Partner")).toBeVisible();
+  await expect(page.getByText("בית · Partner")).toBeVisible();
   await expect(page.locator(".split-legend")).toContainText("Partner ₪60");
 });
 
@@ -100,13 +100,22 @@ test("editing an expense the other person deleted says so and can save it as new
   await other.getByRole("button", { name: "מחיקת הוצאה" }).click();
   await other.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(other).toHaveURL(new RegExp(`/expenses\\?month=${y}-06$`));
-  await other.close();
 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("gone")).toContainText("ההוצאה נמחקה בינתיים");
+  await expect(page.getByTestId("gone")).toBeInViewport();
+  await expect(page.getByTestId("gone")).toBeFocused();
+  await shot(page, "expense-gone");
   await expect(page.getByLabel("סכום (₪)")).toHaveValue("27");
   await page.getByRole("button", { name: "לשמור כהוצאה חדשה" }).click();
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-06$`));
   await page.goto(`/expenses?month=${y}-06`);
   await expect(page.getByTestId("month-total")).toHaveText("₪27");
+
+  // The other person's undo comes late: the new copy took the id, so nothing is added twice.
+  await other.getByTestId("flash-toast").getByRole("button", { name: "ביטול" }).click();
+  await other.waitForTimeout(500);
+  await page.goto(`/expenses?month=${y}-06`);
+  await expect(page.getByTestId("month-total")).toHaveText("₪27");
+  await other.close();
 });

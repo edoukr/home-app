@@ -1,11 +1,12 @@
 import { auth } from "@/auth";
-import { isAdmin } from "@/lib/admin";
+import { connectHrefFrom, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
 import { withFrom } from "@/lib/nav";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
 import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
 import { FlashToast } from "./flash-toast";
+import { PendingLink } from "../pending-link";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
@@ -20,13 +21,13 @@ type Item = MonthView["recent"][number]["items"][number];
 function ExpenseRow({ item, back }: { item: Item; back: string }) {
   return (
     <li>
-      <Link href={withFrom(`/expenses/${item.id}`, back)} className="expense-row">
+      <PendingLink href={withFrom(`/expenses/${item.id}`, back)} className="expense-row">
         <span className="expense-main">
-          <strong>{item.category}</strong>
-          <small>{item.detail}</small>
+          <strong><bdi>{item.title}</bdi></strong>
+          <small><bdi>{item.sub}</bdi></small>
         </span>
         <strong className="expense-amount">{item.amount}</strong>
-      </Link>
+      </PendingLink>
     </li>
   );
 }
@@ -36,7 +37,7 @@ function DayList({ days, back }: { days: MonthView["recent"]; back: string }) {
     <>
       {days.map((d) => (
         <div key={d.date} className="day">
-          {!d.continued && <h3 className="day-title">{d.label}</h3>}
+          <h3 className="day-title">{d.continued ? `${d.label} (המשך)` : d.label}</h3>
           <ul className="expense-list">
             {d.items.map((item) => (
               <ExpenseRow key={item.id} item={item} back={back} />
@@ -61,15 +62,21 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   const flash = parseFlash(flashRaw);
 
   const db = getDb();
-  const [expenses, previous, budgets] = await Promise.all([
+  const [expenses, previous, budgets, session] = await Promise.all([
     listMonthExpenses(db, month),
     listMonthExpenses(db, prev),
     loadBudgets(db),
+    auth(),
   ]);
-  const session = await auth();
-  const admin = isAdmin(session?.user?.email, process.env.ADMIN_EMAILS);
-  const pending = riseupConfigured() && admin ? await countPending(db) : 0;
-  const names = await loadFirstNames(db, expenses.map((e) => e.paidBy));
+  const myEmail = session?.user?.email;
+  // The person's own mail: asked for here, where receipts matter, not only in ניהול.
+  const [pending, reconnect, names] = await Promise.all([
+    riseupConfigured() ? countPending(db) : 0,
+    loadReconnectLine(db, myEmail),
+    loadFirstNames(db, expenses.map((e) => e.paidBy)),
+  ]);
+  const connect = reconnect ? undefined : await loadConnectLine(db, myEmail);
+  const connectHref = connectHrefFrom("/expenses");
   const view = buildMonthView(month, expenses, previous, names, today, budgets, [...parseAllowlist(process.env.ALLOWED_EMAILS)]);
   const catRaw = (await props.searchParams).cat;
   const catView = buildCategoryView(expenses, typeof catRaw === "string" ? catRaw : undefined, names, today);
@@ -85,10 +92,10 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           <Link href={withFrom("/expenses/budgets", "/expenses")} className="header-link">תקציב</Link>
         </div>
         <div className="month-nav">
-          <Link href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</Link>
+          <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>
           <h2 className="month-title">{view.title}</h2>
           {month < thisMonth ? (
-            <Link href={href(next)} className="month-step" aria-label={`חודש הבא, ${monthName(next)}`}>←</Link>
+            <PendingLink href={href(next)} className="month-step" aria-label={`חודש הבא, ${monthName(next)}`}>←</PendingLink>
           ) : (
             <span className="month-step" aria-hidden="true" />
           )}
@@ -101,6 +108,17 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           </p>
         )}
       </header>
+
+      {reconnect && (
+        <p className="home-last" data-testid="expenses-gmail-reconnect">
+          {reconnect.text} · <a href={connectHref} className="text-button">{reconnect.linkText} ←</a>
+        </p>
+      )}
+      {connect && (
+        <p className="home-last" data-testid="expenses-gmail-connect">
+          <a href={connectHref} className="text-button">{connect.text} ←</a>
+        </p>
+      )}
 
       {pending > 0 && (
         <Link href="/expenses/inbox" className="inbox-strip" data-testid="inbox-strip">
@@ -117,7 +135,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       ) : catView ? (
         <section aria-labelledby="cat-title">
           <h2 id="cat-title" className="section-title" data-testid="cat-title">{catView.title}</h2>
-          <Link href={href(month)} className="cat-clear" data-testid="cat-clear">כל הקטגוריות ✕</Link>
+          <PendingLink href={href(month)} className="cat-clear" data-testid="cat-clear">כל הקטגוריות ✕</PendingLink>
           {catView.count === 0 ? (
             <div className="empty">אין הוצאות בקטגוריה הזאת החודש</div>
           ) : (
@@ -138,14 +156,14 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
             <ul className="cat-bars">
               {view.categories.map((c) => (
                 <li key={c.name} data-over={c.over}>
-                  <Link href={categoryHref(month, c.name, thisMonth)} className="cat-link" aria-label={`${c.name}, ${c.amount}`}>
+                  <PendingLink href={categoryHref(month, c.name, thisMonth)} className="cat-link" aria-label={`${c.name}, ${c.amount}`}>
                     <span className="cat-name">{c.name}</span>
                     <span className="cat-amount">{c.amount}</span>
                     <span className="cat-go" aria-hidden="true">←</span>
                     <span className="cat-track" aria-hidden="true">
                       <span className="cat-fill" style={{ width: `${Math.round(c.ratio * 100)}%` }} />
                     </span>
-                  </Link>
+                  </PendingLink>
                 </li>
               ))}
             </ul>

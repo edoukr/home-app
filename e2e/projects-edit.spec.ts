@@ -172,3 +172,34 @@ test("a failed tick says so", async ({ page }) => {
   await tasks.getByRole("checkbox", { name: "לשטוף" }).click();
   await expect(tasks.getByRole("checkbox", { name: "לשטוף" })).toBeChecked();
 });
+
+test("a new task and a delete show at once; a failed delete brings the row back and says so", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, `מיידי ${Date.now()}`);
+  const tasks = page.getByTestId("list-task");
+
+  let fail = false;
+  // Server actions are slow, so anything that shows before they answer is optimistic.
+  await page.route("**/*", async (route) => {
+    const action = route.request().method() === "POST" && "next-action" in route.request().headers();
+    if (action && fail) return route.abort();
+    if (action) await new Promise((r) => setTimeout(r, 1500));
+    return route.continue();
+  });
+
+  await tasks.getByLabel("משימה חדשה").fill("לצבוע");
+  await tasks.getByRole("button", { name: "הוספה" }).click();
+  await expect(tasks.getByText("לצבוע", { exact: true })).toBeVisible({ timeout: 1000 });
+  // Saved a moment later: the row is real and can be ticked.
+  await expect(tasks.getByRole("checkbox", { name: "לצבוע" })).toBeEnabled();
+
+  fail = true;
+  await tasks.getByRole("button", { name: "מחיקה: לצבוע" }).click();
+  await expect(page.getByTestId("error-toast")).toContainText("לא נשמר, נסו שוב");
+  await expect(tasks.getByText("לצבוע", { exact: true })).toBeVisible();
+
+  fail = false;
+  await tasks.getByRole("button", { name: "מחיקה: לצבוע" }).click();
+  await expect(tasks.getByText("לצבוע", { exact: true })).toBeHidden({ timeout: 1000 });
+  await expect(page.getByTestId("undo-toast")).toBeVisible();
+});

@@ -34,6 +34,8 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   const recent = page.getByTestId("recent-list").locator(".expense-row");
   await expect(recent).toHaveCount(5);
   await expect(recent.first()).toContainText("חלב");
+  await expect(recent.first().locator("strong").first()).toHaveText("חלב");
+  await expect(recent.first().locator("small")).toHaveText(/^מכולת · .+/);
   const order = await page.locator("main h2.section-title").allTextContents();
   expect(order).toEqual(["אחרונות", "לפי קטגוריה", "מי שילם", "שאר ההוצאות"]);
   // No row hides under the add button when scrolled to the end.
@@ -55,6 +57,10 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await expect(page).toHaveURL(new RegExp(`month=${y}-03&cat=`));
   await expect(page.getByTestId("cat-title")).toHaveText("חשבונות · ₪1,850");
   await expect(page.locator(".expense-row")).toHaveCount(2);
+  // The note is the row title; the category is not repeated, only who paid.
+  await expect(page.locator(".expense-main strong").filter({ hasText: /^חשבונות$/ })).toHaveCount(0);
+  await expect(page.locator(".expense-row").first()).toContainText("חשבון 02");
+  await expect(page.locator(".expense-row").first().locator("small")).toHaveText("Test");
   await expect(page.getByText("קניה 03")).toHaveCount(0);
   await shot(page, "month-category");
   await page.getByTestId("cat-clear").click();
@@ -75,4 +81,17 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await page.goto(`/expenses?month=${y}-04`);
   await expect(page.locator(".split-legend li")).toHaveCount(1);
   await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
+});
+
+test("month screen: a day split between recent and the rest keeps a date heading", async ({ page }, testInfo) => {
+  const y = 2005 + testInfo.retry;
+  await signIn(page);
+  for (let i = 1; i <= 6; i++) {
+    await add(page, { amount: "10", category: "מכולת", note: `יום עמוס ${i}`, date: `${y}-03-10` });
+  }
+  await page.goto(`/expenses?month=${y}-03`);
+  await expect(page.getByTestId("recent-list").locator(".day-title")).toHaveCount(1);
+  const rest = page.locator(".day-title", { hasText: "(המשך)" });
+  await expect(rest).toHaveCount(1);
+  await expect(rest).toContainText("10");
 });

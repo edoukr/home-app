@@ -292,7 +292,13 @@ export async function setLineChecked(db: Db, key: string, checked: boolean, acto
   if (name !== undefined && was !== checked) await log(db, actor, checked ? "tick" : "untick", { section: "inventory", id, name }, [], now);
 }
 
-export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string } | { ok: false; error: string };
+/** `already`: it was on the list and not ticked, so nothing changed. `store`: where it will be bought. */
+export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string; already: boolean; store: string } | { ok: false; error: string };
+
+/** What to tell the user after an add: "נוסף: חלב · שופרסל" or "חלב כבר ברשימה". */
+export function addStatusText(result: Extract<AddResult, { ok: true }>): string {
+  return result.already ? `${result.name} כבר ברשימה` : `נוסף: ${result.name} · ${result.store}`;
+}
 
 const squash = (s: string) => s.trim().replace(/\s+/g, " ");
 const sameName = (a: string, b: string) => squash(a).toLowerCase() === squash(b).toLowerCase();
@@ -311,18 +317,21 @@ export async function addToShopping(db: Db, name: string, addedBy: string, now: 
   if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.name };
   const match = findPantryItem(await listItems(db), clean);
   if (match) {
+    const store = effectiveStore(match, await listStores(db))?.name ?? NO_STORE_TITLE;
+    if (needsBuying(match) && !match.checked) return { ok: true, kind: "pantry", name: match.name, already: true, store };
     await db.repo<Item>(INVENTORY).mutate(match.id, () => ({ needNow: true, addedBy, checked: false }));
     await log(db, actor, "list", itemEntity(match), [], now);
-    return { ok: true, kind: "pantry", name: match.name };
+    return { ok: true, kind: "pantry", name: match.name, already: false, store };
   }
   const repo = db.repo<OneOff>(ONE_OFFS);
   const existing = (await repo.list()).find((o) => !o.mealId && sameName(o.name, clean));
+  if (existing && !existing.checked) return { ok: true, kind: "oneoff", name: clean, already: true, store: NO_STORE_TITLE };
   if (existing) await repo.update(existing.id, { checked: false });
   else {
     const created = await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
     await log(db, actor, "list", itemEntity(created), [], now);
   }
-  return { ok: true, kind: "oneoff", name: clean };
+  return { ok: true, kind: "oneoff", name: clean, already: false, store: NO_STORE_TITLE };
 }
 
 /** The stock fields a finish changes. */
@@ -352,7 +361,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
-  nothing: "אין פריטים מסומנים",
+  nothing: "הקנייה כבר נשמרה",
   amount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
 
@@ -521,6 +530,12 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
     await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, (p) => (p.done && !p.checked ? { done: false, checked: true } : undefined));
   }
   for (const o of undo.oneOffs) {
+    const saved = o.mealId ? undefined : findPantryItem(await listItems(db), o.name);
+    if (saved) {
+      // Saved to the pantry after the shop: the item takes the line's place, ticked.
+      await db.repo<Item>(INVENTORY).mutate(saved.id, () => ({ needNow: true, checked: true }));
+      continue;
+    }
     await db.repo<OneOff>(ONE_OFFS).create({ ...o, checked: true });
     if (o.mealId && o.mealKey) await setMealOverride(db, o.mealId, o.mealKey, "buy");
   }
@@ -548,6 +563,12 @@ export async function promoteOneOff(db: Db, oneOffId: string, itemId: string, by
   await repo.delete(oneOffId);
   await addToList(db, itemId, by, actor, now);
   return true;
+}
+
+/** A new pantry item with the name of a plain one-off line takes the line's place on the list. Returns true when it did. */
+export async function takeOverOneOff(db: Db, name: string, itemId: string, by: string, actor = "", now: Date = new Date()): Promise<boolean> {
+  const one = (await db.repo<OneOff>(ONE_OFFS).list()).find((o) => !o.mealId && sameName(o.name, name));
+  return one ? promoteOneOff(db, one.id, itemId, by, actor, now) : false;
 }
 
 /** Remember what was bought (one record per name, newest date wins). Records past the window are dropped. */

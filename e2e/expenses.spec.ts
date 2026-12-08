@@ -21,7 +21,7 @@ test("add button opens the form, saving returns to the month screen", async ({ p
   await page.getByLabel("הערה (לא חובה)").fill("חלב ולחם");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByText("חלב ולחם · Test")).toBeVisible();
+  await expect(page.getByText("מכולת · Test")).toBeVisible();
   await expect(page.getByRole("heading", { name: "היום" })).toBeVisible();
 });
 
@@ -33,6 +33,15 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("עד שתי ספרות");
   await expect(page.getByLabel("סכום (₪)")).toHaveValue("1.234");
+});
+
+test("an amount typed with ₪ is accepted", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("₪50");
+  await page.getByRole("radio", { name: "בית" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses(\?.*)?$/);
 });
 
 test("shows a too-big message for a huge amount", async ({ page }) => {
@@ -57,10 +66,24 @@ test("add form: today is shown once, the date chip has a readable label", async 
   await signIn(page);
   await page.goto("/expenses/new");
   await expect(page.getByTestId("date-text")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /תאריך אחר/ })).toBeVisible();
+  const chip = page.getByRole("button", { name: /תאריך אחר/ });
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveText("תאריך אחר");
+  await expect(page.locator("main")).not.toContainText(/\p{Extended_Pictographic}/u);
 });
 
-test("budgets: a huge amount says too big", async ({ page }) => {
+test("a future date is refused with a clear message and the form is kept", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("300");
+  await page.getByLabel("תאריך", { exact: true }).fill("2099-03-05");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toHaveText("התאריך בעתיד");
+  await expect(page.getByLabel("סכום (₪)")).toHaveValue("300");
+  await expect(page).toHaveURL(/\/expenses\/new$/);
+});
+
+test("budgets: a huge amount says too big",async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/budgets");
   await page.locator("main").getByLabel("בית").fill("99999999");
@@ -77,10 +100,12 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await page.goto("/expenses?month=2020-03");
   await expect(page.getByRole("heading", { name: "מרץ 2020", exact: true })).toBeVisible();
   await expect(page.getByTestId("month-total")).toHaveText("₪150.50");
-  await expect(page.getByTestId("month-summary")).toHaveText("2 הוצאות החודש");
+  await expect(page.getByTestId("month-summary")).toHaveText("2 הוצאות");
   await expect(page.getByText("Test ₪150.50")).toBeVisible();
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
-  await expect(page.locator(".expense-row").first()).toContainText("דלק · Test");
+  await expect(page.locator(".expense-row").first()).toContainText("רכב · Test");
+  // the title is the note; it is isolated so mixed-direction notes keep their order
+  await expect(page.locator(".expense-main strong bdi")).toHaveText(["דלק", "סופר"]);
 
   await page.getByRole("link", { name: /חודש קודם/ }).click();
   await expect(page.getByRole("heading", { name: "פברואר 2020", exact: true })).toBeVisible();
@@ -137,7 +162,7 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await page.getByLabel("הערה (לא חובה)").fill("פיצה");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByText("פיצה · Partner")).toBeVisible();
+  await expect(page.getByText("אוכל בחוץ · Partner")).toBeVisible();
   await expect(page.getByRole("heading", { name: "אתמול" })).toBeVisible();
 });
 
@@ -180,6 +205,8 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await page.locator("main").getByLabel("בית").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByTestId("flash-toast")).toHaveText("התקציב נשמר");
+  await shot(page, "budgets-saved");
   // The running month says how the budget is going and compares with the same point last month.
   await expect(page.getByTestId("budget-line")).toHaveText(/^בתקציב: .* מתוך ₪200 · נשארו .*(ימים|יום אחד|היום האחרון)/);
   await shot(page, "expenses-budget-line");
@@ -199,6 +226,11 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await addExpense(page, { amount: "20", category: "מכולת", date: `${y}-07-07` });
   await page.goto(`/expenses?month=${y}-07`);
   await expect(page.getByTestId("budget-line")).toHaveText("חריגה של ₪10");
+  // Over budget is a rose wall, not a wavy underline.
+  const line = page.getByTestId("budget-line");
+  await expect(line).toHaveCSS("border-inline-start-width", "4px");
+  await expect(line).not.toHaveCSS("text-decoration-style", "wavy");
+  await shot(page, "work-039-budget-saved-month");
 
   // The form shows what was saved.
   await page.goto("/expenses/budgets");
@@ -245,7 +277,7 @@ test("repeat expense: common category first and pre-selected, note picks the cat
 test("month screen: a long note stays on one line and project costs are noted as separate", async ({ page }) => {
   await signIn(page);
   await addExpense(page, { amount: "20", category: "מכולת", note: `הערה ${"ארוכה ".repeat(30)}` });
-  const small = page.locator(".expense-main small").first();
+  const small = page.locator(".expense-main strong").first();
   const box = await small.boundingBox();
   expect(box!.height).toBeLessThan(30);
   await expect(page.getByTestId("projects-note")).toContainText("עלויות של פרויקטים נספרות בנפרד");
@@ -262,15 +294,17 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
   const monthsAgo = (back: number) =>
     new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - back, 15)).toISOString().slice(0, 10);
-  // "בריאות" is used by no other test: 120 last month and 200 the month before.
+  // "בריאות" is used by no other test: 120 last month, 200 and 100 in the two months before.
+  // Three finished months of data, so the window is the full 3 whatever other tests added.
   await addExpense(page, { amount: "120", category: "בריאות", date: monthsAgo(1) });
   await addExpense(page, { amount: "200", category: "בריאות", date: monthsAgo(2) });
+  await addExpense(page, { amount: "100", category: "בריאות", date: monthsAgo(3) });
 
-  // With no budget the fields start from the average (160, rounded to 150). Nothing is saved yet.
+  // With no budget the fields start from the average (140, rounded to 150). Nothing is saved yet.
   await page.goto("/expenses/budgets");
   const health = page.getByLabel("בריאות");
   await expect(health).toHaveValue("150");
-  await expect(page.locator("label", { hasText: "בריאות" }).getByTestId("budget-hint")).toHaveText("ממוצע ₪160 · חודש שעבר ₪120");
+  await expect(page.locator("label", { hasText: "בריאות" }).getByTestId("budget-hint")).toHaveText("ממוצע ₪140 בחודש (3 חודשים) · חודש שעבר ₪120");
   await shot(page, "budgets-from-history");
 
   // Edit, then refill with the button.
@@ -291,4 +325,17 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   for (const input of await page.locator("main .amount-box input").all()) await input.fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+});
+
+test("a picked category survives a save error and is what gets saved", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByRole("radio", { name: "רכב" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
+  await page.getByLabel("סכום (₪)").fill("15");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByText("רכב").first()).toBeVisible();
 });

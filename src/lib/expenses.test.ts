@@ -34,6 +34,23 @@ describe("parseAmountToAgorot", () => {
     ["123,456.78", 12_345_678],
     [" 0.01 ", 1],
     ["1000000", 100_000_000],
+    ["₪50", 5000],
+    ["50₪", 5000],
+    ["₪ 50", 5000],
+    ["50 ₪", 5000],
+    ["50 ש״ח", 5000],
+    ["50ש״ח", 5000],
+    ['50 ש"ח', 5000],
+    ["50 שח", 5000],
+    ["ש״ח 50", 5000],
+    ["50 שקל", 5000],
+    ["50 שקלים", 5000],
+    ["50 NIS", 5000],
+    ["nis 50", 5000],
+    ["₪12.50", 1250],
+    ["₪12,50", 1250],
+    ["₪1,234.50", 123_450],
+    ["1,234.50 ש״ח", 123_450],
   ])("accepts %s", (raw, agorot) => expect(parseAmountToAgorot(raw)).toBe(agorot));
 
   it("tells a too-big amount apart from a bad one", () => {
@@ -47,7 +64,7 @@ describe("parseAmountToAgorot", () => {
     });
   });
 
-  it.each(["", "0", "0.00", "-5", "1.234", "abc", "1.", ".5", "1e3", "1000000.01", "1,2345", ",234", "1,234.567"])("rejects %j", (raw) =>
+  it.each(["", "0", "0.00", "-5", "1.234", "abc", "1.", ".5", "1e3", "1000000.01", "1,2345", ",234", "1,234.567", "₪", "ש״ח", "₪abc", "5₪0"])("rejects %j", (raw) =>
     expect(parseAmountToAgorot(raw)).toBeUndefined(),
   );
 });
@@ -102,6 +119,22 @@ describe("validateExpense", () => {
     });
   });
 
+  it.each([
+    ["2026-03-10", true],
+    ["2026-03-09", true],
+    ["2026-03-11", false],
+    ["2027-03-05", false],
+  ])("date %s allowed: %s", (date, allowed) => {
+    const result = validateExpense({ amount: "10", category: "אחר", date }, NOW);
+    expect(result.ok).toBe(allowed);
+    if (!result.ok) expect(result.errors).toEqual({ date: ERRORS.dateFuture });
+  });
+
+  it("uses the Israel date: just after midnight there is already tomorrow", () => {
+    const late = new Date("2026-03-10T22:30:00Z"); // 00:30 on the 11th in Israel
+    expect(validateExpense({ amount: "10", category: "אחר", date: "2026-03-11" }, late).ok).toBe(true);
+  });
+
   it("treats a missing input as invalid", () => {
     expect(validateExpense({})).toMatchObject({ ok: false, errors: { amount: ERRORS.amount, category: ERRORS.category } });
   });
@@ -124,6 +157,18 @@ describe("addExpense", () => {
     });
   });
 
+  it("saves under a given id, so an undo of the old delete is refused", async () => {
+    const db = createMemoryDb();
+    const old = (await addExpense(db, "a@example.com", { amount: "33.5", category: "בית", note: "מתנה" }, NOW)) as { ok: true; expense: Expense };
+    const gone = (await deleteExpense(db, old.expense.id))!;
+    const again = await addExpense(db, "b@example.com", { amount: "35", category: "בית", note: "מתנה" }, NOW, "manual", gone.id);
+    expect(again).toMatchObject({ ok: true, expense: { id: gone.id, amount: 3500 } });
+    expect(await restoreExpense(db, gone)).toBe(false);
+    const all = await db.repo<Expense>("expenses").list();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ id: gone.id, amount: 3500, paidBy: "b@example.com" });
+  });
+
   it("saves nothing when invalid", async () => {
     const db = createMemoryDb();
     const result = await addExpense(db, "a@example.com", { amount: "", category: "רכב" }, NOW);
@@ -142,7 +187,7 @@ describe("month, edit and delete", () => {
   it("lists one month only", async () => {
     const db = createMemoryDb();
     for (const date of ["2026-02-28", "2026-03-01", "2026-03-31", "2026-04-01"])
-      await addExpense(db, "a@x.com", { amount: "1", category: "בית", date }, NOW);
+      await addExpense(db, "a@x.com", { amount: "1", category: "בית", date }, new Date("2026-05-01T12:00:00Z"));
     const list = await listMonthExpenses(db, "2026-03");
     expect(list.map((e) => e.date).sort()).toEqual(["2026-03-01", "2026-03-31"]);
   });

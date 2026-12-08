@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "./types";
 
-type Item = { id: string; name: string; n: number; tag: string };
+type Item = { id: string; name: string; n: number; tag: string; note?: string | null };
 
 /** Shared behaviour tests: every backend must pass these. */
 export function repoContract(name: string, makeDb: () => Db) {
@@ -52,6 +52,15 @@ export function repoContract(name: string, makeDb: () => Db) {
       expect(await col().mutate(id, () => undefined)).toEqual({ id, name: "a", n: 7, tag: "x" });
       expect((await col().get(id))?.n).toBe(7);
       expect(await col().mutate("missing", () => ({ n: 1 }))).toBeUndefined();
+    });
+
+    it("clears a field with null (undefined would be dropped)", async () => {
+      const { id } = await col().create({ name: "a", n: 1, tag: "x", note: "hi" });
+      await col().mutate(id, () => ({ note: null }));
+      expect((await col().get(id))?.note).toBeNull();
+      await col().update(id, { note: "back" });
+      await col().update(id, { note: null });
+      expect((await col().get(id))?.note).toBeNull();
     });
 
     it("filters, orders and limits", async () => {

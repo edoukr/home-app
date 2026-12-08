@@ -39,16 +39,18 @@ export type ValidationResult =
 
 /** Hebrew error copy, shown next to the form. */
 export const ERRORS = {
-  amount: "צריך סכום גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  amount: "הסכום צריך להיות מספר גדול מאפס, עד שתי ספרות אחרי הנקודה, למשל 12.50",
   amountTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   category: "צריך לבחור קטגוריה",
   date: "התאריך לא תקין",
+  dateFuture: "התאריך בעתיד",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
 } as const;
 
 /** Well-formed amount text -> agorot (any size, may be 0). Undefined if malformed. */
 function rawAgorot(raw: string): number | undefined {
-  const trimmed = raw.trim();
+  // Currency marks as copied from a bank SMS or receipt: "₪50", "50₪", "50 ש״ח", "ש״ח 50", "50 שקל", "50 NIS".
+  const trimmed = raw.replace(/₪|שקלים|שקל|ש["”“״']?ח|NIS|ILS/gi, " ").trim();
   // Thousands separators ("1,234.50", "1,234"): a comma followed by exactly 3 digits groups.
   const grouped = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(trimmed);
   const text = grouped ? trimmed.replace(/,/g, "") : trimmed.replace(",", ".");
@@ -98,6 +100,7 @@ export function validateExpense(input: ExpenseInput, now: Date = new Date()): Va
 
   const date = (input.date ?? "").trim() || todayIso(now);
   if (!isValidDate(date)) errors.date = ERRORS.date;
+  else if (date > todayIso(now)) errors.date = ERRORS.dateFuture;
 
   const note = (input.note ?? "").trim();
   if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;
@@ -115,12 +118,20 @@ export async function addExpense(
   input: ExpenseInput,
   now: Date = new Date(),
   source: ExpenseSource = "manual",
+  id = "",
 ): Promise<AddResult> {
   const result = validateExpense(input, now);
   if (!result.ok) return result;
-  const expense = await db
-    .repo<Expense>("expenses")
-    .create({ ...result.value, paidBy, createdAt: now.toISOString(), source });
+  const repo = db.repo<Expense>("expenses");
+  const data = { ...result.value, paidBy, createdAt: now.toISOString(), source };
+  // A given id is the one of an expense deleted meanwhile: reusing it makes the other person's undo refuse.
+  let expense: Expense;
+  if (id) {
+    await repo.set(id, data);
+    expense = { id, ...data };
+  } else {
+    expense = await repo.create(data);
+  }
   await recordEvent(
     db,
     { section: "expenses", action: "add", entityId: expense.id, label: expenseLabel(expense), actor: paidBy, source: sourceName(source) },

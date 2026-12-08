@@ -35,3 +35,24 @@ test("shopping: recently bought chips put an item back in one tap", async ({ pag
   await expect(chip).toHaveCount(0);
   await buyIt(page, name);
 });
+
+test("shopping: the add box says what happened", async ({ page }) => {
+  await signIn(page);
+  const name = `חלב ${Date.now()}`;
+  await page.goto("/inventory/shopping");
+  const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+  const status = page.getByRole("search").getByRole("status");
+  await box.fill(name);
+  await box.press("Enter");
+  await expect(status).toHaveText(`נוסף: ${name} · בלי חנות`);
+  await expect(line(page, name)).toHaveCount(1);
+  await shot(page, "shopping-add-status");
+
+  await box.fill(name);
+  await box.press("Enter");
+  await expect(status).toHaveText(`${name} כבר ברשימה`);
+  await expect(line(page, name)).toHaveCount(1);
+
+  // The message goes away by itself.
+  await expect(status).toHaveCount(0, { timeout: 6000 });
+});

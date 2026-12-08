@@ -13,8 +13,9 @@ import {
   adjustHave,
   adjustWant,
   cycleState,
-  deleteItem,
-  deleteItems,
+  deleteItemsWithUndo,
+  undoDelete,
+  type DeleteResult,
   dismissSuggestion,
   haveAll,
   toggleNeedNow,
@@ -23,7 +24,7 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
-import { promoteOneOff } from "@/lib/shopping";
+import { promoteOneOff, takeOverOneOff } from "@/lib/shopping";
 import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
 import { recordAdd } from "@/lib/usage-events";
@@ -75,6 +76,8 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   // Saved from a one-off line on the list: the new item takes the line's place.
   const oneOffId = String(formData.get("oneOff") ?? "");
   if (added?.ok && oneOffId) await promoteOneOff(db, oneOffId, added.item.id, await whoAmI(), actor);
+  // Same name as a one-off line (e.g. added from search): the same swap.
+  else if (added?.ok) await takeOverOneOff(db, added.item.name, added.item.id, await whoAmI(), actor);
   // Deleted while editing: say so and keep what was typed.
   if ("notFound" in result) return { gone: true, values };
   if (result.ok) {
@@ -137,15 +140,30 @@ export async function rowAction(id: string, action: RowAction) {
 
 export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
-  await deleteItem(getDb(), String(formData.get("id") ?? ""), await emailOf());
+  const me = await emailOf();
+  const result = await deleteItemsWithUndo(getDb(), [String(formData.get("id") ?? "")], me, me);
   revalidatePath("/", "layout");
-  redirect(afterSave(formData.get("from"), "/inventory"), RedirectType.replace);
+  // The list shows the undo toast from these two query values.
+  const back = afterSave(formData.get("from"), "/inventory");
+  const to = back.startsWith("/inventory") && !back.startsWith("/inventory/") ? back : "/inventory";
+  const flag = result.undoId ? `${to.includes("?") ? "&" : "?"}undo=${result.undoId}&gone=${encodeURIComponent(result.text)}` : "";
+  redirect(`${to}${flag}`, RedirectType.replace);
 }
 
-/** Delete the rows picked in select mode. Stays on the list. */
-export async function deleteItemsAction(ids: string[]) {
+/** Delete the rows picked in select mode. Stays on the list and returns what the undo toast needs. */
+export async function deleteItemsAction(ids: string[]): Promise<DeleteResult> {
   if (!(await signedIn())) redirect("/login");
-  await deleteItems(getDb(), ids, await emailOf());
+  const me = await emailOf();
+  const result = await deleteItemsWithUndo(getDb(), ids, me, me);
+  revalidatePath("/", "layout");
+  return result;
+}
+
+/** The "ביטול" on the delete toast. */
+export async function undoDeleteAction(undoId: string): Promise<void> {
+  if (!(await signedIn())) redirect("/login");
+  const me = await emailOf();
+  await undoDelete(getDb(), undoId, me, me);
   revalidatePath("/", "layout");
 }
 

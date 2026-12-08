@@ -28,6 +28,10 @@ For an issue:
      change best, with realistic data on screen. Skip both for changes with nothing to see.
    Put the same `## בעברית` and `Screens:` lines in your final issue comment too.
 6. Turn on auto-merge: `gh pr merge --auto --squash <pr>`.
+7. PR behind main or in conflict: merge, never rebase or force-push (rebase stops for an
+   editor here, and PRs are squash-merged anyway): `git fetch origin main && git merge --no-edit origin/main`,
+   fix the conflicts, `git add` them, `git commit --no-edit`, run typecheck and the tests the
+   conflict touched, then `git push`.
 
 Never: commit secrets, weaken tests or coverage thresholds, or touch the budget/kill switch
 in `infra/`. `.github/` only for issues labeled `sre` (fixing a broken run): the smallest

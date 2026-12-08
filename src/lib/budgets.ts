@@ -8,7 +8,7 @@ export type Budgets = Partial<Record<string, number>>;
 
 export const BUDGET_DOC = "household";
 
-export const BUDGET_ERROR = "צריך סכום גדול מאפס, עד שתי ספרות אחרי הנקודה";
+export const BUDGET_ERROR = "הסכום צריך להיות מספר גדול מאפס, עד שתי ספרות אחרי הנקודה, למשל 12.50";
 export const BUDGET_TOO_BIG = "הסכום גדול מדי, המקסימום הוא ₪1,000,000";
 
 export type BudgetResult =
@@ -72,7 +72,8 @@ const SUGGEST_STEP = 5000;
 /**
  * Per category, what was spent in the last finished months, to help set a budget.
  * `thisMonth` is YYYY-MM (Asia/Jerusalem); the running month is left out.
- * The average counts only months with spending in that category (up to 3).
+ * The average divides by the finished months since the household's first expense (up to 3),
+ * so months with no spending in a category count as zero. Months before the first expense do not.
  */
 export function budgetHints(
   expenses: Pick<Expense, "date" | "amount" | "category">[],
@@ -80,20 +81,25 @@ export function budgetHints(
 ): Record<string, BudgetHint> {
   const months = Array.from({ length: HISTORY_MONTHS }, (_, i) => shiftMonth(thisMonth, -(i + 1)));
   const hints: Record<string, BudgetHint> = {};
+  // months[0] is the newest. Count from the oldest month that has any expense.
+  const oldestWithData = months.reduce((found, m, i) => (expenses.some((e) => monthOf(e.date) === m) ? i : found), -1);
+  const counted = oldestWithData + 1;
   for (const category of CATEGORIES) {
     const totals = months.map((m) =>
       expenses.filter((e) => e.category === category && monthOf(e.date) === m).reduce((t, e) => t + e.amount, 0),
     );
-    const withData = totals.filter((t) => t > 0);
-    if (withData.length === 0) {
+    const sum = totals.slice(0, counted).reduce((t, v) => t + v, 0);
+    if (sum === 0) {
       hints[category] = { text: "" };
       continue;
     }
-    const average = Math.round(withData.reduce((t, v) => t + v, 0) / withData.length);
+    // Whole shekels: "₪167", not "₪166.67".
+    const average = Math.round(sum / counted / 100) * 100;
     const rounded = Math.round(average / SUGGEST_STEP) * SUGGEST_STEP;
+    const span = counted === 1 ? "חודש אחד" : `${counted} חודשים`;
     hints[category] = {
       suggested: rounded > 0 ? rounded : undefined,
-      text: `ממוצע ${formatShekel(average)} · חודש שעבר ${formatShekel(totals[0])}`,
+      text: `ממוצע ${formatShekel(average)} בחודש (${span}) · חודש שעבר ${formatShekel(totals[0])}`,
     };
   }
   return hints;

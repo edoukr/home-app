@@ -1,6 +1,19 @@
 import type { Page } from "@playwright/test";
 import { checkLayout } from "./layout";
 
+/*
+ * RULE: a spec owns its data.
+ * All specs share one server and one in-memory store, and they run in any order (and retry).
+ * So: create your data with a unique name (`uid()`), and assert only on your own rows
+ * ("mine is there", "mine went away"). Never assert exact counts or totals of shared or
+ * seeded data, and put anything you change back (or reset it first) when others may touch it.
+ */
+
+/** A short unique tag for names a spec creates. Digits only, so it never reads as text. */
+export function uid(): string {
+  return `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+}
+
 export const TEST_EMAIL = "e2e@example.com";
 
 /** Sign in through the test-only "e2e" provider (see src/lib/e2e-login.ts). */
@@ -37,6 +50,12 @@ export async function pickCategory(page: Page, name: string) {
  * Save a phone screenshot for the owner's "it's live" Telegram message.
  * Name it in the PR body: `Screens: <name>`. Files go to `screens/` (not committed).
  */
+/** Opens a folded "+ …" add form (a no-op when it is already open). */
+export async function openAdd(page: Page, label: string) {
+  const details = page.locator("details.add-more", { has: page.locator("summary", { hasText: label }) });
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+}
+
 export async function shot(page: Page, name: string) {
   if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error(`bad screen name: ${name}`);
   await checkLayout(page);

@@ -56,6 +56,8 @@ const LABELS: Record<string, string> = {
   "/smart-home": "בית חכם",
   "/chores": "שירות",
   "/chores/all": "כל המטלות",
+  "/house-book": "ספר הבית",
+  "/house-book/new": "פריט חדש",
 };
 
 /** Hebrew name of a screen, or null when we have no name for it. */

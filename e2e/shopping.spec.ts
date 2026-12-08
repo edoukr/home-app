@@ -43,7 +43,7 @@ async function cleanup(page: Page, f: { items: string[]; project?: string; store
     if ((await link.count()) === 0) continue;
     await link.click();
     await page.getByRole("button", { name: "מחיקת פריט" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
+    await expect(page.getByTestId("delete-toast")).toBeVisible();
   }
   if (f.project) {
     await page.goto("/projects");
@@ -100,6 +100,10 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await page.reload();
     await expect(line(page, `${milk} ×3`)).toBeChecked();
 
+    // The finish button is as wide as the list: the edges line up.
+    const finishBox = await section.getByRole("button", { name: /סיימנו קניות/ }).boundingBox();
+    const listBox = await section.locator(".shop-item").first().boundingBox();
+    expect(Math.abs(finishBox!.width - listBox!.width)).toBeLessThanOrEqual(1);
     await section.getByRole("button", { name: /סיימנו קניות/ }).click();
     // Only the pantry item "returns to stock"; the project item says which project it is for (#324).
     await expect(page.getByText("פריט אחד חוזר למלאי")).toBeVisible();
@@ -320,4 +324,29 @@ test("shopping: the undo toast stays until closed and 'העתק' text groups by 
   } finally {
     await cleanup(page, { items: [tea], store });
   }
+});
+
+test("shopping: opening finish on a stale page re-reads the list", async ({ page, context }) => {
+  await signIn(page);
+  const name = `סבון ${Date.now()}`;
+  await page.goto("/inventory/shopping");
+  const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+  await box.fill(name);
+  await box.press("Enter");
+  await expect(line(page, name)).toBeVisible();
+  await page.getByText(name, { exact: true }).click();
+  await expect(line(page, name)).toBeChecked();
+
+  // The other phone, same list, finishes first.
+  const other = await context.newPage();
+  await other.goto("/inventory/shopping");
+  await other.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await other.getByRole("button", { name: "שמירה", exact: true }).click();
+  await expect(other.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
+
+  // This page is stale: it still shows the ticked line.
+  await page.getByRole("button", { name: /סיימנו קניות/ }).click();
+  // Opening the sheet re-reads the list, so the finished line goes away and no wrong count is shown.
+  await expect(line(page, name)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /סיימנו קניות/ })).toHaveCount(0);
 });

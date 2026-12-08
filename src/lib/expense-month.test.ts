@@ -134,8 +134,29 @@ describe("buildMonthView", () => {
       ["2 במרץ", 1],
     ]);
     // newest first inside a day
-    expect(v.recent[0].items.map((i) => i.detail)).toEqual(["bob", "חלב · דנה"]);
+    expect(v.recent[0].items.map((i) => [i.note, i.who])).toEqual([
+      ["", "bob"],
+      ["חלב", "דנה"],
+    ]);
     expect(v.recent[0].items[0]).toMatchObject({ category: "רכב", amount: "₪25.50" });
+  });
+
+  it("titles a row by its note, else its category", () => {
+    const list = [
+      exp({ id: "a", category: "מכולת", note: "רמי לוי", date: "2026-03-10", createdAt: "2026-03-10T09:00:00Z" }),
+      exp({ id: "b", category: "רכב", note: "", date: "2026-03-10", createdAt: "2026-03-10T08:00:00Z" }),
+    ];
+    const items = buildMonthView("2026-03", list, [], names, "2026-03-10").recent[0].items;
+    expect(items.map((i) => [i.title, i.sub])).toEqual([
+      ["רמי לוי", "מכולת · דנה"],
+      ["רכב", "דנה"],
+    ]);
+  });
+
+  it("in the category view the small line is just who paid", () => {
+    const list = [exp({ category: "מכולת", note: "רמי לוי" })];
+    const v = buildCategoryView(list, "מכולת", names, "2026-03-10");
+    expect(v?.days[0].items[0]).toMatchObject({ title: "רמי לוי", sub: "דנה" });
   });
 
   it("shows every category, sorted by amount", () => {
@@ -199,10 +220,10 @@ describe("buildMonthView", () => {
       "הוצאה אחת עד 31 במרץ · ₪2 פחות מאותה נקודה בפברואר",
     );
     expect(buildMonthView("2026-11", [exp({ amount: 300 })], [exp({ amount: 300, date: "2026-10-28" })], {}, "2026-12-04").summary).toBe(
-      "הוצאה אחת החודש · בדיוק כמו באוקטובר",
+      "הוצאה אחת · בדיוק כמו באוקטובר",
     );
     expect(buildMonthView("2026-11", [exp({ amount: 100 })], [exp({ amount: 300, date: "2026-10-28" })], {}, "2026-12-04").summary).toBe(
-      "הוצאה אחת החודש · ₪2 פחות מאוקטובר",
+      "הוצאה אחת · ₪2 פחות מאוקטובר",
     );
   });
 
@@ -296,5 +317,12 @@ describe("buildMonthView", () => {
     expect(s(one, prev(1000))).toBe("הוצאה אחת עד 10 במרץ · בדיוק כמו אותה נקודה בפברואר");
     expect(s(one, prev(500))).toBe("הוצאה אחת עד 10 במרץ · ₪5 יותר מאותה נקודה בפברואר");
     expect(s([], prev(500))).toBe("אין הוצאות החודש");
+    // Past or future month: never "this month".
+    const past = (cur: Expense[]) => buildMonthView("2026-02", cur, [], {}, "2026-03-10").summary;
+    const future = (cur: Expense[]) => buildMonthView("2026-05", cur, [], {}, "2026-03-10").summary;
+    expect(past([])).toBe("אין הוצאות");
+    expect(past(one)).toBe("הוצאה אחת");
+    expect(past([...one, ...one, ...one])).toBe("3 הוצאות");
+    expect(future(one)).toBe("הוצאה אחת");
   });
 });

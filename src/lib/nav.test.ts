@@ -66,6 +66,8 @@ describe("labels", () => {
   it("names the new-item forms and every ניהול screen", () => {
     expect(screenLabel("/projects/new")).toBe("פרויקט חדש");
     expect(screenLabel("/meals/new")).toBe("ארוחה חדשה");
+    expect(screenLabel("/house-book")).toBe("ספר הבית");
+    expect(screenLabel("/house-book/new")).toBe("פריט חדש");
     expect(screenLabel("/settings/shopping")).toBe("רשימת קניות");
     expect(screenLabel("/settings/monitoring")).toBe("ניטור");
     expect(screenLabel("/expenses/trends")).toBe("מגמות");

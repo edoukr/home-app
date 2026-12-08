@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, openAdd, uid } from "./helpers";
 
 test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ page }) => {
   await signIn(page);
@@ -33,9 +33,10 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
 
   // Two dishes.
   const addDish = async (name: string, ingredients: string) => {
+    await openAdd(page, "+ מנה");
     await page.getByLabel("שם המנה").fill(name);
     await page.getByLabel(/מרכיבים/).fill(ingredients);
-    await page.getByRole("button", { name: "+ מנה" }).click();
+    await page.getByRole("button", { name: "הוספה", exact: true }).click();
     await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
   };
   await addDish("סלט ירקות", "מלפפון\nעגבניות");
@@ -86,8 +87,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await page.goto("/inventory");
   await page.getByRole("link", { name: "טחינה", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("meals say 'tomorrow', the form shows the weekday, and home shows the next meal", async ({ page }) => {
@@ -159,9 +159,10 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   // The form tells about the amount; the same ingredient in two dishes adds up.
   await expect(page.getByText("אפשר לכתוב כמות לפני או אחרי")).toBeVisible();
   const addDish = async (name: string, ingredients: string) => {
+    await openAdd(page, "+ מנה");
     await page.getByLabel("שם המנה").fill(name);
     await page.getByLabel(/מרכיבים/).fill(ingredients);
-    await page.getByRole("button", { name: "+ מנה" }).click();
+    await page.getByRole("button", { name: "הוספה", exact: true }).click();
     await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
   };
   await addDish("שקשוקה", "4 ביצים, 1 ק״ג עגבניות, מלפפון");
@@ -207,7 +208,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await page.goto("/inventory");
   await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
 test("amounts written after the name or in words reach the list as amounts", async ({ page }) => {
@@ -223,9 +224,10 @@ test("amounts written after the name or in words reach the list as amounts", asy
   await page.getByLabel("שעה").fill("18:00");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+  await openAdd(page, "+ מנה");
   await page.getByLabel("שם המנה").fill("סופגניות");
   await page.getByLabel(/מרכיבים/).fill(`${oil} ליטר, ${eggs} x6, חצי קילו ${meat}, 2 חבילות ${pasta}`);
-  await page.getByRole("button", { name: "+ מנה" }).click();
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
   await expect(page.getByRole("button", { name: `${oil}: לקנות 1 ליטר` })).toBeVisible();
   await expect(page.getByRole("button", { name: `${eggs}: לקנות 6` })).toBeVisible();
   await expect(page.getByRole("button", { name: `${meat}: לקנות 0.5 ק״ג` })).toBeVisible();
@@ -253,15 +255,20 @@ test("copying dishes twice does not duplicate them", async ({ page }) => {
     await expect(page.getByRole("heading", { name })).toBeVisible();
   };
   const addDish = async (name: string) => {
+    await openAdd(page, "+ מנה");
     await page.getByLabel("שם המנה").fill(name);
-    await page.getByRole("button", { name: "+ מנה" }).click();
+    await page.getByRole("button", { name: "הוספה", exact: true }).click();
     await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
   };
-  await create("מקור", "01/11/2036");
+  const u = uid();
+  const source = `מקור ${u}`;
+  await create(source, "01/11/2036");
   for (const d of ["אורז", "סלט", "עוף"]) await addDish(d);
-  await create("יעד", "02/11/2036");
+  await create(`יעד ${u}`, "02/11/2036");
 
-  await page.getByLabel("מארוחה").selectOption({ index: 0 });
+  // Pick my own source meal, not whatever other specs left in the list.
+  const option = page.getByLabel("מארוחה").locator("option", { hasText: source });
+  await page.getByLabel("מארוחה").selectOption(await option.getAttribute("value") as string);
   const copy = page.getByRole("button", { name: "העתקת מנות מארוחה אחרת" });
   await copy.dblclick();
   await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);

@@ -1,12 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { shot, signIn, uid } from "./helpers";
 
 const FAKE = "http://localhost:3101";
 
 test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({ page }, testInfo) => {
   const year = 2019 + testInfo.retry;
+  const shopName = `סופר שכונתי ${uid()}`;
   await signIn(page);
-  await page.request.post(`${FAKE}/__reset?year=${year}`);
+  // Other specs (and a retry) leave unapproved bank rows in the shared inbox: clear it first.
+  await page.goto("/expenses/inbox");
+  const approveAll = page.getByRole("button", { name: /אשר הכול/ });
+  if (await approveAll.isVisible()) {
+    await approveAll.click();
+    await expect(page).toHaveURL(/\/expenses$/);
+  }
+  await page.request.post(`${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}`);
   await page.request.post(`${FAKE}/__expired?on=0`);
 
   // A hand-written expense of the same amount near the bank one: "already written" hint.
@@ -35,14 +43,14 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page.getByTestId("riseup-status")).toContainText("הטוקן תקין");
   await expect(page.getByTestId("riseup-status")).toContainText("עודכן היום");
 
-  // Only the admin sees the strip: on home and on the expenses page.
+  // Both people see the strip: on home and on the expenses page.
   await page.goto("/");
   await expect(page.getByTestId("home-inbox-strip")).toBeVisible();
   await signIn(page, "partner@example.com");
   await page.goto("/");
-  await expect(page.getByTestId("home-inbox-strip")).toHaveCount(0);
+  await expect(page.getByTestId("home-inbox-strip")).toBeVisible();
   await page.goto("/expenses");
-  await expect(page.getByTestId("inbox-strip")).toHaveCount(0);
+  await expect(page.getByTestId("inbox-strip")).toBeVisible();
   await signIn(page);
 
   // The strip on the expenses page leads to the inbox.
@@ -51,10 +59,21 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page).toHaveURL(/\/expenses\/inbox$/);
   const rows = page.getByTestId("inbox").getByRole("listitem");
   await expect(rows).toHaveCount(3);
-  const shop = rows.filter({ hasText: "סופר שכונתי" });
+  const shop = rows.filter({ hasText: shopName });
   const food = rows.filter({ hasText: "מסעדה" });
   const coffee = rows.filter({ hasText: "קפה" });
   await expect(shop).toContainText("₪77.77");
+
+  // 320px: the name is on one line above the controls and rows stay short.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const name = shop.locator(".inbox-business");
+  const nameBox = (await name.boundingBox())!;
+  const rowBox = (await shop.boundingBox())!;
+  expect(nameBox.height).toBeLessThan(30);
+  expect(nameBox.width).toBeGreaterThan(150);
+  expect(rowBox.height).toBeLessThan(150);
+  await shot(page, "inbox-320");
+  await page.setViewportSize({ width: 412, height: 800 });
   await expect(page.getByTestId("inbox").getByRole("heading", { name: `10/02/${year}` })).toBeVisible();
   await expect(shop.getByLabel(/קטגוריה/)).toHaveValue("מכולת");
   await expect(food.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
@@ -98,8 +117,9 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   // 50 (by hand) + 77.77 + 50 (approved). The ignored one is not counted.
   await page.goto(`/expenses?month=${year}-02`);
   await expect(page.getByTestId("month-total")).toHaveText("₪177.77");
-  await expect(page.locator(".cat-bars li", { hasText: "בית" })).toContainText("₪77.77");
-  await expect(page.getByText("סופר שכונתי · Partner")).toBeVisible();
+  // Only that the row is there: its text shows the overage instead when another spec set a בית budget.
+  await expect(page.locator(".cat-bars li", { hasText: "בית" })).toBeVisible();
+  await expect(page.locator(".expense-row", { hasText: shopName })).toContainText("· Partner");
   await expect(page.getByText("מסעדה")).toHaveCount(0);
   await page.goto("/expenses");
   await expect(page.getByTestId("inbox-strip")).toHaveCount(0);
@@ -189,11 +209,11 @@ test("People: a display name shows on home, in connections and in sync history",
   await expect(page.getByTestId("card-riseup-עידו")).toContainText("רייזאפ · עידו");
   await expect(page.getByTestId("sync-list")).not.toContainText("· —");
 
-  // Only admins see the list of people.
+  // Both people see the list of people.
   await signIn(page, "partner@example.com");
   await page.goto("/settings");
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("people")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByTestId("people")).toBeVisible();
   await signIn(page);
 
   // Back to the Google name, so other tests see "Test".
@@ -214,8 +234,9 @@ test("The Hebrew spelling is רייזאפ everywhere", async ({ page }) => {
 });
 
 test("Syncs page: a new run, a run without changes and an expired token", async ({ page }) => {
+  const shopName = `סופר שכונתי ${uid()}`;
   await signIn(page);
-  await page.request.post(`${FAKE}/__reset?year=2017`);
+  await page.request.post(`${FAKE}/__reset?year=2017&shop=${encodeURIComponent(shopName)}`);
   await page.request.post(`${FAKE}/__expired?on=0`);
 
   await page.goto("/settings/riseup");
@@ -237,7 +258,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await page.goto("/");
   await signIn(page, "partner@example.com");
   await page.goto("/");
-  await expect(page.getByTestId("admin-badge")).toHaveCount(0);
+  await expect(page.getByTestId("admin-badge")).toContainText("חיבור רייזאפ פג");
   await signIn(page);
 
   // ניהול leads with what needs attention and then the connections.
@@ -272,7 +293,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await found.locator("summary").click();
   // The head parts (time, source, count) are spaced, not glued together.
   expect(await found.locator("summary").evaluate((el) => getComputedStyle(el).columnGap)).toBe("8px");
-  const shopLine = found.getByTestId("run-details").getByRole("listitem").filter({ hasText: "סופר שכונתי" });
+  const shopLine = found.getByTestId("run-details").getByRole("listitem").filter({ hasText: shopName });
   await expect(shopLine).toContainText("₪77.77");
   await expect(shopLine).toContainText(`10/02/2017`);
   await expect(shopLine).toContainText("מכולת");
@@ -281,7 +302,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await shopLine.getByRole("link", { name: "לאישור מהבנק" }).click();
   await expect(page).toHaveURL(/\/expenses\/inbox#tx-g\d+-a$/);
   const target = new URL(page.url()).hash.slice(1);
-  await expect(page.locator(`[id="${target}"]`)).toContainText("סופר שכונתי");
+  await expect(page.locator(`[id="${target}"]`)).toContainText(shopName);
   await page.goBack();
 
   // Filter by source: one row of chips.
@@ -295,6 +316,8 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
 // so they must run one after the other in one worker.
 test("RiseUp: a business approved before is remembered and approved in one tap", async ({ page }, testInfo) => {
   const year = 2012 + testInfo.retry;
+  const shopName = `סופר שכונתי ${uid()}`;
+  const reset = `${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}`;
   // Partner must have signed in once, so there is a second person to pick.
   await signIn(page, "partner@example.com");
   await signIn(page);
@@ -303,7 +326,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await page.goto("/expenses/inbox");
   const all = page.getByRole("button", { name: /אשר הכול/ });
   if (await all.count()) await all.click();
-  await page.request.post(`${FAKE}/__reset?year=${year}`);
+  await page.request.post(`${reset}&twin=1`);
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
   await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
@@ -311,19 +334,26 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   // Approve the shop with a category and payer. The app remembers both for this business.
   await page.goto("/expenses/inbox");
   const rows = page.getByTestId("inbox").getByRole("listitem");
-  const shop = rows.filter({ hasText: "סופר שכונתי" });
-  await shop.getByLabel(/קטגוריה/).selectOption("אוכל בחוץ");
-  await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
+  const shop = rows.filter({ hasText: shopName });
+  await shop.first().getByLabel(/קטגוריה/).selectOption("אוכל בחוץ");
+  await shop.first().getByLabel(/מי שילם/).selectOption({ label: "Partner" });
+  // The shop has two rows: approve only the first one.
+  await expect(shop).toHaveCount(2);
+  await shop.first().getByRole("button", { name: /^אישור/ }).click();
+  // The other row shows the remembered category right away, without a reload.
+  await expect(shop).toHaveCount(1);
+  await expect(shop).toContainText("מוכר מהפעם הקודמת");
+  await expect(shop.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
   await shop.getByRole("button", { name: /^אישור/ }).click();
   await expect(shop).toHaveCount(0);
 
   // The same business comes again, plus a restaurant that is still new.
-  await page.request.post(`${FAKE}/__reset?year=${year}`);
+  await page.request.post(reset);
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
   await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
   await page.goto("/expenses/inbox");
-  const again = rows.filter({ hasText: "סופר שכונתי" });
+  const again = rows.filter({ hasText: shopName });
   await expect(again).toContainText("מוכר מהפעם הקודמת");
   await expect(again.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
   await expect(again.getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
@@ -332,10 +362,12 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
 
   const known = page.getByRole("button", { name: /אישור כל המוכרים/ });
   await known.click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  // Items are left: stay in the inbox, with the toast and the count.
+  await expect(page).toHaveURL(/\/expenses\/inbox$/);
   await expect(page.getByTestId("flash-toast")).toContainText("נוספה הוצאה אחת");
-  await page.goto("/expenses/inbox");
-  await expect(rows.filter({ hasText: "סופר שכונתי" })).toHaveCount(0);
+  await expect(page.getByText(/נשארו \d+/)).toBeVisible();
+  await shot(page, "work-069-approve-known");
+  await expect(rows.filter({ hasText: shopName })).toHaveCount(0);
   await expect(rows.filter({ hasText: "מסעדה" }).first()).toBeVisible();
   await expect(known).toHaveCount(0);
 
