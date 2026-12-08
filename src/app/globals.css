@@ -1517,6 +1517,11 @@ a:has(> .link-pending) { opacity: 0.5; }
 .ha-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ha-info strong { overflow-wrap: anywhere; }
 .ha-info small { color: var(--ink-soft); font-size: 0.875rem; }
+/* A tap's status on its row: on its way (breathes), done (ink, bold), failed (a rose mark, and "שוב"). */
+.ha-tap[data-phase="sending"], .ha-tap[data-phase="waiting"] { animation: sending 900ms ease-in-out infinite alternate; }
+.ha-tap[data-phase="done"] { color: var(--ink); font-weight: 700; }
+.ha-tap[data-phase="failed"] { color: var(--ink); font-weight: 700; padding-inline-start: 6px; border-inline-start: var(--wall) solid var(--rose); }
+.ha-info .ha-retry { align-self: flex-start; min-height: 44px; padding-inline: 0; text-decoration: underline; }
 .ha-row .text-button { color: var(--ink); font-weight: 700; padding-inline: 8px; }
 .ha-row .text-button:disabled { opacity: 0.5; }
 /* Switch: a track with a knob; on = knob at the inline end, sage paint. */

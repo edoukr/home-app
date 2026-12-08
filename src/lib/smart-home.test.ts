@@ -7,12 +7,15 @@ import {
   COMMAND_KINDS,
   FAILURE_TEXT,
   formatDegrees,
+  isApplied,
   lastRunText,
   lightsOnText,
   loadSmartHome,
   runSmartHome,
   stepTemperature,
+  tapText,
   toCall,
+  withTaps,
   type Command,
 } from "./smart-home";
 
@@ -283,5 +286,80 @@ describe("loading and running", () => {
 
   it("has words for every failure", () => {
     expect(Object.keys(FAILURE_TEXT)).toEqual(["off", "auth", "down", "bad", "session"]);
+  });
+});
+
+describe("tap status", () => {
+  const view = buildView(fixture as HaState[], NOW);
+  const light = view.rooms.flatMap((r) => r.lights)[0];
+  const ac = view.rooms.flatMap((r) => r.acs)[0];
+  const automation = view.automations[0];
+  const after = (cmd: Command) => applyCommand(view, cmd);
+
+  it("knows when the house shows a light command done", () => {
+    for (const kind of ["light.on", "light.off"] as const) {
+      const cmd = { kind, entity: light.id };
+      expect(isApplied(after(cmd), cmd)).toBe(true);
+    }
+    const on = { kind: "light.on" as const, entity: light.id };
+    const off = { kind: "light.off" as const, entity: light.id };
+    expect(isApplied(after(off), on)).toBe(false);
+    expect(isApplied(after(on), off)).toBe(false);
+  });
+
+  it("allows brightness to come back one or two off", () => {
+    const cmd = { kind: "light.brightness" as const, entity: light.id, value: 30 };
+    expect(isApplied(after({ ...cmd, value: 31 }), cmd)).toBe(true);
+    expect(isApplied(after({ ...cmd, value: 40 }), cmd)).toBe(false);
+    expect(isApplied(after({ kind: "light.off", entity: light.id }), cmd)).toBe(false);
+  });
+
+  it("checks every AC command against the AC", () => {
+    const cmds: Command[] = [
+      { kind: "ac.on", entity: ac.id },
+      { kind: "ac.off", entity: ac.id },
+      { kind: "ac.temp", entity: ac.id, value: 21 },
+      { kind: "ac.mode", entity: ac.id, value: "heat" },
+      { kind: "ac.fan", entity: ac.id, value: "low" },
+    ];
+    for (const cmd of cmds) expect(isApplied(after(cmd), cmd)).toBe(true);
+    const offView = after({ kind: "ac.off", entity: ac.id });
+    expect(isApplied(offView, { kind: "ac.on", entity: ac.id })).toBe(false);
+    expect(isApplied(after({ kind: "ac.on", entity: ac.id }), { kind: "ac.off", entity: ac.id })).toBe(false);
+    expect(isApplied(view, { kind: "ac.temp", entity: ac.id, value: 35 })).toBe(false);
+    expect(isApplied(view, { kind: "ac.mode", entity: ac.id, value: "dry" })).toBe(false);
+    expect(isApplied(view, { kind: "ac.fan", entity: ac.id, value: "nope" })).toBe(false);
+  });
+
+  it("checks automations on and off; scripts, run now and unknown entities count as done", () => {
+    const on = { kind: "automation.on" as const, entity: automation.id };
+    const off = { kind: "automation.off" as const, entity: automation.id };
+    expect(isApplied(after(on), on)).toBe(true);
+    expect(isApplied(after(off), off)).toBe(true);
+    expect(isApplied(after(off), on)).toBe(false);
+    expect(isApplied(after(on), off)).toBe(false);
+    expect(isApplied(view, { kind: "script.run", entity: "script.x" })).toBe(true);
+    expect(isApplied(view, { kind: "automation.trigger", entity: automation.id })).toBe(true);
+    expect(isApplied(view, { kind: "light.on", entity: "light.gone" })).toBe(true);
+  });
+
+  it("shows taps on their way over the server's view, not the ones done or failed", () => {
+    const on = { kind: "light.on" as const, entity: light.id };
+    const off = { kind: "light.off" as const, entity: light.id };
+    const base = after(off);
+    expect(isApplied(withTaps(base, [{ cmd: on, phase: "sending" }]), on)).toBe(true);
+    expect(isApplied(withTaps(base, [{ cmd: on, phase: "waiting" }]), on)).toBe(true);
+    expect(withTaps(base, [{ cmd: on, phase: "done" }, { cmd: on, phase: "failed", reason: "timeout" }])).toEqual(base);
+  });
+
+  it("says where a tap is in a few words", () => {
+    const cmd = { kind: "light.on" as const, entity: light.id };
+    expect(tapText({ cmd, phase: "sending" })).toBe("שולח…");
+    expect(tapText({ cmd, phase: "waiting" })).toBe("מחכה למכשיר…");
+    expect(tapText({ cmd, phase: "done" })).toBe("בוצע ✓");
+    expect(tapText({ cmd: { kind: "script.run", entity: "script.x" }, phase: "done" })).toBe("הופעל ✓");
+    expect(tapText({ cmd: { kind: "automation.trigger", entity: automation.id }, phase: "done" })).toBe("הופעל ✓");
+    expect(tapText({ cmd, phase: "failed", reason: "timeout" })).toBe("לא הגיב");
+    expect(tapText({ cmd, phase: "failed", reason: "down" })).toBe("לא נשלח");
   });
 });
