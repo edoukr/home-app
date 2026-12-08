@@ -13,11 +13,12 @@ test("buttons stand on a key edge and sink onto it when pressed, without moving 
   await expect(save).toBeVisible();
   expect(await edge(save)).toBe("4px");
   expect(await shift(save)).toBe(0);
+  // Hover first: it scrolls the button into view, so measure after it.
+  await save.hover();
   const before = (await save.boundingBox())!;
   const below = page.locator("main > *").last();
   const belowTop = (await below.boundingBox())!.y;
 
-  await save.hover();
   await page.mouse.down();
   expect(await edge(save)).toBe("2px");
   expect(await shift(save)).toBe(2);
