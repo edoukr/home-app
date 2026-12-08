@@ -54,6 +54,7 @@ Asia/Jerusalem). Fill realistic data first: a month of expenses for both, a full
 - Skip duplicates (`gh issue list --label ux --state all`).
 - If a proposal is a real product decision (changes scope or costs money), also label it
   `question`.
-- Do NOT add `agent:build`.
+- Do NOT add `agent:build`. The build queue asks Edo on Telegram;
+  First body line: `שאלה: <one short Hebrew question for Edo>`; it is what he gets on Telegram.
 - Final answer: 5 lines max, in Hebrew, for the owner: the top things that make the app
   less useful today.

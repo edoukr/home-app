@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { answers, askMessage, nextToBuild, question, severity, stuck, STUCK_MS, toAsk } from "./build-queue.mjs";
+
+const issue = (number, labels, body = "", extra = {}) => ({
+  number,
+  title: `Issue ${number}`,
+  body,
+  labels: labels.map((name) => ({ name })),
+  url: `https://github.com/x/y/issues/${number}`,
+  updatedAt: "2026-12-08T10:00:00Z",
+  ...extra,
+});
+
+describe("severity", () => {
+  it.each([
+    ["Severity: high\nsteps", 0],
+    ["Severity: Medium", 1],
+    ["intro\nseverity: low", 2],
+    ["no line", 3],
+    [undefined, 3],
+  ])("%s -> %i", (body, want) => expect(severity(body)).toBe(want));
+});
+
+describe("nextToBuild", () => {
+  it("takes the most severe bug, then the oldest", () => {
+    const issues = [
+      issue(5, ["qa"], "Severity: low"),
+      issue(9, ["qa"], "Severity: high"),
+      issue(7, ["qa"], "Severity: high"),
+      issue(3, ["dev"]),
+    ];
+    expect(nextToBuild(issues)?.number).toBe(7);
+  });
+
+  it("skips decisions, builds in flight, run logs and blocked issues", () => {
+    const issues = [
+      issue(1, ["ux"]),
+      issue(2, ["qa", "agent:build"]),
+      issue(3, ["qa", "question"]),
+      issue(4, ["qa"], "", { title: "QA run 2026-12-08 workshop" }),
+      issue(5, ["qa", "needs-human"]),
+      issue(6, ["design"]),
+      issue(8, ["sre"]),
+    ];
+    expect(nextToBuild(issues)).toBeNull();
+  });
+});
+
+describe("asking the owner", () => {
+  it("lists open decisions once, oldest first", () => {
+    const issues = [
+      issue(6, ["design"]),
+      issue(4, ["ux"]),
+      issue(5, ["ux", "asked"]),
+      issue(7, ["ready"]),
+      issue(8, ["question", "agent:build"]),
+      issue(9, ["qa"]),
+    ];
+    expect(toAsk(issues).map((i) => i.number)).toEqual([4, 6, 7]);
+  });
+
+  it("uses the Hebrew question line when there is one", () => {
+    expect(question(issue(1, ["ux"], "intro\nשאלה: לאחד את שורות הכסף?\nmore"))).toBe("לאחד את שורות הכסף?");
+    expect(question(issue(2, ["ux"]))).toBe("Issue 2");
+  });
+
+  it("asks with a build and a decline button", () => {
+    const m = askMessage(issue(4, ["ux"], "שאלה: לאחד את שורות הכסף?"), "123");
+    expect(m.chat_id).toBe("123");
+    expect(m.text).toContain("לאחד את שורות הכסף?");
+    expect(m.text).toContain("https://github.com/x/y/issues/4");
+    expect(m.reply_markup.inline_keyboard[0].map((b) => b.callback_data)).toEqual(["ok:4", "no:4"]);
+  });
+
+  it("does not ask again once approved", () => {
+    expect(toAsk([issue(4, ["ux", "approved"])])).toEqual([]);
+  });
+});
+
+describe("answers from Telegram", () => {
+  const chat = { id: 123 };
+  const asked = { message_id: 50, chat, text: "🙋 צריך החלטה שלך:\nq\nhttps://github.com/x/y/issues/704" };
+
+  it("reads button taps and replies from the owner's chat only", () => {
+    const updates = [
+      { update_id: 1, callback_query: { id: "a", data: "ok:704", message: asked } },
+      { update_id: 2, callback_query: { id: "b", data: "no:705", message: { ...asked, message_id: 51 } } },
+      { update_id: 3, message: { message_id: 60, chat, text: "רק שורה אחת", reply_to_message: asked } },
+      { update_id: 4, callback_query: { id: "c", data: "ok:1", message: { ...asked, chat: { id: 999 } } } },
+      { update_id: 5, callback_query: { id: "d", data: "rm -rf", message: asked } },
+      { update_id: 6, callback_query: { id: "e", message: asked } },
+      { update_id: 7, message: { message_id: 61, chat, text: "hi" } },
+      { update_id: 8, message: { message_id: 62, chat: { id: 999 }, text: "x", reply_to_message: asked } },
+      { update_id: 9, message: { message_id: 63, chat, reply_to_message: asked } },
+      { update_id: 10, callback_query: { id: "f", data: "ok:2" } },
+    ];
+    expect(answers(updates, "123")).toEqual([
+      { kind: "ok", issue: 704, chatId: 123, messageId: 50, callbackId: "a" },
+      { kind: "no", issue: 705, chatId: 123, messageId: 51, callbackId: "b" },
+      { kind: "note", issue: 704, chatId: 123, messageId: 60, text: "רק שורה אחת" },
+    ]);
+  });
+});
+
+describe("approved decisions", () => {
+  it("are built before bugs", () => {
+    const issues = [issue(9, ["qa"], "Severity: high"), issue(12, ["ux", "approved", "asked"])];
+    expect(nextToBuild(issues)?.number).toBe(12);
+  });
+
+  it("wait to be approved", () => {
+    expect(nextToBuild([issue(12, ["ux", "asked"]), issue(13, ["qa", "ready"])])).toBeNull();
+  });
+});
+
+describe("stuck", () => {
+  const now = Date.parse("2026-12-08T10:00:00Z") + STUCK_MS + 1;
+  const issues = [
+    issue(1, ["qa", "agent:build"]),
+    issue(2, ["qa", "agent:build"]),
+    issue(3, ["qa", "agent:build", "notified"]),
+    issue(4, ["qa", "agent:build"], "", { updatedAt: "2026-12-08T13:00:00Z" }),
+    issue(5, ["qa"]),
+  ];
+
+  it("flags old builds with no PR", () => {
+    expect(stuck(issues, ["Closes #2"], false, now).map((i) => i.number)).toEqual([1]);
+  });
+
+  it("does not match a PR for a longer number", () => {
+    expect(stuck([issue(1, ["agent:build"])], ["Closes #12"], false, now).map((i) => i.number)).toEqual([1]);
+  });
+
+  it("waits while a dev run is going", () => {
+    expect(stuck(issues, [], true, now)).toEqual([]);
+  });
+});

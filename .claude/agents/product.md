@@ -11,7 +11,8 @@ Goal: the next week of work is clear.
 - Make sure there are 3–5 open issues for it, each small (one PR), with:
   a user story, acceptance criteria as a checklist, and what is out of scope.
 - Close or rewrite stale or duplicate issues (comment why).
-- Label new issues `stage-N` and `ready`. Do NOT add `agent:build`; a human does.
+- Label new issues `stage-N` and `ready`. Do NOT add `agent:build`; the build queue asks Edo on
+  Telegram and he approves with `@claude`. First body line: `שאלה: <one short Hebrew question>`.
 - If an issue needs a human decision, label it `question` and ask in one line.
 
 Keep everything short and plain.
