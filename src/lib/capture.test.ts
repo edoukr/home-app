@@ -134,6 +134,18 @@ describe("understandAudio", () => {
       }, bytes, "audio/mp4"),
     ).toEqual({ status: 502, body: { error: CAPTURE_ERRORS.failed } });
   });
+  it("logs the model error message when the model fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await understandAudio(async () => {
+      throw new Error("gemini 500");
+    }, bytes, "audio/mp4");
+    await understandAudio(async () => {
+      throw "plain";
+    }, bytes, "audio/mp4");
+    expect(log).toHaveBeenCalledWith("capture: model call failed", "gemini 500");
+    expect(log).toHaveBeenCalledWith("capture: model call failed", "plain");
+    log.mockRestore();
+  });
 });
 
 describe("saveCapture", () => {

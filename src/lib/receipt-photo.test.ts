@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { listMonthExpenses } from "@/lib/expenses";
 import { addItem, listItems } from "@/lib/inventory";
@@ -133,6 +133,18 @@ describe("understandPhoto", () => {
     let seen: unknown[] = [];
     await understandPhoto(async (...a) => ((seen = a), {}), new Uint8Array([104, 105]).buffer, "image/png");
     expect(seen.slice(1)).toEqual(["image/png", "aGk="]);
+  });
+  it("logs the model error message when the model fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await understandPhoto(async () => {
+      throw new Error("boom");
+    }, bytes(5), "image/jpeg", NOW);
+    await understandPhoto(async () => {
+      throw "plain";
+    }, bytes(5), "image/jpeg", NOW);
+    expect(log).toHaveBeenCalledWith("receipt-photo: model call failed", "boom");
+    expect(log).toHaveBeenCalledWith("receipt-photo: model call failed", "plain");
+    log.mockRestore();
   });
   it("says so when the model fails or finds no receipt", async () => {
     const boom = async () => {

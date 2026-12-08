@@ -83,7 +83,8 @@ export async function understandAudio(model: MediaModel, bytes: ArrayBuffer, con
   let answer: unknown;
   try {
     answer = await model(CAPTURE_PROMPT, type, Buffer.from(bytes).toString("base64"));
-  } catch {
+  } catch (e) {
+    console.error("capture: model call failed", e instanceof Error ? e.message : String(e));
     return { status: 502, body: { error: CAPTURE_ERRORS.failed } };
   }
   const capture = parseCapture(answer);
