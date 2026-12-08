@@ -37,9 +37,9 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await addExpense(page, { amount: "100", category: "בית", date: monthsAgo(1) });
 
   await page.goto("/expenses");
-  await page.getByRole("link", { name: "מגמות" }).click();
-  await expect(page).toHaveURL(/\/expenses\/trends$/);
-  await expect(page.getByRole("heading", { name: "מגמות" })).toBeVisible();
+  await page.getByRole("button", { name: "מגמות", exact: true }).click();
+  await expect(page).toHaveURL(/\/expenses\/trends\?from=%2F$/);
+  await expect(page.getByRole("button", { name: "מגמות", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Default is 6 months. The running month is last and marked partial.
   await expect(page.getByTestId("trend-bar")).toHaveCount(6);

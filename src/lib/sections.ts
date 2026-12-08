@@ -18,7 +18,7 @@ export type Section = {
 export const SECTIONS: readonly Section[] = [
   {
     slug: "work",
-    title: "חדר עבודה",
+    title: "משרד",
     href: "/expenses",
     holds: "הוצאות · תקציב · מגמות",
     purpose: "רושמים הוצאה בכמה נגיעות ורואים לאן הכסף הולך.",
@@ -36,7 +36,7 @@ export const SECTIONS: readonly Section[] = [
     slug: "workshop",
     title: "סדנה",
     href: "/projects",
-    holds: "פרויקטים",
+    holds: "פרויקטים · בית חכם",
     purpose: "מתכננים פרויקטים לבית: משימות, מה לקנות ותמונות השראה.",
     paint: "sky",
   },

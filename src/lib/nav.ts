@@ -48,7 +48,7 @@ const LABELS: Record<string, string> = {
   "/settings/notifications": "התראות",
   "/inventory": "מטבח",
   "/inventory/shopping": "מטבח · קניות",
-  "/expenses": "חדר עבודה",
+  "/expenses": "משרד",
   "/expenses/budgets": "תקציב חודשי",
   "/expenses/inbox": "תנועות מהבנק לאישור",
   "/meals": "מטבח · ארוחות",
@@ -160,7 +160,7 @@ export type NavTab = {
 export const NAV_TABS: readonly NavTab[] = [
   { href: "/", label: "בית", prefixes: [] },
   { href: "/inventory", label: "מטבח", prefixes: ["/inventory", "/meals"] },
-  { href: "/expenses", label: "חדר עבודה", prefixes: ["/expenses"] },
+  { href: "/expenses", label: "משרד", prefixes: ["/expenses"] },
   { href: "/projects", label: "סדנה", prefixes: ["/projects"] },
   { href: "/chores", label: "שירות", prefixes: ["/chores"] },
 ];

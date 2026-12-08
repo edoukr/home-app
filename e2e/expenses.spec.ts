@@ -196,7 +196,7 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await addExpense(page, { amount: "150", category: "רכב", date: `${y}-07-06` });
 
   await page.goto("/expenses");
-  await page.getByRole("link", { name: "תקציב" }).click();
+  await page.getByRole("button", { name: "תקציב", exact: true }).click();
   await expect(page).toHaveURL(/\/expenses\/budgets(\?.*)?$/);
   await page.getByLabel("מכולת").fill("100");
   await page.getByLabel("רכב").fill("100");

@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { emptyListText, listItems } from "@/lib/inventory";
 import { loadSyncedSections } from "@/lib/meals";
 import { loadRecentChips, loadSuggestionNames, shoppingText } from "@/lib/shopping";
-import { KitchenTabs } from "@/app/kitchen-tabs";
+import { RoomTabs } from "@/app/room-tabs";
 import { CopyButton } from "../copy-button";
 import { ShoppingList } from "./shopping-list";
 
@@ -24,7 +24,7 @@ export default async function ShoppingPage(props: PageProps<"/inventory/shopping
       <header className="room-header" data-paint="sage">
         <h1>מטבח</h1>
       </header>
-      <KitchenTabs current="shopping" />
+      <RoomTabs room="kitchen" current="shopping" />
       <ShoppingList sections={sections} empty={emptyListText(pantryCount)} recent={recent} suggestions={suggestions} />
       {text && <CopyButton text={text} />}
     </main>

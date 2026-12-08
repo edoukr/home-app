@@ -76,8 +76,8 @@ test("trends: tapping a bar keeps the scroll and adds no history", async ({ page
   await page.getByRole("radio", { name: "אחר" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await page.getByRole("link", { name: "מגמות" }).click();
-  await expect(page).toHaveURL(/\/expenses\/trends$/);
+  await page.getByRole("button", { name: "מגמות", exact: true }).click();
+  await expect(page).toHaveURL(/\/expenses\/trends\?from=%2F$/);
   await page.getByTestId("trend-detail").scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   await page.getByTestId("trend-bar").first().click();
@@ -87,8 +87,9 @@ test("trends: tapping a bar keeps the scroll and adds no history", async ({ page
   await page.getByRole("button", { name: "3 חודשים" }).click();
   await expect(page.getByTestId("trend-bar")).toHaveCount(3);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
-  await page.getByRole("link", { name: "→ חדר עבודה" }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  // A tab is a sibling of the month: back leaves the room.
+  await page.getByRole("link", { name: "→ כל החדרים" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("project edit: ביטול closes the section and stays on the project", async ({ page }) => {

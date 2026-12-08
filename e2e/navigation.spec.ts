@@ -19,7 +19,7 @@ test("budgets opened from ניהול: back and save return to ניהול", async
 test("budgets opened from הוצאות: save lands on הוצאות", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses");
-  await page.getByRole("link", { name: "תקציב", exact: true }).click();
+  await page.getByRole("button", { name: "תקציב", exact: true }).click();
   await expect(page).toHaveURL(/\/expenses\/budgets\?from=%2Fexpenses$/);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
@@ -57,14 +57,14 @@ test("without from, back goes to the page before in this tab, else the default",
   // Opened directly (no earlier page in the tab): the default parent.
   const fresh = await page.context().newPage();
   await fresh.goto("/expenses/budgets");
-  await expect(fresh.getByRole("link", { name: "→ חדר עבודה" })).toHaveAttribute("href", "/expenses");
+  await expect(fresh.getByRole("link", { name: "→ משרד" })).toHaveAttribute("href", "/expenses");
 });
 
 test("an outside from falls back to the default", async ({ page }) => {
   await signIn(page);
   for (const bad of ["//evil.com", "https://x"]) {
     await page.goto(`/expenses/budgets?from=${encodeURIComponent(bad)}`);
-    await expect(page.getByRole("link", { name: "→ חדר עבודה" })).toHaveAttribute("href", "/expenses");
+    await expect(page.getByRole("link", { name: "→ משרד" })).toHaveAttribute("href", "/expenses");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/expenses$/);
   }

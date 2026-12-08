@@ -9,7 +9,7 @@ describe("sections", () => {
 
   it("is 4 rooms named like rooms, each with its own paint", () => {
     expect(SECTIONS.map((s) => [s.title, s.paint, s.href])).toEqual([
-      ["חדר עבודה", "ochre", "/expenses"],
+      ["משרד", "ochre", "/expenses"],
       ["מטבח", "sage", "/inventory"],
       ["סדנה", "sky", "/projects"],
       ["שירות", "rose", "/chores"],

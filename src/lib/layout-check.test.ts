@@ -6,7 +6,7 @@ const box = (over: Partial<LayoutBox>): LayoutBox => ({
   ancestors: [],
   kind: "text",
   selector: "h1",
-  text: "חדר עבודה",
+  text: "משרד",
   x: 0,
   y: 0,
   width: 100,
@@ -20,7 +20,7 @@ describe("findOverlaps", () => {
     const button = box({ id: 2, kind: "control", selector: "a.header-link", text: "מגמות", x: 60, y: 10, width: 80 });
     const problems = findOverlaps([title, button]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('h1 "חדר עבודה"');
+    expect(problems[0]).toContain('h1 "משרד"');
     expect(problems[0]).toContain('a.header-link "מגמות"');
   });
 

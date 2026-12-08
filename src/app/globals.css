@@ -566,24 +566,6 @@ span.month-step { border-color: transparent; }
 
 /* ---------- Budgets ---------- */
 .room-header { position: relative; }
-.header-link {
-  position: absolute;
-  inset-block-start: 12px;
-  inset-inline-end: 20px;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1.5px solid currentColor;
-  border-radius: var(--radius);
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-}
-.header-links { position: absolute; inset-block-start: 12px; inset-inline-end: 20px; display: flex; gap: 8px; }
-.header-links .header-link { position: static; }
-/* The buttons sit above the title: leave room (12px + 44px + gap) so they never cover it. */
-.room-header:has(.header-links) { padding-block-start: 72px; }
 .budget-line { font-weight: 700; opacity: 1 !important; }
 .budget-line[data-over="true"] { border-inline-start: 4px solid var(--rose); padding-inline-start: 8px; }
 .cat-bars li[data-over="true"] .cat-fill { background: var(--rose); }
@@ -1167,14 +1149,18 @@ details.sync-details > summary { flex-wrap: wrap; }
 .chore-more { display: flex; justify-content: flex-end; margin-block-start: 8px; }
 .chore-add { margin-block-end: 8px; }
 .chore-delete { margin-block-start: 28px; display: flex; justify-content: center; }
-/* Tabs at the top of a room, under the band (מטבח: מלאי · קניות). */
-.room-tabs { display: flex; gap: 8px; margin-block: 12px 4px; }
+/* Tabs at the top of a room, under the band (מטבח: מלאי · קניות). The pressed tab is painted like the band. */
+.room-tabs { display: flex; gap: 6px; margin-block: 12px 4px; }
 .room-tab {
-  flex: 1;
+  flex: 1 1 0;
+  min-inline-size: 0;
   min-block-size: 48px;
+  padding-inline: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   border: 1.5px solid var(--ink);
   border-radius: var(--radius);
   background: transparent;
@@ -1183,6 +1169,9 @@ details.sync-details > summary { flex-wrap: wrap; }
   text-decoration: none;
 }
 .room-tab[aria-pressed="true"] { background: var(--sage); color: var(--on-paint); font-weight: 700; }
+.room-tabs[data-paint="ochre"] .room-tab[aria-pressed="true"] { background: var(--ochre); }
+.room-tabs[data-paint="sky"] .room-tab[aria-pressed="true"] { background: var(--sky); }
+.room-tabs[data-paint="rose"] .room-tab[aria-pressed="true"] { background: var(--rose); }
 .room-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 /* ---------- Expenses: trends ---------- */
@@ -1335,23 +1324,7 @@ details.sync-details > summary { flex-wrap: wrap; }
 .mon-bar { block-size: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
 .mon-bar span { display: block; block-size: 100%; background: var(--ochre); }
 
-/* ---------- Kitchen tabs and meals ---------- */
-.room-tabs { display: flex; gap: 8px; margin-block: 12px 4px; }
-.room-tab {
-  flex: 1;
-  min-block-size: 48px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid var(--ink);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-decoration: none;
-}
-.room-tab[aria-pressed="true"] { background: var(--sage); color: var(--on-paint); font-weight: 700; }
-.room-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* ---------- Meals ---------- */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 10px; }
 .section-head .section-title { margin: 0; }
 .section-head .text-button { font-weight: 700; }
@@ -1596,7 +1569,7 @@ html { -webkit-tap-highlight-color: transparent; }
 a, button, summary, label, select, [role="button"] { touch-action: manipulation; }
 
 /* Small controls press in. */
-:where(.button, .chip-btn, .chip span, .room-tab, .header-link, .toast-btn, .step-btn, .month-step,
+:where(.button, .chip-btn, .chip span, .room-tab, .toast-btn, .step-btn, .month-step,
   .week-arrow, .admin-badge, .ha-script, .cart-btn, .chore-done, .chore-done-small, .inbox-approve,
   .inbox-chip, .shop-box, .bottom-nav svg, .room) {
   transition:
@@ -1606,7 +1579,7 @@ a, button, summary, label, select, [role="button"] { touch-action: manipulation;
     border-color 160ms ease,
     opacity 160ms ease;
 }
-:where(.button, .chip-btn, .room-tab, .header-link, .toast-btn, .step-btn, .month-step, .week-arrow,
+:where(.button, .chip-btn, .room-tab, .toast-btn, .step-btn, .month-step, .week-arrow,
   .admin-badge, .ha-script, .cart-btn, .chore-done, .chore-done-small, .inbox-approve, .inbox-chip):active:not(:disabled),
 .chip:active span,
 .shop-item:active .shop-box {

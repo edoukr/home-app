@@ -1,21 +1,26 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
+import { RoomTabs } from "@/app/room-tabs";
+import { safeFrom } from "@/lib/nav";
 import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
 import { listAppliances, rowOf, telHref } from "@/lib/house-book";
 
-export default async function HouseBookPage() {
+export default async function HouseBookPage(props: PageProps<"/house-book">) {
   await connection();
+  const from = safeFrom((await props.searchParams).from);
   const today = todayIso(new Date());
   const rows = (await listAppliances(getDb())).map((a) => rowOf(a, today));
 
   return (
     <main>
-      <BackLink href="/chores" />
+      <BackLink href="/chores" from={from} />
       <header className="room-header" data-paint="rose">
-        <h1>ספר הבית</h1>
+        <h1>שירות</h1>
+        <p>ספר הבית: אחריות, טכנאים ותחזוקה</p>
       </header>
+      <RoomTabs room="service" current="book" />
       <div className="chore-add">
         <Link href="/house-book/new" className="button">+ פריט חדש</Link>
       </div>

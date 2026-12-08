@@ -4,8 +4,8 @@ import { shot, signIn } from "./helpers";
 test("house book: warranty and technician in one view, upkeep becomes a chore", async ({ page }) => {
   await signIn(page);
   await page.goto("/chores");
-  await page.getByTestId("house-book-link").click();
-  await expect(page).toHaveURL(/\/house-book$/);
+  await page.getByRole("button", { name: "ספר הבית", exact: true }).click();
+  await expect(page).toHaveURL(/\/house-book\?from=%2F$/);
   await expect(page.getByText("הספר ריק")).toBeVisible();
 
   await page.getByRole("link", { name: "+ פריט חדש" }).click();

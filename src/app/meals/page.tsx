@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
-import { KitchenTabs } from "@/app/kitchen-tabs";
+import { RoomTabs } from "@/app/room-tabs";
 import { getDb } from "@/lib/db";
 import { loadMealList, type MealRow } from "@/lib/meals";
 import { withFrom } from "@/lib/nav";
@@ -30,7 +30,7 @@ export default async function MealsPage() {
       <header className="room-header" data-paint="sage">
         <h1>מטבח</h1>
       </header>
-      <KitchenTabs current="meals" />
+      <RoomTabs room="kitchen" current="meals" />
 
       <Link href={withFrom("/meals/new", "/meals")} className="button">+ ארוחה</Link>
       <h2 className="section-title">הקרובות</h2>

@@ -5,7 +5,7 @@ for (const [slug, title] of [["smart-home", "בית חכם"]]) {
   test(`${slug} shows the to-do list`, async ({ page }) => {
     await signIn(page);
     await page.goto(`/${slug}`);
-    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByRole("button", { name: title, exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel("משימה חדשה")).toBeVisible();
     await expect(page.getByText("עוד אין כאן כלום")).toHaveCount(0);
   });

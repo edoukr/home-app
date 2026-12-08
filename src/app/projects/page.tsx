@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { RoomTabs } from "../room-tabs";
 import { DeletedToast } from "./deleted-toast";
 import { cardLine, deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
@@ -43,9 +44,9 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
     <main>
       {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
       <header className="room-header" data-paint="sky">
-        <Link href="/smart-home" className="header-link">בית חכם ←</Link>
         <h1>סדנה</h1>
       </header>
+      <RoomTabs room="workshop" current="projects" />
 
       <div className="inv-actions">
         <Link href="/projects/new" className="button">+ פרויקט</Link>
