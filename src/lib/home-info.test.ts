@@ -62,7 +62,7 @@ describe("lastExpenseText", () => {
       e("2", { note: "early" }),
       e("3", { note: "late", createdAt: "2026-12-03T09:00:00.000Z" }),
     ];
-    expect(lastExpenseText(list, {}, "2026-12-03")).toBe("אחרונה: מכולת ₪45.90 · late · היום");
+    expect(lastExpenseText(list, {}, "2026-12-03")).toBe("אחרונה: late ₪45.90 · מכולת · היום");
     expect(lastExpenseText([e("a"), e("b")], {}, "2026-12-03")).toContain("חלב");
   });
   it("falls back to who paid when there is no note", () => {

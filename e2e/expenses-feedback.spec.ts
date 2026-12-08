@@ -77,12 +77,12 @@ test("who paid can be changed when editing", async ({ page }, testInfo) => {
   const y = year(testInfo.retry, 2);
   await addExpense(page, { amount: "60", note: "חשמל", date: `${y}-04-04` });
   await page.goto(`/expenses?month=${y}-04`);
-  await expect(page.getByText("חשמל · Test")).toBeVisible();
+  await expect(page.getByText("בית · Test")).toBeVisible();
   await page.getByRole("link", { name: /חשמל/ }).click();
   await expect(page.getByRole("radio", { name: "אני" })).toBeChecked();
   await page.getByRole("radio", { name: "Partner" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByText("חשמל · Partner")).toBeVisible();
+  await expect(page.getByText("בית · Partner")).toBeVisible();
   await expect(page.locator(".split-legend")).toContainText("Partner ₪60");
 });
 

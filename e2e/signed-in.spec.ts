@@ -94,7 +94,7 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await expect(page.getByTestId("home-date")).toHaveText(/^יום .+, \d{1,2} ב/);
   await expect(page.locator(".room-work .room-live")).toContainText("החודש");
   await expect(page.locator(".room-kitchen .room-live")).toHaveText(/במלאי|להיגמר|חסר/);
-  await expect(page.getByTestId("last-expense")).toContainText("אחרונה: רכב ₪12 · חניה בבית · היום");
+  await expect(page.getByTestId("last-expense")).toContainText("אחרונה: חניה בבית ₪12 · רכב · היום");
   await expect(page.locator(".room-name")).toHaveCount(0);
   await shot(page, "home-tiles");
   await page.getByRole("link", { name: "רשימת קניות" }).click();
@@ -114,7 +114,7 @@ test("home: a very long last expense note does not scroll the page sideways", as
   await expect(page).toHaveURL(/\/expenses$/);
 
   await page.goto("/");
-  await expect(page.getByTestId("last-expense")).toContainText("אחרונה: בילויים ₪1,234.50");
+  await expect(page.getByTestId("last-expense")).toContainText("אחרונה: מסעדה");
   const widths = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
     client: document.documentElement.clientWidth,

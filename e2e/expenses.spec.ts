@@ -21,7 +21,7 @@ test("add button opens the form, saving returns to the month screen", async ({ p
   await page.getByLabel("הערה (לא חובה)").fill("חלב ולחם");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByText("חלב ולחם · Test")).toBeVisible();
+  await expect(page.getByText("מכולת · Test")).toBeVisible();
   await expect(page.getByRole("heading", { name: "היום" })).toBeVisible();
 });
 
@@ -103,9 +103,9 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await expect(page.getByTestId("month-summary")).toHaveText("2 הוצאות");
   await expect(page.getByText("Test ₪150.50")).toBeVisible();
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
-  await expect(page.locator(".expense-row").first()).toContainText("דלק · Test");
-  // note and payer are isolated so mixed-direction notes keep their order
-  await expect(page.locator(".expense-main small bdi")).toHaveText(["דלק", "Test", "סופר", "Test"]);
+  await expect(page.locator(".expense-row").first()).toContainText("רכב · Test");
+  // the title is the note; it is isolated so mixed-direction notes keep their order
+  await expect(page.locator(".expense-main strong bdi")).toHaveText(["דלק", "סופר"]);
 
   await page.getByRole("link", { name: /חודש קודם/ }).click();
   await expect(page.getByRole("heading", { name: "פברואר 2020", exact: true })).toBeVisible();
@@ -162,7 +162,7 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await page.getByLabel("הערה (לא חובה)").fill("פיצה");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByText("פיצה · Partner")).toBeVisible();
+  await expect(page.getByText("אוכל בחוץ · Partner")).toBeVisible();
   await expect(page.getByRole("heading", { name: "אתמול" })).toBeVisible();
 });
 
@@ -277,7 +277,7 @@ test("repeat expense: common category first and pre-selected, note picks the cat
 test("month screen: a long note stays on one line and project costs are noted as separate", async ({ page }) => {
   await signIn(page);
   await addExpense(page, { amount: "20", category: "מכולת", note: `הערה ${"ארוכה ".repeat(30)}` });
-  const small = page.locator(".expense-main small").first();
+  const small = page.locator(".expense-main strong").first();
   const box = await small.boundingBox();
   expect(box!.height).toBeLessThan(30);
   await expect(page.getByTestId("projects-note")).toContainText("עלויות של פרויקטים נספרות בנפרד");

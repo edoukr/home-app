@@ -119,7 +119,7 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page.getByTestId("month-total")).toHaveText("₪177.77");
   // Only that the row is there: its text shows the overage instead when another spec set a בית budget.
   await expect(page.locator(".cat-bars li", { hasText: "בית" })).toBeVisible();
-  await expect(page.getByText(`${shopName} · Partner`)).toBeVisible();
+  await expect(page.locator(".expense-row", { hasText: shopName })).toContainText("· Partner");
   await expect(page.getByText("מסעדה")).toHaveCount(0);
   await page.goto("/expenses");
   await expect(page.getByTestId("inbox-strip")).toHaveCount(0);
