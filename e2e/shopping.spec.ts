@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { hydrateOnGoto, pickCategory, shot, signIn } from "./helpers";
+
+test.beforeEach(({ page }) => hydrateOnGoto(page));
 
 async function addStore(page: Page, name: string) {
   await page.goto("/settings/stores/new");

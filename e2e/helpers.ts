@@ -56,6 +56,27 @@ export async function openAdd(page: Page, label: string) {
   if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
 }
 
+/**
+ * Open a page and wait until React has hydrated it. A click before hydration does nothing
+ * (tab buttons and links are client components), which made CI flaky on slow runners.
+ */
+export async function waitHydrated(page: Page) {
+  await page.waitForFunction(() => {
+    const el = document.querySelector("main") ?? document.body;
+    return Object.keys(el).some((k) => k.startsWith("__reactProps$") || k.startsWith("__reactFiber$"));
+  });
+}
+
+/** Make every `page.goto` in this test wait for hydration. Call it from `test.beforeEach`. */
+export function hydrateOnGoto(page: Page) {
+  const goto = page.goto.bind(page);
+  page.goto = (async (url: string, options?: Parameters<Page["goto"]>[1]) => {
+    const res = await goto(url, options);
+    if (url !== "about:blank") await waitHydrated(page);
+    return res;
+  }) as Page["goto"];
+}
+
 export async function shot(page: Page, name: string) {
   if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error(`bad screen name: ${name}`);
   await checkLayout(page);

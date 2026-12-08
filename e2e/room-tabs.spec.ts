@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { hydrateOnGoto, shot, signIn } from "./helpers";
+
+test.beforeEach(({ page }) => hydrateOnGoto(page));
 
 /** Tabs are prefetched in full. Hold every request for `path` by a second: a page that still shows at once came from the prefetch. */
 async function hold(page: Page, path: RegExp) {

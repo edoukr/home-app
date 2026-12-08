@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { hydrateOnGoto, shot, signIn } from "./helpers";
+
+test.beforeEach(({ page }) => hydrateOnGoto(page));
 
 test("budgets opened from ניהול: back and save return to ניהול", async ({ page }) => {
   await signIn(page);
