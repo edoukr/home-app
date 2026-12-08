@@ -285,8 +285,8 @@ test("Privacy: a person connects and disconnects their own Gmail there, and find
   await signIn(page, "partner@example.com");
   await disconnectIfConnected(page);
 
-  // Linked from home and from the Gmail page.
-  await page.goto("/");
+  // Linked from ניהול and from the Gmail page.
+  await page.goto("/settings");
   await page.getByRole("link", { name: "פרטיות" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await page.goto("/settings/gmail");

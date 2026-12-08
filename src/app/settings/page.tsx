@@ -1,12 +1,15 @@
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
+import { signOut } from "@/auth";
 import { connection } from "next/server";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import { loadManageView } from "@/lib/manage";
 import { riseupConfigured } from "@/lib/riseup";
 import { loadFirstNames, loadPeople } from "@/lib/users";
+import { loadHiddenActions } from "@/lib/home-actions";
 import { ManageRow } from "./manage-row";
+import { HomeActionsForm } from "./home-actions-form";
 import { PersonForm } from "./person-form";
 
 export default async function SettingsPage() {
@@ -15,7 +18,7 @@ export default async function SettingsPage() {
   const db = getDb();
   const me = (await loadFirstNames(db, [email]))[email];
   const view = await loadManageView(db, me, riseupConfigured(process.env));
-  const people = await loadPeople(db);
+  const [people, hidden] = await Promise.all([loadPeople(db), loadHiddenActions(db, email)]);
   return (
     <main>
       <BackLink href="/" />
@@ -53,12 +56,31 @@ export default async function SettingsPage() {
         {view.home.map((l) => <ManageRow key={l.key} line={l} testId={`home-${l.key}`} />)}
       </ul>
 
+      <section aria-labelledby="mine-title" data-testid="mine">
+        <h2 id="mine-title" className="section-title">שלי</h2>
+        <p className="manage-hint">הכפתורים שמופיעים אצלך במסך הבית:</p>
+        <HomeActionsForm hidden={hidden} />
+        <ul className="manage-list">
+          <ManageRow line={{ key: "notifications", title: "התראות", text: "מה מגיע לטלפון שלך", href: "/settings/notifications", failed: false }} testId="mine-notifications" />
+        </ul>
+      </section>
+
       <h2 className="section-title">יומנים</h2>
       <ul className="manage-list" data-testid="logs">
         {view.logs.map((l) => <ManageRow key={l.key} line={l} />)}
       </ul>
 
-      <p className="manage-version"><Link href="/privacy" className="text-button">פרטיות</Link></p>
+      <div className="manage-version manage-foot">
+        <Link href="/privacy" className="text-button">פרטיות</Link>
+        <form
+          action={async () => {
+            "use server";
+            await signOut({ redirectTo: "/login" });
+          }}
+        >
+          <button className="text-button" type="submit">התנתקות</button>
+        </form>
+      </div>
     </main>
   );
 }

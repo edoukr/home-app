@@ -1,4 +1,4 @@
-import { auth, signOut } from "@/auth";
+import { auth } from "@/auth";
 import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { after } from "next/server";
@@ -9,6 +9,7 @@ import { loadAdminBadge } from "@/lib/admin";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { riseupConfigured } from "@/lib/riseup";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
+import { loadHiddenActions } from "@/lib/home-actions";
 import { dismissConnectLineAction } from "../gmail-prompt-actions";
 import { FloorPlan } from "../floor-plan";
 import { OneTimeNote } from "../one-time-note";
@@ -35,22 +36,34 @@ export default async function Home({ searchParams }: Props) {
   // Nothing on screen needs it: write it after the page is sent.
   after(() => touchLastSeen(db, email));
   // Independent loads start together, so the page waits for the slowest one only.
-  const [info, gmailLine, adminPart, pending, name, params] = await Promise.all([
+  const [info, gmailLine, adminPart, pending, name, hidden, params] = await Promise.all([
     loadHomeInfo(db),
     loadGmailLine(db, email),
     email ? loadAdminPart(db, email) : { badge: [] },
     riseupConfigured() ? countPending(db) : 0,
     email ? loadMyName(db, email, session?.user?.name) : undefined,
+    loadHiddenActions(db, email),
     searchParams,
   ]);
   const { reconnect, connect } = gmailLine;
   const badge = adminPart.badge;
   const message = HOME_MESSAGES[params.gmail ?? ""];
 
+  const show = (key: (typeof hidden)[number]) => !hidden.includes(key);
+  // Opened from the "say it" shortcut: the mic shows even when hidden.
+  const mic = params.mic === "1";
+
   return (
     <main>
       <h1 className="greeting">{name ? `היי ${name}` : "היי"}</h1>
       <p className="home-date" data-testid="home-date">{info.date}</p>
+      {/* What needs you comes first, above the rooms. */}
+      {pending > 0 && (
+        <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">
+          <span>{pendingText(pending)}</span>
+          <span aria-hidden="true">←</span>
+        </Link>
+      )}
       {reconnect && (
         <p className="home-last" data-testid="gmail-reconnect">
           {reconnect.text} · <a href={reconnect.href} className="text-button">{reconnect.linkText} ←</a>
@@ -66,20 +79,15 @@ export default async function Home({ searchParams }: Props) {
         </div>
       )}
       {message && <OneTimeNote text={message} cleanPath="/" />}
-      <p className="lede">לאיזה חדר נכנסים?</p>
       <FloorPlan info={info.rooms} meal={info.meal} />
-      {pending > 0 && (
-        <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">
-          <span>{pendingText(pending)}</span>
-          <span aria-hidden="true">←</span>
-        </Link>
-      )}
-      <VoiceCapture open={params.mic === "1"} />
-      <ReceiptPhoto />
-      <div className="home-actions">
-        <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>
-        <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>
-      </div>
+      {hidden.length < 4 || mic ? (
+        <div className="home-quick" data-testid="home-quick">
+          {show("expense") && <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>}
+          {show("shopping") && <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>}
+          {(show("voice") || mic) && <VoiceCapture open={mic} />}
+          {show("receipt") && <ReceiptPhoto />}
+        </div>
+      ) : null}
       {info.lastExpense && <p className="home-last home-last-one" data-testid="last-expense">{info.lastExpense}</p>}
       <div className="home-footer">
         <span className="admin-links">
@@ -92,16 +100,6 @@ export default async function Home({ searchParams }: Props) {
             </span>
           )}
         </span>
-        <Link href="/settings/notifications" className="text-button">התראות</Link>
-        <Link href="/privacy" className="text-button">פרטיות</Link>
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/login" });
-          }}
-        >
-          <button className="text-button" type="submit">התנתקות</button>
-        </form>
       </div>
     </main>
   );

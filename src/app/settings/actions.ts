@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { listAccountRows, saveAccountPayers } from "@/lib/bank-inbox";
 import { getDb } from "@/lib/db";
+import { saveHiddenActions } from "@/lib/home-actions";
 import { loadPeople } from "@/lib/users";
 import { saveDisplayName } from "@/lib/people";
 import { runSync, saveRiseupOwner, syncOutcome } from "@/lib/riseup-run";
@@ -73,6 +74,14 @@ export async function saveDisplayNameAction(_prev: NameFormState, formData: Form
   if (!result.ok) return { error: result.error, value };
   revalidatePath("/", "layout");
   return { saved: true, value: result.name };
+}
+
+/** Save which home screen buttons the signed-in person hides (the whole list). */
+export async function saveHomeHiddenAction(keys: string[]): Promise<void> {
+  const email = await requireAdmin();
+  await saveHiddenActions(getDb(), email, keys);
+  revalidatePath("/");
+  revalidatePath("/settings");
 }
 
 export async function syncNowAction(): Promise<{ text: string; href: string }> {
