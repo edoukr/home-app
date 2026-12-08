@@ -108,7 +108,8 @@ describe("loadHomeInfo", () => {
       workshop: "פרויקט אחד בעבודה",
       service: serviceLine,
     });
-    expect(info.lastExpense).toMatch(/^אחרונה: מכולת ₪/);
+    // Two expenses share the same time here, so either can be "last"; lastExpenseText's own tests check the exact text.
+    expect(info.lastExpense).toMatch(/^אחרונה: \S.* ₪[\d.,]+ · .+ · אתמול$/);
   });
 
   it("the kitchen line names what is on the shopping list, one-offs too (#333)", async () => {
