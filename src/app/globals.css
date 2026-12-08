@@ -546,7 +546,7 @@ span.month-step { border-color: transparent; }
 .home-quick .button { padding-inline: 8px; white-space: nowrap; }
 .home-quick .voice { margin-top: 0; }
 .home-quick > .voice:has(.flash, .field-error, .home-last) { grid-column: 1 / -1; }
-.home-quick .voice-button:not(.voice-recording) { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+.home-quick .voice-button:not(.voice-recording) { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); border-block-end: 4px solid var(--ink); }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 /* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
 .home-last-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1150,7 +1150,7 @@ details.sync-details > summary { flex-wrap: wrap; }
 .chore-add { margin-block-end: 8px; }
 .chore-delete { margin-block-start: 28px; display: flex; justify-content: center; }
 /* Tabs at the top of a room, under the band (מטבח: מלאי · קניות). The pressed tab is painted like the band. */
-.room-tabs { display: flex; gap: 6px; margin-block: 12px 4px; }
+.room-tabs { display: flex; gap: 6px; margin-block: 12px 12px; }
 .room-tab {
   flex: 1 1 0;
   min-inline-size: 0;
@@ -1591,6 +1591,29 @@ a, button, summary, label, select, [role="button"] { touch-action: manipulation;
   transform: scale(0.95);
   transition-duration: 60ms;
 }
+/* Keys: buttons, chips and tabs stand on a thicker bottom edge, like a key. A press sinks them onto it.
+   Flat: an edge in ink (or a darker shade of the paint), no shadow, no gradient. Height stays the same
+   (min-height, border-box), so nothing around moves. A pressed (chosen) key stays down. */
+:is(.button, .chip-btn, .chip span, .room-tab, .step-btn, .cart-btn, .inv-chip) {
+  border-block-end: 4px solid var(--ink);
+  transition:
+    transform 140ms var(--ease-out),
+    border-block-end-width 140ms var(--ease-out),
+    background-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+.button { border-block-end-color: color-mix(in srgb, var(--ink) 55%, #000); }
+.button-danger { border-block-end-color: color-mix(in srgb, var(--rose) 60%, #000); }
+.button-quiet { border-block-end-color: var(--ink); }
+:is(.button, .chip-btn, .room-tab, .step-btn, .cart-btn, .inv-chip):active:not(:disabled),
+:is(.chip-btn, .room-tab, .cart-btn)[aria-pressed="true"],
+.chip:active span,
+.chip input:checked + span {
+  transform: translateY(2px);
+  border-block-end-width: 2px;
+}
+:is(.button, .chip-btn, .room-tab, .step-btn, .cart-btn, .inv-chip):active:not(:disabled), .chip:active span { transition-duration: 50ms; }
 .plan[data-painted="true"] .room:active { transform: scale(0.97); transition-duration: 60ms; }
 .bottom-nav a:active svg { transform: scale(0.86); transition-duration: 60ms; }
 .text-button:active, .back:active { opacity: 0.55; }
