@@ -7,6 +7,7 @@
 //   POST /token, /revoke      OAuth token endpoint (refresh fails with invalid_grant after /__grant?bad=1)
 //   GET  /gmail/v1/users/me/{profile,messages,messages/:id}
 //   POST /v1/projects/...:generateContent   Gemini
+//   POST /__voice?home=1   the next voice note turns the bedroom light off (already off: other specs see no change)
 //   Home Assistant: see e2e/fake-ha.mjs
 //   POST /__gmail?n=1&sender=a@b.com&pages=3   which mail Gmail has (pages: 60-day backfill pages of 2); GET /__state for what was seen
 import http from "node:http";
@@ -19,6 +20,8 @@ let shop = "סופר שכונתי";
 let twin = false;
 let expired = false;
 let monitoring = true;
+// /__voice?home=1: the next voice note is a smart-home command (bedroom light off), once.
+let voiceHome = false;
 let badGrant = false;
 let mail = { n: "0", sender: "orders@shop-e2e.com", pages: 0 };
 const seen = { authQuery: {}, revoked: 0, issues: [] };
@@ -162,12 +165,21 @@ const server = http.createServer(async (req, res) => {
       };
       return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(receipt) }] } }] });
     }
+    if (sent.includes('"inlineData"') && voiceHome) {
+      voiceHome = false;
+      const voice = { items: [], expenses: [], home: [{ kind: "light.off", entity: "light.wiz_tunable_white_5b2620" }] };
+      return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(voice) }] } }] });
+    }
     if (sent.includes('"inlineData"')) {
       const voice = { items: ["חלב", "לחם"], expenses: [{ amount: 40, category: "מכולת", note: "שוק, מזומן" }] };
       return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(voice) }] } }] });
     }
     const order = { store: "סופר שכונתי", date: "2016-02-10", total: 7777, items: [{ name: "חלב", quantity: 2, unit: "", price: 7777 }] };
     return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(order) }] } }] });
+  }
+  if (url.pathname === "/__voice") {
+    voiceHome = url.searchParams.get("home") === "1";
+    return send(200, { voiceHome });
   }
   // Fake Cloud Monitoring. /__monitoring?on=0 makes it answer 403.
   if (url.pathname === "/__monitoring") {
