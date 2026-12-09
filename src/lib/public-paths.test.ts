@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isPublicPath } from "./public-paths";
 
 describe("isPublicPath", () => {
-  it.each(["/login", "/privacy", "/api/auth/signin", "/api/health", "/api/riseup/sync", "/api/sync"])("%s is public", (p) => {
+  it.each(["/login", "/privacy", "/api/auth/signin", "/api/health", "/api/riseup/sync", "/api/sync", "/api/telegram"])("%s is public", (p) => {
     expect(isPublicPath(p)).toBe(true);
   });
 

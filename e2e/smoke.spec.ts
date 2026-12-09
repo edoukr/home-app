@@ -7,6 +7,12 @@ test("health endpoint is public", async ({ request }) => {
   expect((await res.json()).status).toBe("ok");
 });
 
+test("Telegram webhook is reachable without login and refuses callers without the secret", async ({ request }) => {
+  const res = await request.post("/api/telegram", { data: { callback_query: { id: "c", data: "ok:1" } }, maxRedirects: 0 });
+  // No bot token in e2e: off (503). With one, a missing secret is 401. Never a redirect to login.
+  expect([401, 503]).toContain(res.status());
+});
+
 test("home redirects to login when signed out", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);

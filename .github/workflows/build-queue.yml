@@ -1,6 +1,7 @@
 # Build queue: starts the dev agent on the next bug (`qa` / `dev` issue) when
 # nothing else is building, asks the owner on Telegram about decisions
 # (`ux` / `design` / `question` / `ready`), and flags builds stuck 4 hours.
+# Owner answers come from the app's Telegram webhook as a dispatch input.
 # Logic: .github/scripts/build-queue.mjs. workflow_dispatch from GITHUB_TOKEN
 # does start a run, unlike labels, so this works without an app token.
 name: build-queue
@@ -9,9 +10,16 @@ on:
   schedule:
     - cron: "2-59/5 * * * *" # every 5 min: Telegram answers wait at most that long
   workflow_dispatch:
+    inputs:
+      update:
+        description: One Telegram update from the app's webhook (/api/telegram)
+        required: false
+        type: string
 
+# Answer runs get their own group: a pending run in a shared group is replaced by
+# the next one, which would drop an answer. The queue itself runs one at a time.
 concurrency:
-  group: build-queue
+  group: build-queue-${{ inputs.update && github.run_id || 'queue' }}
   cancel-in-progress: false
 
 permissions:
@@ -29,6 +37,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      TELEGRAM_UPDATE: ${{ inputs.update }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
