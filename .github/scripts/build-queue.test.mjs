@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answers, askMessage, nextToBuild, question, severity, stuck, STUCK_MS, toAsk } from "./build-queue.mjs";
+import { answers, askMessage, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
 
 const issue = (number, labels, body = "", extra = {}) => ({
   number,
@@ -144,4 +144,16 @@ describe("stuck", () => {
   it("waits while a dev run is going", () => {
     expect(stuck(issues, [], true, now)).toEqual([]);
   });
+});
+
+describe("webhook update", () => {
+  it("reads the update the app's webhook passed in", () => {
+    const u = { update_id: 1, callback_query: { id: "c", data: "ok:4", message: { message_id: 2, chat: { id: 555 } } } };
+    expect(webhookUpdate(JSON.stringify(u))).toEqual(u);
+    expect(answers([webhookUpdate(JSON.stringify(u))], "555")).toEqual([
+      { kind: "ok", issue: 4, chatId: 555, messageId: 2, callbackId: "c" },
+    ]);
+  });
+
+  it.each([undefined, "", "not json", "null", "3"])("ignores %s", (input) => expect(webhookUpdate(input)).toBeNull());
 });

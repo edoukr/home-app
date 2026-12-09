@@ -4,7 +4,8 @@
 // - Product/design decisions (`ux`, `design`, `question`, `ready`): a Telegram
 //   message per issue with ✅ / ❌ buttons. The owner answers there: ✅ queues it
 //   (label `approved`), ❌ closes it, a reply to the message becomes an issue comment.
-//   Answers are read with getUpdates on each run, so there is no webhook to host.
+//   Answers come from the app's Telegram webhook (/api/telegram), which starts this
+//   workflow with the update as an input. Without a webhook, getUpdates on each run.
 // - A build stuck for 4 hours: one Telegram alert.
 // Pure logic is exported for tests; main() talks to gh and Telegram.
 import { execFileSync } from "node:child_process";
@@ -143,9 +144,7 @@ const REPLY = {
   note: "📝 נשמר כהערה ב-issue. כדי לבנות, ללחוץ ✅ בהודעה.",
 };
 
-async function readAnswers(chatId, dry) {
-  const updates = (await tg("getUpdates", { timeout: 0, allowed_updates: ["message", "callback_query"] })) ?? [];
-  if (!updates.length) return;
+async function handleAnswers(updates, chatId, dry, fromWebhook) {
   for (const a of answers(updates, chatId)) {
     console.log(`answer: ${a.kind} #${a.issue}`);
     if (dry) continue;
@@ -159,11 +158,31 @@ async function readAnswers(chatId, dry) {
       gh("issue", "comment", n, "--body", `Edo on Telegram:\n\n> ${a.text.replace(/\n/g, "\n> ")}`);
     }
     if (a.callbackId) {
-      await tg("answerCallbackQuery", { callback_query_id: a.callbackId });
+      // The webhook already answered the tap.
+      if (!fromWebhook) await tg("answerCallbackQuery", { callback_query_id: a.callbackId });
       await tg("editMessageReplyMarkup", { chat_id: a.chatId, message_id: a.messageId, reply_markup: { inline_keyboard: [] } });
     }
     await tg("sendMessage", { chat_id: a.chatId, text: `#${n}: ${REPLY[a.kind]}`, reply_to_message_id: a.messageId });
   }
+}
+
+/** One update from the webhook (workflow_dispatch input), or null. */
+export function webhookUpdate(input) {
+  if (!input) return null;
+  try {
+    const u = JSON.parse(input);
+    return u && typeof u === "object" ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readAnswers(chatId, dry) {
+  // With a webhook set, getUpdates is refused: the webhook brings the answers instead.
+  if ((await tg("getWebhookInfo", {}))?.url) return;
+  const updates = (await tg("getUpdates", { timeout: 0, allowed_updates: ["message", "callback_query"] })) ?? [];
+  if (!updates.length) return;
+  await handleAnswers(updates, chatId, dry, false);
   // Confirm everything read so far, so the next run doesn't see it again.
   if (!dry) await tg("getUpdates", { offset: Math.max(...updates.map((u) => u.update_id)) + 1, timeout: 0 });
 }
@@ -172,6 +191,14 @@ async function main() {
   const dry = process.argv.includes("--dry-run");
   const chatId = process.env.TELEGRAM_CHAT_ID;
 
+  const update = webhookUpdate(process.env.TELEGRAM_UPDATE);
+  if (update) {
+    // An answer from the webhook: apply it, then start a normal queue run (its own
+    // concurrency group, so a second tap can't replace this one while it waits).
+    await handleAnswers([update], chatId, dry, true);
+    if (!dry) gh("workflow", "run", "build-queue.yml");
+    return;
+  }
   await readAnswers(chatId, dry);
 
   const issues = json("issue", "list", "--state", "open", "--limit", "200",
