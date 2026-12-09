@@ -4,6 +4,7 @@ import { RoomTabs } from "@/app/room-tabs";
 import { safeFrom } from "@/lib/nav";
 import { FAILURE_TEXT, loadSmartHome } from "@/lib/smart-home";
 import { TodoList } from "../todo-list";
+import { VoiceCapture } from "../capture/voice-capture";
 import { SmartHome } from "./smart-home";
 
 export default async function SmartHomePage(props: PageProps<"/smart-home">) {
@@ -19,6 +20,7 @@ export default async function SmartHomePage(props: PageProps<"/smart-home">) {
         <p>בית חכם: אורות · מזגנים · אוטומציות</p>
       </header>
       <RoomTabs room="workshop" current="smart-home" />
+      {result.ok && <VoiceCapture open hint="לחצו ותגידו מה להדליק, לכבות או לכוון" />}
       {result.ok ? (
         <SmartHome initial={result.view} />
       ) : (

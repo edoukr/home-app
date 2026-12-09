@@ -15,6 +15,9 @@ import {
   understandAudio,
 } from "./capture";
 import { ONE_OFFS, type OneOff } from "./shopping";
+import haFixture from "./fixtures/ha-states.json";
+import type { HaState } from "./ha";
+import { buildView } from "./smart-home";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -145,6 +148,42 @@ describe("understandAudio", () => {
     expect(log).toHaveBeenCalledWith("capture: model call failed", "gemini 500");
     expect(log).toHaveBeenCalledWith("capture: model call failed", "plain");
     log.mockRestore();
+  });
+});
+
+describe("understandAudio with the house", () => {
+  const bytes = new Uint8Array([1, 2, 3]).buffer;
+  const house = {
+    view: buildView(haFixture as HaState[], new Date("2026-12-02T10:00:00Z")),
+    env: { HA_URL: "http://ha", HA_TOKEN: "t" },
+    fetchFn: vi.fn(async () => new Response("[]")),
+  };
+
+  it("gives the model the devices and runs house commands at once, with an undo", async () => {
+    const model = vi.fn(async () => ({ items: [], expenses: [], home: [{ kind: "light.off", entity: "light.balcony" }] }));
+    const r = await understandAudio(model, bytes, "audio/mp4", house);
+    expect(model).toHaveBeenCalledWith(expect.stringContaining("light.balcony | עוד | Balcony"), "audio/mp4", "AQID");
+    expect(r).toEqual({
+      status: 200,
+      body: { items: [], expenses: [], home: { lines: ["עוד, Balcony: כבה"], undo: [{ kind: "light.on", entity: "light.balcony" }], error: "" } },
+    });
+    expect(house.fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps shopping for review when nothing is about the house, and is empty when nothing at all", async () => {
+    const r = await understandAudio(async () => ({ items: ["חלב"], expenses: [] }), bytes, "audio/mp4", house);
+    expect(r.body).toEqual({ items: ["חלב"], expenses: [] });
+    const empty = await understandAudio(async () => ({ items: [], expenses: [], home: [{ kind: "light.off", entity: "light.nowhere" }] }), bytes, "audio/mp4", house);
+    expect(empty.body).toEqual({ error: CAPTURE_ERRORS.empty });
+  });
+
+  it("uses the real env and fetch when none are given", async () => {
+    const before = { ...process.env };
+    delete process.env.HA_URL;
+    delete process.env.HA_TOKEN;
+    const r = await understandAudio(async () => ({ home: [{ kind: "light.off", entity: "light.balcony" }] }), bytes, "audio/mp4", { view: house.view });
+    expect((r.body as { home: { error: string } }).home.error).toBe("הבית לא ענה. אפשר לנסות שוב");
+    process.env = before;
   });
 });
 
