@@ -52,7 +52,8 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: agent:build
           # The SRE agent (claude[bot]) labels its fix issues agent:build (owner decision 2026-12-04).
-          allowed_bots: "claude[bot]"
+          # The build queue dispatches as github-actions[bot] (workflow_dispatch).
+          allowed_bots: "claude[bot],github-actions[bot]"
           track_progress: ${{ github.event_name != 'workflow_dispatch' }}
           # Quoted: a bare ` #` would start a YAML comment.
           prompt: "${{ github.event_name == 'workflow_dispatch' && format('Build issue #{0} (gh issue view {0} --comments; comments from the owner are part of the ask). Follow your dev instructions end to end.', inputs.issue) || '' }}"
