@@ -243,16 +243,36 @@ export function projectFormValues(project: Project): Record<string, string> {
 
 const FORM_LABELS: Record<string, string> = { name: "שם", status: "סטטוס", budget: "תקציב", note: "הערה" };
 
-/** Names of the form fields where `theirs` is not what `mine` has, for "someone changed: ...". */
-export function changedFields(mine: Record<string, string>, theirs: Record<string, string>): string[] {
+const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim() === (b ?? "").trim();
+
+/**
+ * Three-way merge after "someone saved first". `base` is what the form was loaded with, `mine` what was typed,
+ * `theirs` what is saved now. A field only I changed keeps mine, a field only they changed takes theirs, and a
+ * field both changed (differently) keeps mine and is listed in `conflicts`. `theirChanges` is base vs theirs.
+ */
+export function mergeStale(
+  base: Record<string, string>,
+  mine: Record<string, string>,
+  theirs: Record<string, string>,
+): { values: Record<string, string>; theirChanges: string[]; conflicts: string[] } {
   const label = (key: string) => FORM_LABELS[key] ?? `תאריך: ${STATUSES[Number(key.slice(4))]}`;
   const keys = ["name", "status", "budget", ...STATUSES.map((_, i) => `date${i}`), "note"];
-  return keys.filter((k) => (mine[k] ?? "").trim() !== (theirs[k] ?? "").trim()).map(label);
+  const values = { ...mine };
+  const theirChanges: string[] = [];
+  const conflicts: string[] = [];
+  for (const k of keys) {
+    if (same(base[k], theirs[k])) continue;
+    theirChanges.push(label(k));
+    if (same(base[k], mine[k])) values[k] = theirs[k] ?? "";
+    else if (!same(mine[k], theirs[k])) conflicts.push(label(k));
+  }
+  return { values, theirChanges, conflicts };
 }
 
-/** The "someone saved first" message with the names of the fields they changed. */
-export function staleMessage(changed: readonly string[]): string {
-  return changed.length === 0 ? ERRORS.stale : `${ERRORS.stale}. שונה אצלם:${changed.join(", ")}`;
+/** The "someone saved first" message with the names of the fields they changed, and the ones we both changed. */
+export function staleMessage(changed: readonly string[], conflicts: readonly string[] = []): string {
+  const head = changed.length === 0 ? ERRORS.stale : `${ERRORS.stale}. שונה אצלם:${changed.join(", ")}`;
+  return conflicts.length === 0 ? head : `${head}. שניכם שניתם: ${conflicts.join(", ")}. נשמר מה שכתבתם`;
 }
 
 /** Stages after `status` that have a date: the dates a move back to `status` drops. */

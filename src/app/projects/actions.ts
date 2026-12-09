@@ -17,7 +17,7 @@ import {
   restoreProjectItem,
   deleteProjectCost,
   deleteProjectItem,
-  changedFields,
+  mergeStale,
   decodeStageState,
   isKind,
   projectFormValues,
@@ -56,6 +56,8 @@ async function signedIn(): Promise<boolean> {
   return !!(await email());
 }
 
+const FIELDS = ["name", "status", "note", "budget", ...STATUSES.map((_, i) => `date${i}`)];
+
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
 /** A change inside one project: its page, the projects list and the home screen. Not the whole app. */
@@ -70,6 +72,10 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
   const values = Object.fromEntries(
     ["name", "status", "note", "budget", "version", ...STATUSES.map((_, i) => `date${i}`)].map((k) => [k, text(formData, k)]),
   );
+  // What the form was loaded with, to tell my edits from theirs on a conflict.
+  const base = Object.fromEntries(FIELDS.map((k) => [k, text(formData, `base_${k}`)]));
+  const hasBase = text(formData, "base_name") !== "";
+  const echo = { ...values, ...Object.fromEntries(FIELDS.map((k) => [`base_${k}`, base[k]])) };
   if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values };
   const id = text(formData, "id");
   const db = getDb();
@@ -87,9 +93,15 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
     if (result.stale) {
       revalidatePath("/", "layout");
       const theirs = projectFormValues(result.stale);
-      return { errors: { ...result.errors, version: staleMessage(changedFields(values, theirs)) }, values: { ...values, version: theirs.version } };
+      // No base (an old form): treat my values as the base, so nothing of mine is replaced.
+      const merged = mergeStale(hasBase ? base : values, values, theirs);
+      const baseNow = Object.fromEntries(FIELDS.map((k) => [`base_${k}`, theirs[k] ?? ""]));
+      return {
+        errors: { ...result.errors, version: staleMessage(merged.theirChanges, merged.conflicts) },
+        values: { ...merged.values, ...baseNow, version: theirs.version },
+      };
     }
-    return { errors: result.errors, values };
+    return { errors: result.errors, values: echo };
   }
   const added = await addProject(db, input, undefined, await email());
   if (added.ok) {
