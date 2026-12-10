@@ -347,6 +347,8 @@ export type Undo = {
   items: { id: string; before: StockValues; after: StockValues }[];
   /** Project items that were ticked and are now bought. */
   projectIds: string[];
+  /** Project items whose price became what was paid. Undo restores `before` if the price is still `after`. */
+  projectPrices?: { id: string; before: number | null; after: number }[];
   /** One-offs that were bought (they are gone now). */
   oneOffs: { name: string; addedBy: string; createdAt: string; mealId?: string; mealKey?: string; group?: string }[];
 };
@@ -398,10 +400,33 @@ export function splitExpense(total: number, priced: readonly ProjectPrice[], tic
   }));
   const rest = ticked.filter((l) => !l.key.startsWith("p:"));
   if (total > spent) {
-    const lines = rest.length > 0 ? rest : ticked;
-    parts.push({ agorot: total - spent, category: linesCategory(lines), note: expenseNote(store, lines.length) });
+    parts.push({ agorot: total - spent, category: linesCategory(rest), note: expenseNote(store, rest.length) });
   }
   return parts;
+}
+
+export type ProjectLine = { id: string; project: string; price: number | null };
+
+/**
+ * Only project items were ticked: the whole sum is theirs. Each item gets a share of the sum,
+ * by its planned price (equal shares when none has a price). Returns the new price per item and one
+ * expense part per project. The cents left over go to the first item.
+ */
+export function allocateToProjects(total: number, lines: readonly ProjectLine[], store: string): { prices: { id: string; agorot: number }[]; parts: ExpensePart[] } {
+  const weights = lines.map((l) => l.price ?? 0);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const shares = lines.map((_, i) => (sum > 0 ? Math.floor((total * weights[i]) / sum) : Math.floor(total / lines.length)));
+  shares[0] += total - shares.reduce((a, b) => a + b, 0);
+  const byProject = new Map<string, number>();
+  lines.forEach((l, i) => byProject.set(l.project, (byProject.get(l.project) ?? 0) + shares[i]));
+  return {
+    prices: lines.map((l, i) => ({ id: l.id, agorot: shares[i] })),
+    parts: [...byProject].map(([project, agorot]) => ({
+      agorot,
+      category: HOME,
+      note: [store, `קניות: פרויקט ${project}`].filter(Boolean).join(" · "),
+    })),
+  };
 }
 
 /**
@@ -434,14 +459,33 @@ export async function finishShopping(
   if (amountText !== "") {
     const store = section.storeId === "" ? "" : section.title;
     const projectRepo = db.repo<ProjectItem>(PROJECT_ITEMS);
+    const total = parseAmountToAgorot(amountText)!;
     const priced: ProjectPrice[] = [];
+    const projectLines: ProjectLine[] = [];
     for (const g of section.groups) {
       for (const l of g.lines.filter((x) => x.checked && x.key.startsWith("p:"))) {
-        const item = await projectRepo.get(l.key.slice(2));
-        if (item?.price) priced.push({ project: g.title.replace(/^פרויקט: /, ""), price: item.price });
+        const item = (await projectRepo.get(l.key.slice(2)))!;
+        const project = g.title.replace(/^פרויקט: /, "");
+        if (item.price) priced.push({ project, price: item.price });
+        projectLines.push({ id: item.id, project, price: item.price });
       }
     }
-    const parts = splitExpense(parseAmountToAgorot(amountText)!, priced, ticked, store);
+    let parts: ExpensePart[] | null;
+    if (projectLines.length > 0 && projectLines.length === ticked.length) {
+      // Only project items: the whole sum is theirs, and the items show what was really paid.
+      const split = allocateToProjects(total, projectLines, store);
+      parts = split.parts;
+      undo.projectPrices = [];
+      for (const p of split.prices) {
+        const before = projectLines.find((l) => l.id === p.id)!.price;
+        if (before !== p.agorot) {
+          await projectRepo.update(p.id, { price: p.agorot });
+          undo.projectPrices.push({ id: p.id, before, after: p.agorot });
+        }
+      }
+    } else {
+      parts = splitExpense(total, priced, ticked, store);
+    }
     const ids: string[] = [];
     for (const part of parts ?? [{ agorot: parseAmountToAgorot(amountText)!, category: linesCategory(ticked), note: expenseNote(store, ticked.length) }]) {
       // The amount was checked above and the notes are short, so this always works.
@@ -528,6 +572,9 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
   }
   for (const id of undo.projectIds) {
     await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, (p) => (p.done && !p.checked ? { done: false, checked: true } : undefined));
+  }
+  for (const p of undo.projectPrices ?? []) {
+    await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(p.id, (current) => (current.price === p.after ? { price: p.before } : undefined));
   }
   for (const o of undo.oneOffs) {
     const saved = o.mealId ? undefined : findPantryItem(await listItems(db), o.name);

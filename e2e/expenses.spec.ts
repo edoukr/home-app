@@ -281,7 +281,7 @@ test("month screen: a long note stays on one line and project costs are noted as
   const small = page.locator(".expense-main strong").first();
   const box = await small.boundingBox();
   expect(box!.height).toBeLessThan(30);
-  await expect(page.getByTestId("projects-note")).toContainText("עלויות של פרויקטים נספרות בנפרד");
+  await expect(page.getByTestId("projects-note")).toContainText("עלויות שהקלדתם בתוך הפרויקט נספרות בנפרד");
 
   await page.goto("/");
   const last = page.getByTestId("last-expense");

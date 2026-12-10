@@ -14,6 +14,7 @@ import {
   finishShopping,
   finishSummary,
   splitExpense,
+  allocateToProjects,
   forMealText,
   loadSuggestionNames,
   mealsText,
@@ -320,10 +321,64 @@ describe("storage", () => {
     expect(await s.db.repo<Expense>("expenses").list()).toMatchObject([{ amount: 2000, category: "מכולת", note: "שופרסל · קניות: 2 פריטים" }]);
   });
 
-  it("splitExpense: only project items ticked and a larger sum, no store", () => {
-    expect(splitExpense(5000, [{ project: "מטבח", price: 3000 }, { project: "מטבח", price: 500 }], [{ key: "p:1" }, { key: "p:2" }], "")).toEqual([
+  it("finish: only project items, the paid sum is the project's and the item price becomes it; undo restores", async () => {
+    const s = await setup();
+    await s.db.repo("project-items").update(s.paint.id, { price: 8990 });
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "95", paidBy: "a@x.com" }, new Date("2026-12-04T10:00:00Z"));
+    if (!r.ok) throw new Error(r.error);
+    expect((await s.db.repo<Expense>("expenses").list()).map((e) => [e.amount, e.category, e.note])).toEqual([[9500, "בית", "שופרסל · קניות: פרויקט מטבח"]]);
+    expect((await s.db.repo<{ id: string; price: number }>("project-items").get(s.paint.id))?.price).toBe(9500);
+    expect(await undoFinish(s.db, r.undoId, "a@x.com", new Date("2026-12-04T10:01:00Z"))).toBe(true);
+    expect((await s.db.repo<{ id: string; price: number }>("project-items").get(s.paint.id))?.price).toBe(8990);
+    expect(await s.db.repo("expenses").list()).toHaveLength(0);
+  });
+
+  it("finish: only project items with no price get the paid sum; a price changed after the finish is kept on undo", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "12.50", paidBy: "a" }, new Date("2026-12-04T10:00:00Z"));
+    if (!r.ok) throw new Error(r.error);
+    expect((await s.db.repo<Expense>("expenses").list()).map((e) => e.amount)).toEqual([1250]);
+    expect((await s.db.repo<{ id: string; price: number }>("project-items").get(s.paint.id))?.price).toBe(1250);
+    await s.db.repo("project-items").update(s.paint.id, { price: 2000 });
+    await undoFinish(s.db, r.undoId, "a", new Date("2026-12-04T10:01:00Z"));
+    expect((await s.db.repo<{ id: string; price: number }>("project-items").get(s.paint.id))?.price).toBe(2000);
+  });
+
+  it("finish: paying the same as the plan leaves the price and logs no price undo", async () => {
+    const s = await setup();
+    await s.db.repo("project-items").update(s.paint.id, { price: 3000 });
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "30", paidBy: "a" });
+    expect(r.ok && (await record(s.db, r.undoId)).projectPrices).toEqual([]);
+  });
+
+  it("finish: pantry and project items, sum equal to the project price: only the project expense", async () => {
+    const s = await setup();
+    await s.db.repo("project-items").update(s.paint.id, { price: 3000 });
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    await finishShopping(s.db, { storeId: s.shop.id, amount: "30", paidBy: "a" });
+    expect((await s.db.repo<Expense>("expenses").list()).map((e) => e.amount)).toEqual([3000]);
+  });
+
+  it("allocateToProjects: by planned price, equal when unpriced, cents to the first, grouped by project", () => {
+    expect(allocateToProjects(10000, [{ id: "a", project: "X", price: 1000 }, { id: "b", project: "Y", price: 3000 }], "")).toEqual({
+      prices: [{ id: "a", agorot: 2500 }, { id: "b", agorot: 7500 }],
+      parts: [
+        { agorot: 2500, category: "בית", note: "קניות: פרויקט X" },
+        { agorot: 7500, category: "בית", note: "קניות: פרויקט Y" },
+      ],
+    });
+    expect(allocateToProjects(100, [{ id: "a", project: "X", price: null }, { id: "b", project: "X", price: null }, { id: "c", project: "X", price: null }], "ש").prices.map((p) => p.agorot)).toEqual([34, 33, 33]);
+    expect(allocateToProjects(100, [{ id: "a", project: "X", price: 1 }, { id: "b", project: "X", price: 2 }], "ש").parts).toEqual([{ agorot: 100, category: "בית", note: "ש · קניות: פרויקט X" }]);
+  });
+
+  it("splitExpense: project and pantry items ticked and a larger sum, no store", () => {
+    expect(splitExpense(5000, [{ project: "מטבח", price: 3000 }, { project: "מטבח", price: 500 }], [{ key: "p:1" }, { key: "p:2" }, { key: "i:1" }], "")).toEqual([
       { agorot: 3500, category: "בית", note: "קניות: פרויקט מטבח" },
-      { agorot: 1500, category: "בית", note: "קניות: 2 פריטים" },
+      { agorot: 1500, category: "מכולת", note: "קניות: פריט אחד" },
     ]);
     expect(splitExpense(100, [], [{ key: "p:1" }], "")).toBeNull();
   });
@@ -352,7 +407,7 @@ describe("storage", () => {
     await setLineChecked(db, `p:${paint.item.id}`, true);
     const r = await finishShopping(db, { storeId: "", amount: "20", paidBy: "a@x.com" });
     expect(r.ok).toBe(true);
-    expect((await db.repo<Expense>("expenses").list())[0]).toMatchObject({ category: "בית", note: "קניות: פריט אחד" });
+    expect((await db.repo<Expense>("expenses").list())[0]).toMatchObject({ category: "בית", note: "קניות: פרויקט גינה" });
   });
 
   it("finish: errors change nothing", async () => {
