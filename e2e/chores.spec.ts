@@ -616,7 +616,13 @@ test("chores: 'לא היום' hides a card for today and can be undone", async (
   const cards = page.getByTestId("chore-card");
   const mine = cards.filter({ hasText: "דילוג לבדיקה" });
   await expect(mine).toHaveCount(1);
-  await mine.getByRole("button", { name: /^לא היום/ }).click();
+  // The button is only as wide as its words, so a tap beside the done circle can't hit it.
+  const skip = mine.getByRole("button", { name: /^לא היום/ });
+  const skipBox = await skip.boundingBox();
+  const infoBox = await mine.locator(".chore-info").boundingBox();
+  expect(skipBox!.width).toBeLessThan(infoBox!.width * 0.7);
+  expect(skipBox!.height).toBeGreaterThanOrEqual(43);
+  await skip.click();
   await expect(page.getByRole("status")).toContainText("דילוג לבדיקה: לא היום");
   await expect(mine).toHaveCount(0);
   await shot(page, "chores-not-today");
