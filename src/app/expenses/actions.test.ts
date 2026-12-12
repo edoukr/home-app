@@ -15,7 +15,6 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("./flash-cookie", () => ({ setFlash: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/expense-flash", () => ({ deletedFlash: (e: unknown) => ({ undo: e }), savedFlash: vi.fn() }));
-vi.mock("@/lib/users", () => ({ allowedPayer: vi.fn(), loadOtherUsers: vi.fn(), resolvePayer: vi.fn() }));
 vi.mock("@/lib/expenses", () => ({ deleteExpense: (...a: unknown[]) => deleteExpense(...a) }));
 
 import { deleteExpenseAction } from "./actions";
