@@ -66,7 +66,7 @@ resource "random_password" "mail_ingest_key" {
 }
 
 resource "google_secret_manager_secret" "app" {
-  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN"])
+  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN", "TMDB_TOKEN", "MEDIA_BRIDGE_TOKEN"])
   secret_id = each.value
   replication {
     auto {}
@@ -79,6 +79,24 @@ resource "google_secret_manager_secret" "app" {
 import {
   to = google_secret_manager_secret.app["HA_TOKEN"]
   id = "projects/${var.project_id}/secrets/HA_TOKEN"
+}
+
+# TMDB_TOKEN (TMDB "API Read Access Token") was also created by hand with the real
+# token as version 1. No placeholder version: it would become "latest".
+import {
+  to = google_secret_manager_secret.app["TMDB_TOKEN"]
+  id = "projects/${var.project_id}/secrets/TMDB_TOKEN"
+}
+
+resource "random_password" "media_bridge_token" {
+  length  = 48
+  special = false
+}
+
+# Read by the media bridge on the home PC when it is set up.
+resource "google_secret_manager_secret_version" "media_bridge_token" {
+  secret      = google_secret_manager_secret.app["MEDIA_BRIDGE_TOKEN"].id
+  secret_data = random_password.media_bridge_token.result
 }
 
 resource "google_secret_manager_secret_version" "auth_secret" {
