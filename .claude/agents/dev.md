@@ -37,6 +37,10 @@ For an issue:
    editor here, and PRs are squash-merged anyway): `git fetch origin main && git merge --no-edit origin/main`,
    fix the conflicts, `git add` them, `git commit --no-edit`, run typecheck and the tests the
    conflict touched, then `git push`.
+8. Stay with the PR until it merges: `gh pr checks <pr> --watch`. A failed check is yours,
+   even if it is flaky or unrelated: read the log, fix, push, watch again. Up to 3 rounds;
+   then comment on the issue with what fails and why, and stop. Report "done" only once the PR
+   is merged (CLAUDE.md: own a change to the end).
 
 Never: commit secrets, weaken tests or coverage thresholds, or touch the budget/kill switch
 in `infra/`. `.github/` only for issues labeled `sre` (fixing a broken run): the smallest

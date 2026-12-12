@@ -52,5 +52,10 @@ Ship small, working slices. Value first.
 - One issue -> one branch -> one PR. Branch: `agent/<issue>-<short-name>`.
 - PR must pass `ci` (app, infra) and `claude-review`. Then it auto-merges (squash).
 - Merge to main deploys to Cloud Run automatically.
+- Own a change to the end (Edo, 2026-12-12). A PR is not "done": done = CI green, merged,
+  deployed, and checked on the live app. A check that blocks your PR is yours to fix, even if it
+  is flaky or not caused by your change. Never report "done" or "ready" before that.
+  In the desktop app, turn on Auto-fix for every PR you open, so the session wakes on CI
+  failures, conflicts and review comments.
 - Agents: dev (builds issues), reviewer (gates PRs), product (weekly backlog), qa (uses the app like a user, twice a week), ux (product and usability review, same schedule),
   design (UI rules), sre (explains failed runs, daily health check, read-only).
