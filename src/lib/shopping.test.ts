@@ -43,6 +43,7 @@ import {
   type Line,
   type Section,
   type ShoppingProject,
+  linesCategory,
 } from "./shopping";
 
 beforeEach(() => {
@@ -63,6 +64,20 @@ const store = (id: string, name: string, o = {}) => ({
   id, name, kind: "חנות" as const, website: "", note: "", categories: [], isProjectDefault: false, senders: [], createdAt: "x", ...o,
 });
 const line = (key: string, o: Partial<Line> = {}): Line => ({ key, name: key, qty: "", note: "", addedBy: "", checked: false, ...o });
+
+describe("linesCategory (#728)", () => {
+  it.each([
+    [["o:1", "o:2"], "מכולת"],
+    [["i:1"], "מכולת"],
+    [["o:1", "p:1"], "מכולת"],
+    [["p:1", "i:1"], "מכולת"],
+    [["p:1"], "בית"],
+    [["p:1", "p:2"], "בית"],
+    [[], "מכולת"],
+  ])("%j -> %s", (keys, cat) => {
+    expect(linesCategory(keys.map((key) => ({ key })))).toBe(cat);
+  });
+});
 
 describe("texts", () => {
   it("qtyText follows the unit", () => {
@@ -561,7 +576,7 @@ describe("one-offs", () => {
     expect(await oneOffs()).toHaveLength(0);
   });
 
-  it("ticking and finishing removes the one-off; undo brings it back; expense is home", async () => {
+  it("ticking and finishing removes the one-off; undo brings it back; expense is groceries", async () => {
     const db = getDb();
     await addToShopping(db, "מתנה", "דנה", new Date("2026-12-04T10:00:00Z"));
     const [one] = await oneOffs();
@@ -571,7 +586,7 @@ describe("one-offs", () => {
     expect((await record(db, r.undoId)).oneOffs).toEqual([{ name: "מתנה", addedBy: "דנה", createdAt: "2026-12-04T10:00:00.000Z" }]);
     expect(await oneOffs()).toHaveLength(0);
     expect(await db.repo("inventory").list()).toHaveLength(0);
-    expect(await db.repo<Expense>("expenses").list()).toMatchObject([{ category: "בית" }]);
+    expect(await db.repo<Expense>("expenses").list()).toMatchObject([{ category: "מכולת" }]);
     expect(await undoFinish(db, r.undoId, "a@x.com")).toBe(true);
     expect(await oneOffs()).toMatchObject([{ name: "מתנה", checked: true, addedBy: "דנה" }]);
   });
