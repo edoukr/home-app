@@ -2,6 +2,13 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
 
+const PHONE = {
+  ...devices["Pixel 7"],
+  permissions: ["microphone"],
+  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+};
+const CHORE_TICKS = /chores(-already|-no-names)?\.spec\.ts$/;
+
 export default defineConfig({
   testDir: "e2e",
   retries: process.env.CI ? 1 : 0,
@@ -10,11 +17,15 @@ export default defineConfig({
   projects: [
     {
       name: "mobile",
-      use: {
-        ...devices["Pixel 7"],
-        permissions: ["microphone"],
-        launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
-      },
+      testIgnore: CHORE_TICKS,
+      use: PHONE,
+    },
+    // These specs tick the same seeded chores. Run them one at a time, or one sees the other's ticks.
+    {
+      name: "chores",
+      testMatch: CHORE_TICKS,
+      workers: 1,
+      use: PHONE,
     },
   ],
   webServer: [
