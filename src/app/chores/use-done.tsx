@@ -7,7 +7,7 @@ type Toast = { id: string; name: string; state: NonNullable<DoneState> | "skip" 
 
 function toastText(t: Toast): string {
   if (t.state === "skip") return `${t.name}: לא היום`;
-  return t.state.already ? `${t.name}: כבר סומן על ידי ${t.state.already}` : `${t.name} ✓`;
+  return t.state.already ? `${t.name}: כבר סומן היום` : `${t.name} ✓`;
 }
 
 /**

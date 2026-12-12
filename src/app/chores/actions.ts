@@ -22,7 +22,6 @@ import { getDb } from "@/lib/db";
 import { parseCardId, tickTask, untickTask } from "@/lib/meal-tasks";
 import { afterSave } from "@/lib/nav";
 import { saveOrder } from "@/lib/order-day";
-import { loadFirstNames } from "@/lib/users";
 
 export type ChoreFormState = {
   errors?: Partial<Record<ChoreField, string>>;
@@ -30,8 +29,8 @@ export type ChoreFormState = {
   values?: Record<string, string>;
 };
 
-/** `already` is the first name of the other person who had already ticked it: nothing to undo then. */
-export type DoneState = { logId: string; previous: number | null; already?: string } | null;
+/** `already`: the other person had already ticked it, so there is nothing to undo. No name: chores never say who (PRODUCT.md). */
+export type DoneState = { logId: string; previous: number | null; already?: true } | null;
 
 async function email(): Promise<string | undefined> {
   return (await auth())?.user?.email ?? undefined;
@@ -52,10 +51,7 @@ export async function doneAction(id: string): Promise<DoneState> {
   const result: DoneResult | undefined = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
   revalidateChores();
   if (!result) return null;
-  if (result.by && result.by !== by) {
-    const names = await loadFirstNames(getDb(), [result.by]);
-    return { logId: result.logId, previous: result.previous, already: names[result.by] || "מישהו" };
-  }
+  if (result.by && result.by !== by) return { logId: result.logId, previous: result.previous, already: true };
   return { logId: result.logId, previous: result.previous };
 }
 

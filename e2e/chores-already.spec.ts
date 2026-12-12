@@ -23,7 +23,7 @@ test("chores: a chore the partner already did says so, and has no undo", async (
   await expect(circle2).toHaveAttribute("aria-pressed", "true");
   await circle.click();
   const toast = page.getByRole("status");
-  await expect(toast).toContainText("כבר סומן על ידי");
+  await expect(toast).toContainText("כבר סומן היום");
   await expect(toast.getByRole("button", { name: "בטל" })).toHaveCount(0);
   await shot(page, "chores-already-done");
   await page.reload();
