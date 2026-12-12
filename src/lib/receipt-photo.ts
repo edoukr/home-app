@@ -129,7 +129,7 @@ export async function savePhotoReceipt(db: Db, input: unknown, email: string, na
     if (!item || done.has(item.id)) continue;
     done.add(item.id);
     const restocked = Math.min(MAX_QUANTITY, Math.max(item.amount, item.want));
-    await db.repo<Item>(INVENTORY).mutate(item.id, () => (item.counted ? { amount: restocked, needNow: false, checked: false } : { state: "have", needNow: false, checked: false }));
+    await db.repo<Item>(INVENTORY).mutate(item.id, () => (item.counted ? { amount: restocked, needNow: false, offList: false, checked: false } : { state: "have", needNow: false, offList: false, checked: false }));
     const change = item.counted
       ? { field: "have", from: formatQuantity(item.amount), to: formatQuantity(restocked) }
       : { field: "state", from: STATE_LABELS[item.state], to: STATE_LABELS.have };

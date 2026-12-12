@@ -35,12 +35,20 @@ Inventory:
 - Categories (fixed list in `src/lib/inventory.ts`) are the supermarket order. Lists and the
   shopping list group by category with a header; group headers show the count.
 - Category and place are chips (required). Switching "לפי קטגוריה / לפי חנות" uses pressed chip buttons.
-- Row: name + small line (place · rate · "חסר 1"), a chip and a cart button, both 44px.
-  Counted chip is "1 מתוך 2" (rose when below want; tap opens the inline sheet). Not counted chip
-  shows יש / נגמר בקרוב / נגמר and a tap cycles it. The cart is ochre when "צריך לקנות" is on.
+- Three modes at the top, as chip links (current one ink): "מה יש" (check), "ספירה" (type what we have),
+  "קניתי" (add what was bought). See `PRODUCT.md` → Kitchen.
+- "מה יש" row: name + small line (place · "ברשימה · לקנות 1" or "צריך 2" · rate), the amount chip and a "⋯"
+  button, both 44px. The chip shows the amount with its unit ("1,500 גרם") or the state, and is not a button.
+  Rose when the item is on the shopping list; items we do not count: sage יש, ochre נגמר בקרוב.
+  No +/- steppers and no buy/out buttons on rows.
+- "⋯" opens an inline menu under the row: checkbox "צריך לקנות", עריכה, העתקה לפריט חדש, מחיקה (at once, with undo).
+- "ספירה": a number box with the unit after it (number keyboard, Enter = next box, saves on its own).
+  Items we do not count get three joined buttons יש / נגמר בקרוב / נגמר, painted sage / ochre / rose when picked.
+- "קניתי": checkbox rows of what is on the list with a "+ amount unit" box (the missing amount),
+  an add box for other items, and a full-width "עדכון המלאי (n)". After saving, the dark undo toast.
 - "אולי נגמר?" (ochre wall) is a suggestion list at the top: "הוסף לרשימה" / "לא צריך".
   Never add silently.
-- Buttons that change amounts are never disabled while saving: fast taps must all count.
+- Controls that change amounts are never disabled while saving: fast taps must all count.
 - No "צריך לקנות" section on the inventory page: items never move when the amount changes, only the chip
   turns rose. One line at the top ("3 דברים לקנות", rose wall) links to the shopping list.
 

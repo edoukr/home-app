@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, pickState } from "./helpers";
 
 const thisWeek = (page: Page) => page.getByTestId("measure-week").first();
 const surprises = async (page: Page) => {
@@ -25,12 +25,10 @@ test("ניטור shows the 4 measures per week, fed by real use", async ({ page 
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("3");
+  await page.getByRole("radio", { name: "לא, רק יש / נגמר" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
-  await page.goto("/inventory");
-  await page.getByRole("button", { name: `נגמר: ${name}`, exact: true }).click();
-  await expect(page.getByRole("button", { name: `קניתי: ${name}`, exact: true })).toBeVisible();
+  await pickState(page, name, "נגמר");
 
   expect(await surprises(page)).toBeGreaterThan(before);
 

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, fillNeed, setCount } from "./helpers";
 
 /** Open a collapsible group by its title, unless it is already open (a lone group opens by itself). */
 async function openGroup(page: Page, title: RegExp) {
@@ -17,18 +17,12 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("30");
-  await page.getByLabel("כמה צריך שיהיה בבית").fill("1");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("30");
+  await fillNeed(page, "1");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
-  await page.goto("/inventory");
-
   // Three uses in one day: about 3 a day, so 27 left lasts about 9 days.
-  await page.getByRole("button", { name: `כמות: ${name}`, exact: true }).click();
-  for (const n of [29, 28, 27]) {
-    await page.getByRole("button", { name: `פחות: ${name}`, exact: true }).click();
-    await expect(page.getByRole("button", { name: `כמות: ${name}`, exact: true })).toHaveText(`${n}`);
-  }
+  for (const n of ["29", "28", "27"]) await setCount(page, name, n);
 
   try {
     // Home links to the settings page.
@@ -124,7 +118,7 @@ test("settings: items without a rate say they are still learning", async ({ page
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("5");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("5");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 

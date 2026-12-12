@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { hydrateOnGoto, pickCategory, shot, signIn } from "./helpers";
+import { hydrateOnGoto, pickCategory, shot, signIn, fillNeed, stockChip } from "./helpers";
 
 test.beforeEach(({ page }) => hydrateOnGoto(page));
 
@@ -17,8 +17,8 @@ async function addItem(page: Page, f: { name: string; store: string; want: strin
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("0");
-  await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
+  await fillNeed(page, f.want);
   await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: f.store }).check();
   if (f.note) await page.getByLabel("הערה (מותג, אחוזים… לא חובה)").fill(f.note);
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -65,7 +65,7 @@ async function cleanup(page: Page, f: { items: string[]; project?: string; store
   }
 }
 
-const chip = (page: Page, name: string) => page.getByRole("button", { name: `כמות: ${name}`, exact: true });
+const chip = stockChip;
 const line = (page: Page, name: string) => page.getByRole("checkbox", { name });
 
 test("shopping: tick in the store, finish with a sum, stock and expense update, the rest stays", async ({ page }) => {

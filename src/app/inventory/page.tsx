@@ -5,12 +5,15 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import {
-  chipLow,
+  buyAmount,
+  chipTone,
   groupByCategory,
   listItems,
   needsBuying,
+  parseListMode,
   parseViewMode,
   rowChipText,
+  STATE_LABELS,
   subText,
   suggestions,
   VIEW_COOKIE,
@@ -21,11 +24,13 @@ import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-u
 import { loadSyncedSections } from "@/lib/meals";
 import { allLines } from "@/lib/shopping";
 import { groupByStore, listStores } from "@/lib/stores";
-import { formatAmount } from "@/lib/units";
+import { formatAmount, formatQuantity, stepFor } from "@/lib/units";
 import { STARTER_TITLE } from "@/lib/starter-pantry";
 import { RoomTabs } from "@/app/room-tabs";
 import { setViewAction } from "./actions";
 import { SheetProvider, SuggestionRow, type RowData } from "./item-row";
+import { CountList, type CountRow } from "./count-list";
+import { BoughtList, type BoughtRow } from "./bought-list";
 import { ItemGroups } from "./item-groups";
 import { DeleteToast } from "./delete-toast";
 
@@ -34,16 +39,44 @@ function rowData(item: Item, rates: Rates): RowData {
     id: item.id,
     name: item.name,
     counted: item.counted,
-    out: needsBuying(item),
+    onList: needsBuying(item),
     chip: rowChipText(item),
-    low: chipLow(item),
+    tone: chipTone(item),
     sub: subText(item, rates[item.id]),
-    have: formatAmount(item.amount, item.unit),
-    want: formatAmount(item.want, item.unit),
   };
 }
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; starter?: string; undo?: string; gone?: string }> }) {
+function countRow(item: Item): CountRow {
+  return {
+    id: item.id,
+    name: item.name,
+    counted: item.counted,
+    amount: String(item.amount),
+    unit: item.unit,
+    state: item.state,
+    sub: item.counted ? `צריך ${formatAmount(item.min, item.unit)}` : "",
+  };
+}
+
+/** For "קניתי": listed items buy what is missing; others start at one step. */
+function boughtRow(item: Item, listed: boolean): BoughtRow {
+  return {
+    id: item.id,
+    name: item.name,
+    counted: item.counted,
+    unit: item.unit,
+    qty: formatQuantity(listed ? buyAmount(item) : stepFor(item.unit)).replace(/,/g, ""),
+    sub: item.counted ? `יש ${formatAmount(item.amount, item.unit)}` : STATE_LABELS[item.state],
+  };
+}
+
+const MODES = [
+  { mode: "view", label: "מה יש", href: "/inventory" },
+  { mode: "count", label: "ספירה", href: "/inventory?mode=count" },
+  { mode: "bought", label: "קניתי", href: "/inventory?mode=bought" },
+] as const;
+
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; starter?: string; undo?: string; gone?: string; mode?: string; bought?: string; done?: string }> }) {
   await connection();
   const db = getDb();
   const settings = await loadSettings(db);
@@ -57,10 +90,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const filter = parseFilter(query.show);
   const dash = buildDashboard(items, rates, settings.soonDays, now, onList);
   const shownItems = applyFilter(items, filter);
-  const groups =
+  const mode = parseListMode(query.mode);
+  const grouped =
     view === "category"
-      ? groupByCategory(shownItems).map((g) => ({ key: g.category, rows: g.items.map((i) => rowData(i, rates)) }))
-      : groupByStore(shownItems, stores).map((g) => ({ key: g.label, rows: g.items.map((i) => rowData(i, rates)) }));
+      ? groupByCategory(shownItems).map((g) => ({ key: g.category, items: g.items }))
+      : groupByStore(shownItems, stores).map((g) => ({ key: g.label, items: g.items }));
+  const groups = grouped.map((g) => ({ key: g.key, rows: g.items.map((i) => rowData(i, rates)) }));
 
   return (
     <main>
@@ -74,6 +109,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       </div>
 
       {query.undo && query.gone && <DeleteToast key={query.undo} undoId={query.undo} text={query.gone.slice(0, 80)} />}
+      {query.bought && query.done && <DeleteToast key={query.bought} kind="bought" undoId={query.bought} text={query.done.slice(0, 80)} />}
 
       {query.starter && (
         <p className="field-hint" role="status" data-testid="starter-done">{query.starter.slice(0, 80)}</p>
@@ -88,6 +124,23 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       ) : (
+        <>
+        <nav className="chips inv-modes" aria-label="מצב הרשימה">
+          {MODES.map((m) => (
+            <Link key={m.mode} href={m.href} className="chip-btn" aria-current={mode === m.mode ? "page" : undefined} replace scroll={false}>
+              {m.label}
+            </Link>
+          ))}
+        </nav>
+        {mode === "count" ? (
+          <CountList groups={grouped.map((g) => ({ key: g.key, rows: g.items.map(countRow) }))} />
+        ) : mode === "bought" ? (
+          <BoughtList
+            key={query.bought ?? "bought"}
+            listed={items.filter(needsBuying).sort((a, b) => a.name.localeCompare(b.name, "he")).map((i) => boughtRow(i, true))}
+            all={[...items].sort((a, b) => a.name.localeCompare(b.name, "he")).map((i) => boughtRow(i, false))}
+          />
+        ) : (
         <SheetProvider>
           <div className="inv-tiles" data-testid="inv-tiles">
             {dash.out && (
@@ -118,6 +171,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           </form>
           <ItemGroups groups={groups} />
         </SheetProvider>
+        )}
+        </>
       )}
     </main>
   );
