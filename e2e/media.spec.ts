@@ -118,6 +118,25 @@ test("a failed request shows the bridge's message", async ({ page, request: api 
   expect((await report(api, { updates: [{ id: mine.id, status: "pending" }] })).status()).toBe(400);
 });
 
+test("the bridge API lists active requests until they are ready", async ({ page, request: api }) => {
+  const q = `פעיל${uid()}`;
+  await search(page, q);
+  await result(page, `${q} הסרט`).getByRole("button", { name: "לבקש" }).click();
+  await expect(request(page, `${q} הסרט`)).toBeVisible();
+  const active = async () => {
+    const res = await api.get("/api/media/bridge/pending", { headers: BRIDGE });
+    return ((await res.json()).active ?? []) as { id: string; type: string; tmdbId: number; tvdbId: number | null }[];
+  };
+  const mine = (await pending(api)).find((r) => r.title.startsWith(q))!;
+  expect((await active()).some((r) => r.id === mine.id)).toBe(false);
+  await report(api, { updates: [{ id: mine.id, status: "downloading", progress: 30 }] });
+  const row = (await active()).find((r) => r.id === mine.id);
+  expect(row).toMatchObject({ type: "movie", tvdbId: null });
+  expect(typeof row!.tmdbId).toBe("number");
+  await report(api, { updates: [{ id: mine.id, status: "ready" }] });
+  expect((await active()).some((r) => r.id === mine.id)).toBe(false);
+});
+
 test("the bridge API refuses a wrong or missing token", async ({ request: api }) => {
   const wrong: Record<string, string>[] = [{},{ authorization: "Bearer wrong" }, { authorization: "Bearer " }, { authorization: "e2e-bridge-token" }];
   for (const headers of wrong) {

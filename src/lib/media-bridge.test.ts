@@ -380,3 +380,97 @@ describe("runRound: library", () => {
     expect(reports(w.calls)[0].library).toEqual({ movieTmdbIds: [], seriesTvdbIds: [3] });
   });
 });
+
+describe("runRound: after a restart", () => {
+  const seriesActive = { id: "series-1", type: "series", tmdbId: 1, tvdbId: 100 };
+  const movieActive = { id: "movie-5", type: "movie", tmdbId: 5, tvdbId: null };
+
+  it("follows an active request again: progress, then ready", async () => {
+    let done = false;
+    const w = world(
+      base({
+        [pendingKey]: () => ({ requests: [], active: [seriesActive, movieActive] }),
+        "GET sonarr:8989/api/v3/series/lookup": (u) => {
+          expect(u.searchParams.get("term")).toBe("tvdb:100");
+          return [{ id: 9, tvdbId: 100 }];
+        },
+        "GET radarr:7878/api/v3/movie/lookup/tmdb": () => ({ id: 3, tmdbId: 5 }),
+        "GET sonarr:8989/api/v3/series/9": () => ({ statistics: { episodeFileCount: done ? 4 : 0 } }),
+        "GET radarr:7878/api/v3/movie/3": () => ({ hasFile: done }),
+        "GET sonarr:8989/api/v3/queue": () => ({ records: done ? [] : [{ seriesId: 9, size: 100, sizeleft: 40 }] }),
+        "GET radarr:7878/api/v3/queue": () => ({ records: done ? [] : [{ movieId: 3, size: 100, sizeleft: 90 }] }),
+      }),
+    );
+    const state = newState();
+    await runRound(state, w.ctx);
+    expect(reports(w.calls)[0].updates).toEqual([
+      { id: "series-1", status: "downloading", progress: 60 },
+      { id: "movie-5", status: "downloading", progress: 10 },
+    ]);
+    expect(w.logs.some((l) => l.startsWith("following again series"))).toBe(true);
+    done = true;
+    w.advance(60_000);
+    await runRound(state, w.ctx);
+    expect(reports(w.calls)[1].updates).toEqual([
+      { id: "series-1", status: "ready", episodes: 4 },
+      { id: "movie-5", status: "ready" },
+    ]);
+    expect(state.tracked.size).toBe(0);
+  });
+
+  it("does not look up what it already follows or has just handled", async () => {
+    const w = world(
+      base({
+        [pendingKey]: () => ({ requests: [movieReq], active: [movieActive, seriesActive] }),
+        "GET radarr:7878/api/v3/movie/lookup/tmdb": () => ({ id: 3, tmdbId: 5 }),
+        "GET radarr:7878/api/v3/movie/3": () => ({ hasFile: false }),
+        "GET sonarr:8989/api/v3/series/lookup": () => [{ id: 9, tvdbId: 100 }],
+        "GET sonarr:8989/api/v3/series/9": () => ({}),
+      }),
+    );
+    const state = newState();
+    await runRound(state, w.ctx);
+    expect(w.calls.filter((c) => c.key === "GET radarr:7878/api/v3/movie/lookup/tmdb")).toHaveLength(1);
+    await runRound(state, w.ctx);
+    expect(w.calls.filter((c) => c.key === "GET sonarr:8989/api/v3/series/lookup")).toHaveLength(1);
+  });
+
+  it("reports failed when Sonarr/Radarr no longer have it", async () => {
+    const junk = [{ id: 7, type: "movie" }, { id: "x", type: "tv", tmdbId: 1 }];
+    const w = world(
+      base({
+        [pendingKey]: () => ({ requests: [], active: [seriesActive, movieActive, { ...seriesActive, id: "series-2", tvdbId: null }, ...junk] }),
+        "GET sonarr:8989/api/v3/series/lookup": () => [{ tvdbId: 100 }],
+        "GET radarr:7878/api/v3/movie/lookup/tmdb": () => ({ tmdbId: 5 }),
+      }),
+    );
+    const state = newState();
+    await runRound(state, w.ctx);
+    const msg = "הוסר מהמחשב בבית";
+    expect(reports(w.calls)[0].updates).toEqual([
+      { id: "series-1", status: "failed", message: msg },
+      { id: "movie-5", status: "failed", message: msg },
+      { id: "series-2", status: "failed", message: msg },
+    ]);
+    expect(state.tracked.size).toBe(0);
+  });
+
+  it("retries later when Sonarr is unreachable", async () => {
+    const w = world(
+      base({
+        [pendingKey]: () => ({ requests: [], active: [seriesActive] }),
+        "GET sonarr:8989/api/v3/series/lookup": () => new Response("x", { status: 500 }),
+      }),
+    );
+    const state = newState();
+    await runRound(state, w.ctx);
+    expect(state.tracked.size).toBe(0);
+    expect(w.logs.some((l) => l.startsWith("retry later series series-1"))).toBe(true);
+  });
+
+  it("an answer with no active list works as before", async () => {
+    const w = world(base({ [pendingKey]: () => ({ requests: [] }) }));
+    await runRound(newState(), w.ctx);
+    expect(w.logs.some((l) => l.includes("following again"))).toBe(false);
+  });
+});

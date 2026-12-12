@@ -64,6 +64,7 @@ export const newState = (): BridgeState => ({ tracked: new Map(), reported: new 
 export type BridgeCtx = { cfg: BridgeConfig; fetchFn: BridgeFetch; log: (line: string) => void; now: () => number };
 
 const NOT_FOUND_MESSAGE = "לא נמצא ב-Sonarr/Radarr";
+const REMOVED_MESSAGE = "הוסר מהמחשב בבית";
 
 async function call(ctx: BridgeCtx, url: string, method: string, headers: Record<string, string>, body: unknown): Promise<Response> {
   try {
@@ -169,6 +170,25 @@ function parsePending(raw: unknown): Pending[] {
   );
 }
 
+type Active = { id: string; type: Kind; tmdbId: number; tvdbId: number | null };
+
+function parseActive(raw: unknown): Active[] {
+  return list(obj(raw).active).flatMap((r) =>
+    typeof r.id === "string" && (r.type === "movie" || r.type === "series") && num(r.tmdbId) !== null
+      ? [{ id: r.id, type: r.type, tmdbId: r.tmdbId as number, tvdbId: num(r.tvdbId) }]
+      : [],
+  );
+}
+
+/** Finds a title that is already in Sonarr/Radarr (never adds). Returns its id, or null when it is gone. */
+async function findOne(ctx: BridgeCtx, a: Active): Promise<number | null> {
+  if (a.type === "series") {
+    if (a.tvdbId === null) return null;
+    return num(list(await arr(ctx, "series", `/api/v3/series/lookup?term=tvdb:${a.tvdbId}`))[0]?.id) || null;
+  }
+  return num(obj(await arr(ctx, "movie", `/api/v3/movie/lookup/tmdb?tmdbId=${a.tmdbId}`)).id) || null;
+}
+
 async function libraryLists(ctx: BridgeCtx): Promise<Library> {
   const ids = (rows: Json[], field: string) => rows.map((r) => num(r[field])).filter((n): n is number => n !== null && Number.isInteger(n) && n > 0);
   return {
@@ -192,7 +212,8 @@ async function tolerant<T>(ctx: BridgeCtx, what: string, step: () => Promise<T>)
  * cannot be reached (try next round). Sonarr/Radarr trouble is logged and retried, never `failed`.
  */
 export async function runRound(state: BridgeState, ctx: BridgeCtx): Promise<void> {
-  const pending = parsePending(await app(ctx, "/api/media/bridge/pending"));
+  const answer = await app(ctx, "/api/media/bridge/pending");
+  const pending = parsePending(answer);
   const updates: Update[] = [];
   const handled = new Set<string>();
 
@@ -209,6 +230,21 @@ export async function runRound(state: BridgeState, ctx: BridgeCtx): Promise<void
       state.tracked.set(p.id, t);
       handled.add(p.id);
       updates.push(await statusOf(ctx, t, p.id, await queueOf(ctx, p.type)));
+    });
+  }
+
+  // Requests the app says are in progress but this bridge does not know (it restarted): find them again.
+  for (const a of parseActive(answer)) {
+    if (state.tracked.has(a.id) || handled.has(a.id) || pending.some((p) => p.id === a.id)) continue;
+    await tolerant(ctx, `${a.type} ${a.id}`, async () => {
+      const arrId = await findOne(ctx, a);
+      if (arrId === null) {
+        updates.push({ id: a.id, status: "failed", message: REMOVED_MESSAGE });
+        ctx.log(`failed ${a.type} ${a.id}: ${REMOVED_MESSAGE}`);
+        return;
+      }
+      state.tracked.set(a.id, { kind: a.type, arrId });
+      ctx.log(`following again ${a.type} ${a.id}`);
     });
   }
 
