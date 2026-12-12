@@ -17,7 +17,7 @@ export default async function SettingsPage() {
   const email = await requireAdmin();
   const db = getDb();
   const me = (await loadFirstNames(db, [email]))[email];
-  const view = await loadManageView(db, me, riseupConfigured(process.env));
+  const view = await loadManageView(db, me, riseupConfigured(process.env), new Date(), email);
   const [people, hidden] = await Promise.all([loadPeople(db), loadHiddenActions(db, email)]);
   return (
     <main>
