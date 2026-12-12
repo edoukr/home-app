@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answers, askMessage, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
+import { answers, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
 
 const issue = (number, labels, body = "", extra = {}) => ({
   number,
@@ -28,7 +28,7 @@ describe("nextToBuild", () => {
       issue(5, ["qa"], "Severity: low"),
       issue(9, ["qa"], "Severity: high"),
       issue(7, ["qa"], "Severity: high"),
-      issue(3, ["dev"]),
+      issue(3, ["qa"]),
     ];
     expect(nextToBuild(issues)?.number).toBe(7);
   });
@@ -44,6 +44,12 @@ describe("nextToBuild", () => {
       issue(8, ["sre"]),
     ];
     expect(nextToBuild(issues)).toBeNull();
+  });
+
+  it("never builds a proposal without the owner, even one labelled qa", () => {
+    const issues = [issue(1, ["dev"]), issue(2, ["proposal"]), issue(3, ["qa", "proposal"]), issue(4, ["qa", "dev"])];
+    expect(nextToBuild(issues)).toBeNull();
+    expect(toAsk(issues).map((i) => i.number)).toEqual([1, 2, 3, 4]);
   });
 });
 
@@ -63,14 +69,6 @@ describe("asking the owner", () => {
   it("uses the Hebrew question line when there is one", () => {
     expect(question(issue(1, ["ux"], "intro\nשאלה: לאחד את שורות הכסף?\nmore"))).toBe("לאחד את שורות הכסף?");
     expect(question(issue(2, ["ux"]))).toBe("Issue 2");
-  });
-
-  it("asks with a build and a decline button", () => {
-    const m = askMessage(issue(4, ["ux"], "שאלה: לאחד את שורות הכסף?"), "123");
-    expect(m.chat_id).toBe("123");
-    expect(m.text).toContain("לאחד את שורות הכסף?");
-    expect(m.text).toContain("https://github.com/x/y/issues/4");
-    expect(m.reply_markup.inline_keyboard[0].map((b) => b.callback_data)).toEqual(["ok:4", "no:4"]);
   });
 
   it("does not ask again once approved", () => {
