@@ -83,7 +83,6 @@ test("who paid can be changed when editing", async ({ page }, testInfo) => {
   await page.getByRole("radio", { name: "Partner" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByText("בית · Partner")).toBeVisible();
-  await expect(page.locator(".split-legend")).toContainText("Partner ₪60");
 });
 
 test("editing an expense the other person deleted says so and can save it as new", async ({ page, context }, testInfo) => {

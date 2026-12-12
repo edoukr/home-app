@@ -87,15 +87,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
     <main className="month-screen">
       <header className="room-header" data-paint="ochre">
         <h1>משרד</h1>
-        <div className="month-nav">
-          <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>
-          <h2 className="month-title">{view.title}</h2>
-          {month < thisMonth ? (
-            <PendingLink href={href(next)} className="month-step" aria-label={`חודש הבא, ${monthName(next)}`}>←</PendingLink>
-          ) : (
-            <span className="month-step" aria-hidden="true" />
-          )}
-        </div>
         <p className="month-total" data-testid="month-total">{view.total}</p>
         <p className="month-summary" data-testid="month-summary">{view.summary}</p>
         {view.budgetLine && (
@@ -105,6 +96,15 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
         )}
       </header>
       <RoomTabs room="office" current="month" />
+      <div className="month-nav" data-testid="month-nav">
+        <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>
+        <h2 className="month-title">{view.title}</h2>
+        {month < thisMonth ? (
+          <PendingLink href={href(next)} className="month-step" aria-label={`חודש הבא, ${monthName(next)}`}>←</PendingLink>
+        ) : (
+          <span className="month-step" aria-hidden="true" />
+        )}
+      </div>
 
       {reconnect && (
         <p className="home-last" data-testid="expenses-gmail-reconnect">
@@ -161,23 +161,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
                       <span className="cat-fill" style={{ width: `${Math.round(c.ratio * 100)}%` }} />
                     </span>
                   </PendingLink>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="who-paid">
-            <h2 id="who-paid" className="section-title">מי שילם</h2>
-            <div className="split-bar" aria-hidden="true">
-              {view.payers.map((p) => (
-                <span key={p.key} className="split-segment" data-i={p.color} style={{ flexGrow: p.share }} />
-              ))}
-            </div>
-            <ul className="split-legend">
-              {view.payers.map((p) => (
-                <li key={p.key} data-i={p.color}>
-                  <span className="swatch" data-i={p.color} aria-hidden="true" />
-                  {p.name} {p.amount}
                 </li>
               ))}
             </ul>

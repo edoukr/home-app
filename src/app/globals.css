@@ -441,8 +441,8 @@ a.button:visited {
 /* Room for the add button (and the bottom nav under it) so no row hides behind them. */
 .month-screen { padding-bottom: calc(150px + var(--nav-h) + env(safe-area-inset-bottom)); }
 
-.month-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
-.month-title { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.month-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0; }
+.month-title { margin: 0; min-width: 7ch; text-align: center; font-size: 1rem; font-weight: 700; }
 .month-step {
   display: grid;
   place-items: center;

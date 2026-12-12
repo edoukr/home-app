@@ -43,6 +43,25 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 
 - **Buttons feel pressable.** Buttons, chips and tabs have a key edge under them, sink a
   little when pressed, and give a short vibration on touch where the phone supports it. (#689, 2026-12-12)
+- **Less text.** If the screen already shows it, don't write it. No subtitles under titles, no hint
+  lines ("לחצו ותגידו..."), no counts nobody acts on (how many projects, how many done). Dates are
+  "היום" / "אתמול" / "יום ד׳", not the full date with the day name. (2026-12-12)
+- **One layout for every room page**, top to bottom (2026-12-12):
+  1. Band in the room's paint, 72px: the room name only, and a "⋯" button at its inline-end.
+  2. Tabs right under the band (when the room has tabs).
+  3. Content: lists, map, cards. 375px wide, 20px margins, 4 columns, 12px gap, 8px spacing unit.
+  4. One primary action ("+ פרויקט", "+ פריט", "+ הוצאה"), full width at the bottom, above the
+     bottom nav. Never at the top of the page.
+- **Settings live under "⋯"**, never on the main screen. "⋯" opens the room's settings as a bottom
+  sheet: groups in a frame with a small title above; a row is a name, an optional small line, and a
+  switch or "←" at the end. Same sheet in every room. (2026-12-12)
+- **Bottom sheet (popup) vs page.** Sheet: settings, short edits, a room's details, confirm. Page: long
+  forms, wizards, a project's page. (2026-12-12)
+- **Wizards** only for creating something the first time: full screen, one question per step, a small
+  "2/3" at the top, "המשך" at the bottom. (2026-12-12)
+- **Lists**: rows of 56px+, name in bold, an optional small line, the value or "←" at the end.
+  Picking one of a few modes is one segmented control, not a row of buttons. (2026-12-12)
+- **No voice capture** anywhere in the app ("להגיד" is gone). (2026-12-12)
 
 ## How the product changes
 - **Bugs** (the app doesn't do what it already promises) are fixed without asking.
@@ -68,38 +87,51 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **משרד** (ochre): expenses, budgets, bills, trends, bank and Gmail sync.
+  Month screen (Edo, 2026-12-12): the month switch (→ דצמבר ←) is small under the tabs, not in the band; no "מי שילם" section (rule 4); Gmail and bank lines show only when someone must act.
 - **מטבח** (sage): pantry, shopping list, meals.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
-- **בית חכם** (lilac): devices and scenarios. One page, no tabs. Its plan tile shows how many
+- **בית חכם** (lilac): devices and scenes. One page, no tabs. Its plan tile shows how many
   devices are on; with Home Assistant unreachable it shows no live line.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both.
 
-## Smart home page (Edo, 2026-12-12, #795; replaced by #839)
-Top to bottom:
-- **Band**: "בית חכם", the outside temperature small, and a "⋯" button. No movies button, no voice
-  capture, no "פועל עכשיו" list.
-- **Scenes**: one row of small chips: אורות חזקים, ארוחת ערב, לילה, לכבות הכל, להדליק הכל. The last
-  one that ran is filled. Each scene sets the full state of every light (off, or a brightness),
-  never relying on the previous scene. The app sends the per-light calls itself.
-- **House map**: the floor plan with walls and door gaps. Room fill: light yellow = bright, dark
-  yellow = dimmed, plain = off; a room with no lights is plain. Tap = all lights in the room on/off;
-  long press = the room sheet. AC temperatures are small inside the room.
-- **Room list** under the map, rows painted the same way, with a small line (lights, AC). A tap opens
-  the room sheet: a room switch in the title, brightness sliders, AC - / + and a switch.
-- **"⋯" sheet**: automations (switches), סרטים וסדרות (link to `/media`), Home Assistant connection.
-- The real floor plan is never in git: it is loaded at runtime from private storage (Firestore doc
-  `settings/house-plan`, field `json`). Tests and e2e use a made-up house. Without a plan, no map.
-- Wi-Fi coverage is not on the page.
+## Smart home page (Edo, 2026-12-12)
+- Band: "בית חכם", the outside temperature small, "⋯". No subtitle, no voice capture, no "פועל עכשיו"
+  list.
+- **Scenes** right under the band: one row of small chips, in this order: **אורות חזקים, ארוחת ערב,
+  לילה, לכבות הכל, להדליק הכל**. The scene that ran last is filled.
+- Every scene and every timed automation sets the full state of every light in the house (on, off,
+  brightness). It never relies on the scene that ran before it. (2026-12-12)
+- **House map**: the real floor plan drawn with walls and door gaps (real plan stays out of git, see
+  Privacy). A room's color shows its lights: light yellow = on and bright, dark yellow = on and dimmed,
+  plain = off. Rooms with no devices are plain floor. Tapping a room turns all its lights on or off;
+  a long press opens its sheet. Temperatures (from the ACs) show small inside their room.
+- **Room list** under the map: one row per room, painted with the same colors as the map, with a small
+  line (lights, AC). Tapping a row opens the room's sheet: a switch for the whole room in the title,
+  brightness sliders, AC with − / + and a switch.
+- **"⋯"** sheet: automations (switches), סרטים וסדרות, the Home Assistant connection.
+- The app loads the real plan at runtime from the Firestore doc `settings/house-plan` (field `json`,
+  the plan as a JSON string). Tests and e2e use a made-up house. Without a plan there is no map.
+  The app sends the per-light scene calls itself (it does not run Home Assistant scripts).
 
 ## Movies and series (Edo, 2026-12-12, #807)
-- Page `/media`, "סרטים וסדרות", linked from בית חכם. Search (TMDB, Hebrew titles first), ask with
+- Page `/media`, "סרטים וסדרות", opened from the "⋯" sheet of בית חכם (2026-12-12), not a tab or button. Search (TMDB, Hebrew titles first), ask with
   "לבקש", and follow each request: ממתין למחשב בבית, מחפש, יורד · N%, מוכן לצפייה, לא הצליח.
 - The app never talks to Sonarr, Radarr or Plex. A bridge program on the home PC polls the app with a
   bearer token (`MEDIA_BRIDGE_TOKEN`), adds requests there and reports back. No open ports at home.
 - A series is requested with all its seasons. No quality or season picking in the app.
 - The request list shows no names (rule 4): the house asks, not a person. `requestedBy` is kept for audit only.
 - When the bridge has not reported for 15 minutes the page says so, with the last time seen.
+
+## Service (Edo, 2026-12-12)
+- היום: the title is just "היום" (or "אתמול" / "יום ד׳"). The week is closed; "שבוע ▾" opens one
+  small row of 7 days. No done dots, no week range bar. "הפסקה במטלות" moves to "⋯".
+- פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
+  headers. "+ פרויקט" at the bottom.
+
+## Office (Edo, 2026-12-12)
+- The month switch sits small under the tabs, not in the band. "+ הוצאה" at the bottom.
+- No "מי שילם" section (rule 4). Gmail and bank lines show only when someone must act.
 
 ## Kitchen: the pantry list (2026-12-12)
 - The list serves two jobs: checking what we have, and updating it after shopping.
@@ -113,9 +145,13 @@ Top to bottom:
   item off holds until its amount changes), edit, copy to a new item, delete.
 - קניתי starts from what is on the list with the missing amount; people change it to what they bought.
   Filling it from a receipt photo or a receipt email is a later proposal.
+- מה יש rows: the name, the amount chip and "⋯". No small line under the name.
+- Top of the מלאי tab: only the mode switch (one segmented control). No "נגמר" tiles and no "n לקנות"
+  line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
+  "+ פריט" at the bottom. (2026-12-12)
 
-## Priorities (2026-12-07)
-Now: smart home; voice input (iPhone and Android); notifications (no Friday summary);
+## Priorities (2026-12-07; voice input dropped 2026-12-12)
+Now: smart home; notifications (no Friday summary);
 house book (warranties, technicians, maintenance); bills; settings both can do.
 Not now: price memory, hosting mode.
 

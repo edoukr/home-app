@@ -159,11 +159,10 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // Dark mode: the ✓ is ink-colored (light), not the navy paint color that vanishes on the page.
   await page.emulateMedia({ colorScheme: "dark" });
   const done = page.locator('.chore-done-small[aria-pressed="true"]').first();
-  const colors = await done.evaluate((el) => ({
-    fg: getComputedStyle(el).color,
-    bg: getComputedStyle(document.body).backgroundColor,
-  }));
-  expect(colors.fg).not.toBe(colors.bg);
+  // The color has a short transition after the scheme flips: wait for it to settle.
+  await expect
+    .poll(() => done.evaluate((el) => getComputedStyle(el).color === getComputedStyle(document.body).backgroundColor))
+    .toBe(false);
   await page.emulateMedia({ colorScheme: "light" });
   await shot(page, "chores-all");
 
