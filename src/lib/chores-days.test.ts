@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import { firstName } from "@/lib/users";
 import {
   DAY_MS,
   dayTitle,
@@ -282,13 +281,13 @@ describe("logsForDay and loadDay", () => {
     await logs.set("a", { choreId: "starter-1", doneAt: NOW, by: "a@x.com", card: false });
     expect((await logsForDay(db, "2026-12-02")).map((l) => l.id)).toEqual(["a", "b"]);
   });
-  it("loads a past day: title, strip with a done dot, who did it, choices", async () => {
+  it("loads a past day: title, strip with a done dot, choices", async () => {
     const db = getDb();
     await loadChores(db, NOW);
     await markDoneOn(db, "starter-0", "2026-12-01", "dana@x.com", NOW);
     const data = await loadDay(db, "2026-12-01", NOW);
     expect(data).toMatchObject({ day: "2026-12-01", kind: "past", title: "אתמול", sub: "יום שלישי, 1 בדצמבר", prevWeek: "2026-11-24", nextWeek: "2026-12-08", shabbat: false, expected: [] });
-    expect(data.logs).toEqual([{ id: expect.any(String), choreId: "starter-0", name: "כלים", who: firstName(undefined, "dana@x.com") }]);
+    expect(data.logs).toEqual([{ id: expect.any(String), choreId: "starter-0", name: "כלים" }]);
     expect(data.strip.find((d) => d.date === "2026-12-01")).toMatchObject({ done: true, selected: true });
     expect(data.strip.find((d) => d.date === "2026-12-02")).toMatchObject({ done: false, today: true });
     await db.repo<Chore>("chores").set("zz", { ...chore("zz"), name: "כלים" });

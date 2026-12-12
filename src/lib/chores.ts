@@ -2,7 +2,6 @@ import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventor
 import type { Db, Doc } from "@/lib/db";
 import { formatDate, shiftDay } from "@/lib/dates";
 import { deleteExpense, todayIso } from "@/lib/expenses";
-import { loadFirstNames } from "@/lib/users";
 
 export const EFFORTS = ["tiny", "small", "heavy"] as const;
 export type Effort = (typeof EFFORTS)[number];
@@ -701,17 +700,15 @@ async function alreadyDone(db: Db, id: string, day: string): Promise<DoneResult 
   return { logId: existing.id, previous: existing.previous ?? null, by: existing.by };
 }
 
-/** Who did each chore today (first name), by chore id, for chores that still exist. */
-export async function doneTodayBy(db: Db, now: number = clock()): Promise<Record<string, string>> {
+/** The ids of the chores done today (that still exist). No names: chores never say who. */
+export async function doneToday(db: Db, now: number = clock()): Promise<string[]> {
   const today = dayOf(now);
   const [logs, chores] = await Promise.all([
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: now - DAY_MS }] }),
     choreRepo(db).list(),
   ]);
   const ids = new Set(chores.map((c) => c.id));
-  const mine = logs.filter((l) => dayOf(l.doneAt) === today && ids.has(l.choreId)).sort((a, b) => a.doneAt - b.doneAt);
-  const first = await loadFirstNames(db, mine.map((l) => l.by));
-  return Object.fromEntries(mine.map((l) => [l.choreId, first[l.by]]));
+  return [...new Set(logs.filter((l) => dayOf(l.doneAt) === today && ids.has(l.choreId)).map((l) => l.choreId))];
 }
 
 /** Remember the expenses a tap created, so undoing the tap removes them. */
@@ -846,7 +843,7 @@ export async function getChore(db: Db, id: string): Promise<Chore | undefined> {
 
 // ---------- A day on the screen ----------
 
-export type DayLogRow = { id: string; choreId: string; name: string; who: string };
+export type DayLogRow = { id: string; choreId: string; name: string };
 export type DayKind = "today" | "past" | "future";
 
 export type DayData = {
@@ -898,26 +895,24 @@ export async function loadDay(db: Db, day: string, now: number = clock(), meals:
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: range.from }, { field: "doneAt", op: "<=", value: range.to }] }),
     choreRepo(db).list(),
   ]);
-  return buildDay(day, now, chores, logs, meals, (emails) => loadFirstNames(db, emails));
+  return buildDay(day, now, chores, logs, meals);
 }
 
-/** One day on the screen from what was read: chores, logs around its week, and a first-name lookup. */
-export async function buildDay(
+/** One day on the screen from what was read: chores and logs around its week. */
+export function buildDay(
   day: string,
   now: number,
   chores: readonly Chore[],
   logs: readonly ChoreLog[],
   meals: readonly MealTaskDay[],
-  firstNames: (emails: string[]) => Promise<Record<string, string>>,
   pause?: Pause,
-): Promise<DayData> {
+): DayData {
   const today = dayOf(now);
   const range = weekLogRange(day);
   const weekLogs = logs.filter((l) => l.doneAt >= range.from && l.doneAt <= range.to);
   const dayLogs = dayLogsOf(weekLogs, chores, day);
   const ids = new Set(chores.map((c) => c.id));
   const doneDays = new Set(weekLogs.filter((l) => ids.has(l.choreId)).map((l) => dayOf(l.doneAt)));
-  const first = await firstNames(dayLogs.map((l) => l.by));
   const kind: DayKind = day === today ? "today" : day < today ? "past" : "future";
   return {
     day,
@@ -927,7 +922,7 @@ export async function buildDay(
     strip: weekStrip(day, today, doneDays),
     prevWeek: shiftDay(day, -7),
     nextWeek: shiftDay(day, 7),
-    logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name, who: first[l.by] })),
+    logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name })),
     expected: kind === "future" ? expectedFor([...chores], day, now, meals, pause).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
     shabbat: weekdayOf(day) === 6,
     choices: [...chores].filter((c) => !dayLogs.some((l) => l.choreId === c.id)).sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),

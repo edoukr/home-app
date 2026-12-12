@@ -27,7 +27,6 @@ import { isCategory, validateExpense, ERRORS as EXPENSE_ERRORS, type Expense } f
 import { MAX_NAME_LENGTH } from "@/lib/inventory";
 import { getMeal, normalizeName, splitMeals, type Meal } from "@/lib/meals";
 import { SETTINGS_DOC } from "@/lib/settings";
-import { loadFirstNames } from "@/lib/users";
 import { GROCERIES } from "@/lib/shopping";
 
 export const WHENS = ["twoDays", "dayBefore", "morning", "hourBefore"] as const;
@@ -265,7 +264,7 @@ export async function loadServiceDay(
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: Math.min(range.from, now - LOG_WINDOW_MS) }] }),
     mealRepo(db).list(),
   ]);
-  const data = await buildDay(day, now, chores, logs, day > dayOf(now) ? openTasksOf(meals) : [], (emails) => loadFirstNames(db, emails), pause);
+  const data = buildDay(day, now, chores, logs, day > dayOf(now) ? openTasksOf(meals) : [], pause);
   return data.kind === "today"
     ? { data, live: buildChores(chores, logs, now, cardsOf(meals, now), isPaused(pause, dayOf(now))), pause }
     : { data, pause };
