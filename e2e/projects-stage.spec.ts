@@ -39,11 +39,11 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
 
   // Finish: a sheet asks about the open items. Then undo.
   await page.getByTestId("stage-sheet").locator("summary").click();
-  await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ו-פריט אחד לקנות");
+  await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ופריט אחד לקנות");
   await shot(page, "project-finish-sheet");
   await page.getByRole("button", { name: "לסמן הכול כבוצע" }).click();
   await expect(page.getByTestId("status-line")).toContainText("הושלם");
-  await expect(page.getByTestId("project-toast")).toContainText("הפרויקט עבר להושלם");
+  await expect(page.getByTestId("project-toast")).toContainText("הפרויקט הושלם");
   await page.getByTestId("project-toast").getByRole("button", { name: "ביטול" }).click();
   await expect(page.getByTestId("status-line")).toContainText("בעבודה");
 

@@ -116,7 +116,7 @@ test("going back a stage says which dates were dropped, and undo puts them back"
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("status-line")).toContainText("בעבודה");
   const toast = page.getByTestId("saved-toast");
-  await expect(toast).toContainText("התאריכים של הושלם נמחקו");
+  await expect(toast).toContainText("התאריך של שלב ״הושלם״ נמחק");
   await shot(page, "project-back-stage-undo");
   await toast.getByRole("button", { name: "ביטול" }).click();
   await expect(page.getByTestId("status-line")).toContainText("הושלם");

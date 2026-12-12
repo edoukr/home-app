@@ -10,6 +10,7 @@ import {
   DONE_STATUS,
   nextStage,
   openItemsText,
+  stageMovedText,
   statusLine,
   budgetText,
   plannedText,
@@ -235,7 +236,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       <BackLink href="/projects" />
       {saved && <SavedToast key={saved} projectId={id} dropped={dropped} undo={dropped.length > 0 ? undoText : ""} />}
       {justAdded && !items.some((i) => i.kind === "task") && <ProjectToast key="added" projectId={id} message="הפרויקט נוסף" firstTask />}
-      {moved && before && <ProjectToast key={moved} projectId={id} message={`הפרויקט עבר ל${project.status}`} undo={undoText} />}
+      {moved && before && <ProjectToast key={moved} projectId={id} message={stageMovedText(project.status)} undo={undoText} />}
       <header className="room-header" data-paint="rose">
         <h1>{project.name}</h1>
       </header>

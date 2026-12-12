@@ -271,7 +271,7 @@ export function mergeStale(
 
 /** The "someone saved first" message with the names of the fields they changed, and the ones we both changed. */
 export function staleMessage(changed: readonly string[], conflicts: readonly string[] = []): string {
-  const head = changed.length === 0 ? ERRORS.stale : `${ERRORS.stale}. שונה אצלם:${changed.join(", ")}`;
+  const head = changed.length === 0 ? ERRORS.stale : `${ERRORS.stale}. שונה: ${changed.join(", ")}`;
   return conflicts.length === 0 ? head : `${head}. שניכם שניתם: ${conflicts.join(", ")}. נשמר מה שכתבתם`;
 }
 
@@ -523,7 +523,25 @@ export function openItemsText(counts: Counts): string {
   const parts = [];
   if (counts.openTasks > 0) parts.push(counts.openTasks === 1 ? "משימה אחת" : `${counts.openTasks} משימות`);
   if (counts.toBuy > 0) parts.push(counts.toBuy === 1 ? "פריט אחד לקנות" : `${counts.toBuy} דברים לקנות`);
-  return parts.length === 0 ? "" : `נשארו ${parts.join(" ו-")}`;
+  if (parts.length === 0) return "";
+  // "ו-" only before a digit; before a word the vav is attached.
+  const [first, ...rest] = parts;
+  return `נשארו ${[first, ...rest.map((r) => (/^\d/.test(r) ? `ו-${r}` : `ו${r}`))].join(" ")}`;
+}
+
+/** Toast after a stage move: "הפרויקט הושלם". */
+export function stageMovedText(status: Status): string {
+  if (status === DONE_STATUS) return "הפרויקט הושלם";
+  if (status === "בעבודה") return "התחלנו לעבוד על הפרויקט";
+  return "הפרויקט חזר לרעיון";
+}
+
+/** Toast after a move back: "נשמר. התאריך של שלב ״בעבודה״ נמחק". */
+export function droppedDatesText(dropped: readonly string[]): string {
+  const names = dropped.map((d) => `״${d}״`).join(", ");
+  return dropped.length === 1
+    ? `נשמר. התאריך של שלב ${names} נמחק`
+    : `נשמר. התאריכים של השלבים ${names} נמחקו`;
 }
 
 /** Card line: "הבא: X · 3 לקנות · ₪2,250 מתוך ₪2,500". Ideas: just the first task. Done: no "הבא". */

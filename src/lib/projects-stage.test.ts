@@ -8,6 +8,8 @@ import {
   cardLine,
   decodeStageState,
   DEFAULT_STATUS,
+  droppedDatesText,
+  stageMovedText,
   getProject,
   homeProjectsText,
   ideasText,
@@ -59,8 +61,21 @@ describe("stage button", () => {
   });
   it("says what is left open", () => {
     expect(openItemsText({ openTasks: 0, toBuy: 0 })).toBe("");
-    expect(openItemsText({ openTasks: 1, toBuy: 1 })).toBe("נשארו משימה אחת ו-פריט אחד לקנות");
+    expect(openItemsText({ openTasks: 1, toBuy: 1 })).toBe("נשארו משימה אחת ופריט אחד לקנות");
+    expect(openItemsText({ openTasks: 8, toBuy: 1 })).toBe("נשארו 8 משימות ופריט אחד לקנות");
+    expect(openItemsText({ openTasks: 1, toBuy: 10 })).toBe("נשארו משימה אחת ו-10 דברים לקנות");
     expect(openItemsText({ openTasks: 7, toBuy: 10 })).toBe("נשארו 7 משימות ו-10 דברים לקנות");
+    expect(openItemsText({ openTasks: 0, toBuy: 1 })).toBe("נשארו פריט אחד לקנות");
+    expect(openItemsText({ openTasks: 3, toBuy: 0 })).toBe("נשארו 3 משימות");
+  });
+  it("toast after a move", () => {
+    expect(stageMovedText("הושלם")).toBe("הפרויקט הושלם");
+    expect(stageMovedText("בעבודה")).toBe("התחלנו לעבוד על הפרויקט");
+    expect(stageMovedText("רעיון")).toBe("הפרויקט חזר לרעיון");
+  });
+  it("toast after a move back names the dropped stages", () => {
+    expect(droppedDatesText(["בעבודה"])).toBe("נשמר. התאריך של שלב ״בעבודה״ נמחק");
+    expect(droppedDatesText(["בעבודה", "הושלם"])).toBe("נשמר. התאריכים של השלבים ״בעבודה״, ״הושלם״ נמחקו");
   });
 });
 
