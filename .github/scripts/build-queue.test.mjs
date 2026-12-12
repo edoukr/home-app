@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { answers, canDecide, decisionComment, decisionSteps, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { fetchRetry, tg, answers, canDecide, decisionComment, decisionSteps, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
 
 const issue = (number, labels, body = "", extra = {}) => ({
   number,
@@ -234,5 +234,89 @@ describe("deck decisions", () => {
     expect(verbs(decisionSteps(d("later"), approved))).toEqual(["edit 7 --remove-label", "comment 7 --body"]);
     expect(verbs(decisionSteps(d("later"), declined))).toEqual(["reopen 7", "comment 7 --body"]);
     expect(decisionSteps(d("no"), issue(7, ["ux", "agent:build"]))).toBeNull();
+  });
+});
+
+describe("fetchRetry", () => {
+  const res = (status, body = {}) => ({ status, json: async () => body });
+  const fast = (fetchFn, delays = [1, 3, 8]) => ({ delays, fetchFn, sleep: vi.fn(async () => {}) });
+
+  it("returns the first good answer without waiting", async () => {
+    const o = fast(vi.fn(async () => res(200)));
+    expect((await fetchRetry("u", {}, o)).status).toBe(200);
+    expect(o.sleep).not.toHaveBeenCalled();
+  });
+
+  it("retries network errors and 5xx with 1s, 3s, 8s backoff", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }))
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(res(502))
+      .mockResolvedValueOnce(res(200));
+    const o = fast(fetchFn, [1000, 3000, 8000]);
+    expect((await fetchRetry("u", {}, o)).status).toBe(200);
+    expect(o.sleep.mock.calls.map((c) => c[0])).toEqual([1000, 3000, 8000]);
+  });
+
+  it("does not retry 4xx", async () => {
+    const o = fast(vi.fn(async () => res(400)));
+    expect((await fetchRetry("u", {}, o)).status).toBe(400);
+    expect(o.fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws the last error after 3 retries", async () => {
+    const o = fast(
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    );
+    await expect(fetchRetry("u", {}, o)).rejects.toThrow("fetch failed");
+    expect(o.fetchFn).toHaveBeenCalledTimes(4);
+  });
+
+  it("returns the last 5xx after 3 retries", async () => {
+    const o = fast(vi.fn(async () => res(503)));
+    expect((await fetchRetry("u", {}, o)).status).toBe(503);
+    expect(o.fetchFn).toHaveBeenCalledTimes(4);
+  });
+
+  it("uses the default delays and real timers when not given", async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValueOnce(res(200));
+    const p = fetchRetry("u", {}, { fetchFn });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await p).status).toBe(200);
+    vi.useRealTimers();
+  });
+});
+
+describe("tg", () => {
+  const opts = (fetchFn) => ({ delays: [0], fetchFn, sleep: async () => {} });
+  const res = (body) => ({ status: 200, json: async () => body });
+
+  it("does nothing without a token", async () => {
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    expect(await tg("sendMessage", {})).toBeNull();
+  });
+
+  it("returns the result, or null when Telegram says not ok", async () => {
+    process.env.TELEGRAM_BOT_TOKEN = "t";
+    expect(await tg("m", {}, opts(async () => res({ ok: true, result: [1] })))).toEqual([1]);
+    expect(await tg("m", {}, opts(async () => res({ ok: false, description: "bad" })))).toBeNull();
+    expect(await tg("m", {}, opts(async () => res({ ok: true })))).toBeNull();
+  });
+
+  it("logs and returns null when the network keeps failing", async () => {
+    process.env.TELEGRAM_BOT_TOKEN = "t";
+    const reset = async () => {
+      throw new TypeError("fetch failed", { cause: { code: "ETIMEDOUT" } });
+    };
+    const plain = async () => {
+      throw new Error("boom");
+    };
+    expect(await tg("m", {}, opts(reset))).toBeNull();
+    expect(await tg("m", {}, opts(plain))).toBeNull();
+    delete process.env.TELEGRAM_BOT_TOKEN;
   });
 });
