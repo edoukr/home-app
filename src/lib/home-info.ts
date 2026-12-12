@@ -4,7 +4,7 @@ import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { EMPTY_PANTRY_TEXT, listItems, lowCountText, type Item } from "@/lib/inventory";
 import { loadHomeMeal, loadSyncedSections } from "@/lib/meals";
 import { allLines } from "@/lib/shopping";
-import { homeProjectsText, listOpenTasks, listProjects } from "@/lib/projects";
+import { devicesOnText, loadSmartHome, type SmartHomeResult } from "@/lib/smart-home";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import { choresText } from "@/lib/chores";
 import { loadToday } from "@/lib/meal-tasks";
@@ -66,21 +66,25 @@ export type HomeInfo = {
 };
 
 /** Everything the home screen shows besides the plan itself. */
-export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<HomeInfo> {
+export async function loadHomeInfo(
+  db: Db,
+  now: Date = new Date(),
+  loadHouse: () => Promise<SmartHomeResult> = () => loadSmartHome({ now }),
+): Promise<HomeInfo> {
   const today = todayIso(now);
   const month = monthOf(today);
   const pantryLoad = listItems(db);
-  const [monthExpenses, budgets, sections, projects, tasks, chores, pantry, users, meal] = await Promise.all([
+  const [monthExpenses, budgets, sections, chores, pantry, users, meal, house] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
     pantryLoad.then((items) => loadSyncedSections(db, now, { items })),
-    listProjects(db),
-    listOpenTasks(db),
     loadToday(db),
     pantryLoad,
     // A tiny collection: list it once with the rest instead of a round trip after them.
     db.repo<User>("users").list(),
     loadHomeMeal(db, now),
+    // Home Assistant down or not set up: no live line, never an error on the home screen.
+    loadHouse().catch((): SmartHomeResult => ({ ok: false, reason: "down" })),
   ]);
 
   // The newest expense may be from an earlier month.
@@ -98,8 +102,8 @@ export async function loadHomeInfo(db: Db, now: Date = new Date()): Promise<Home
     rooms: {
       work: monthTotalText(monthExpenses, budgets),
       kitchen: missingItemsText(allLines(sections), pantry.length),
-      workshop: homeProjectsText(projects, tasks),
       service: choresText(chores.today),
+      ...(house.ok ? { "smart-home": devicesOnText(house.view) } : {}),
     },
     lastExpense: lastExpenseText(recent, names, today),
     meal,

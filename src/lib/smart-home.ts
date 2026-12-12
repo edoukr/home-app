@@ -270,6 +270,14 @@ export function lightsOnText(count: number): string {
   return `${count} אורות דולקים`;
 }
 
+/** The plan's live line: lights and ACs that are on. "הכול כבוי", "מכשיר אחד פועל", "2 מכשירים פועלים". */
+export function devicesOnText(view: Pick<SmartHomeView, "rooms">): string {
+  const count = view.rooms.reduce((n, r) => n + r.lights.filter((l) => l.on).length + r.acs.filter((a) => a.on).length, 0);
+  if (count === 0) return "הכול כבוי";
+  if (count === 1) return "מכשיר אחד פועל";
+  return `${count} מכשירים פועלים`;
+}
+
 // ---------- Actions ----------
 
 export const COMMAND_KINDS = [

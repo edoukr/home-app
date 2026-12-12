@@ -22,20 +22,19 @@ describe("room tabs", () => {
     ]);
   });
 
-  it("workshop: פרויקטים, בית חכם; service: היום, כל המטלות, ספר הבית", () => {
-    expect(rows("workshop")).toEqual([
-      ["פרויקטים", "/projects"],
-      ["בית חכם", "/smart-home"],
-    ]);
+  it("service: היום, כל המטלות, פרויקטים, ספר הבית; there is no workshop", () => {
     expect(rows("service")).toEqual([
       ["היום", "/chores"],
       ["כל המטלות", "/chores/all"],
+      ["פרויקטים", "/projects"],
       ["ספר הבית", "/house-book"],
     ]);
+    expect(Object.keys(ROOMS)).not.toContain("workshop");
+    expect(tabAt("/projects")).toEqual({ room: "service", tab: "projects" });
   });
 
   it("each room's paint matches its band", () => {
-    expect(Object.values(ROOMS).map((r) => r.paint)).toEqual(["sage", "ochre", "sky", "rose"]);
+    expect(Object.values(ROOMS).map((r) => r.paint)).toEqual(["sage", "ochre", "rose"]);
   });
 
   it("first tab goes plain; siblings carry from=/ ; the budget form comes back to the office", () => {

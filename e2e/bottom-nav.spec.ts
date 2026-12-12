@@ -5,8 +5,8 @@ const TABS = [
   { label: "בית", href: "/" },
   { label: "מטבח", href: "/inventory" },
   { label: "משרד", href: "/expenses" },
-  { label: "סדנה", href: "/projects" },
   { label: "שירות", href: "/chores" },
+  { label: "בית חכם", href: "/smart-home" },
 ];
 
 test("not shown on the login page", async ({ page }) => {
@@ -17,7 +17,7 @@ test("not shown on the login page", async ({ page }) => {
 test("bar is on every room, tabs are 44px+, and the current room is marked", async ({ page }) => {
   await signIn(page);
   const nav = page.getByRole("navigation", { name: "חדרים" });
-  for (const path of ["/", "/inventory", "/expenses", "/projects", "/chores"]) {
+  for (const path of ["/", "/inventory", "/expenses", "/projects", "/chores", "/smart-home"]) {
     await page.goto(path);
     await expect(nav).toBeVisible();
     await expect(nav.getByRole("link")).toHaveCount(5);
@@ -27,7 +27,7 @@ test("bar is on every room, tabs are 44px+, and the current room is marked", asy
     }
   }
   // בית is at the inline-start (right in RTL).
-  const home = (await nav.getByRole("link", { name: "בית" }).boundingBox())!;
+  const home = (await nav.getByRole("link", { name: "בית", exact: true }).boundingBox())!;
   const service = (await nav.getByRole("link", { name: "שירות" }).boundingBox())!;
   expect(home.x).toBeGreaterThan(service.x);
 });
@@ -93,6 +93,14 @@ test("kitchen sub-pages keep מטבח active, settings highlights nothing", asyn
   await expect(nav.locator("[aria-current]")).toHaveCount(0);
 });
 
+test("the smart-home page highlights בית חכם", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/smart-home");
+  const nav = page.getByRole("navigation", { name: "חדרים" });
+  await expect(nav.getByRole("link", { name: "בית חכם" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "שירות" })).not.toHaveAttribute("aria-current", "page");
+});
+
 test("home is one tap from a project page", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects/new");
@@ -100,8 +108,8 @@ test("home is one tap from a project page", async ({ page }) => {
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByRole("heading", { name: "צביעת הסלון", level: 1 })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "חדרים" });
-  await expect(nav.getByRole("link", { name: "סדנה" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "שירות" })).toHaveAttribute("aria-current", "page");
   await shot(page, "bottom-nav");
-  await nav.getByRole("link", { name: "בית" }).click();
+  await nav.getByRole("link", { name: "בית", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });

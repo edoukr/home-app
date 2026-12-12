@@ -42,7 +42,7 @@ test("the back link label matches where it goes after returning from a sub-scree
 
 test("room pages have no back link; sub-screens name their parent", async ({ page }) => {
   await signIn(page);
-  for (const room of ["/chores", "/inventory", "/expenses", "/projects"]) {
+  for (const room of ["/chores", "/inventory", "/expenses"]) {
     await page.goto(room);
     await expect(page.locator("a.back")).toHaveCount(0);
   }
@@ -57,7 +57,7 @@ test("room pages have no back link; sub-screens name their parent", async ({ pag
   // A fresh tab has no earlier page: the label is the default parent.
   const fresh = await page.context().newPage();
   await fresh.goto("/projects/new");
-  await expect(fresh.locator("a.back")).toHaveText("→ סדנה");
+  await expect(fresh.locator("a.back")).toHaveText("→ פרויקטים");
 });
 
 test("new project is named on the next screen's back link", async ({ page }) => {

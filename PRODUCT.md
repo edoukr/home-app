@@ -66,10 +66,12 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
-- **חדר עבודה**: expenses, budgets, trends, bank and Gmail sync.
-- **מטבח**: pantry, shopping list, meals.
-- **סדנה**: home projects, smart home.
-- **שירות**: chores and maintenance. Chores are the house's, not a person's (rules 1-3).
+The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
+- **משרד** (ochre): expenses, budgets, bills, trends, bank and Gmail sync.
+- **מטבח** (sage): pantry, shopping list, meals.
+- **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
+- **בית חכם** (lilac): devices and scenarios. One page, no tabs. Its plan tile shows how many
+  devices are on; with Home Assistant unreachable it shows no live line.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both.
 

@@ -52,7 +52,7 @@ const LABELS: Record<string, string> = {
   "/expenses/budgets": "תקציב חודשי",
   "/expenses/inbox": "תנועות מהבנק לאישור",
   "/meals": "מטבח · ארוחות",
-  "/projects": "סדנה",
+  "/projects": "פרויקטים",
   "/smart-home": "בית חכם",
   "/chores": "שירות",
   "/chores/all": "כל המטלות",
@@ -161,8 +161,8 @@ export const NAV_TABS: readonly NavTab[] = [
   { href: "/", label: "בית", prefixes: [] },
   { href: "/inventory", label: "מטבח", prefixes: ["/inventory", "/meals"] },
   { href: "/expenses", label: "משרד", prefixes: ["/expenses"] },
-  { href: "/projects", label: "סדנה", prefixes: ["/projects"] },
-  { href: "/chores", label: "שירות", prefixes: ["/chores"] },
+  { href: "/chores", label: "שירות", prefixes: ["/chores", "/projects", "/house-book"] },
+  { href: "/smart-home", label: "בית חכם", prefixes: ["/smart-home"] },
 ];
 
 /** The tab to highlight for `path`, or null (e.g. /settings/*). Home only matches "/". */

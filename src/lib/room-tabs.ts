@@ -37,20 +37,13 @@ export const ROOMS = {
       { key: "budgets", label: "תקציב", href: "/expenses/budgets", from: "/expenses" },
     ],
   },
-  workshop: {
-    title: "סדנה",
-    paint: "sky",
-    tabs: [
-      { key: "projects", label: "פרויקטים", href: "/projects" },
-      { key: "smart-home", label: "בית חכם", href: "/smart-home", from: "/" },
-    ],
-  },
   service: {
     title: "שירות",
     paint: "rose",
     tabs: [
       { key: "today", label: "היום", href: "/chores" },
       { key: "all", label: "כל המטלות", href: "/chores/all", from: "/" },
+      { key: "projects", label: "פרויקטים", href: "/projects", from: "/" },
       { key: "book", label: "ספר הבית", href: "/house-book", from: "/" },
     ],
   },

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { BackLink } from "@/app/back-link";
+import { safeFrom } from "@/lib/nav";
 import { RoomTabs } from "../room-tabs";
 import { DeletedToast } from "./deleted-toast";
 import { cardLine, deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
@@ -28,9 +30,10 @@ function Card({ s }: { s: ProjectSummary }) {
   );
 }
 
-export default async function ProjectsPage(props: { searchParams: Promise<{ show?: string; deleted?: string | string[] }> }) {
+export default async function ProjectsPage(props: { searchParams: Promise<{ show?: string; deleted?: string | string[]; from?: string | string[] }> }) {
   await connection();
   const params = await props.searchParams;
+  const from = safeFrom(params.from);
   const group = parseGroup(params.show);
   const db = getDb();
   const deletedId = Array.isArray(params.deleted) ? params.deleted[0] : params.deleted;
@@ -43,10 +46,12 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
   return (
     <main>
       {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
-      <header className="room-header" data-paint="sky">
-        <h1>סדנה</h1>
+      <BackLink href="/chores" from={from} />
+      <header className="room-header" data-paint="rose">
+        <h1>שירות</h1>
+        <p>פרויקטים בבית</p>
       </header>
-      <RoomTabs room="workshop" current="projects" />
+      <RoomTabs room="service" current="projects" />
 
       <div className="inv-actions">
         <Link href="/projects/new" className="button">+ פרויקט</Link>

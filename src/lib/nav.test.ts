@@ -55,7 +55,7 @@ describe("labels", () => {
     expect(screenLabel("/inventory?x=1")).toBe("מטבח");
     expect(screenLabel("/inventory/shopping")).toBe("מטבח · קניות");
     expect(screenLabel("/expenses")).toBe("משרד");
-    expect(screenLabel("/projects")).toBe("סדנה");
+    expect(screenLabel("/projects")).toBe("פרויקטים");
     expect(screenLabel("/smart-home")).toBe("בית חכם");
     expect(screenLabel("/chores")).toBe("שירות");
     expect(screenLabel("/projects/p1")).toBe("פרויקט");

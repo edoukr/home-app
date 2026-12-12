@@ -14,10 +14,10 @@ Repo, CI, branch protection, Terraform, auto-deploy, Google login, budget kill s
 
 ## The house: 4 rooms
 The home screen is a floor plan of 4 rooms. Everything lives in one of them.
-- **חדר עבודה** (ochre): הוצאות, תקציב, מגמות
+- **משרד** (ochre): הוצאות, תקציב, חשבונות
 - **מטבח** (sage): מלאי, קניות, ארוחות
-- **סדנה** (sky): פרויקטים (smart home later)
-- **שירות** (rose): מטלות and maintenance
+- **שירות** (rose): מטלות, פרויקטים, ספר הבית
+- **בית חכם** (lilac): מכשירים, תרחישים
 
 ## Stage 1 — First value — DONE
 - Expenses: quick-add, list, edit/delete, categories, monthly total
@@ -26,7 +26,7 @@ The home screen is a floor plan of 4 rooms. Everything lives in one of them.
 ## Stage 2 — Kitchen and the rest of the house — DONE
 - מטבח: inventory (items, locations, where to buy), "running low" list, shopping list with learned refill rates, meals
 - שירות: chores (today, week, recurring)
-- סדנה: projects (todo, to-buy list, photos)
+- שירות: projects (todo, to-buy list, photos)
 - Management: settings, shopping places, sync history, audit, monitoring
 
 ## Stage 3 — Automation — DONE
