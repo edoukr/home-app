@@ -2,7 +2,7 @@ import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
 import { addExpense, isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
 import type { MediaModel } from "@/lib/gemini";
-import { amountText } from "@/lib/capture";
+import { amountText } from "@/lib/amount-text";
 import { COLLECTION as INVENTORY, listItems, MAX_QUANTITY, STATE_LABELS, type Item } from "@/lib/inventory";
 import { MAX_ITEM_QUANTITY, MAX_ITEMS, validateParsed, type ReceiptItem } from "@/lib/receipts";
 import { cleanText } from "@/lib/riseup";

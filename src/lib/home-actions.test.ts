@@ -4,13 +4,13 @@ import { HOME_ACTIONS, cleanHidden, loadHiddenActions, saveHiddenActions } from 
 import type { User } from "./users";
 
 describe("home actions", () => {
-  it("are the four quick buttons, in screen order", () => {
-    expect(HOME_ACTIONS.map((a) => a.key)).toEqual(["expense", "shopping", "voice", "receipt"]);
+  it("are the three quick buttons, in screen order", () => {
+    expect(HOME_ACTIONS.map((a) => a.key)).toEqual(["expense", "shopping", "receipt"]);
   });
 
-  it("cleanHidden keeps known keys once, in screen order", () => {
-    expect(cleanHidden(["receipt", "x", "voice", "voice"])).toEqual(["voice", "receipt"]);
-    expect(cleanHidden("voice")).toEqual([]);
+  it("cleanHidden keeps known keys once, in screen order; the old voice key is dropped", () => {
+    expect(cleanHidden(["receipt", "x", "voice", "shopping", "shopping"])).toEqual(["shopping", "receipt"]);
+    expect(cleanHidden("receipt")).toEqual([]);
     expect(cleanHidden(undefined)).toEqual([]);
   });
 
@@ -23,8 +23,8 @@ describe("home actions", () => {
   it("hides and shows per person, keeping the rest of the user", async () => {
     const db = createMemoryDb();
     await db.repo<User>("users").set("a@x.com", { name: "Dana", displayName: "דנה" });
-    expect(await saveHiddenActions(db, "a@x.com", ["voice"])).toEqual(["voice"]);
-    expect(await saveHiddenActions(db, "a@x.com", ["voice", "expense", "bogus"])).toEqual(["expense", "voice"]);
+    expect(await saveHiddenActions(db, "a@x.com", ["shopping"])).toEqual(["shopping"]);
+    expect(await saveHiddenActions(db, "a@x.com", ["shopping", "expense", "bogus"])).toEqual(["expense", "shopping"]);
     expect(await saveHiddenActions(db, "a@x.com", ["expense"])).toEqual(["expense"]);
     expect(await loadHiddenActions(db, "a@x.com")).toEqual(["expense"]);
     expect(await loadHiddenActions(db, "b@x.com")).toEqual([]);

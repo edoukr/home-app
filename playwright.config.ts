@@ -2,18 +2,13 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
 
-const PHONE = {
-  ...devices["Pixel 7"],
-  permissions: ["microphone"],
-  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
-};
+const PHONE = { ...devices["Pixel 7"] };
 const CHORE_TICKS = /chores(-already|-no-names)?\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
   retries: process.env.CI ? 1 : 0,
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
-  // A fake microphone, so the voice test can record without a person.
   projects: [
     {
       name: "mobile",

@@ -4,6 +4,8 @@ import { getDb } from "@/lib/db";
 import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { RoomTabs } from "../room-tabs";
+import { RoomBand } from "../room-band";
+import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
 import { cardLine, deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
@@ -47,15 +49,9 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
     <main>
       {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
       <BackLink href="/chores" from={from} />
-      <header className="room-header" data-paint="rose">
-        <h1>שירות</h1>
-        <p>פרויקטים בבית</p>
-      </header>
+      <RoomBand room="service" paint="rose" title="שירות" />
       <RoomTabs room="service" current="projects" />
-
-      <div className="inv-actions">
-        <Link href="/projects/new" className="button">+ פרויקט</Link>
-      </div>
+      <BottomAction href="/projects/new">+ פרויקט</BottomAction>
 
       {all.length > 0 && (
         <nav className="proj-tiles" aria-label="סינון לפי מצב">

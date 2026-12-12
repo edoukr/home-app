@@ -205,7 +205,10 @@ test("stores: an old form cannot undo someone else's change", async ({ page, con
 
     await page.getByRole("checkbox", { name: "קפה ותה" }).check();
     await page.getByRole("button", { name: "שמירה" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "מישהו שינה את זה בינתיים" })).toBeVisible();
+    const conflict = page.getByRole("alert").filter({ hasText: "מישהו שינה את זה בינתיים" });
+    await expect(conflict).toBeVisible();
+    await expect(conflict).toBeInViewport();
+    await expect(conflict).toBeFocused();
     await expect(page).toHaveURL(url);
 
     await page.getByRole("button", { name: "טעינה מחדש" }).click();

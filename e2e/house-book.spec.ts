@@ -8,7 +8,7 @@ test("house book: warranty and technician in one view, upkeep becomes a chore", 
   await expect(page).toHaveURL(/\/house-book\?from=%2F$/);
   await expect(page.getByText("הספר ריק")).toBeVisible();
 
-  await page.getByRole("link", { name: "+ פריט חדש" }).click();
+  await page.getByRole("link", { name: "+ פריט" }).click();
   await page.getByLabel("מה זה").fill("מדיח כלים");
   await page.getByLabel("איפה בבית (לא חובה)").fill("מטבח");
   await page.getByLabel("תאריך קנייה (לא חובה)").fill("3.12.2033");
@@ -20,7 +20,7 @@ test("house book: warranty and technician in one view, upkeep becomes a chore", 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/house-book$/);
 
-  await page.getByRole("link", { name: "+ פריט חדש" }).click();
+  await page.getByRole("link", { name: "+ פריט" }).click();
   await page.getByLabel("מה זה").fill("תנור ישן");
   await page.getByLabel("אחריות עד (לא חובה)").fill("01/01/2020");
   await page.getByRole("button", { name: "שמירה" }).click();

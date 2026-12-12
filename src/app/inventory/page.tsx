@@ -27,6 +27,8 @@ import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount, formatQuantity, stepFor } from "@/lib/units";
 import { STARTER_TITLE } from "@/lib/starter-pantry";
 import { RoomTabs } from "@/app/room-tabs";
+import { RoomBand } from "@/app/room-band";
+import { BottomAction } from "@/app/bottom-action";
 import { setViewAction } from "./actions";
 import { SheetProvider, SuggestionRow, type RowData } from "./item-row";
 import { CountList, type CountRow } from "./count-list";
@@ -99,14 +101,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
   return (
     <main>
-      <header className="room-header" data-paint="sage">
-        <h1>מטבח</h1>
-      </header>
+      <RoomBand room="kitchen" paint="sage" title="מטבח" />
       <RoomTabs room="kitchen" current="inventory" />
-
-      <div className="inv-actions">
-        <Link href="/inventory/new" className="button">+ פריט</Link>
-      </div>
+      <BottomAction href="/inventory/new">+ פריט</BottomAction>
 
       {query.undo && query.gone && <DeleteToast key={query.undo} undoId={query.undo} text={query.gone.slice(0, 80)} />}
       {query.bought && query.done && <DeleteToast key={query.bought} kind="bought" undoId={query.bought} text={query.done.slice(0, 80)} />}

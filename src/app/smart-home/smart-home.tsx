@@ -23,7 +23,8 @@ import { withFrom } from "@/lib/nav";
 import { sceneAction, smartHomeAction } from "./actions";
 import { reloadIfNewVersion } from "../new-version";
 import { AcRow, LightRow, Switch, TapLine, type Send } from "./rows";
-import { Sheet } from "./sheet";
+import { Sheet } from "../sheet";
+import { RoomBand } from "../room-band";
 
 const POLL_MS = 10_000;
 /** Holding a room on the map this long opens its sheet instead of switching its lights. */
@@ -179,19 +180,13 @@ export function SmartHome({
 
   return (
     <div className="ha">
-      <header className="room-header ha-band" data-paint="lilac">
-        <div>
-          <h1>בית חכם</h1>
-          {outside && (
-            <small className="ha-outside" data-testid="outside-temp">
-              בחוץ {outside.value}
-            </small>
-          )}
-        </div>
-        <button type="button" className="ha-more" aria-label="הגדרות בית חכם" aria-haspopup="dialog" onClick={() => setMore(true)}>
-          ⋯
-        </button>
-      </header>
+      <RoomBand
+        room="smart"
+        paint="lilac"
+        title="בית חכם"
+        meta={outside && <span data-testid="outside-temp">בחוץ {outside.value}</span>}
+        onMore={() => setMore(true)}
+      />
       {errorLine}
 
       <div className="ha-scenes" role="group" aria-label="תרחישים">

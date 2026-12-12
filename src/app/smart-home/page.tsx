@@ -5,6 +5,7 @@ import { safeFrom } from "@/lib/nav";
 import { FAILURE_TEXT, loadSmartHome } from "@/lib/smart-home";
 import { loadPlan, planLayout } from "@/lib/smart-home-map";
 import { loadLastScene } from "@/lib/smart-home-scenes";
+import { RoomBand } from "../room-band";
 import { SmartHome } from "./smart-home";
 
 export default async function SmartHomePage(props: PageProps<"/smart-home">) {
@@ -17,9 +18,7 @@ export default async function SmartHomePage(props: PageProps<"/smart-home">) {
     return (
       <main>
         <BackLink href="/" from={from} />
-        <header className="room-header" data-paint="lilac">
-          <h1>בית חכם</h1>
-        </header>
+        <RoomBand room="smart" paint="lilac" title="בית חכם" />
         <div className="empty" data-testid="ha-off">
           <strong>{FAILURE_TEXT[result.reason].title}</strong>
           {FAILURE_TEXT[result.reason].hint}

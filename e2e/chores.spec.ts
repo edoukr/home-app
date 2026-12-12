@@ -166,7 +166,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.emulateMedia({ colorScheme: "light" });
   await shot(page, "chores-all");
 
-  await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
+  await page.getByRole("link", { name: "+ מטלה" }).click();
   await page.getByLabel("שם המטלה").fill(`מדיח כלים ${u}`);
   // One row of chips; the days box and the size question are not there.
   await expect(page.getByLabel("כל כמה ימים")).toHaveCount(0);
@@ -183,7 +183,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(rows.filter({ hasText: u })).toContainText("כל 3 ימים");
 
   // Name and one tap is enough.
-  await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
+  await page.getByRole("link", { name: "+ מטלה" }).click();
   await page.getByLabel("שם המטלה").fill(`להשקות עציצים ${u}`);
   await page.getByRole("button", { name: "כל שבוע", exact: true }).click();
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -192,7 +192,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(rows).toHaveCount(base + 2);
 
   // "כל שבוע" is picked from the start. "אחר..." with nothing typed asks to pick; a bad number says so. Nothing is saved.
-  await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
+  await page.getByRole("link", { name: "+ מטלה" }).click();
   await expect(page.getByRole("button", { name: "כל שבוע", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("שם המטלה").fill("בדיקה");
   await page.getByRole("button", { name: "אחר..." }).click();

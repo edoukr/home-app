@@ -49,7 +49,7 @@ test("its own room from the plan; band, scenes, map and room list", async ({ pag
   await expect(page.getByRole("heading", { name: "בית חכם", level: 1 })).toBeVisible();
   await expect(page.locator(".room-header")).toHaveAttribute("data-paint", "lilac");
   await expect(page.getByTestId("outside-temp")).toHaveText("בחוץ 13.5°");
-  await expect(page.getByRole("button", { name: "הגדרות בית חכם" })).toBeVisible();
+  await expect(page.getByTestId("room-more")).toBeVisible();
 
   // Removed: movies button, voice capture, the "on now" list, the old scenes block.
   await expect(page.getByRole("link", { name: "סרטים וסדרות" })).toHaveCount(0);
@@ -158,7 +158,7 @@ test("scenes: one tap sets every light; the last one is filled", async ({ page }
 
 test("the ⋯ sheet: automations, movies link, connection", async ({ page }) => {
   await page.goto("/smart-home");
-  await page.getByRole("button", { name: "הגדרות בית חכם" }).click();
+  await page.getByTestId("room-more").click();
   const more = page.getByTestId("more-sheet");
   await expect(more).toBeVisible();
   await expect(page.getByTestId("ha-conn")).toHaveText("מחובר");

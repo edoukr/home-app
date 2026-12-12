@@ -1497,8 +1497,6 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 
 /* ---------- Voice capture (home) ---------- */
 .voice { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
-.voice-recording { background: var(--rose); color: var(--on-paint); }
-.voice-expense { display: flex; flex-direction: column; gap: 8px; }
 .voice .field-row { align-items: center; }
 
 /* Add forms folded behind one quiet line; the empty state keeps them open. */
@@ -1786,9 +1784,6 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 
 /* ---------- Smart home: band, scenes, house map, room list, sheet ---------- */
 :root { --lit-bright: #fff3b0; --lit-dim: #e8b923; }
-.ha-band { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.ha-outside { display: block; margin-top: 4px; font-size: 0.875rem; opacity: 0.8; }
-.ha-more { min-width: 44px; min-height: 44px; border: 2px solid currentColor; border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; }
 .ha-scenes { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding-block: 4px 12px; scrollbar-width: none; }
 .ha-scenes .chip-btn { flex: none; white-space: nowrap; }
 .ha-scenes .chip-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
@@ -1810,13 +1805,72 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .ha-room-row[data-paint="dim"] { background: var(--lit-dim); color: var(--on-paint); }
 .ha-link { color: var(--ink); text-decoration: none; }
 .ha-conn { margin: 0; min-height: 44px; display: flex; align-items: center; }
+.room-meta { display: block; margin-top: 4px; font-size: 0.875rem; opacity: 0.85; }
 
-.sheet { position: fixed; inset: auto 0 0 0; margin: 0; padding: 0; width: 100%; max-width: none; max-height: 82vh; border: 0; border-top: var(--outer-wall) solid var(--ink); border-radius: 16px 16px 0 0; background: var(--paper); color: var(--ink); overflow: hidden; }
-.sheet::backdrop { background: rgb(0 0 0 / 0.45); }
-.sheet-body { max-height: 82vh; overflow-y: auto; padding: 8px 20px calc(20px + env(safe-area-inset-bottom)); }
-.sheet-handle { display: block; width: 40px; height: 4px; margin: 4px auto 8px; border-radius: 2px; background: var(--ink-soft); }
-.sheet-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.sheet-head h2 { flex: 1; margin: 0; font-size: 1.4rem; }
-.sheet-close { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
-.sheet-group { margin-block: 12px; padding: 8px 12px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); }
-.sheet-group h3 { margin: 4px 0; font-size: 0.875rem; color: var(--ink-soft); }
+/* ---------- Room band "⋯", bottom sheet, bottom action (#838) ---------- */
+.room-more {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  inline-size: 44px;
+  block-size: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--on-paint);
+  background: transparent;
+  border: 1.5px solid currentColor;
+  border-block-end-width: 4px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.sheet {
+  inline-size: 100%;
+  max-inline-size: 560px;
+  max-block-size: 82dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 20px calc(16px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--wall) solid var(--ink);
+  border-block-end: 0;
+  border-radius: 16px 16px 0 0;
+  animation: sheet-in 220ms var(--ease-out) backwards;
+}
+.sheet-handle { align-self: center; inline-size: 44px; block-size: 5px; margin-block: 4px 8px; border-radius: 3px; background: var(--ink-soft); opacity: 0.5; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-head h2 { margin: 0; font-size: 1.3rem; }
+.sheet-close { min-inline-size: 44px; min-block-size: 44px; padding: 0; background: transparent; color: var(--ink); border: 0; font-size: 1.2rem; cursor: pointer; }
+.sheet-body { overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 16px; padding-block: 8px; }
+.sheet-group { border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 8px 12px; }
+.sheet-group h3 { margin: 0 0 4px; font-size: 0.85rem; color: var(--ink-soft); font-weight: 700; }
+.sheet-group ul { list-style: none; margin: 0; padding: 0; }
+.sheet-group li + li { border-block-start: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper)); }
+.sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; color: var(--ink); text-decoration: none; }
+.sheet-row small { display: block; color: var(--ink-soft); font-size: 0.85rem; }
+
+.bottom-action {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  z-index: 15;
+  padding: 10px 20px;
+  background: var(--paper);
+}
+.bottom-action .button { display: flex; inline-size: 100%; max-inline-size: 560px; margin-inline: auto; text-decoration: none; }
+/* Room for it under the page's end (the footer lives outside main), and the toasts sit above it. */
+body:has(.bottom-action) { padding-bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
+body:has(.bottom-action) .toast { bottom: calc(88px + var(--nav-h) + env(safe-area-inset-bottom)); }
+main:not([aria-busy="true"]) > .bottom-action { animation: none; }

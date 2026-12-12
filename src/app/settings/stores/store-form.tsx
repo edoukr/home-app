@@ -39,7 +39,13 @@ export function StoreForm({
   const projectNote = ownerNote(projectOwner, projectTicked);
 
   // After a failed save the form is long and the errors are above the button: go to the first one.
+  const messageRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
+    if (state.message) {
+      messageRef.current?.scrollIntoView({ block: "center" });
+      messageRef.current?.focus();
+      return;
+    }
     if (!state.errors || Object.keys(state.errors).length === 0) return;
     const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     if (field) field.focus();
@@ -51,7 +57,7 @@ export function StoreForm({
       {id && <input type="hidden" name="id" value={id} />}
       {id && version !== undefined && <input type="hidden" name="version" value={version} />}
       {state.message && (
-        <p className="field-error" role="alert">
+        <p ref={messageRef} tabIndex={-1} className="field-error" role="alert">
           {state.message}{" "}
           <button type="button" className="text-button" onClick={() => window.location.reload()}>טעינה מחדש</button>
         </p>
