@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { ERRORS, STATUSES } from "@/lib/projects";
 import { saveProject, type ProjectFormState } from "./actions";
 
@@ -24,6 +24,9 @@ export function ProjectForm({
   const [state, action, pending] = useActionState<ProjectFormState, FormData>(saveProject, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
+  // Stages after the chosen one have no date field: a date typed there would be dropped on save.
+  const [picked, setPicked] = useState(v.status);
+  const reached = statuses.indexOf(picked);
 
   return (
     // A new `version` (someone else saved first) remounts the form with their values.
@@ -44,7 +47,7 @@ export function ProjectForm({
         <div className="chips">
           {statuses.map((s) => (
             <label key={s} className="chip">
-              <input type="radio" name="status" value={s} defaultChecked={v.status === s} required />
+              <input type="radio" name="status" value={s} defaultChecked={v.status === s} onChange={() => setPicked(s)} required />
               <span>{s}</span>
             </label>
           ))}
@@ -62,7 +65,7 @@ export function ProjectForm({
         <fieldset className="field">
           <legend>תאריכי שלבים</legend>
           {statuses.map((s, i) => (
-            <label key={s} className="field">
+            <label key={s} className="field" style={reached >= 0 && i > reached ? { display: "none" } : undefined}>
               <span>{s}</span>
               <input
                 name={`date${i}`}
