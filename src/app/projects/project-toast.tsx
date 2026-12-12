@@ -27,7 +27,7 @@ export function ProjectToast({
   useEffect(() => {
     window.scrollTo(0, 0);
     const url = new URL(window.location.href);
-    for (const key of ["moved", "undo"]) url.searchParams.delete(key);
+    for (const key of ["added", "moved", "undo"]) url.searchParams.delete(key);
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
     const timer = setTimeout(() => setOpen(false), SECONDS * 1000);
     return () => clearTimeout(timer);
@@ -36,7 +36,7 @@ export function ProjectToast({
   if (!open) return null;
   return (
     <div className="toast" role="status" data-testid="project-toast">
-      <span>{message}</span>
+      <span className={firstTask ? "toast-nowrap" : undefined}>{message}</span>
       {firstTask && <FirstTaskLink />}
       {undo !== "" && (
         <form action={undoStageAction}>
@@ -45,6 +45,7 @@ export function ProjectToast({
           <button type="submit" className="toast-btn">ביטול</button>
         </form>
       )}
+      <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setOpen(false)}>✕</button>
     </div>
   );
 }

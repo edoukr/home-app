@@ -51,3 +51,25 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await page.goto("/inventory/shopping");
   await expect(page.getByText(paint)).toHaveCount(0);
 });
+
+test("project-added toast shows once, on one line, and can be closed", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(`חד פעמי ${Date.now()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  const toast = page.getByTestId("project-toast");
+  await expect(toast).toContainText("הפרויקט נוסף");
+  await expect(page).not.toHaveURL(/added=/);
+  const text = toast.locator("span");
+  const box = await text.boundingBox();
+  const lineHeight = await text.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 24);
+  expect(box!.height).toBeLessThan(lineHeight * 1.5);
+
+  await toast.getByRole("button", { name: "סגירה" }).click();
+  await expect(toast).toHaveCount(0);
+
+  // No task yet: a reload must not bring the toast back.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+});

@@ -24,7 +24,7 @@ test("project: back after create skips the blank form", async ({ page }) => {
   await page.getByRole("link", { name: "+ פרויקט" }).click();
   await page.getByLabel("שם הפרויקט").fill(`חזרה ${Date.now()}`);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/projects\/[^/]+\?added=1$/);
+  await expect(page).toHaveURL(/\/projects\/(?!new)[^/?]+/);
   await page.goBack();
   await expect(page).toHaveURL(/\/projects$/);
 });
