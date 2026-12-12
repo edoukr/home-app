@@ -24,12 +24,14 @@ async function expectCall(page: Page, call: Call) {
   await expect.poll(() => calls(page)).toContainEqual(call);
 }
 
-test("reached from סדנה; shows temperatures, scripts, rooms and automations", async ({ page }) => {
-  await page.goto("/projects");
-  await page.getByRole("button", { name: "בית חכם", exact: true }).click();
-  await expect(page).toHaveURL(/\/smart-home\?from=%2F$/);
-  await expect(page.getByRole("heading", { name: "סדנה", level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "בית חכם", exact: true })).toHaveAttribute("aria-pressed", "true");
+test("its own room from the plan; shows temperatures, scripts, rooms and automations", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".plan").getByRole("link", { name: /בית חכם/ }).click();
+  await expect(page).toHaveURL(/\/smart-home$/);
+  await expect(page.getByRole("heading", { name: "בית חכם", level: 1 })).toBeVisible();
+  await expect(page.locator(".room-header")).toHaveAttribute("data-paint", "lilac");
+  await expect(page.getByRole("group", { name: "בית חכם" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "משימות" })).toHaveCount(0);
 
   await expect(page.getByTestId("lights-on")).toHaveText("2 אורות דולקים");
   const temps = page.getByRole("list", { name: "טמפרטורות" }).getByRole("listitem");
@@ -51,8 +53,6 @@ test("reached from סדנה; shows temperatures, scripts, rooms and automations"
   await expect(automations.nth(1)).toContainText("רץ לאחרונה: 01/12/2026 19:00");
   await expect(page.getByText("Undo")).toHaveCount(0);
 
-  // The to-do list stays at the bottom.
-  await expect(page.getByLabel("משימה חדשה")).toBeVisible();
   await shot(page, "smart-home");
 });
 
@@ -140,8 +140,13 @@ test("says when the house does not answer", async ({ page }) => {
   await page.request.post(`${FAKE}/__ha/status?code=502`);
   await page.goto("/smart-home");
   await expect(page.getByTestId("ha-off")).toContainText("אין חיבור לבית כרגע");
-  await expect(page.getByLabel("משימה חדשה")).toBeVisible();
 
+  // The home screen has no error and no live line for the room.
+  await page.goto("/");
+  await expect(page.locator(".room-smart-home .room-title")).toHaveText("בית חכם");
+  await expect(page.locator(".room-smart-home .room-live")).toHaveCount(0);
+
+  await page.goto("/smart-home");
   await page.request.post(`${FAKE}/__ha/status?code=401`);
   await page.reload();
   await expect(page.getByTestId("ha-off")).toContainText("Home Assistant לא מקבל את הטוקן");

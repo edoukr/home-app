@@ -12,11 +12,13 @@ test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }
   await signIn(page);
   await page.goto("/");
   const rooms = [
-    ["משרד", "/expenses", "הוצאות · תקציב · מגמות"],
+    ["משרד", "/expenses", "הוצאות · תקציב · חשבונות"],
     ["מטבח", "/inventory", "מלאי · קניות · ארוחות"],
-    ["סדנה", "/projects", "פרויקטים · בית חכם"],
-    ["שירות", "/chores", "מטלות · תחזוקה"],
+    ["שירות", "/chores", "מטלות · פרויקטים · ספר הבית"],
+    ["בית חכם", "/smart-home", "מכשירים · תרחישים"],
   ] as const;
+  await expect(page.locator(".plan .room-title")).toHaveText(["משרד", "מטבח", "שירות", "בית חכם"]);
+  await expect(page.locator(".room-smart-home .room-live")).toHaveText(/^(הכול כבוי|מכשיר אחד פועל|\d+ מכשירים פועלים)$/);
   await expect(page.locator(".plan a.room")).toHaveCount(4);
   for (const [title, href, holds] of rooms) {
     const room = page.locator(".plan a.room", { has: page.locator(".room-title", { hasText: title }) });

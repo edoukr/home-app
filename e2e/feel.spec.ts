@@ -33,9 +33,9 @@ test("floor plan: a room opens at once, its page already there", async ({ page }
   await page.goto("/");
   await expect(page.locator("main:not([aria-busy]) .plan")).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await hold(page, /\/projects(\?|$)/);
-  await page.locator(".plan").getByRole("link", { name: /סדנה/ }).click();
-  await expect(page.getByRole("link", { name: "+ פרויקט" })).toBeVisible({ timeout: 500 });
+  await hold(page, /\/chores(\?|$)/);
+  await page.locator(".plan").getByRole("link", { name: /שירות/ }).click();
+  await expect(page.getByRole("button", { name: "כל המטלות", exact: true })).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("route-loading")).toHaveCount(0);
 });
 
@@ -58,7 +58,7 @@ test("home opens at once from a room, rooms and numbers already there", async ({
   await page.goto("/projects");
   await page.waitForLoadState("networkidle");
   await hold(page, /localhost:\d+\/(\?|$)/);
-  await page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "בית" }).click();
+  await page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "בית", exact: true }).click();
   await expect(page.getByTestId("home-date")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("route-loading")).toHaveCount(0);
 });

@@ -13,8 +13,7 @@ async function hold(page: Page, path: RegExp) {
 
 const ROOMS = [
   { href: "/expenses", title: "משרד", paint: "ochre", tabs: ["החודש", "מגמות", "חשבונות", "תקציב"] },
-  { href: "/projects", title: "סדנה", paint: "sky", tabs: ["פרויקטים", "בית חכם"] },
-  { href: "/chores", title: "שירות", paint: "rose", tabs: ["היום", "כל המטלות", "ספר הבית"] },
+  { href: "/chores", title: "שירות", paint: "rose", tabs: ["היום", "כל המטלות", "פרויקטים", "ספר הבית"] },
 ] as const;
 
 test("each room has its tabs under the band, the first pressed in the room's paint", async ({ page }) => {
@@ -68,21 +67,17 @@ test("משרד: the budget tab leads back to the month", async ({ page }) => {
   await expect(page).toHaveURL(/\/expenses$/);
 });
 
-test("סדנה and שירות: tabs switch pages in place and back goes home", async ({ page }) => {
+test("שירות: tabs switch pages in place and back goes home", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  await page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "סדנה" }).click();
-  await page.getByRole("button", { name: "בית חכם", exact: true }).click();
-  await expect(page).toHaveURL(/\/smart-home\?from=%2F$/);
-  await expect(page.getByRole("button", { name: "בית חכם", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "פרויקטים", exact: true }).click();
-  await expect(page).toHaveURL(/\/projects$/);
-  await expect(page.locator("a.back")).toHaveCount(0);
-
   await page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "שירות" }).click();
   await expect(page).toHaveURL(/\/chores$/);
   await page.getByRole("button", { name: "כל המטלות", exact: true }).click();
   await expect(page).toHaveURL(/\/chores\/all\?from=%2F$/);
+  await page.getByRole("button", { name: "פרויקטים", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\?from=%2F$/);
+  await expect(page.getByRole("heading", { name: "שירות", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "פרויקטים", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "ספר הבית", exact: true }).click();
   await expect(page).toHaveURL(/\/house-book\?from=%2F$/);
   await expect(page.getByRole("heading", { name: "שירות", level: 1 })).toBeVisible();

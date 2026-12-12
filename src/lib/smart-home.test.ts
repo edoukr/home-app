@@ -5,6 +5,7 @@ import {
   applyCommand,
   buildView,
   COMMAND_KINDS,
+  devicesOnText,
   FAILURE_TEXT,
   formatDegrees,
   isApplied,
@@ -46,6 +47,19 @@ describe("formatting", () => {
     expect(lightsOnText(0)).toBe("כל האורות כבויים");
     expect(lightsOnText(1)).toBe("אור אחד דולק");
     expect(lightsOnText(4)).toBe("4 אורות דולקים");
+  });
+
+  it("counts devices on (lights and ACs) for the floor plan", () => {
+    const room = (lights: boolean[], acs: boolean[]) => ({
+      lights: lights.map((on) => ({ on })),
+      acs: acs.map((on) => ({ on })),
+    });
+    const of = (...rooms: ReturnType<typeof room>[]) => devicesOnText({ rooms: rooms as never });
+    expect(of()).toBe("הכול כבוי");
+    expect(of(room([false, false], [false]))).toBe("הכול כבוי");
+    expect(of(room([true, false], [false]))).toBe("מכשיר אחד פועל");
+    expect(of(room([true], [true]), room([false], []))).toBe("2 מכשירים פועלים");
+    expect(of(room([true, true, true], [true]), room([true], []))).toBe("5 מכשירים פועלים");
   });
 });
 

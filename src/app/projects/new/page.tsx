@@ -9,7 +9,7 @@ export default function NewProjectPage() {
   return (
     <main>
       <BackLink href="/projects" />
-      <header className="room-header" data-paint="sky">
+      <header className="room-header" data-paint="rose">
         <h1>פרויקט חדש</h1>
       </header>
       <ProjectForm

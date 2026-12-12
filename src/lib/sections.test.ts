@@ -11,8 +11,14 @@ describe("sections", () => {
     expect(SECTIONS.map((s) => [s.title, s.paint, s.href])).toEqual([
       ["משרד", "ochre", "/expenses"],
       ["מטבח", "sage", "/inventory"],
-      ["סדנה", "sky", "/projects"],
       ["שירות", "rose", "/chores"],
+      ["בית חכם", "lilac", "/smart-home"],
+    ]);
+    expect(SECTIONS.map((s) => s.holds)).toEqual([
+      "הוצאות · תקציב · חשבונות",
+      "מלאי · קניות · ארוחות",
+      "מטלות · פרויקטים · ספר הבית",
+      "מכשירים · תרחישים",
     ]);
   });
 
@@ -20,9 +26,9 @@ describe("sections", () => {
     expect(findSection("kitchen")?.title).toBe("מטבח");
   });
 
-  it("keeps smart home out of the plan but findable", () => {
-    expect(SECTIONS.some((s) => s.slug === "smart-home")).toBe(false);
-    expect(findSection("smart-home")?.todo).toBe(true);
+  it("has smart home on the plan and no workshop", () => {
+    expect(findSection("smart-home")?.title).toBe("בית חכם");
+    expect(findSection("workshop")).toBeUndefined();
   });
 
   it("returns undefined for unknown slug", () => {

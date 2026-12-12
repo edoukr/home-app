@@ -70,9 +70,8 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(card).toContainText("1 מתוך 2");
   await shot(page, "projects-cards");
 
-  await page.goto("/");
-  await expect(page.locator(".room-workshop .room-live")).toHaveText(/הבא: .+|(פרויקט אחד|\d+ פרויקטים) בעבודה/);
-  await shot(page, "home-project-next-task");
+  // Projects are a tab of שירות now.
+  await expect(page.getByRole("group", { name: "שירות" }).getByRole("button", { name: "פרויקטים", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("delete a to-buy item and a project (each asks first), done projects are folded", async ({ page }) => {

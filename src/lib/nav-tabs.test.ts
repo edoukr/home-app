@@ -7,8 +7,8 @@ describe("bottom bar", () => {
       ["בית", "/"],
       ["מטבח", "/inventory"],
       ["משרד", "/expenses"],
-      ["סדנה", "/projects"],
       ["שירות", "/chores"],
+      ["בית חכם", "/smart-home"],
     ]);
   });
   it("highlights home only on /", () => {
@@ -21,8 +21,11 @@ describe("bottom bar", () => {
     expect(activeTab("/meals")).toBe("/inventory");
     expect(activeTab("/meals/m1")).toBe("/inventory");
     expect(activeTab("/expenses/budgets?from=%2F")).toBe("/expenses");
-    expect(activeTab("/projects/p1/")).toBe("/projects");
+    expect(activeTab("/projects")).toBe("/chores");
+    expect(activeTab("/projects/p1/")).toBe("/chores");
+    expect(activeTab("/house-book")).toBe("/chores");
     expect(activeTab("/chores/all")).toBe("/chores");
+    expect(activeTab("/smart-home")).toBe("/smart-home");
   });
   it("does not match lookalike prefixes", () => {
     expect(activeTab("/inventoryx")).toBeNull();

@@ -2,7 +2,7 @@
 
 import { ROOMS } from "./room-tabs";
 
-export type Paint = "ochre" | "sage" | "sky" | "rose";
+export type Paint = "ochre" | "sage" | "sky" | "rose" | "lilac";
 
 export type RouteLook =
   | { kind: "home" }
@@ -14,8 +14,8 @@ const PAINT: Record<string, Paint> = {
   expenses: "ochre",
   inventory: "sage",
   meals: "sage",
-  projects: "sky",
-  "smart-home": "sky",
+  projects: "rose",
+  "smart-home": "lilac",
   settings: "sky",
   chores: "rose",
   "house-book": "rose",

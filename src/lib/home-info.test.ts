@@ -84,7 +84,6 @@ describe("loadHomeInfo", () => {
       rooms: {
         work: "₪0 החודש",
         kitchen: "להוסיף מה יש במטבח",
-        workshop: "אין פרויקט פעיל",
         service: serviceLine,
       },
       lastExpense: undefined,
@@ -105,7 +104,6 @@ describe("loadHomeInfo", () => {
     expect(info.rooms).toMatchObject({
       work: "₪55.90 החודש",
       kitchen: "חסר: חלב",
-      workshop: "פרויקט אחד בעבודה",
       service: serviceLine,
     });
     // Two expenses share the same time here, so either can be "last"; lastExpenseText's own tests check the exact text.
@@ -134,11 +132,21 @@ describe("loadHomeInfo", () => {
     expect((await loadHomeInfo(db, now)).meal).toEqual({ text: "ארוחת שישי · מחר · אין מנות", href: `/meals/${meal.id}` });
   });
 
-  it("shows the next task of an active project", async () => {
-    const db = getDb();
-    const p = await db.repo("projects").create({ name: "מדף", status: "בעבודה", note: "", createdAt: "x" });
-    await db.repo("project-items").create({ projectId: p.id, kind: "task", text: "לקדוח", price: null, done: false, createdAt: "1" });
-    expect((await loadHomeInfo(db, now)).rooms.workshop).toBe("הבא: לקדוח · מדף");
+  it("counts devices on in the smart-home line", async () => {
+    const view = { rooms: [{ lights: [{ on: true }, { on: false }], acs: [{ on: true }] }] };
+    const house = async () => ({ ok: true as const, view: view as never });
+    expect((await loadHomeInfo(getDb(), now, house)).rooms["smart-home"]).toBe("2 מכשירים פועלים");
+    const off = { rooms: [{ lights: [{ on: false }], acs: [] }] };
+    expect((await loadHomeInfo(getDb(), now, async () => ({ ok: true, view: off as never }))).rooms["smart-home"]).toBe("הכול כבוי");
+  });
+
+  it("has no smart-home line when Home Assistant is unreachable or throws", async () => {
+    const down = await loadHomeInfo(getDb(), now, async () => ({ ok: false, reason: "down" }));
+    expect(down.rooms).not.toHaveProperty("smart-home");
+    const boom = await loadHomeInfo(getDb(), now, async () => {
+      throw new Error("network");
+    });
+    expect(boom.rooms).not.toHaveProperty("smart-home");
   });
 
   it("says over budget on the expenses room", async () => {
