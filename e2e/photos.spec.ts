@@ -106,7 +106,7 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   await expect(viewerNav).toContainText("2 מתוך 2");
   await expect(page.getByRole("dialog", { name: "תמונה" }).getByRole("img", { name: "בעבודה: תמונה 2" })).toBeVisible();
   await shot(page, "project-photos");
-  await page.getByRole("button", { name: "סגירה" }).click();
+  await page.getByRole("dialog", { name: "תמונה" }).getByRole("button", { name: "סגירה" }).click();
 
   // Still there after a reload; delete asks first.
   await page.reload();

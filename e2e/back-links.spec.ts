@@ -98,7 +98,7 @@ test("project edit: ביטול closes the section and stays on the project", asy
   const name = `ביטול ${Date.now()}`;
   await page.getByLabel("שם הפרויקט").fill(name);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/projects\/[^/]+\?added=1$/);
+  await expect(page).toHaveURL(/\/projects\/(?!new)[^/?]+$/);
   const url = page.url();
 
   await page.getByText("עריכת פרויקט").click();
