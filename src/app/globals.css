@@ -1556,6 +1556,15 @@ a:has(> .link-pending) { opacity: 0.5; }
 .ha-info .ha-retry { align-self: flex-start; min-height: 44px; padding-inline: 0; text-decoration: underline; }
 .ha-row .text-button { color: var(--ink); font-weight: 700; padding-inline: 8px; }
 .ha-row .text-button:disabled { opacity: 0.5; }
+/* Movies and series: a search box, result rows and request rows with a small poster. */
+.media-search { display: flex; gap: 8px; margin-block: 12px; }
+.media-search input[type="search"] { flex: 1; min-width: 0; min-height: 52px; padding-inline: 12px; font: inherit; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+.media-search .button { width: auto; flex: none; }
+.media-row { gap: 12px; }
+.media-poster { flex: none; inline-size: 46px; block-size: 69px; border-radius: 4px; background: var(--ink-soft); object-fit: cover; }
+.media-state { flex: none; font-weight: 700; text-align: end; }
+.media-ask { width: auto; min-height: 44px; }
+.media-note { margin-block: 8px; padding-inline-start: 10px; border-inline-start: var(--wall) solid var(--ink-soft); }
 /* Switch: a track with a knob; on = knob at the inline end, sage paint. */
 .ha-switch {
   flex-shrink: 0;
