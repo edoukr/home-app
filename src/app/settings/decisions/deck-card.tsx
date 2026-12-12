@@ -80,7 +80,7 @@ export function DeckCard({ deck, section: s, pick }: { deck: string; section: De
               value={`option:${o.key}`}
               className="deck-option"
               aria-pressed={pick?.pick === "option" && pick.option === o.key}
-              disabled={final || pending}
+              disabled={pending}
             >
               <b className="deck-letter">{LETTERS[o.key]}</b>
               <span>{o.text}</span>
@@ -88,16 +88,17 @@ export function DeckCard({ deck, section: s, pick }: { deck: string; section: De
             </button>
           ))}
         </div>
-        {!final && (
-          <div className="deck-other">
-            <button type="submit" name="choice" value="no" className="button button-quiet" disabled={pending}>לא לבנות</button>
-            <button type="submit" name="choice" value="later" className="button button-quiet" disabled={pending} aria-pressed={pick?.pick === "later"}>
-              אחר כך
-            </button>
-          </div>
-        )}
+        <div className="deck-other">
+          <button type="submit" name="choice" value="no" className="button button-quiet" disabled={pending} aria-pressed={pick?.pick === "no"}>
+            לא לבנות
+          </button>
+          <button type="submit" name="choice" value="later" className="button button-quiet" disabled={pending} aria-pressed={pick?.pick === "later"}>
+            אחר כך
+          </button>
+        </div>
         {state.error && <p className="field-error" role="alert">{state.error}</p>}
         <p className="copy-status deck-status" role="status">{pending ? "שולח…" : pickText(s, pick)}</p>
+        {final && !pending && <p className="manage-hint deck-change">אפשר לשנות עד שהבנייה מתחילה</p>}
       </form>
 
       <a className="text-button deck-issue" href={s.url} target="_blank" rel="noopener noreferrer">הדיון ב-GitHub</a>

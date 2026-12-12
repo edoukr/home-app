@@ -44,7 +44,7 @@ export const LETTERS: Record<string, string> = { A: "א", B: "ב", C: "ג", D: "
 
 export const DECIDE_ERRORS = {
   gone: "ההצעה כבר לא בחבילה. רעננו את הדף.",
-  decided: "כבר הוחלט על ההצעה הזו",
+  started: "הבנייה כבר התחילה. שינוי ייכנס כתיקון.",
   failed: "השליחה לא הצליחה, נסו שוב",
 } as const;
 
@@ -149,7 +149,7 @@ export async function loadPicks(db: Db, deck: string): Promise<Record<number, Pi
   return Object.fromEntries(rows.map((p) => [p.issue, p]));
 }
 
-/** An option or "no" is final; "later" can still change. */
+/** An option or "no" is a decision (it can still change until the build starts); "later" is not. */
 export const isFinal = (p: Pick | undefined) => p?.pick === "option" || p?.pick === "no";
 
 /** "3 מחכות להחלטה", "הכול הוחלט". */
@@ -171,6 +171,30 @@ export function pickText(section: DeckSection, pick: Pick | undefined): string {
 export type DecideInput = { deck: string; issue: number; pick: string; option?: string };
 export type DecideResult = { ok: true } | { ok: false; error: string };
 
+const ghHeaders = (token: string) => ({
+  authorization: `Bearer ${token}`,
+  accept: "application/vnd.github+json",
+  "x-github-api-version": "2022-11-28",
+  "user-agent": "home-app",
+});
+
+/** Has the dev agent started building this issue (`agent:build`)? null when GitHub can't say. */
+export async function buildStarted(env: Env, fetchFn: FetchFn, issue: number): Promise<boolean | null> {
+  const token = set(env.GITHUB_DISPATCH_TOKEN);
+  const base = env.GITHUB_API_BASE || "https://api.github.com";
+  try {
+    const res = await fetchFn(`${base}/repos/${REPO}/issues/${issue}`, {
+      headers: token ? ghHeaders(token) : { accept: "application/vnd.github+json", "user-agent": "home-app" },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { labels?: ({ name?: string } | string)[] };
+    return (body.labels ?? []).some((l) => (typeof l === "string" ? l : l?.name) === "agent:build");
+  } catch {
+    return null;
+  }
+}
+
 async function dispatch(env: Env, fetchFn: FetchFn, decision: object): Promise<boolean> {
   const token = set(env.GITHUB_DISPATCH_TOKEN);
   if (!token) return false;
@@ -178,13 +202,7 @@ async function dispatch(env: Env, fetchFn: FetchFn, decision: object): Promise<b
   try {
     const res = await fetchFn(`${base}/repos/${REPO}/actions/workflows/${QUEUE_WORKFLOW}/dispatches`, {
       method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: "application/vnd.github+json",
-        "content-type": "application/json",
-        "x-github-api-version": "2022-11-28",
-        "user-agent": "home-app",
-      },
+      headers: { ...ghHeaders(token), "content-type": "application/json" },
       body: JSON.stringify({ ref: "main", inputs: { decision: JSON.stringify(decision) } }),
     });
     return res.ok;
@@ -195,7 +213,8 @@ async function dispatch(env: Env, fetchFn: FetchFn, decision: object): Promise<b
 
 /**
  * Record a pick and send it to the build queue. Checks it against the live deck, so
- * only a real option of a real section can be sent. "Later" stays here only.
+ * only a real option of a real section can be sent. A pick can change until the build
+ * starts. A first "later" stays here only.
  */
 export async function decide(
   db: Db,
@@ -217,9 +236,17 @@ export async function decide(
 
   const repo = db.repo<Pick>(PICKS);
   const id = pickId(deck.id, section.issue);
-  if (isFinal(await repo.get(id))) return { ok: false, error: DECIDE_ERRORS.decided };
+  const before = await repo.get(id);
+  if (before && before.pick === pick && before.option === option?.key) return { ok: true };
+  // A decision can change until the build starts (owner decision 2026-12-12).
+  if (isFinal(before)) {
+    const started = await buildStarted(env, fetchFn, section.issue);
+    if (started === null) return { ok: false, error: DECIDE_ERRORS.failed };
+    if (started) return { ok: false, error: DECIDE_ERRORS.started };
+  }
 
-  if (pick !== "later") {
+  // A first "later" changes nothing on GitHub; a "later" after a decision undoes it.
+  if (pick !== "later" || isFinal(before)) {
     const sent = await dispatch(env, fetchFn, {
       issue: section.issue,
       pick,

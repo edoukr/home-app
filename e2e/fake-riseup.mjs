@@ -54,6 +54,7 @@ function deck(id) {
     sections: [
       section(9001, "מחיקת מטלה: ביטול במקום אישור", { route: "/chores/all", today: "9001-today.png", mock: "9001-mock.png" }),
       section(9002, "שינוי כלל: שמות במטלות", { gains: "dafna", rule: 2 }),
+      section(9003, "חיפוש במזווה למעלה", { gains: "edo" }),
     ],
   };
 }
@@ -126,6 +127,11 @@ const server = http.createServer(async (req, res) => {
   if (deckFile && /^\d+-(today|mock)\.png$/.test(deckFile[2])) {
     res.writeHead(200, { "content-type": "image/png" });
     return res.end(PNG);
+  }
+  // An issue's labels: 9003 is already being built, so its deck pick can't change.
+  const ghIssue = /^\/repos\/edoukr\/home-app\/issues\/(\d+)$/.exec(url.pathname);
+  if (req.method === "GET" && ghIssue) {
+    return send(200, { labels: ghIssue[1] === "9003" ? [{ name: "agent:build" }] : [{ name: "ux" }] });
   }
   if (req.method === "POST" && url.pathname === "/repos/edoukr/home-app/actions/workflows/build-queue.yml/dispatches") {
     let raw = "";

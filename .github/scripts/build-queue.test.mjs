@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answers, decisionComment, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
+import { answers, canDecide, decisionComment, decisionSteps, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
 
 const issue = (number, labels, body = "", extra = {}) => ({
   number,
@@ -201,6 +201,38 @@ describe("deck decisions", () => {
     expect(decisionComment(deckDecision(input({ issue: 7, pick: "no", deck: "2026-12-13" })))).toBe(
       "Declined in the decision deck (2026-12-13). Don't propose it again.",
     );
-    expect(decisionComment(deckDecision(input({ issue: 7, pick: "later" })))).toBeNull();
+    expect(decisionComment(deckDecision(input({ issue: 7, pick: "later" })), true)).toBe(
+      "Moved back in the decision deck: Edo decides in a later deck. This replaces the earlier pick.",
+    );
+  });
+
+  it("lets a pick change until the build starts", () => {
+    expect(canDecide(issue(7, ["ux"]))).toBe(true);
+    expect(canDecide(issue(7, ["ux", "approved"], "", { state: "OPEN" }))).toBe(true);
+    expect(canDecide(issue(7, ["ux"], "", { state: "CLOSED", stateReason: "NOT_PLANNED" }))).toBe(true);
+    expect(canDecide(issue(7, ["ux"], "", { state: "CLOSED", stateReason: "COMPLETED" }))).toBe(false);
+    expect(canDecide(issue(7, ["ux", "approved", "agent:build"]))).toBe(false);
+    expect(canDecide(issue(7, ["qa"]))).toBe(false);
+    expect(canDecide(issue(7, ["ux"], "", { author: { login: "stranger" } }))).toBe(false);
+    expect(canDecide(issue(7, ["ux"], "", { title: "QA run 2026-12-12 kitchen" }))).toBe(false);
+  });
+
+  it("turns a pick into gh commands", () => {
+    const d = (pick, option) => deckDecision(input({ issue: 7, pick, option, deck: "2026-12-13" }));
+    const fresh = issue(7, ["ux"], "", { state: "OPEN" });
+    const approved = issue(7, ["ux", "approved"], "", { state: "OPEN" });
+    const declined = issue(7, ["ux"], "", { state: "CLOSED", stateReason: "NOT_PLANNED" });
+    const verbs = (steps) => steps.map((s) => s.slice(1, 4).join(" "));
+
+    expect(verbs(decisionSteps(d("option", "A. x"), fresh))).toEqual(["edit 7 --add-label", "comment 7 --body"]);
+    expect(verbs(decisionSteps(d("option", "B. y"), declined))).toEqual(["reopen 7", "edit 7 --add-label", "comment 7 --body"]);
+    expect(decisionSteps(d("option", "B. y"), approved)[1][4]).toContain("This replaces the earlier pick.");
+    expect(verbs(decisionSteps(d("no"), fresh))).toEqual(["close 7 --reason"]);
+    expect(verbs(decisionSteps(d("no"), approved))).toEqual(["edit 7 --remove-label", "close 7 --reason"]);
+    expect(verbs(decisionSteps(d("no"), declined))).toEqual(["comment 7 --body"]);
+    expect(decisionSteps(d("later"), fresh)).toEqual([]);
+    expect(verbs(decisionSteps(d("later"), approved))).toEqual(["edit 7 --remove-label", "comment 7 --body"]);
+    expect(verbs(decisionSteps(d("later"), declined))).toEqual(["reopen 7", "comment 7 --body"]);
+    expect(decisionSteps(d("no"), issue(7, ["ux", "agent:build"]))).toBeNull();
   });
 });

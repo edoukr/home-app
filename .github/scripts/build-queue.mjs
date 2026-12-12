@@ -89,13 +89,29 @@ export function deckDecision(input) {
   };
 }
 
-/** The issue comment for a deck pick (null for "later": nothing changes). */
-export function decisionComment(d) {
+/**
+ * Can a deck pick still change this issue? Until its build starts: a proposal of ours,
+ * open or closed by a deck "no" (not planned), and no `agent:build` yet.
+ */
+export function canDecide(issue) {
+  const open = issue.state === undefined || issue.state === "OPEN";
+  return (
+    trusted(issue) &&
+    has(issue, ...WAITS_FOR_OWNER) &&
+    !has(issue, "agent:build") &&
+    !isRunLog(issue) &&
+    (open || issue.stateReason === "NOT_PLANNED")
+  );
+}
+
+/** The issue comment for a deck pick. `again`: it replaces an earlier pick. */
+export function decisionComment(d, again = false) {
   const when = d.deck ? ` (${d.deck})` : "";
-  if (d.pick === "no") return `Declined in the decision deck${when}. Don't propose it again.`;
-  if (d.pick === "later") return null;
+  const changed = again ? " This replaces the earlier pick." : "";
+  if (d.pick === "no") return `Declined in the decision deck${when}. Don't propose it again.${changed}`;
+  if (d.pick === "later") return `Moved back in the decision deck${when}: Edo decides in a later deck.${changed}`;
   const lines = [
-    `Chosen in the decision deck${when}:`,
+    `Chosen in the decision deck${when}:${changed}`,
     "",
     `> ${d.option.replace(/\n/g, "\n> ")}`,
     "",
@@ -103,6 +119,33 @@ export function decisionComment(d) {
   ];
   if (d.rule) lines.push(`This changes rule ${d.rule} in \`PRODUCT.md\`: update the rule in the same PR.`);
   return lines.join("\n");
+}
+
+/**
+ * The gh commands for a pick on this issue, or null when it can't change any more.
+ * An option approves (reopening a "no"); "no" closes (dropping an approval); "later"
+ * undoes either, and changes nothing on an issue nobody decided yet.
+ */
+export function decisionSteps(d, issue) {
+  if (!canDecide(issue)) return null;
+  const n = String(d.issue);
+  const approved = has(issue, "approved");
+  const closed = issue.state === "CLOSED";
+  const again = approved || closed;
+  const comment = decisionComment(d, again);
+  const steps = [];
+  if (d.pick === "option") {
+    if (closed) steps.push(["issue", "reopen", n]);
+    steps.push(["issue", "edit", n, "--add-label", "approved"], ["issue", "comment", n, "--body", comment]);
+  } else if (d.pick === "no") {
+    if (approved) steps.push(["issue", "edit", n, "--remove-label", "approved"]);
+    steps.push(closed ? ["issue", "comment", n, "--body", comment] : ["issue", "close", n, "--reason", "not planned", "--comment", comment]);
+  } else if (again) {
+    if (approved) steps.push(["issue", "edit", n, "--remove-label", "approved"]);
+    if (closed) steps.push(["issue", "reopen", n]);
+    steps.push(["issue", "comment", n, "--body", comment]);
+  }
+  return steps;
 }
 
 /** One-line Hebrew question: the body's `שאלה:` line if there is one, else the title. */
@@ -219,20 +262,12 @@ async function readAnswers(chatId, dry) {
   if (!dry) await tg("getUpdates", { offset: Math.max(...updates.map((u) => u.update_id)) + 1, timeout: 0 });
 }
 
-function applyDecision(d, issues, dry) {
-  if (!toAsk(issues).some((i) => i.number === d.issue)) {
-    return console.log(`decision ignored: #${d.issue} is not waiting for a decision`);
-  }
+function applyDecision(d, dry) {
+  const issue = json("issue", "view", String(d.issue), "--json", "number,title,labels,author,state,stateReason");
+  const steps = decisionSteps(d, issue);
+  if (!steps) return console.log(`decision ignored: #${d.issue} can't change any more (build started or not a proposal)`);
   console.log(`decision: ${d.pick} #${d.issue}`);
-  if (dry) return;
-  const n = String(d.issue);
-  const comment = decisionComment(d);
-  if (d.pick === "option") {
-    gh("issue", "edit", n, "--add-label", "approved");
-    gh("issue", "comment", n, "--body", comment);
-  } else if (d.pick === "no") {
-    gh("issue", "close", n, "--reason", "not planned", "--comment", comment);
-  }
+  if (!dry) for (const step of steps) gh(...step);
 }
 
 const listIssues = () =>
@@ -244,7 +279,7 @@ async function main() {
 
   const decision = deckDecision(process.env.DECK_DECISION);
   if (decision) {
-    applyDecision(decision, listIssues(), dry);
+    applyDecision(decision, dry);
     if (!dry && decision.pick === "option") gh("workflow", "run", "build-queue.yml");
     return;
   }

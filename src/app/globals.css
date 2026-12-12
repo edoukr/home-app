@@ -1671,7 +1671,6 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
   padding: 16px 0 8px;
   border-top: var(--wall) solid var(--ink);
 }
-.deck-card[data-final="true"] .deck-option:not([aria-pressed="true"]) { opacity: 0.55; }
 .deck-title { margin: 0 0 4px; font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
 .deck-meta { margin: 0; color: var(--ink-soft); }
 .deck-meta strong { color: var(--ink); }
@@ -1717,4 +1716,5 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .deck-other { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .deck-other .button[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); border-color: var(--ochre); }
 .deck-status:empty { min-height: 0; }
+.deck-change { margin: 4px 0 0; text-align: center; }
 .deck-option:active, .deck-other .button:active { opacity: 0.55; }

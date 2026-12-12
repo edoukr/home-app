@@ -53,7 +53,7 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - The deck is **ניהול → החלטות** (`/settings/decisions`). Telegram gets one message with
   the link, only on a day with a proposal no earlier deck showed. Picking an option
   approves it for building; "לא לבנות" closes it; "אחר כך" keeps it for a later deck.
-  (2026-12-12)
+  A pick can change until the build starts; after that, a change goes in as a fix. (2026-12-12)
 - A proposal that breaks a rule in this file is not proposed. If an agent thinks a rule
   should change, that is its own deck section: "change rule N", with the reasons.
 - Research first: look at how leading apps solve it, then adapt to Edo and Dafna.

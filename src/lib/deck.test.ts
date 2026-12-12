@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import {
+  buildStarted,
   DECIDE_ERRORS,
   DECK_RAW,
   decide,
@@ -39,8 +40,12 @@ const section = (issue: number, extra: Record<string, unknown> = {}) => ({
 });
 const RAW = { id: "2026-12-13", createdAt: "2026-12-13T05:00:00.000Z", waiting: 2, sections: [section(738), section(5, { options: [] })] };
 
-function server(files: Record<string, unknown>, dispatchStatus = 204) {
+function server(files: Record<string, unknown>, dispatchStatus = 204, issue: unknown = { labels: [{ name: "ux" }] }) {
   return vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.startsWith("http://gh.test") && url.includes("/issues/")) {
+      if (issue instanceof Error) throw issue;
+      return typeof issue === "number" ? new Response("x", { status: issue }) : new Response(JSON.stringify(issue), { status: 200 });
+    }
     if (url.startsWith("http://gh.test")) return new Response(null, { status: dispatchStatus });
     const path = url.replace(BASE, "");
     if (!(path in files)) return new Response("no", { status: 404 });
@@ -180,8 +185,51 @@ describe("decide", () => {
     expect(picks[738]).toMatchObject({ pick: "option", option: "A", by: "e@x.com", at: now.toISOString() });
     expect(await loadPicks(db, "2026-12-14")).toEqual({});
 
-    expect(await decide(db, "e@x.com", { ...input, pick: "no" }, env, fetchFn, now)).toEqual({ ok: false, error: DECIDE_ERRORS.decided });
+    // The same tap again changes nothing.
+    const dispatches = () => fetchFn.mock.calls.filter(([u]) => u.endsWith("/dispatches")).length;
+    expect(await decide(db, "e@x.com", input, env, fetchFn, now)).toEqual({ ok: true });
+    expect(dispatches()).toBe(1);
   });
+
+  it("lets a decision change until the build starts", async () => {
+    const db = createMemoryDb();
+    const fetchFn = server(files);
+    await decide(db, "e", input, env, fetchFn, now);
+    expect(await decide(db, "e", { ...input, option: "B" }, env, fetchFn, now)).toEqual({ ok: true });
+    expect(await decide(db, "e", { ...input, pick: "later" }, env, fetchFn, now)).toEqual({ ok: true });
+    const sent = fetchFn.mock.calls
+      .filter(([u]) => u.endsWith("/dispatches"))
+      .map(([, init]) => JSON.parse(JSON.parse(String(init!.body)).inputs.decision).pick);
+    expect(sent).toEqual(["option", "option", "later"]);
+    expect((await loadPicks(db, "2026-12-13"))[738].pick).toBe("later");
+
+    const started = createMemoryDb();
+    await decide(started, "e", input, env, fetchFn, now);
+    for (const labels of [[{ name: "agent:build" }], ["agent:build"]]) {
+      expect(await decide(started, "e", { ...input, pick: "no" }, env, server(files, 204, { labels }), now)).toEqual({
+        ok: false,
+        error: DECIDE_ERRORS.started,
+      });
+    }
+    for (const bad of [500, new Error("down")]) {
+      expect(await decide(started, "e", { ...input, pick: "no" }, env, server(files, 204, bad), now)).toEqual({
+        ok: false,
+        error: DECIDE_ERRORS.failed,
+      });
+    }
+    expect((await loadPicks(started, "2026-12-13"))[738]).toMatchObject({ pick: "option", option: "A" });
+  });
+
+  it("reads the build state without a token too", async () => {
+    const urls: string[] = [];
+    const fetchFn = async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({}), { status: 200 });
+    };
+    expect(await buildStarted({}, fetchFn, 7)).toBe(false);
+    expect(urls).toEqual(["https://api.github.com/repos/edoukr/home-app/issues/7"]);
+  });
+
 
   it("closes on no; later stays here and can change", async () => {
     const db = createMemoryDb();
