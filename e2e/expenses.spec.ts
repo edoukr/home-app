@@ -102,7 +102,7 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await expect(page.getByRole("heading", { name: "מרץ 2020", exact: true })).toBeVisible();
   await expect(page.getByTestId("month-total")).toHaveText("₪150.50");
   await expect(page.getByTestId("month-summary")).toHaveText("2 הוצאות");
-  await expect(page.getByText("Test ₪150.50")).toBeVisible();
+  await expect(page.getByText("מי שילם", { exact: true })).toHaveCount(0);
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
   await expect(page.locator(".expense-row").first()).toContainText("רכב · Test");
   // the title is the note; it is isolated so mixed-direction notes keep their order
