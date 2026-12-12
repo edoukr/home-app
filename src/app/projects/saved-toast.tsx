@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { droppedDatesText } from "@/lib/projects";
 import { undoStageAction } from "./actions";
 
 const SECONDS = 4;
@@ -30,7 +31,7 @@ export function SavedToast({ projectId, dropped = [], undo = "" }: { projectId: 
   if (!open) return null;
   return (
     <div className="toast" role="status" data-testid="saved-toast">
-      <span>{withUndo ? `נשמר. התאריכים של ${dropped.join(", ")} נמחקו` : "נשמר"}</span>
+      <span>{withUndo ? droppedDatesText(dropped) : "נשמר"}</span>
       {withUndo && (
         <form action={undoStageAction}>
           <input type="hidden" name="id" value={projectId} />

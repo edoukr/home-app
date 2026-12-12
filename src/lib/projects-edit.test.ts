@@ -46,7 +46,7 @@ describe("date errors per field", () => {
 describe("staleMessage", () => {
   it("builds the message", () => {
     expect(staleMessage([])).toBe(ERRORS.stale);
-    expect(staleMessage(["שם", "הערה"])).toBe(`${ERRORS.stale}. שונה אצלם:שם, הערה`);
+    expect(staleMessage(["שם", "הערה"])).toBe(`${ERRORS.stale}. שונה: שם, הערה`);
   });
 });
 
