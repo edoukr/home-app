@@ -828,6 +828,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .info-list dt { color: var(--ink-soft); }
 .info-list dd { margin: 0; font-weight: 700; }
 .field-hint { color: var(--ink-soft); }
+/* A block with room above: as an inline span its tall Hebrew glyph box reached into the add box. */
+.recent-label { display: block; margin-block-start: 12px; }
 
 /* "More details" on the item form: closed by default. */
 .more summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
