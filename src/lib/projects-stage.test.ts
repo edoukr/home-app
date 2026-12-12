@@ -123,13 +123,16 @@ describe("advanceStage", () => {
     expect((await listProjectItems(db, id)).filter((i) => !i.done)).toHaveLength(2);
   });
 
-  it("finishing with markAll ticks everything and the shopping list drops it", async () => {
+  it("finishing with markAll ticks tasks only; the unbought item is not counted as spent", async () => {
     const { db, id } = await setup("בעבודה");
     expect((await loadSections(db)).flatMap((s) => JSON.stringify(s)).join("")).toContain("צבע");
     await advanceStage(db, id, true, T0);
-    expect((await listProjectItems(db, id)).every((i) => i.done)).toBe(true);
+    const all = await listProjectItems(db, id);
+    expect(all.filter((i) => i.kind === "task").every((i) => i.done)).toBe(true);
+    expect(all.filter((i) => i.kind === "buy").every((i) => !i.done)).toBe(true);
+    expect(JSON.stringify(await loadSections(db))).not.toContain("צבע");
     const { done } = await loadProjectSummaries(db);
-    expect(done[0].spent).toBe(10000);
+    expect(done[0].spent).toBe(0);
   });
 
   it("summaries count typed costs of their own project", async () => {

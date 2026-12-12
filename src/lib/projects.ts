@@ -711,7 +711,8 @@ export type AdvanceResult = { ok: true; undo: string; label: string } | { ok: fa
 
 /**
  * One tap: moves the project to its next stage (today's date on it). With `markAll`, finishing also
- * ticks every open task and to-buy item, so they leave the shopping list. `undo` restores the stage.
+ * ticks every open task. To-buy items not bought stay unticked: they leave the shopping list (the
+ * project is done) but are never counted as spent. `undo` restores the stage.
  */
 export async function advanceStage(db: Db, id: string, markAll = false, now: Date = new Date(), actor = ""): Promise<AdvanceResult> {
   const previous = await projects(db).get(id);
@@ -721,7 +722,7 @@ export async function advanceStage(db: Db, id: string, markAll = false, now: Dat
   await projects(db).mutate(id, () => ({ status: next.stage, stageDates, updatedAt: now.toISOString() }));
   await logProjectSave(db, actor, previous, { name: previous.name, status: next.stage }, now);
   if (markAll && next.stage === DONE_STATUS) {
-    const open = (await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] })).filter((i) => !i.done);
+    const open = (await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] })).filter((i) => i.kind === "task" && !i.done);
     for (const i of open) await setItemDone(db, id, i.id, true, actor);
   }
   return { ok: true, undo: encodeStageState(previous), label: next.label };

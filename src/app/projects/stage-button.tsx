@@ -2,19 +2,22 @@ import { advanceStageAction } from "./actions";
 
 /**
  * The one-tap stage button under the title. Finishing with open tasks or to-buy items asks first:
- * tick everything, or leave it as it is (no delete).
+ * tick the open tasks, or leave it as it is. Unbought to-buy items are never counted as spent.
  */
-export function StageButton({ projectId, label, finishing, openText }: { projectId: string; label: string; finishing: boolean; openText: string }) {
+export function StageButton({ projectId, label, finishing, openText, hasTasks, hasBuys }: { projectId: string; label: string; finishing: boolean; openText: string; hasTasks: boolean; hasBuys: boolean }) {
   if (finishing && openText !== "") {
     return (
       <details className="stage-sheet" data-testid="stage-sheet">
         <summary className="button">{label}</summary>
         <p>{openText}</p>
-        <form action={advanceStageAction}>
-          <input type="hidden" name="id" value={projectId} />
-          <input type="hidden" name="markAll" value="true" />
-          <button type="submit" className="button">לסמן הכול כבוצע</button>
-        </form>
+        {hasBuys && <p data-testid="stage-sheet-money">מה שלא נקנה לא ייספר כהוצאה</p>}
+        {hasTasks && (
+          <form action={advanceStageAction}>
+            <input type="hidden" name="id" value={projectId} />
+            <input type="hidden" name="markAll" value="true" />
+            <button type="submit" className="button">לסמן את המשימות כבוצעות</button>
+          </form>
+        )}
         <form action={advanceStageAction}>
           <input type="hidden" name="id" value={projectId} />
           <button type="submit" className="text-button">להשאיר</button>

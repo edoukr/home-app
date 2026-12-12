@@ -41,15 +41,16 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await page.getByTestId("stage-sheet").locator("summary").click();
   await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ופריט אחד לקנות");
   await shot(page, "project-finish-sheet");
-  await page.getByRole("button", { name: "לסמן הכול כבוצע" }).click();
+  await expect(page.getByTestId("stage-sheet-money")).toContainText("לא ייספר כהוצאה");
+  await page.getByRole("button", { name: "לסמן את המשימות כבוצעות" }).click();
   await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await expect(page.getByTestId("project-toast")).toContainText("הפרויקט הושלם");
   await page.getByTestId("project-toast").getByRole("button", { name: "ביטול" }).click();
   await expect(page.getByTestId("status-line")).toContainText("בעבודה");
 
-  // Done projects leave the shopping list.
+  // Back in progress: the unbought paint is on the shopping list again.
   await page.goto("/inventory/shopping");
-  await expect(page.getByText(paint)).toHaveCount(0);
+  await expect(page.getByText(paint)).toBeVisible();
 });
 
 test("project-added toast shows once, on one line, and can be closed", async ({ page }) => {
