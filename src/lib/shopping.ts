@@ -370,9 +370,9 @@ export const ERRORS = {
 /** `bought`: names of the one-off lines that were bought, to offer "save to pantry". */
 export type FinishResult = { ok: true; count: number; undoId: string; bought: string[] } | { ok: false; error: string };
 
-/** Expense category of some lines: groceries when any is a pantry item, else home (project items). */
+/** Expense category of some lines: home only when every line is a project item, else groceries (pantry and one-off lines). */
 export function linesCategory(lines: readonly Pick<Line, "key">[]): typeof GROCERIES | typeof HOME {
-  return lines.some((l) => l.key.startsWith("i:")) ? GROCERIES : HOME;
+  return lines.length > 0 && lines.every((l) => l.key.startsWith("p:")) ? HOME : GROCERIES;
 }
 
 /** The expense note: "שופרסל · קניות: 3 פריטים". */

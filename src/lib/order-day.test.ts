@@ -5,6 +5,7 @@ import { listMonthExpenses } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
 import { amountLabel, loadOrder, orderText, saveOrder } from "@/lib/order-day";
 import { addProject, addProjectItem } from "@/lib/projects";
+import { addToShopping } from "@/lib/shopping";
 import { addStore } from "@/lib/stores";
 
 beforeEach(() => {
@@ -91,6 +92,15 @@ describe("saveOrder", () => {
     expect((await loadOrder(db)).stores).toHaveLength(1);
     expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "30" }, MONDAY)).toEqual({ ok: true, expenses: 1 });
     expect((await month())[0]).toMatchObject({ category: "בית", note: "קניות: פריט אחד" });
+  });
+
+  it("an order made only of one-off lines is groceries (#728)", async () => {
+    const db = getDb();
+    await loadChores(db, MONDAY);
+    await addToShopping(db, "חלב", "");
+    await addToShopping(db, "ביצים", "");
+    expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "345.50" }, MONDAY)).toEqual({ ok: true, expenses: 1 });
+    expect((await month())[0]).toMatchObject({ category: "מכולת", note: "קניות: 2 פריטים" });
   });
 
   it("skipping saves no expense but marks it done", async () => {
