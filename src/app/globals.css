@@ -1783,3 +1783,40 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .deck-status:empty { min-height: 0; }
 .deck-change { margin: 4px 0 0; text-align: center; }
 .deck-option:active, .deck-other .button:active { opacity: 0.55; }
+
+/* ---------- Smart home: band, scenes, house map, room list, sheet ---------- */
+:root { --lit-bright: #fff3b0; --lit-dim: #e8b923; }
+.ha-band { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ha-outside { display: block; margin-top: 4px; font-size: 0.875rem; opacity: 0.8; }
+.ha-more { min-width: 44px; min-height: 44px; border: 2px solid currentColor; border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.ha-scenes { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding-block: 4px 12px; scrollbar-width: none; }
+.ha-scenes .chip-btn { flex: none; white-space: nowrap; }
+.ha-scenes .chip-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.ha-map { display: block; width: 100%; height: auto; max-height: 52vh; margin-block: 4px 16px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.ha-map-room { cursor: pointer; outline: none; }
+.ha-map-room polygon { fill: var(--paper); stroke: none; transition: fill 200ms; }
+.ha-map-room[data-paint="bright"] polygon { fill: var(--lit-bright); }
+.ha-map-room[data-paint="dim"] polygon { fill: var(--lit-dim); }
+.ha-map-room:focus-visible polygon { stroke: var(--ink); stroke-width: 3; }
+.ha-map-room text { text-anchor: middle; pointer-events: none; fill: var(--ink); }
+.ha-map-room:is([data-paint="bright"], [data-paint="dim"]) text { fill: var(--on-paint); }
+.ha-map-name { font-size: 12px; font-weight: 700; }
+.ha-map-temp { font-size: 10px; }
+.ha-map-wall { stroke: var(--ink); stroke-linecap: square; pointer-events: none; }
+.ha-rooms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ha-room-row { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; min-height: 56px; padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.ha-room-row small { font-size: 0.875rem; opacity: 0.85; }
+.ha-room-row[data-paint="bright"] { background: var(--lit-bright); color: var(--on-paint); }
+.ha-room-row[data-paint="dim"] { background: var(--lit-dim); color: var(--on-paint); }
+.ha-link { color: var(--ink); text-decoration: none; }
+.ha-conn { margin: 0; min-height: 44px; display: flex; align-items: center; }
+
+.sheet { position: fixed; inset: auto 0 0 0; margin: 0; padding: 0; width: 100%; max-width: none; max-height: 82vh; border: 0; border-top: var(--outer-wall) solid var(--ink); border-radius: 16px 16px 0 0; background: var(--paper); color: var(--ink); overflow: hidden; }
+.sheet::backdrop { background: rgb(0 0 0 / 0.45); }
+.sheet-body { max-height: 82vh; overflow-y: auto; padding: 8px 20px calc(20px + env(safe-area-inset-bottom)); }
+.sheet-handle { display: block; width: 40px; height: 4px; margin: 4px auto 8px; border-radius: 2px; background: var(--ink-soft); }
+.sheet-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.sheet-head h2 { flex: 1; margin: 0; font-size: 1.4rem; }
+.sheet-close { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.sheet-group { margin-block: 12px; padding: 8px 12px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); }
+.sheet-group h3 { margin: 4px 0; font-size: 0.875rem; color: var(--ink-soft); }

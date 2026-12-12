@@ -167,6 +167,7 @@ test("a silent bridge shows one line with when it was last seen", async ({ page,
 
 test("the smart home page links to it", async ({ page }) => {
   await page.goto("/smart-home");
+  await page.getByRole("button", { name: "הגדרות בית חכם" }).click();
   await page.getByRole("link", { name: "סרטים וסדרות" }).click();
   await expect(page.getByRole("heading", { name: "סרטים וסדרות", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: /בית חכם/ }).first().click();

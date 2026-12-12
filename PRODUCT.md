@@ -75,11 +75,22 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both.
 
-## Smart home page (Edo, 2026-12-12, #795)
-Top to bottom: **תרחישים** (scenes as buttons, 3 per row, with a small "אוטומטי: ..." line per
-automation that is on); **פועל עכשיו** (every light and AC that is on, "לכבות הכול" turns off what
-is listed and shows a 10s undo; empty: "הכול כבוי"); **לפי חדר** (one row per room, a tap opens
-the room's controls). Voice capture stays at the top. House map and Wi-Fi coverage are not on the page.
+## Smart home page (Edo, 2026-12-12, #795; replaced by #839)
+Top to bottom:
+- **Band**: "בית חכם", the outside temperature small, and a "⋯" button. No movies button, no voice
+  capture, no "פועל עכשיו" list.
+- **Scenes**: one row of small chips: אורות חזקים, ארוחת ערב, לילה, לכבות הכל, להדליק הכל. The last
+  one that ran is filled. Each scene sets the full state of every light (off, or a brightness),
+  never relying on the previous scene. The app sends the per-light calls itself.
+- **House map**: the floor plan with walls and door gaps. Room fill: light yellow = bright, dark
+  yellow = dimmed, plain = off; a room with no lights is plain. Tap = all lights in the room on/off;
+  long press = the room sheet. AC temperatures are small inside the room.
+- **Room list** under the map, rows painted the same way, with a small line (lights, AC). A tap opens
+  the room sheet: a room switch in the title, brightness sliders, AC - / + and a switch.
+- **"⋯" sheet**: automations (switches), סרטים וסדרות (link to `/media`), Home Assistant connection.
+- The real floor plan is never in git: it is loaded at runtime from private storage (Firestore doc
+  `settings/house-plan`, field `json`). Tests and e2e use a made-up house. Without a plan, no map.
+- Wi-Fi coverage is not on the page.
 
 ## Movies and series (Edo, 2026-12-12, #807)
 - Page `/media`, "סרטים וסדרות", linked from בית חכם. Search (TMDB, Hebrew titles first), ask with
