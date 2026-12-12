@@ -8,7 +8,8 @@ async function addExpense(page: Page, f: { amount: string; category: string; not
   if (f.note) await page.getByLabel("הערה (לא חובה)").fill(f.note);
   if (f.date) await page.getByLabel("תאריך", { exact: true }).fill(f.date);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  // Back to the screen it was opened from: the month screen, maybe of another month.
+  await expect(page).toHaveURL(/\/expenses(\?month=[\d-]+)?$/);
 }
 
 test("add button opens the form, saving returns to the month screen", async ({ page }) => {
@@ -325,7 +326,7 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   await expect(health).toHaveValue("150");
   for (const input of await page.locator("main .amount-box input").all()) await input.fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page).toHaveURL(/\/expenses(\?month=[\d-]+)?$/);
 });
 
 test("a picked category survives a save error and is what gets saved", async ({ page }) => {

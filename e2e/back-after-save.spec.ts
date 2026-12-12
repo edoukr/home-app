@@ -93,3 +93,18 @@ test("meals: back after saving a meal edit leaves the meal", async ({ page }) =>
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
 });
+
+test("expense: back after saving goes to home, not the month screen again", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "משרד" }).last().click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.getByRole("link", { name: "+ הוצאה" }).click();
+  await page.getByLabel("סכום (₪)").fill("21");
+  await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio").first().check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByTestId("flash-toast")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});

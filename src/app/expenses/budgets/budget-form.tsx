@@ -1,6 +1,7 @@
 "use client";
 
 import { BackLink } from "@/app/back-link";
+import { useSaveExit } from "@/app/use-save-exit";
 import { useActionState, useState } from "react";
 import { fillFromAverage, type BudgetHint } from "@/lib/budgets";
 import { saveBudgetsAction, type BudgetFormState } from "./actions";
@@ -17,6 +18,7 @@ export function BudgetForm({
   from?: string | null;
 }) {
   const [state, action, pending] = useActionState<BudgetFormState, FormData>(saveBudgetsAction, {});
+  useSaveExit(state.done);
   // Refilling replaces the inputs, so the form is re-keyed to take the new default values.
   const [filled, setFilled] = useState<{ values: Record<string, string>; version: number }>();
   const values = filled?.values ?? state.values ?? initial;

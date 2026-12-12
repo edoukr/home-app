@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect, RedirectType } from "next/navigation";
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { CATEGORIES } from "@/lib/expenses";
 import { saveBudgets } from "@/lib/budgets";
@@ -13,6 +13,8 @@ export type BudgetFormState = {
   errors?: Record<string, string>;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: Record<string, string>;
+  /** Saved: where the form goes next. */
+  done?: string;
 };
 
 export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormData): Promise<BudgetFormState> {
@@ -24,7 +26,7 @@ export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormDa
     const to = afterSave(formData.get("from"), "/expenses");
     // Only the month screen shows the toast; do not leave it waiting for later.
     if (to === "/expenses" || to.startsWith("/expenses?")) await setFlash(budgetsSavedFlash());
-    redirect(to, RedirectType.replace);
+    return { done: to };
   }
   return { errors: result.errors, values };
 }
