@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import type { DayLogRow } from "@/lib/chores";
 import { doneOnAction, undoLogAction } from "./actions";
 
-/** "נעשה": one line per log, with who did it and "ביטול". */
+/** "נעשה": one line per log, with "ביטול". */
 export function DayLogList({
   logs,
   title,
@@ -38,7 +38,6 @@ export function DayLogList({
             <li key={l.id} className="day-log" data-testid="day-log">
               <span className="chore-info">
                 <span className="chore-name">{l.name}</span>
-                <small className="chore-sub">{l.who}</small>
               </span>
               <button type="button" className="text-button" aria-label={`ביטול: ${l.name}`} onClick={() => undo(l)}>
                 ביטול

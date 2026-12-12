@@ -1,7 +1,7 @@
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
-import { doneTodayBy, groupChores, loadChores, rowOf } from "@/lib/chores";
+import { doneToday, groupChores, loadChores, rowOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
@@ -11,7 +11,7 @@ export default async function AllChoresPage(props: PageProps<"/chores/all">) {
   await connection();
   const from = safeFrom((await props.searchParams).from);
   const { chores, now } = await loadChores(getDb());
-  const doneBy = await doneTodayBy(getDb(), now);
+  const done = await doneToday(getDb(), now);
   const groups = groupChores(chores, now).map((g) => ({ title: g.title, rows: g.chores.map((c) => rowOf(c, now)) }));
 
   return (
@@ -30,7 +30,7 @@ export default async function AllChoresPage(props: PageProps<"/chores/all">) {
           לחצו על ״+ מטלה חדשה״ כדי להתחיל.
         </div>
       ) : (
-        <AllList groups={groups} doneBy={doneBy} />
+        <AllList groups={groups} done={done} />
       )}
     </main>
   );

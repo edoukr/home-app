@@ -4,7 +4,7 @@ import {
   addChore,
   CHORE_ERRORS,
   choreSub,
-  doneTodayBy,
+  doneToday,
   INTERVAL_MISSING,
   linkExpenses,
   markDoneOn,
@@ -591,11 +591,11 @@ describe("once per day", () => {
     await markDone(db, id, "a@x.com", NOW);
     await db.repo<ChoreLog>("chore-log").create({ choreId: "gone", doneAt: NOW, by: "a@x.com", card: false });
     await db.repo<ChoreLog>("chore-log").create({ choreId: id, doneAt: NOW - 3 * DAY_MS, by: "a@x.com", card: false });
-    expect(await doneTodayBy(db, NOW + 1000)).toEqual({ [id]: "a" });
+    expect(await doneToday(db, NOW + 1000)).toEqual([id]);
     const other = (await loadChores(db, NOW)).chores.find((c) => c.id !== id)!;
     await db.repo<ChoreLog>("chore-log").create({ choreId: other.id, doneAt: NOW + 500, by: "b@x.com", card: false });
-    expect(await doneTodayBy(db, NOW + 1000)).toEqual({ [id]: "a", [other.id]: "b" });
-    expect(await doneTodayBy(db, DAY2 + DAY_MS)).toEqual({});
+    expect(await doneToday(db, NOW + 1000)).toEqual([id, other.id]);
+    expect(await doneToday(db, DAY2 + DAY_MS)).toEqual([]);
   });
 
   it("the week line only counts chores that still exist", async () => {
