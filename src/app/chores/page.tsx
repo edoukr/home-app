@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { loadServiceDay } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
 import { RoomTabs } from "../room-tabs";
+import { RoomBand } from "../room-band";
 import { FutureView, PastView } from "./day-parts";
 import { TodayView } from "./today-view";
 import { WeekStrip } from "./week-strip";
@@ -22,9 +23,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
 
   return (
     <main>
-      <header className="room-header" data-paint="rose">
-        <h1>שירות</h1>
-      </header>
+      <RoomBand room="service" paint="rose" title="שירות" />
       <RoomTabs room="service" current="today" />
       <WeekStrip data={data} today={today} />
       <div className="day-head">

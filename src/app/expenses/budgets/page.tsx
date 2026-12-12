@@ -1,6 +1,7 @@
 import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
+import { RoomBand } from "@/app/room-band";
 import { connection } from "next/server";
 import { budgetHints, budgetInputText, fillFromAverage, loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
@@ -23,10 +24,7 @@ export default async function BudgetsPage(props: PageProps<"/expenses/budgets">)
   return (
     <main>
       <BackLink href="/expenses" from={from} />
-      <header className="room-header" data-paint="ochre">
-        <h1>משרד</h1>
-        <p>תקציב חודשי: סכום לכל קטגוריה. ריק = בלי תקציב.</p>
-      </header>
+      <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="budgets" />
       <BudgetForm from={from} categories={CATEGORIES} initial={initial} hints={hints} />
     </main>

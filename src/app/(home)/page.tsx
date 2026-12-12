@@ -13,10 +13,9 @@ import { loadHiddenActions } from "@/lib/home-actions";
 import { dismissConnectLineAction } from "../gmail-prompt-actions";
 import { FloorPlan } from "../floor-plan";
 import { OneTimeNote } from "../one-time-note";
-import { VoiceCapture } from "../capture/voice-capture";
 import { ReceiptPhoto } from "../capture/receipt-photo";
 
-type Props = { searchParams: Promise<{ gmail?: string; mic?: string }> };
+type Props = { searchParams: Promise<{ gmail?: string }> };
 
 /** The reconnect line wins; the connect prompt only shows when there is nothing to reconnect. */
 async function loadGmailLine(db: Db, email: string | null | undefined) {
@@ -50,8 +49,6 @@ export default async function Home({ searchParams }: Props) {
   const message = HOME_MESSAGES[params.gmail ?? ""];
 
   const show = (key: (typeof hidden)[number]) => !hidden.includes(key);
-  // Opened from the "say it" shortcut: the mic shows even when hidden.
-  const mic = params.mic === "1";
 
   return (
     <main>
@@ -80,11 +77,10 @@ export default async function Home({ searchParams }: Props) {
       )}
       {message && <OneTimeNote text={message} cleanPath="/" />}
       <FloorPlan info={info.rooms} meal={info.meal} />
-      {hidden.length < 4 || mic ? (
+      {hidden.length < 3 ? (
         <div className="home-quick" data-testid="home-quick">
           {show("expense") && <Link href={withFrom("/expenses/new", "/")} className="button">+ הוספת הוצאה</Link>}
           {show("shopping") && <Link href={withFrom("/inventory/shopping", "/")} className="button button-quiet">רשימת קניות</Link>}
-          {(show("voice") || mic) && <VoiceCapture open={mic} />}
           {show("receipt") && <ReceiptPhoto />}
         </div>
       ) : null}

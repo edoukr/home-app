@@ -14,7 +14,7 @@ async function addExpense(page: Page, f: { amount: string; category: string; not
 test("add button opens the form, saving returns to the month screen", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses");
-  await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
+  await page.getByRole("link", { name: "+ הוצאה" }).click();
   await expect(page).toHaveURL(/\/expenses\/new$/);
   await page.getByLabel("סכום (₪)").fill("45.90");
   await page.getByRole("radio", { name: "מכולת" }).check();
@@ -101,7 +101,7 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await page.goto("/expenses?month=2020-03");
   await expect(page.getByRole("heading", { name: "מרץ 2020", exact: true })).toBeVisible();
   await expect(page.getByTestId("month-total")).toHaveText("₪150.50");
-  await expect(page.getByTestId("month-summary")).toHaveText("2 הוצאות");
+  await expect(page.getByTestId("month-summary")).toHaveCount(0);
   await expect(page.getByText("מי שילם", { exact: true })).toHaveCount(0);
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
   await expect(page.locator(".expense-row").first()).toContainText("רכב · Test");
@@ -183,7 +183,7 @@ test("cancel returns to where the form was opened from", async ({ page }) => {
   await page.getByRole("link", { name: "ביטול" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/expenses?from=%2F");
-  await page.getByRole("link", { name: /הוספת הוצאה|\+/ }).first().click();
+  await page.getByRole("link", { name: "+ הוצאה" }).first().click();
   await page.getByRole("link", { name: "ביטול" }).click();
   await expect(page).toHaveURL(/\/expenses/);
 });
