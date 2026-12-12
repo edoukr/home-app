@@ -277,6 +277,16 @@ test("undo of a delete brings back the item with its refill rate", async ({ page
   await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
+test("taking back a fresh + is not learned as use", async ({ page }) => {
+  await signIn(page);
+  const name = `דבש ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה", amount: "2", want: "1" });
+  for (const n of ["3", "2", "3", "2", "3", "2"]) await setCount(page, name, n);
+  await page.goto("/inventory");
+  await page.getByRole("link", { name, exact: true }).first().click();
+  await expect(page.getByTestId("rate")).toContainText("עוד לומדים");
+});
+
 test("quick add: name and Save, place follows the category, then a fresh form", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
