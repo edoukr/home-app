@@ -700,6 +700,16 @@ describe("קניתי", () => {
     expect((await getItem(db, id))?.amount).toBe(1);
     expect(await undoBought(db, "nope", "a@x")).toBe(false);
   });
+  it("an old undo record is cleared on the next save", async () => {
+    const db = getDb();
+    const id = await add({ name: "קמח", amount: "0" });
+    const old = await addBought(db, [{ id, qty: "1" }], "a@x", "", at);
+    const later = new Date(at.getTime() + 2 * 60 * 60 * 1000);
+    const fresh = await addBought(db, [{ id, qty: "1" }], "a@x", "", later);
+    const left = (await db.repo<{ id: string }>(BOUGHT_UNDO).list()).map((r) => r.id);
+    expect(left).not.toContain(old.ok ? old.undoId : "");
+    expect(left).toContain(fresh.ok ? fresh.undoId : "");
+  });
   it("skips an item deleted while saving", async () => {
     const db = getDb();
     const id = await add({ name: "חלב", amount: "0" });

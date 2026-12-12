@@ -489,6 +489,7 @@ export async function setOnList(db: Db, id: string, on: boolean, by = "", actor 
 }
 
 export const BOUGHT_UNDO = "inventory-bought";
+const BOUGHT_KEEP_MS = 60 * 60 * 1000;
 type StockValues = Pick<Item, "amount" | "state" | "needNow" | "offList" | "checked">;
 type BoughtRecord = { id: string; by: string; createdAt: string; items: { id: string; before: StockValues; after: StockValues }[] };
 const stockValues = (i: StockValues): StockValues => ({ amount: i.amount, state: i.state, needNow: i.needNow, offList: i.offList, checked: i.checked });
@@ -535,7 +536,12 @@ export async function addBought(db: Db, lines: readonly BoughtLine[], by: string
     await log(db, actor, "restock", itemEntity(after), change.from === change.to ? [] : [change], now);
   }
   if (record.items.length === 0) return { ok: true, count: 0, undoId: "" };
-  const saved = await db.repo<BoughtRecord>(BOUGHT_UNDO).create(record);
+  // Undo records past their window are of no use: clear them, as delete does with its trash.
+  const undo = db.repo<BoughtRecord>(BOUGHT_UNDO);
+  for (const old of await undo.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - BOUGHT_KEEP_MS).toISOString() }] })) {
+    await undo.delete(old.id);
+  }
+  const saved = await undo.create(record);
   return { ok: true, count: record.items.length, undoId: saved.id };
 }
 
@@ -544,6 +550,7 @@ export async function undoBought(db: Db, undoId: string, by: string, now: Date =
   const repo = db.repo<BoughtRecord>(BOUGHT_UNDO);
   const record = await repo.get(String(undoId));
   if (!record || record.by !== by) return false;
+  // One try per record: delete first, so a second tap (or a late one) never restores twice.
   await repo.delete(record.id);
   if (now.getTime() - Date.parse(record.createdAt) > (DELETE_UNDO_SECONDS + 20) * 1000) return false;
   for (const i of record.items) {
