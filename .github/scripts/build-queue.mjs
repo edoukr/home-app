@@ -200,17 +200,45 @@ export function stuck(issues, openPrBodies, devRunning, now) {
 const gh = (...args) => execFileSync("gh", args, { encoding: "utf8" });
 const json = (...args) => JSON.parse(gh(...args));
 
-async function tg(method, params) {
+export const RETRY_DELAYS_MS = [1000, 3000, 8000];
+
+/**
+ * fetch that retries network errors and 5xx answers after each delay in `delays`
+ * (1s, 3s, 8s by default). Other answers (including 4xx) come back as they are.
+ * After the last retry the final error is thrown, or the final 5xx response returned.
+ */
+export async function fetchRetry(url, init, { delays = RETRY_DELAYS_MS, fetchFn = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= delays.length;
+    try {
+      const res = await fetchFn(url, init);
+      if (res.status < 500 || last) return res;
+      console.log(`fetch ${res.status}, retry ${attempt + 1}/${delays.length}`);
+    } catch (err) {
+      if (last) throw err;
+      console.log(`fetch failed (${err?.cause?.code ?? err?.message}), retry ${attempt + 1}/${delays.length}`);
+    }
+    await sleep(delays[attempt]);
+  }
+}
+
+/** Telegram call. A missed notification must not fail the run: errors are logged, result null. */
+export async function tg(method, params, opts) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(params),
-  });
-  const body = await res.json();
-  if (!body.ok) console.log(`telegram ${method}: ${body.description}`);
-  return body.result ?? null;
+  try {
+    const res = await fetchRetry(
+      `https://api.telegram.org/bot${token}/${method}`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(params) },
+      opts,
+    );
+    const body = await res.json();
+    if (!body.ok) console.log(`telegram ${method}: ${body.description}`);
+    return body.result ?? null;
+  } catch (err) {
+    console.log(`telegram ${method} failed: ${err?.cause?.code ?? err?.message}`);
+    return null;
+  }
 }
 
 const REPLY = {
