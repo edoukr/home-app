@@ -430,7 +430,9 @@ export async function updateItem(db: Db, id: string, input: ItemInput, actor = "
   // New amounts (or counting turned on/off): the list decides again. Uncounted edits keep it.
   const amountsChanged = patch.counted ? patch.amount !== before.amount || patch.min !== before.min : false;
   if (amountsChanged || patch.counted !== before.counted) patch.offList = false;
-  await stored(db).update(id, patch);
+  // The amount went up to "צריך" or more: we have it, so it leaves the list.
+  const restocked = patch.counted && before.counted && patch.amount! > before.amount && patch.amount! >= patch.min!;
+  await stored(db).update(id, restocked ? { ...patch, needNow: false } : patch);
   if (actor) {
     const stores = await listStores(db);
     const after = { ...before, ...patch };
@@ -455,7 +457,7 @@ async function mutateItem(
 /** The amount line in "ספירה": what we have now. A smaller amount logs a use. Clears "taken off the list". */
 export async function setAmount(db: Db, id: string, amount: number, now: Date = new Date(), actor = ""): Promise<void> {
   const value = round2(Math.min(MAX_QUANTITY, Math.max(0, amount)));
-  const result = await mutateItem(db, id, (item) => (item.counted && value !== item.amount ? { amount: value, offList: false } : undefined));
+  const result = await mutateItem(db, id, (item) => (item.counted && value !== item.amount ? { amount: value, offList: false, ...(value > item.amount && value >= item.min ? { needNow: false } : {}) } : undefined));
   if (!result || result.after.amount === result.before.amount) return;
   await logTap(db, actor, itemEntity(result.after), "have", result.before.amount, result.after.amount, now);
   if (value < result.before.amount) {

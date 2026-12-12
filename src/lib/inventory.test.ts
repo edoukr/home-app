@@ -270,6 +270,38 @@ describe("storage", () => {
     await setAmount(db, nid, 5);
     expect((await getItem(db, nid))?.amount).toBe(0);
   });
+  it.each([
+    ["setAmount", async (db: ReturnType<typeof getDb>, id: string, n: number) => setAmount(db, id, n)],
+    ["updateItem", async (db: ReturnType<typeof getDb>, id: string, n: number) => void (await updateItem(db, id, { ...good, name: "ביצים", amount: String(n), min: "1" }))],
+  ])("%s: raising the amount to the minimum takes the item off the list", async (_n, raise) => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, name: "ביצים", amount: "1", min: "1" });
+    const id = a.ok ? a.item.id : "";
+    await setOnList(db, id, true, "x");
+    expect((await getItem(db, id))?.needNow).toBe(true);
+    await raise(db, id, 3);
+    const item = (await getItem(db, id))!;
+    expect(item.needNow).toBe(false);
+    expect(needsBuying(item)).toBe(false);
+  });
+  it("keeps a hand-marked item on the list when the amount rises but stays below the minimum", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, name: "חלב", amount: "0", min: "3", want: "5" });
+    const id = a.ok ? a.item.id : "";
+    await addToList(db, id, "x");
+    await setAmount(db, id, 1);
+    expect((await getItem(db, id))?.needNow).toBe(true);
+    await updateItem(db, id, { ...good, name: "חלב", amount: "2", min: "3", want: "5" });
+    expect((await getItem(db, id))?.needNow).toBe(true);
+  });
+  it("keeps a hand-marked item on the list when the amount goes down", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, name: "סוכר", amount: "5", min: "1" });
+    const id = a.ok ? a.item.id : "";
+    await setOnList(db, id, true, "x");
+    await setAmount(db, id, 4);
+    expect((await getItem(db, id))?.needNow).toBe(true);
+  });
   it("setAmount logs a use only when the amount went down", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, amount: "3" });
