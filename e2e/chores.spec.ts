@@ -158,7 +158,10 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   expect(await page.locator('.chore-done-small[aria-pressed="true"]').count()).toBeGreaterThanOrEqual(3);
   // Dark mode: the ✓ is ink-colored (light), not the navy paint color that vanishes on the page.
   await page.emulateMedia({ colorScheme: "dark" });
-  const done = page.locator('.chore-done-small[aria-pressed="true"]').first();
+  // Skip circles inside a painted `.chore-order` row: there the ✓ is navy on ochre by design.
+  const done = page
+    .locator('.chore-row:not(.chore-order) .chore-done-small[aria-pressed="true"]')
+    .first();
   const colors = await done.evaluate((el) => ({
     fg: getComputedStyle(el).color,
     bg: getComputedStyle(document.body).backgroundColor,
