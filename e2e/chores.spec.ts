@@ -47,8 +47,22 @@ async function remove(page: Page, path: string, link: string, button: string) {
   if (button !== "מחיקת פריט") await page.getByRole("button", { name: "כן, למחוק" }).click();
 }
 
+// Chore ticks are shared state: another spec, or the first attempt, may have left some done.
+async function untickAll(page: Page) {
+  await page.goto("/chores/all");
+  const done = page.locator('[aria-pressed="true"]').filter({ hasText: "✓" });
+  for (let guard = 0; guard < 40 && (await done.count()) > 0; guard++) {
+    const reset = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
+    await done.first().click();
+    await reset;
+    await page.reload();
+  }
+  await expect(done).toHaveCount(0);
+}
+
 test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async ({ page }) => {
   await signIn(page);
+  await untickAll(page);
 
   // The שירות room on the floor plan shows today's progress and links to the chores.
   await page.goto("/");
