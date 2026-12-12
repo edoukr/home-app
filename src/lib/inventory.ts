@@ -427,8 +427,9 @@ export async function updateItem(db: Db, id: string, input: ItemInput, actor = "
     delete patch.want;
     delete patch.min;
   }
-  // New amounts: the list decides again.
-  if (patch.amount !== before.amount || patch.min !== before.min || patch.counted !== before.counted) patch.offList = false;
+  // New amounts (or counting turned on/off): the list decides again. Uncounted edits keep it.
+  const amountsChanged = patch.counted ? patch.amount !== before.amount || patch.min !== before.min : false;
+  if (amountsChanged || patch.counted !== before.counted) patch.offList = false;
   await stored(db).update(id, patch);
   if (actor) {
     const stores = await listStores(db);

@@ -356,6 +356,15 @@ describe("storage", () => {
     expect((await getItem(db, cId))?.offList).toBe(true);
     expect(await updateItem(db, cId, { ...good, name: "פסטה", amount: "0", want: "3", min: "2" })).toEqual({ ok: true });
     expect((await getItem(db, cId))?.offList).toBe(false);
+    // Editing an uncounted item (a new note) keeps it off; turning counting on decides again.
+    const u = await addItem(db, { ...good, name: "מלח", counted: "no" });
+    const uId = u.ok ? u.item.id : "";
+    await setState(db, uId, "out");
+    await setOnList(db, uId, false);
+    expect(await updateItem(db, uId, { ...good, name: "מלח", counted: "no", note: "גס" })).toEqual({ ok: true });
+    expect((await getItem(db, uId))?.offList).toBe(true);
+    expect(await updateItem(db, uId, { ...good, name: "מלח", amount: "5" })).toEqual({ ok: true });
+    expect((await getItem(db, uId))?.offList).toBe(false);
   });
   it("addToList sets need-now (and keeps it when tapped twice), and nothing for the rate", async () => {
     const db = getDb();
