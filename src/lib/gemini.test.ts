@@ -7,7 +7,7 @@ const answer = (text: string) => ({ candidates: [{ content: { parts: [{ text }] 
 describe("geminiUrl", () => {
   it("uses the global Vertex host by default", () => {
     expect(geminiUrl({})).toBe(
-      "https://aiplatform.googleapis.com/v1/projects/home-management-516617/locations/global/publishers/google/models/gemini-2.5-flash:generateContent",
+      "https://aiplatform.googleapis.com/v1/projects/home-management-516617/locations/global/publishers/google/models/gemini-3.5-flash:generateContent",
     );
   });
   it("supports a region, project, model and a test base", () => {

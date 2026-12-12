@@ -52,8 +52,10 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
   await expect(b.getByTestId("stale-note")).toContainText("סטטוס");
   await expect(b.getByLabel("הערה (לא חובה)")).toHaveValue("הערה מהטלפון השני");
   await shot(b, "project-stale-form");
-  // Take their stage, keep my note, and save again without typing the note again.
-  await b.getByRole("radio", { name: "הושלם" }).check();
+  // Their stage is already merged into my form and the note does not blame them for my own edit.
+  await expect(b.getByRole("radio", { name: "הושלם" })).toBeChecked();
+  await expect(b.getByTestId("stale-note")).not.toContainText("הערה");
+  // Save again without touching anything: both changes stay.
   await b.getByRole("button", { name: "שמירה" }).click();
   await expect(b.locator(".proj-note")).toHaveText("הערה מהטלפון השני");
   await expect(b.getByTestId("status-line")).toContainText("הושלם");

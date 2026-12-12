@@ -3,21 +3,32 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { CATEGORIES } from "@/lib/expenses";
-import { savedText, type Capture } from "@/lib/capture";
+import { savedText, type Capture, type CaptureBody } from "@/lib/capture";
+import type { HomeReply } from "@/lib/voice-home";
+import { smartHomeAction } from "../smart-home/actions";
 import { saveCaptureAction } from "./actions";
 
-type Phase = "idle" | "recording" | "thinking" | "review" | "saved";
+/** "home": only house commands were said (they already ran), nothing to confirm. */
+type Phase = "idle" | "recording" | "thinking" | "review" | "home" | "saved";
+type Undo = "" | "undoing" | "undone" | "failed";
+
+export const VOICE_HINT = "לחצו ותגידו מה נגמר, מה שילמתם, או מה לעשות בבית";
 
 const MAX_SECONDS = 60;
 /** Chrome records webm, Safari on iPhone records mp4. Take the first one this phone can do. */
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
-/** The mic on the home screen: say it, check what we understood, one tap to save. */
-export function VoiceCapture({ open = false }: { open?: boolean }) {
+/**
+ * The mic: say it, check what we understood, one tap to save. Smart-home commands
+ * run at once and show with one "ביטול".
+ */
+export function VoiceCapture({ open = false, hint = VOICE_HINT }: { open?: boolean; hint?: string }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
   const [capture, setCapture] = useState<Capture>({ items: [], expenses: [] });
   const [done, setDone] = useState("");
+  const [home, setHome] = useState<HomeReply | null>(null);
+  const [undo, setUndo] = useState<Undo>("");
   const [saving, startSaving] = useTransition();
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,14 +69,16 @@ export function VoiceCapture({ open = false }: { open?: boolean }) {
   async function send(blob: Blob) {
     try {
       const res = await fetch("/api/capture", { method: "POST", headers: { "content-type": blob.type }, body: blob });
-      const body = (await res.json()) as Capture & { error?: string };
+      const body = (await res.json()) as CaptureBody & { error?: string };
       if (!res.ok || body.error) {
         setError(body.error ?? "משהו השתבש. אפשר לנסות שוב");
         setPhase("idle");
         return;
       }
       setCapture({ items: body.items, expenses: body.expenses });
-      setPhase("review");
+      setHome(body.home ?? null);
+      setUndo("");
+      setPhase(body.items.length === 0 && body.expenses.length === 0 ? "home" : "review");
     } catch {
       setError("אין חיבור. אפשר לנסות שוב");
       setPhase("idle");
@@ -87,7 +100,23 @@ export function VoiceCapture({ open = false }: { open?: boolean }) {
   const reset = () => {
     setPhase("idle");
     setError("");
+    setHome(null);
   };
+
+  /** Put every device the voice touched back as it was, one command at a time. */
+  async function undoHome() {
+    if (!home) return;
+    setUndo("undoing");
+    let ok = true;
+    for (const cmd of home.undo) {
+      try {
+        ok = (await smartHomeAction(cmd)).ok && ok;
+      } catch {
+        ok = false;
+      }
+    }
+    setUndo(ok ? "undone" : "failed");
+  }
   const setItem = (i: number, v: string) => setCapture((c) => ({ ...c, items: c.items.map((x, j) => (j === i ? v : x)) }));
   const dropItem = (i: number) => setCapture((c) => ({ ...c, items: c.items.filter((_, j) => j !== i) }));
   const setExpense = (i: number, patch: Partial<Capture["expenses"][number]>) =>
@@ -110,7 +139,26 @@ export function VoiceCapture({ open = false }: { open?: boolean }) {
           {phase === "thinking" && "מבין…"}
         </button>
       )}
-      {phase === "idle" && open && !error && <p className="home-last">לחצו ותגידו מה נגמר או מה שילמתם</p>}
+      {phase === "idle" && open && !error && <p className="home-last">{hint}</p>}
+      {home && (phase === "review" || phase === "home") && (
+        <div className="flash" data-testid="voice-home" role="status">
+          <strong>{home.lines.length > 0 ? "בבית:" : "בבית לא בוצע כלום"}</strong>
+          {home.lines.map((line, i) => (
+            <span key={i}>{line}</span>
+          ))}
+          {home.error && <span className="field-error">{home.error}</span>}
+          {undo === "undone" && <span data-testid="voice-undone">בוטל, הכל חזר כמו שהיה</span>}
+          {undo === "failed" && <span className="field-error">הביטול לא הגיע לבית. אפשר לנסות שוב</span>}
+          {home.undo.length > 0 && undo !== "undone" && (
+            <button type="button" className="text-button" onClick={undoHome} disabled={undo === "undoing"} data-testid="voice-undo">
+              {undo === "undoing" ? "מבטל…" : "ביטול"}
+            </button>
+          )}
+          {phase === "home" && (
+            <button type="button" className="text-button" onClick={reset}>עוד אחד</button>
+          )}
+        </div>
+      )}
       {error && (
         <p className="field-error" role="alert" data-testid="voice-error">
           {error}

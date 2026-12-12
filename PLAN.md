@@ -45,7 +45,7 @@ Goal: daily use can begin on day one.
 ## Agents (wake on trigger, then stop)
 | Agent | Trigger |
 |---|---|
-| dev | issue labeled `agent:build` |
+| dev | issue labeled `agent:build`, or the build queue (next `qa` / `dev` issue, every 5 min) |
 | reviewer | every PR (code + security review) |
 | product | weekly: groom backlog, write next issues |
 | finops | weekly: GCP cost report as an issue |

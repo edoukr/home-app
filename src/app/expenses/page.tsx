@@ -193,7 +193,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       )}
 
       <p className="month-projects-note" data-testid="projects-note">
-        עלויות של פרויקטים נספרות בנפרד, ולא נכללות בסכום החודשי.
+        קניות לפרויקט דרך רשימת הקניות נכללות בסכום החודשי. עלויות שהקלדתם בתוך הפרויקט נספרות בנפרד, ולא נכללות.
       </p>
 
       {flash && <FlashToast key={flashRaw} flash={flash} />}

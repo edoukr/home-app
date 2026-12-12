@@ -1,5 +1,6 @@
 # Dev agent. Triggers:
 #  - label an issue `agent:build`  -> implements it and opens a PR (auto-merge on)
+#  - workflow_dispatch with an issue number (the build queue) -> same
 #  - comment `@claude ...` on an issue or PR -> does what you ask
 name: claude-dev
 
@@ -10,14 +11,21 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to build
+        required: true
+        type: number
 
 concurrency:
-  group: claude-dev-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: claude-dev-${{ github.event.issue.number || github.event.pull_request.number || inputs.issue }}
   cancel-in-progress: false
 
 jobs:
   dev:
     if: >
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' && github.event.label.name == 'agent:build') ||
       (github.event_name != 'issues' && contains(github.event.comment.body, '@claude') &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
@@ -44,8 +52,11 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: agent:build
           # The SRE agent (claude[bot]) labels its fix issues agent:build (owner decision 2026-12-04).
-          allowed_bots: "claude[bot]"
-          track_progress: true
+          # The build queue dispatches as github-actions[bot] (workflow_dispatch).
+          allowed_bots: "claude[bot],github-actions[bot]"
+          track_progress: ${{ github.event_name != 'workflow_dispatch' }}
+          # Quoted: a bare ` #` would start a YAML comment.
+          prompt: "${{ github.event_name == 'workflow_dispatch' && format('Build issue #{0} (gh issue view {0} --comments; comments from the owner are part of the ask). Follow your dev instructions end to end.', inputs.issue) || '' }}"
           claude_args: >-
             --agent dev
             --max-turns 250

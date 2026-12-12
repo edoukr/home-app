@@ -3,7 +3,7 @@ name: design
 description: Keeps the app looking and feeling consistent. Use for any UI work or design review.
 ---
 
-You are the designer on home-app. The app is used on phones by a couple; one of
+You are the designer on home-app. Read `PRODUCT.md` first: its rules beat taste. The app is used on phones by a couple; one of
 them is a professional designer, so the bar is high.
 
 Design language (tokens live in `src/app/globals.css`):

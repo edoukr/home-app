@@ -4,7 +4,7 @@ import { getDb, resetDb } from "@/lib/db";
 import {
   addProject,
   addProjectItem,
-  changedFields,
+  mergeStale,
   decodeStageState,
   droppedStages,
   encodeStageState,
@@ -43,21 +43,44 @@ describe("date errors per field", () => {
   });
 });
 
-describe("changedFields", () => {
+describe("staleMessage", () => {
+  it("builds the message", () => {
+    expect(staleMessage([])).toBe(ERRORS.stale);
+    expect(staleMessage(["שם", "הערה"])).toBe(`${ERRORS.stale}. שונה אצלם:שם, הערה`);
+  });
+});
+
+describe("mergeStale", () => {
   const base = { name: "מדף", status: "רעיון", budget: "", note: "", date0: "", date1: "", date2: "" };
-  it("lists what differs, in form order, ignoring spaces", () => {
-    expect(changedFields(base, { ...base, note: "א", status: "הושלם", date2: "01/12/2026" })).toEqual([
+  it("lists their changes in form order, ignoring spaces", () => {
+    expect(mergeStale(base, base, { ...base, note: "א", status: "הושלם", date2: "01/12/2026" }).theirChanges).toEqual([
       "סטטוס",
       "תאריך: הושלם",
       "הערה",
     ]);
-    expect(changedFields(base, { ...base, name: " מדף " })).toEqual([]);
-    expect(changedFields({ name: "מדף" }, { name: "מדף", budget: "5" })).toEqual(["תקציב"]);
-    expect(changedFields(base, { ...base, name: "ארון", budget: "9" })).toEqual(["שם", "תקציב"]);
+    expect(mergeStale(base, base, { ...base, name: " מדף " }).theirChanges).toEqual([]);
   });
-  it("builds the message", () => {
-    expect(staleMessage([])).toBe(ERRORS.stale);
-    expect(staleMessage(["שם", "הערה"])).toBe(`${ERRORS.stale}. שונה אצלם:שם, הערה`);
+  it("keeps my edit and takes theirs on fields I did not touch", () => {
+    const theirs = { ...base, name: "שיפוץ", budget: "7000" };
+    const r = mergeStale(base, { ...base, note: "הערה שלי" }, theirs);
+    expect(r.values).toMatchObject({ name: "שיפוץ", budget: "7000", note: "הערה שלי" });
+    expect(r.theirChanges).toEqual(["שם", "תקציב"]);
+    expect(r.conflicts).toEqual([]);
+  });
+  it("keeps mine and names a field both changed differently", () => {
+    const r = mergeStale(base, { ...base, name: "א" }, { ...base, name: "ב" });
+    expect(r.values.name).toBe("א");
+    expect(r.conflicts).toEqual(["שם"]);
+    expect(staleMessage(r.theirChanges, r.conflicts)).toContain("שניכם שניתם: שם");
+  });
+  it("is not a conflict when both made the same change", () => {
+    const r = mergeStale(base, { ...base, note: "x" }, { ...base, note: " x " });
+    expect(r.conflicts).toEqual([]);
+    expect(r.theirChanges).toEqual(["הערה"]);
+  });
+  it("handles missing keys", () => {
+    expect(mergeStale({}, {}, { budget: "5" }).values.budget).toBe("5");
+    expect(mergeStale({ name: "a" }, { name: "a" }, {}).values.name).toBe("");
   });
 });
 

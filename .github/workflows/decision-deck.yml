@@ -1,0 +1,124 @@
+# Daily product decision deck (PRODUCT.md, "How the product changes").
+# Every open proposal (build-queue toAsk()) becomes one deck section. An agent first
+# fills in proposals that miss parts (.claude/proposal-format.md) or sends them back.
+# Screenshots come from the e2e server (in-memory test data, never the real DB).
+# The deck goes to the `decision-deck` branch; the app shows it at /settings/decisions,
+# where Edo picks. One Telegram message with the link, only on a day with something new.
+# Logic: .github/scripts/decision-deck.mjs. Cost: free (public repo Actions minutes).
+name: decision-deck
+
+on:
+  schedule:
+    - cron: "0 5 * * *" # 07:00 Israel (winter), 08:00 (summer)
+  workflow_dispatch:
+
+concurrency:
+  group: decision-deck
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # Is there anything new, and fill in what is missing. Can edit issues, not code.
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    outputs:
+      send: ${{ steps.plan.outputs.send }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: .github/scripts/deck-branch.sh
+      - id: plan
+        run: node .github/scripts/decision-deck.mjs plan
+      - name: Labels
+        if: steps.plan.outputs.needs != ''
+        run: gh label create needs-work --color ededed --description "Proposal sent back by the deck agent" --force
+      - uses: anthropics/claude-code-action@v1
+        if: steps.plan.outputs.needs != ''
+        env:
+          NEEDS: ${{ steps.plan.outputs.needs }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Prepare proposals for Edo's daily decision deck. These open issues miss parts
+            the deck needs: ${{ steps.plan.outputs.needs }}
+
+            Read `PRODUCT.md` and `.claude/proposal-format.md` first. Then for each issue
+            (`gh issue view <n> --comments`):
+            1. If it breaks a rule in PRODUCT.md, close it:
+               `gh issue close <n> --reason "not planned" --comment "Breaks PRODUCT.md rule <N>: <why>"`.
+            2. If it is a bug (the app doesn't do what it already promises), not a proposal:
+               remove `proposal`/`ux`/`design`/`dev`/`question`/`ready`/`asked`, add `qa`, and
+               add a first line `Severity: low|medium|high`. The build queue fixes bugs.
+            3. If it is unclear what it asks, or too small to be worth a decision, add label
+               `needs-work` and a comment saying what is missing.
+            4. Otherwise add the deck part exactly as `.claude/proposal-format.md` shows, with
+               Hebrew content: look at how leading apps solve it (WebSearch, WebFetch) for
+               `Based on`, read the page's source and `src/app/globals.css` for the route and
+               the HTML mock. Keep the existing body and append the part: write the whole new
+               body to a file and run `gh issue edit <n> --body-file <file>`. If the issue
+               already has a deck part, complete it instead of adding a second one.
+            Final answer: one line per issue: filled / bug / sent back / closed.
+          claude_args: >-
+            --max-turns 200
+            --allowedTools "Read,Write,Glob,Grep,WebSearch,WebFetch,Bash(gh issue:*),Bash(gh label:*)"
+
+  # Build the deck, take the pictures, publish, tell Edo. Can push the deck branch only.
+  deck:
+    needs: fill
+    if: needs.fill.outputs.send == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      issues: read
+    env:
+      APP_URL: https://home-app-619581499934.me-west1.run.app
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: .github/scripts/deck-branch.sh
+      - id: assemble
+        run: node .github/scripts/decision-deck.mjs assemble
+      - name: Pictures (e2e server, test data)
+        if: steps.assemble.outputs.new != '0' && steps.assemble.outputs.shots != '0'
+        env:
+          DECK_SHOTS: deck-work/shots.json
+          DECK_SHOTS_OUT: deck-work/shots
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          npx playwright test e2e/deck-shots.spec.ts --retries=1
+      - id: publish
+        if: steps.assemble.outputs.new != '0'
+        run: node .github/scripts/decision-deck.mjs publish
+      - name: Push the deck branch
+        if: steps.publish.outputs.sent == 'true'
+        working-directory: deck-branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deck ${{ steps.publish.outputs.id }}"
+          git push -q origin HEAD:decision-deck
+      - name: Telegram
+        if: steps.publish.outputs.sent == 'true'
+        run: .github/scripts/telegram.sh "$(cat deck-work/message.txt)"

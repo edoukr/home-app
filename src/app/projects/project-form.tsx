@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { ERRORS } from "@/lib/projects";
+import { ERRORS, STATUSES } from "@/lib/projects";
 import { saveProject, type ProjectFormState } from "./actions";
 
 /** `budget` in shekels as text; `date0`.. are the stage dates (DD/MM/YYYY), in stage order. */
 export type ProjectValues = Record<string, string> & { name: string; status: string; note: string; budget: string };
+
+const FIELDS = ["name", "status", "note", "budget", ...STATUSES.map((_, i) => `date${i}`)];
 
 export function ProjectForm({
   statuses,
@@ -28,6 +30,7 @@ export function ProjectForm({
     <form action={action} className="expense-form" key={v.version}>
       {e.version && <p className="field-error" role="alert" data-testid="stale-note">{e.version}</p>}
       {id && <input type="hidden" name="id" value={id} />}
+      {id && FIELDS.map((k) => <input key={k} type="hidden" name={`base_${k}`} defaultValue={v[`base_${k}`] ?? initial[k] ?? ""} />)}
       {id && <input type="hidden" name="version" defaultValue={v.version ?? ""} />}
 
       <label className="field">

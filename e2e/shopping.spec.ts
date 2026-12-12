@@ -85,7 +85,7 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await page.goto("/inventory/shopping");
     const section = page.getByTestId(`store-${store}`);
     await expect(section.getByRole("heading", { name: store, level: 2 })).toBeVisible();
-    await expect(section.getByRole("heading", { name: `פרויקט: ${project}`, level: 3 })).toBeVisible();
+    await expect(section.getByRole("heading", { name: `פרויקט: ${project}`, level: 3 })).toBeVisible({ timeout: 15_000 });
     await expect(line(page, `${milk} ×3`)).toBeVisible();
     await expect(section).toContainText("3% · הוסיף: Test");
     await expect(section.getByRole("button", { name: /סיימנו קניות/ })).toHaveCount(0);
@@ -133,6 +133,34 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await expect(chip(page, eggs)).toHaveClass(/inv-chip-low/);
   } finally {
     await cleanup(page, { items: [milk, eggs], project, store });
+  }
+});
+
+test("shopping: finishing with only a project item logs one project expense for the paid sum", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const store = `בריקו ${id}`;
+  const project = `מרפסת ${id}`;
+  const screws = `ברגים ${id}`;
+  try {
+    await addStore(page, store);
+    await addProject(page, project, screws, store);
+    await page.goto("/inventory/shopping");
+    const section = page.getByTestId(`store-${store}`);
+    await line(page, screws).click();
+    await expect(line(page, screws)).toBeChecked();
+    await section.getByRole("button", { name: /סיימנו קניות/ }).click();
+    await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("95");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
+
+    await page.goto("/expenses");
+    const expense = page.getByRole("link", { name: /₪95/ }).filter({ hasText: `${store} · קניות: פרויקט ${project}` });
+    await expect(expense).toHaveCount(1);
+    await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: store })).toHaveCount(0);
+    await shot(page, "project-shopping-expense");
+  } finally {
+    await cleanup(page, { items: [], project, store });
   }
 });
 

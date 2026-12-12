@@ -7,8 +7,11 @@
 //   POST /token, /revoke      OAuth token endpoint (refresh fails with invalid_grant after /__grant?bad=1)
 //   GET  /gmail/v1/users/me/{profile,messages,messages/:id}
 //   POST /v1/projects/...:generateContent   Gemini
+//   POST /__voice?home=1   the next voice note turns the bedroom light off (already off: other specs see no change)
 //   Home Assistant: see e2e/fake-ha.mjs
 //   POST /__gmail?n=1&sender=a@b.com&pages=3   which mail Gmail has (pages: 60-day backfill pages of 2); GET /__state for what was seen
+//   Decision deck: GET /deck/latest.json, /deck/decks/<id>/deck.json and its pictures; POST /__deck?id=YYYY-MM-DD
+//   makes a new deck (fresh picks). Workflow dispatches (deck picks) are kept in /__state .dispatches
 import http from "node:http";
 import { handleHa } from "./fake-ha.mjs";
 
@@ -19,9 +22,42 @@ let shop = "סופר שכונתי";
 let twin = false;
 let expired = false;
 let monitoring = true;
+// /__voice?home=1: the next voice note is a smart-home command (bedroom light off), once.
+let voiceHome = false;
 let badGrant = false;
 let mail = { n: "0", sender: "orders@shop-e2e.com", pages: 0 };
-const seen = { authQuery: {}, revoked: 0, issues: [] };
+const seen = { authQuery: {}, revoked: 0, issues: [], dispatches: [] };
+let deckId = "2026-12-13";
+// A 1x1 PNG, enough for an <img>.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+function deck(id) {
+  const section = (issue, title, extra) => ({
+    issue,
+    title,
+    url: `https://github.com/edoukr/home-app/issues/${issue}`,
+    why: "מחיקה בטעות מוחקת את כל ההיסטוריה של המטלה.",
+    gains: "both",
+    basedOn: [{ text: "Material Design: Snackbar", url: "https://m3.material.io/components/snackbar" }],
+    options: [
+      { key: "A", text: "הודעת ביטול ל-10 שניות, בלי אישור", recommended: true },
+      { key: "B", text: "להשאיר את האישור, עם שם המטלה" },
+    ],
+    howToTell: "אין יותר מחיקות בטעות",
+    ...extra,
+  });
+  return {
+    version: 1,
+    id,
+    createdAt: `${id}T05:00:00.000Z`,
+    waiting: 3,
+    sections: [
+      section(9001, "מחיקת מטלה: ביטול במקום אישור", { route: "/chores/all", today: "9001-today.png", mock: "9001-mock.png" }),
+      section(9002, "שינוי כלל: שמות במטלות", { gains: "dafna", rule: 2 }),
+      section(9003, "חיפוש במזווה למעלה", { gains: "edo" }),
+    ],
+  };
+}
 
 function transactions() {
   const base = (n, extra) => ({
@@ -80,6 +116,32 @@ const server = http.createServer(async (req, res) => {
       pages: Number(url.searchParams.get("pages") ?? 0),
     };
     return send(200, mail);
+  }
+  if (url.pathname === "/__deck") {
+    deckId = url.searchParams.get("id") ?? deckId;
+    return send(200, { id: deckId });
+  }
+  if (url.pathname === "/deck/latest.json") return send(200, { id: deckId });
+  const deckFile = /^\/deck\/decks\/(\d{4}-\d{2}-\d{2})\/(.+)$/.exec(url.pathname);
+  if (deckFile && deckFile[2] === "deck.json") return send(200, deck(deckFile[1]));
+  if (deckFile && /^\d+-(today|mock)\.png$/.test(deckFile[2])) {
+    res.writeHead(200, { "content-type": "image/png" });
+    return res.end(PNG);
+  }
+  // An issue's labels: 9003 is already being built, so its deck pick can't change.
+  const ghIssue = /^\/repos\/edoukr\/home-app\/issues\/(\d+)$/.exec(url.pathname);
+  if (req.method === "GET" && ghIssue) {
+    return send(200, { labels: ghIssue[1] === "9003" ? [{ name: "agent:build" }] : [{ name: "ux" }] });
+  }
+  if (req.method === "POST" && url.pathname === "/repos/edoukr/home-app/actions/workflows/build-queue.yml/dispatches") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      seen.dispatches.push(JSON.parse(raw));
+      res.writeHead(204);
+      res.end();
+    });
+    return;
   }
   // Fake GitHub: feedback issues are kept in /__state .issues
   if (req.method === "POST" && url.pathname === "/repos/edoukr/home-app/issues") {
@@ -162,12 +224,21 @@ const server = http.createServer(async (req, res) => {
       };
       return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(receipt) }] } }] });
     }
+    if (sent.includes('"inlineData"') && voiceHome) {
+      voiceHome = false;
+      const voice = { items: [], expenses: [], home: [{ kind: "light.off", entity: "light.wiz_tunable_white_5b2620" }] };
+      return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(voice) }] } }] });
+    }
     if (sent.includes('"inlineData"')) {
       const voice = { items: ["חלב", "לחם"], expenses: [{ amount: 40, category: "מכולת", note: "שוק, מזומן" }] };
       return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(voice) }] } }] });
     }
     const order = { store: "סופר שכונתי", date: "2016-02-10", total: 7777, items: [{ name: "חלב", quantity: 2, unit: "", price: 7777 }] };
     return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(order) }] } }] });
+  }
+  if (url.pathname === "/__voice") {
+    voiceHome = url.searchParams.get("home") === "1";
+    return send(200, { voiceHome });
   }
   // Fake Cloud Monitoring. /__monitoring?on=0 makes it answer 403.
   if (url.pathname === "/__monitoring") {

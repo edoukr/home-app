@@ -4,7 +4,8 @@ import type { FetchFn } from "@/lib/gmail-oauth";
 type Env = Record<string, string | undefined>;
 
 export const DEFAULT_PROJECT = "home-management-516617";
-export const DEFAULT_MODEL = "gemini-2.5-flash";
+// gemini-2.5-flash was retired on Vertex (404 from 12/2026). Check the model still answers before changing.
+export const DEFAULT_MODEL = "gemini-3.5-flash";
 export const METADATA_TOKEN_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 
 export function geminiUrl(env: Env): string {

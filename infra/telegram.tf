@@ -15,6 +15,13 @@ resource "google_secret_manager_secret_iam_member" "telegram_killswitch" {
   member    = google_service_account.killswitch.member
 }
 
+# The app answers Telegram button taps (/api/telegram).
+resource "google_secret_manager_secret_iam_member" "telegram_runtime" {
+  secret_id = google_secret_manager_secret.telegram.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.runtime.member
+}
+
 # The daily summary reads ops/budget (latest spend) as the SRE reader.
 resource "google_project_iam_member" "sre_reader_datastore" {
   project = var.project_id

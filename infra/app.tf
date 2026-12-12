@@ -93,9 +93,10 @@ resource "google_secret_manager_secret_version" "mail_ingest_key" {
 }
 
 # OAuth clients for personal accounts can't be created by API, so the real
-# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET / RISEUP_PAT / GITHUB_FEEDBACK_TOKEN / HA_TOKEN values are added by hand as new versions.
-# These placeholders only let Cloud Run start before that. HA_TOKEN has none:
-# it already holds the real token, and a placeholder would become "latest".
+# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET / RISEUP_PAT / GITHUB_FEEDBACK_TOKEN / HA_TOKEN
+# values are added by hand as new versions.
+# These placeholders only let Cloud Run start before that. HA_TOKEN has none: it
+# already holds the real token, and a placeholder would become "latest".
 resource "google_secret_manager_secret_version" "oauth_placeholder" {
   for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "GITHUB_FEEDBACK_TOKEN"])
   secret      = google_secret_manager_secret.app[each.value].id
@@ -165,6 +166,30 @@ resource "google_cloud_run_v2_service" "app" {
         value = "https://ha-proxy-${data.google_project.this.number}.${var.region}.run.app"
       }
 
+      # Telegram button taps arrive at /api/telegram (owner decisions, see build-queue.yml).
+      env {
+        name = "TELEGRAM_BOT_TOKEN"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.telegram.secret_id
+            version = "latest"
+          }
+        }
+      }
+
+      # Starting workflows (/api/cron/tick, Telegram answers) uses the same GitHub token
+      # as feedback issues: one fine-grained token for this repo with Issues and Actions
+      # read/write, so there is no second token to make by hand.
+      env {
+        name = "GITHUB_DISPATCH_TOKEN"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.app["GITHUB_FEEDBACK_TOKEN"].secret_id
+            version = "latest"
+          }
+        }
+      }
+
       dynamic "env" {
         for_each = google_secret_manager_secret.app
         content {
@@ -192,6 +217,7 @@ resource "google_cloud_run_v2_service" "app" {
 
   depends_on = [
     google_secret_manager_secret_iam_member.runtime,
+    google_secret_manager_secret_iam_member.telegram_runtime,
     google_secret_manager_secret_version.auth_secret,
     google_secret_manager_secret_version.mail_ingest_key,
     google_secret_manager_secret_version.oauth_placeholder,

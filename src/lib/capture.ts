@@ -1,6 +1,9 @@
 import type { Db } from "@/lib/db";
 import { addExpense, CATEGORIES, MAX_NOTE_LENGTH, parseAmountToAgorot, type Category } from "@/lib/expenses";
 import type { MediaModel } from "@/lib/gemini";
+import type { FetchFn } from "@/lib/ha";
+import type { SmartHomeView } from "@/lib/smart-home";
+import { homePrompt, parseHome, runHome, type HomeReply } from "@/lib/voice-home";
 import { MAX_NAME_LENGTH } from "@/lib/inventory";
 import { addToShopping } from "@/lib/shopping";
 
@@ -72,24 +75,41 @@ export function audioType(header: string | null | undefined): string | undefined
   return AUDIO_TYPES.includes(type) ? type : undefined;
 }
 
-export type CaptureReply = { status: number; body: { error: string } | Capture };
+/** What the panel gets: lines to confirm, and the house part, already done (with its undo). */
+export type CaptureBody = Capture & { home?: HomeReply };
+export type CaptureReply = { status: number; body: { error: string } | CaptureBody };
 
-/** Recording in, what we understood out. Nothing is saved here. */
-export async function understandAudio(model: MediaModel, bytes: ArrayBuffer, contentType: string | null | undefined): Promise<CaptureReply> {
+/** The house as it is now, when Home Assistant answers: the model may then also run commands. */
+export type House = { view: SmartHomeView; env?: Record<string, string | undefined>; fetchFn?: FetchFn };
+
+/**
+ * Recording in, what we understood out. Shopping items and expenses are not saved here
+ * (the person confirms them). Smart-home commands run at once, like a voice assistant.
+ */
+export async function understandAudio(
+  model: MediaModel,
+  bytes: ArrayBuffer,
+  contentType: string | null | undefined,
+  house?: House,
+): Promise<CaptureReply> {
   const type = audioType(contentType);
   if (!type) return { status: 415, body: { error: CAPTURE_ERRORS.type } };
   if (bytes.byteLength > MAX_AUDIO_BYTES) return { status: 413, body: { error: CAPTURE_ERRORS.tooBig } };
   if (bytes.byteLength === 0) return { status: 200, body: { error: CAPTURE_ERRORS.empty } };
   let answer: unknown;
   try {
-    answer = await model(CAPTURE_PROMPT, type, Buffer.from(bytes).toString("base64"));
+    const prompt = house ? CAPTURE_PROMPT + homePrompt(house.view) : CAPTURE_PROMPT;
+    answer = await model(prompt, type, Buffer.from(bytes).toString("base64"));
   } catch (e) {
     console.error("capture: model call failed", e instanceof Error ? e.message : String(e));
     return { status: 502, body: { error: CAPTURE_ERRORS.failed } };
   }
   const capture = parseCapture(answer);
-  if (isEmptyCapture(capture)) return { status: 200, body: { error: CAPTURE_ERRORS.empty } };
-  return { status: 200, body: capture };
+  const commands = house ? parseHome(answer, house.view) : [];
+  if (isEmptyCapture(capture) && commands.length === 0) return { status: 200, body: { error: CAPTURE_ERRORS.empty } };
+  if (commands.length === 0) return { status: 200, body: capture };
+  const home = await runHome(house!.view, commands, house!.env, house!.fetchFn);
+  return { status: 200, body: { ...capture, home } };
 }
 
 export type SaveResult = { ok: true; items: number; expenses: number } | { ok: false; error: string };
