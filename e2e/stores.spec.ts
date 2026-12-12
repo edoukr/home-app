@@ -238,3 +238,27 @@ test("stores: edit sender emails", async ({ page }) => {
     await deleteStore(page, name);
   }
 });
+
+test("stores: a failed save keeps the ticked categories", async ({ page }) => {
+  await signIn(page);
+  const name = `קפואים ${Date.now()}`;
+  try {
+    await page.goto("/settings/stores/new");
+    await page.getByLabel("שם", { exact: true }).fill(name);
+    await page.getByRole("radio", { name: "אונליין" }).check();
+    const chip = page.getByRole("checkbox", { name: "קפואים" });
+    await chip.check();
+    const senders = page.getByLabel("שולחי חשבוניות במייל (לא חובה)");
+    await senders.fill("nope");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page.getByText("כתובת שולח לא תקינה")).toBeVisible();
+    await expect(chip).toBeChecked();
+
+    await senders.fill("a@shop.com");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/settings\/stores$/);
+    await expect(row(page, name)).toContainText("קפואים");
+  } finally {
+    await deleteStore(page, name);
+  }
+});

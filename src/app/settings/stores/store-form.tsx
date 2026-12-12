@@ -28,6 +28,9 @@ export function StoreForm({
   id?: string;
 }) {
   const [state, action, pending] = useActionState<StoreFormState, FormData>(saveStore, {});
+  // React resets a form's DOM after its action; a new key remounts the checkboxes from the state.
+  const [round, setRound] = useState({ state, n: 0 });
+  if (round.state !== state) setRound({ state, n: round.n + 1 });
   const v = { ...initial, ...state.input };
   const e = state.errors ?? {};
   const formRef = useRef<HTMLFormElement>(null);
@@ -53,6 +56,9 @@ export function StoreForm({
           <button type="button" className="text-button" onClick={() => window.location.reload()}>טעינה מחדש</button>
         </p>
       )}
+      {/* Submitted from state, not from the checkboxes: React resets the DOM after an action. */}
+      {ticked.map((c) => <input key={c} type="hidden" name="categories" value={c} />)}
+      {projectTicked && <input type="hidden" name="isProjectDefault" value="yes" />}
       {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
@@ -84,9 +90,9 @@ export function StoreForm({
               <label key={c} className="chip">
                 <input
                   type="checkbox"
-                  name="categories"
                   value={c}
-                  checked={on}
+                  key={`${c}-${round.n}`}
+                  defaultChecked={on}
                   onChange={(ev) => setTicked(ev.target.checked ? [...ticked, c] : ticked.filter((x) => x !== c))}
                 />
                 <span className={note ? "chip-two" : undefined}>
@@ -107,9 +113,8 @@ export function StoreForm({
           <label className="chip">
             <input
               type="checkbox"
-              name="isProjectDefault"
-              value="yes"
-              checked={projectTicked}
+              key={`project-${round.n}`}
+              defaultChecked={projectTicked}
               onChange={(ev) => setProjectTicked(ev.target.checked)}
             />
             <span className={projectNote ? "chip-two" : undefined}>
