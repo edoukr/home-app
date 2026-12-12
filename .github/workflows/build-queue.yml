@@ -1,6 +1,6 @@
-# Build queue: starts the dev agent on the next bug (`qa` / `dev` issue) when
-# nothing else is building, asks the owner on Telegram about decisions
-# (`ux` / `design` / `question` / `ready`), and flags builds stuck 4 hours.
+# Build queue: starts the dev agent on the next bug (`qa` issue) or owner-approved
+# issue when nothing else is building, and flags builds stuck 4 hours. Proposals wait
+# for the owner's daily decision deck (PRODUCT.md); nothing is asked per issue.
 # Owner answers come from the app's Telegram webhook as a dispatch input.
 # Logic: .github/scripts/build-queue.mjs. workflow_dispatch from GITHUB_TOKEN
 # does start a run, unlike labels, so this works without an app token.

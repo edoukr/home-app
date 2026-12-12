@@ -1,11 +1,12 @@
 // Build queue: keeps agent issues moving without the owner labelling each one.
-// - Bugs (`qa`) and tech proposals (`dev`): the next one goes to the dev agent,
-//   highest severity first, one at a time so PRs don't step on each other.
-// - Product/design decisions (`ux`, `design`, `question`, `ready`): a Telegram
-//   message per issue with ✅ / ❌ buttons. The owner answers there: ✅ queues it
-//   (label `approved`), ❌ closes it, a reply to the message becomes an issue comment.
-//   Answers come from the app's Telegram webhook (/api/telegram), which starts this
-//   workflow with the update as an input. Without a webhook, getUpdates on each run.
+// - Bugs (`qa`): the next one goes to the dev agent, highest severity first, one at
+//   a time so PRs don't step on each other.
+// - Everything else (`proposal`, `ux`, `design`, `dev`, `question`, `ready`) waits for
+//   the owner (PRODUCT.md: "How the product changes"). Nothing is asked per issue on
+//   Telegram any more: proposals reach him at most once a day, as one decision deck.
+//   An approved one (label `approved`) is built before bugs.
+// - Old Telegram ✅ / ❌ answers still work: ✅ adds `approved`, ❌ closes, a reply
+//   becomes an issue comment. They come from the app's webhook (/api/telegram).
 // - A build stuck for 4 hours: one Telegram alert.
 // Pure logic is exported for tests; main() talks to gh and Telegram.
 import { execFileSync } from "node:child_process";
@@ -13,6 +14,9 @@ import { pathToFileURL } from "node:url";
 
 export const STUCK_MS = 4 * 60 * 60 * 1000;
 const SEVERITY = { high: 0, medium: 1, low: 2 };
+
+/** Labels that mean "not a plain bug": the owner decides first. */
+export const WAITS_FOR_OWNER = ["proposal", "ux", "design", "dev", "question", "ready"];
 
 const names = (issue) => issue.labels.map((l) => l.name);
 const has = (issue, ...want) => names(issue).some((n) => want.includes(n));
@@ -36,20 +40,20 @@ export function nextToBuild(issues) {
       trusted(i) &&
       !has(i, "agent:build", "needs-human", "wontfix") &&
       !isRunLog(i) &&
-      (has(i, "approved") || (has(i, "qa", "dev") && !has(i, "question", "ux", "design", "ready"))),
+      (has(i, "approved") || (has(i, "qa") && !has(i, ...WAITS_FOR_OWNER))),
   );
   const rank = (i) => (has(i, "approved") ? -1 : severity(i.body));
   ready.sort((a, b) => rank(a) - rank(b) || a.number - b.number);
   return ready[0] ?? null;
 }
 
-/** Decisions the owner hasn't been asked about yet. */
+/** Decisions waiting for the owner's daily deck (not yet decided). */
 export function toAsk(issues) {
   return issues
     .filter(
       (i) =>
         trusted(i) &&
-        has(i, "ux", "design", "question", "ready") &&
+        has(i, ...WAITS_FOR_OWNER) &&
         !has(i, "asked", "approved", "agent:build") &&
         !isRunLog(i),
     )
@@ -60,23 +64,6 @@ export function toAsk(issues) {
 export function question(issue) {
   const m = /^שאלה:\s*(.+)$/m.exec(issue.body ?? "");
   return (m ? m[1] : issue.title).trim();
-}
-
-/** Telegram sendMessage params for one decision. */
-export function askMessage(issue, chatId) {
-  return {
-    chat_id: chatId,
-    text: `🙋 צריך החלטה שלך:\n${question(issue)}\n${issue.url}\n\nאפשר גם להשיב להודעה עם הערה.`,
-    disable_web_page_preview: true,
-    reply_markup: {
-      inline_keyboard: [
-        [
-          { text: "✅ לבנות", callback_data: `ok:${issue.number}` },
-          { text: "❌ לא צריך", callback_data: `no:${issue.number}` },
-        ],
-      ],
-    },
-  };
 }
 
 /**
@@ -209,11 +196,8 @@ async function main() {
   const ciPending = prs.some((p) =>
     (p.statusCheckRollup ?? []).some((c) => c.status && c.status !== "COMPLETED"));
 
-  for (const i of toAsk(issues)) {
-    console.log(`ask: ${i.number}`);
-    if (dry || !chatId) continue;
-    if (await tg("sendMessage", askMessage(i, chatId))) gh("issue", "edit", String(i.number), "--add-label", "asked");
-  }
+  // No per-issue Telegram questions (owner decision 2026-12-12): they wait for the deck.
+  console.log(`waiting for the owner: ${toAsk(issues).map((i) => i.number).join(", ") || "none"}`);
 
   for (const i of stuck(issues, prs.map((p) => p.body ?? ""), devRunning, Date.now())) {
     console.log(`stuck: ${i.number}`);
