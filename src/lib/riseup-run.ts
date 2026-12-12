@@ -1,4 +1,3 @@
-import { parseAllowlist } from "@/lib/allowlist";
 import { logRiseupAccount } from "@/lib/audit-settings";
 import { loadPeople, type Payer } from "@/lib/users";
 import type { Db } from "@/lib/db";
@@ -20,7 +19,7 @@ export async function runSync(
   manual = false,
 ): Promise<SyncResult | { ok: false; reason: "off" }> {
   const result = await runSyncOnce(db, env, fetchFn, now);
-  const account = await loadRiseupAccount(db, env);
+  const account = await loadRiseupAccount(db);
   await logRun(db, {
     source: "riseup",
     account: account.name,
@@ -42,37 +41,33 @@ type AccountDoc = { id: string; owner?: unknown; name?: unknown };
 
 /**
  * Whose RiseUp token this is, as an email of a known person.
- * Saved owner first. An old free-text name maps to the person who has that name, else to the admin
- * (first of ADMIN_EMAILS). With nobody to match, the first person.
+ * Saved owner first. An old free-text name maps to the person who has that name.
+ * With nobody to match, the first person. (No admin: both people are equal.)
  */
-export function resolveOwner(doc: AccountDoc | undefined, people: readonly Payer[], adminEmails: string | undefined): string {
+export function resolveOwner(doc: AccountDoc | undefined, people: readonly Payer[]): string {
   const saved = people.find((p) => p.email === doc?.owner);
   if (saved) return saved.email;
   const legacy = typeof doc?.name === "string" ? doc.name.trim().toLowerCase() : "";
   const byName = legacy ? people.find((p) => p.name.toLowerCase() === legacy) : undefined;
   if (byName) return byName.email;
-  for (const admin of parseAllowlist(adminEmails)) {
-    const person = people.find((p) => p.email.toLowerCase() === admin);
-    if (person) return person.email;
-  }
   return people[0]?.email ?? "";
 }
 
 /** The owner of the RiseUp token: email and shown name ("" when there are no people yet). */
-export async function loadRiseupAccount(db: Db, env: Env = process.env): Promise<{ owner: string; name: string }> {
+export async function loadRiseupAccount(db: Db): Promise<{ owner: string; name: string }> {
   const people = await loadPeople(db);
-  const owner = resolveOwner(await db.repo<AccountDoc>("settings").get(ACCOUNT_DOC), people, env.ADMIN_EMAILS);
+  const owner = resolveOwner(await db.repo<AccountDoc>("settings").get(ACCOUNT_DOC), people);
   return { owner, name: people.find((p) => p.email === owner)?.name ?? "" };
 }
 
 export type AccountResult = { ok: true; owner: string } | { ok: false; error: string };
 
 /** Save who owns the RiseUp token. Must be one of the people. */
-export async function saveRiseupOwner(db: Db, owner: string, actor = "", now: Date = new Date(), env: Env = process.env): Promise<AccountResult> {
+export async function saveRiseupOwner(db: Db, owner: string, actor = "", now: Date = new Date()): Promise<AccountResult> {
   const people = await loadPeople(db);
   const person = people.find((p) => p.email === owner);
   if (!person) return { ok: false, error: ACCOUNT_ERROR };
-  const before = (await loadRiseupAccount(db, env)).name;
+  const before = (await loadRiseupAccount(db)).name;
   await db.repo<{ id: string; owner: string }>("settings").set(ACCOUNT_DOC, { owner: person.email });
   await logRiseupAccount(db, actor, before, person.name, now);
   return { ok: true, owner: person.email };
@@ -147,7 +142,7 @@ export async function loadRiseupView(db: Db, env: Env = process.env, now: Date =
     expired,
     statusText: expired ? expiredText : state ? "הטוקן תקין" : "עוד לא סונכרן",
     lastOk: okTime ? (expired ? `עדכון אחרון שהצליח: ${okTime}` : `עודכן ${okTime}`) : "",
-    owner: (await loadRiseupAccount(db, env)).owner,
+    owner: (await loadRiseupAccount(db)).owner,
     people: await loadPeople(db),
   };
 }

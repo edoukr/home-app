@@ -114,30 +114,31 @@ describe("RiseUp owner", () => {
     await db.repo("users").set("b@x.com", { name: "Dana K" });
     return db;
   }
-  const env = { ADMIN_EMAILS: "B@x.com, a@x.com" };
+  const env = {};
 
-  it("resolveOwner: saved, legacy name match, admin, first person, nobody", () => {
-    expect(resolveOwner({ id: "x", owner: "a@x.com" }, people, env.ADMIN_EMAILS)).toBe("a@x.com");
-    expect(resolveOwner({ id: "x", owner: "gone@x.com" }, people, env.ADMIN_EMAILS)).toBe("b@x.com");
-    expect(resolveOwner({ id: "x", name: " עידו " }, people, "b@x.com")).toBe("a@x.com");
-    expect(resolveOwner({ id: "x", name: "עדו" }, people, env.ADMIN_EMAILS)).toBe("b@x.com");
-    expect(resolveOwner({ id: "x", name: 5 }, people, "nobody@x.com")).toBe("a@x.com");
-    expect(resolveOwner(undefined, people, undefined)).toBe("a@x.com");
-    expect(resolveOwner(undefined, [], env.ADMIN_EMAILS)).toBe("");
+  it("resolveOwner: saved, legacy name match, first person, nobody", () => {
+    expect(resolveOwner({ id: "x", owner: "a@x.com" }, people)).toBe("a@x.com");
+    expect(resolveOwner({ id: "x", owner: "b@x.com" }, people)).toBe("b@x.com");
+    expect(resolveOwner({ id: "x", owner: "gone@x.com" }, people)).toBe("a@x.com");
+    expect(resolveOwner({ id: "x", name: " דנה " }, people)).toBe("b@x.com");
+    expect(resolveOwner({ id: "x", name: "עדו" }, people)).toBe("a@x.com");
+    expect(resolveOwner({ id: "x", name: 5 }, people)).toBe("a@x.com");
+    expect(resolveOwner(undefined, people)).toBe("a@x.com");
+    expect(resolveOwner(undefined, [])).toBe("");
   });
-  it("defaults to the admin, saves a person, shows their name and logs it", async () => {
+  it("defaults to the first person, saves a person, shows their name and logs it", async () => {
     const db = await seed();
-    expect(await loadRiseupAccount(db, env)).toEqual({ owner: "b@x.com", name: "Dana" });
-    expect(await saveRiseupOwner(db, "a@x.com", "b@x.com", NOW, env)).toEqual({ ok: true, owner: "a@x.com" });
-    expect(await loadRiseupAccount(db, env)).toEqual({ owner: "a@x.com", name: "עידו" });
-    expect(await loadRiseupView(db, { RISEUP_PAT: "t", ...env }, NOW)).toMatchObject({ owner: "a@x.com", people: [{ email: "a@x.com" }, { email: "b@x.com" }] });
+    expect(await loadRiseupAccount(db)).toEqual({ owner: "a@x.com", name: "עידו" });
+    expect(await saveRiseupOwner(db, "b@x.com", "a@x.com", NOW)).toEqual({ ok: true, owner: "b@x.com" });
+    expect(await loadRiseupAccount(db)).toEqual({ owner: "b@x.com", name: "Dana" });
+    expect(await loadRiseupView(db, { RISEUP_PAT: "t", ...env }, NOW)).toMatchObject({ owner: "b@x.com", people: [{ email: "a@x.com" }, { email: "b@x.com" }] });
     await runSync(db, env, undefined, NOW);
-    expect(await db.repo<{ id: string; account: string }>("sync-runs").list()).toMatchObject([{ account: "עידו", owner: "a@x.com" }]);
+    expect(await db.repo<{ id: string; account: string }>("sync-runs").list()).toMatchObject([{ account: "Dana", owner: "b@x.com" }]);
   });
-  it("migrates an old free-text name to the admin, and keeps it when saving nothing", async () => {
+  it("migrates an old free-text name to the person who has it", async () => {
     const db = await seed();
-    await db.repo("settings").set("riseup-account", { name: "עדו" });
-    expect(await loadRiseupAccount(db, env)).toMatchObject({ owner: "b@x.com" });
+    await db.repo("settings").set("riseup-account", { name: "Dana" });
+    expect(await loadRiseupAccount(db)).toMatchObject({ owner: "b@x.com" });
   });
   it("rejects somebody who is not a person", async () => {
     const db = await seed();

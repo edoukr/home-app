@@ -51,7 +51,7 @@ export async function saveRiseupAccountAction(_prev: AccountFormState, formData:
 
 export type CardOwnersState = { saved?: boolean };
 
-/** Admin only: who owns each card/account, so its bank items default to the right payer. */
+/** Who owns each card/account, so its bank items default to the right payer. */
 export async function saveCardOwnersAction(_prev: CardOwnersState, formData: FormData): Promise<CardOwnersState> {
   await requireAdmin();
   const db = getDb();
@@ -66,7 +66,7 @@ export async function saveCardOwnersAction(_prev: CardOwnersState, formData: For
 
 export type NameFormState = { error?: string; saved?: boolean; value?: string };
 
-/** Admin only: set the name shown in the app for one person. */
+/** Set the name shown in the app for one person. */
 export async function saveDisplayNameAction(_prev: NameFormState, formData: FormData): Promise<NameFormState> {
   const actor = await requireAdmin();
   const value = String(formData.get("displayName") ?? "");
