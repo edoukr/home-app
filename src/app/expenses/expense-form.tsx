@@ -1,6 +1,7 @@
 "use client";
 
 import { BackLink } from "@/app/back-link";
+import { useSaveExit } from "@/app/use-save-exit";
 import { OpenTimer } from "@/app/open-timer";
 import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
@@ -41,6 +42,7 @@ export function ExpenseForm({
   hints?: CategoryHints;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveExpense, {});
+  useSaveExit(state.done);
   const v = state.values ?? initial;
   const e = state.errors ?? {};
   const [date, setDate] = useState(v.date);

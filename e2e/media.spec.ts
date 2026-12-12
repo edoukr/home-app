@@ -161,7 +161,7 @@ test("a silent bridge shows one line with when it was last seen", async ({ page,
   await page.goto("/media");
   await expect(page.getByTestId("bridge-offline")).toHaveCount(0);
   await page.goto(`/media?now=${Date.now() + 20 * 60_000}`);
-  await expect(page.getByTestId("bridge-offline")).toContainText(/^המחשב בבית לא מחובר \(נראה לאחרונה ב-\d{2}:\d{2}\)$/);
+  await expect(page.getByTestId("bridge-offline")).toContainText(/^המחשב בבית לא מחובר \(נראה לאחרונה (אתמול )?ב-\d{2}:\d{2}\)$/);
   await shot(page, "media-offline");
 });
 

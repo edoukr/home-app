@@ -18,6 +18,8 @@ export type FormState = {
   gone?: boolean;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: Record<string, string>;
+  /** Saved: where the form goes next (the client steps back in history when it can). */
+  done?: string;
 };
 
 /** Add (no `id` field) or edit (with `id`). Goes back to the month screen when saved. */
@@ -45,7 +47,7 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
     // The screen we return to may not show a toast, so drop the client cache: it must still show the change.
     revalidatePath("/", "layout");
     if (flashShownOn(from)) await setFlash(savedFlash(result.expense, from, todayIso(new Date())));
-    redirect(afterSave(from, "/expenses"), RedirectType.replace);
+    return { done: afterSave(from, "/expenses") };
   }
   if ("notFound" in result) return { gone: true, values };
   return { errors: result.errors, values };
