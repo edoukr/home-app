@@ -260,7 +260,7 @@ export function SmartHome({
       )}
 
       {more && (
-        <Sheet title="הגדרות בית חכם" onClose={() => setMore(false)} testId="more-sheet">
+        <Sheet title="הגדרות הבית החכם" onClose={() => setMore(false)} testId="more-sheet">
           <section className="sheet-group" aria-labelledby="ha-more-auto">
             <h3 id="ha-more-auto">אוטומציות</h3>
             <ul className="ha-list">
