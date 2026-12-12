@@ -39,6 +39,11 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 8. **Never add silently.** The app suggests ("אולי נגמר?"); a person confirms.
 9. **Cost:** no always-on resources, no paid APIs without a monthly cost note.
 
+## Look and feel
+
+- **Buttons feel pressable.** Buttons, chips and tabs have a key edge under them, sink a
+  little when pressed, and give a short vibration on touch where the phone supports it. (#689, 2026-12-12)
+
 ## How the product changes
 - **Bugs** (the app doesn't do what it already promises) are fixed without asking.
 - **Everything else waits for Edo**: new features, new info on a screen, new fields,
