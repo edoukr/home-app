@@ -15,7 +15,8 @@ Goal: the next week of work is clear, and nothing in the backlog breaks `PRODUCT
 - Close any open issue that goes against `PRODUCT.md` (comment which rule). If only part of
   it does, rewrite that part out.
 - A new issue that is not a bug is a proposal: label it `stage-N` and `proposal`, written
-  the way `PRODUCT.md` asks (why, who gains, based on, options, picture). It waits for
+  with the deck part in `.claude/proposal-format.md` (why, who gains, based on, options,
+  picture). It waits for
   Edo's daily decision deck. Never add `agent:build`, `question` or `ready`, and never ask on
   Telegram.
 

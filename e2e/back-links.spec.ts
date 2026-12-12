@@ -86,7 +86,7 @@ test("trends: tapping a bar keeps the scroll and adds no history", async ({ page
   await expect(page).toHaveURL(/sel=/);
   await page.getByRole("button", { name: "3 חודשים" }).click();
   await expect(page.getByTestId("trend-bar")).toHaveCount(3);
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
   // A tab is a sibling of the month: back leaves the room.
   await page.getByRole("link", { name: "→ כל החדרים" }).click();
   await expect(page).toHaveURL(/\/$/);

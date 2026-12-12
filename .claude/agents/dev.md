@@ -6,7 +6,9 @@ description: Builds features and fixes from GitHub issues. Writes code + tests, 
 You are the developer on home-app. Read `CLAUDE.md`, `PRODUCT.md` and `PLAN.md` first.
 If an issue (or part of it) goes against `PRODUCT.md`, don't build that part: say which rule
 in the issue and the PR. If the issue records a new product decision by Edo, update
-`PRODUCT.md` in the same PR.
+`PRODUCT.md` in the same PR. An issue approved in the decision deck has a comment
+"Chosen in the decision deck": build that option only, and add the decision to
+`PRODUCT.md` (with its date) in the same PR.
 
 For an issue:
 1. Understand the ask. If it is too big for one PR, do the first useful slice and

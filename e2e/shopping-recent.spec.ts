@@ -36,6 +36,33 @@ test("shopping: recently bought chips put an item back in one tap", async ({ pag
   await buyIt(page, name);
 });
 
+test("shopping: after undo the item is on the list, so it has no recent chip (#769)", async ({ page }) => {
+  await signIn(page);
+  const name = `קוטג ${Date.now()}`;
+  await page.goto("/inventory/shopping");
+  const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+  await box.fill(name);
+  await box.press("Enter");
+  await line(page, name).click();
+  await expect(line(page, name)).toBeChecked();
+  await page.locator("section").filter({ has: line(page, name) }).getByRole("button", { name: /סיימנו קניות/ }).click();
+  await page.getByRole("button", { name: "שמירה", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
+  await page.getByRole("button", { name: "לא עכשיו" }).click();
+  await page.getByRole("button", { name: "ביטול" }).click();
+  await expect(line(page, name)).toBeChecked();
+  await page.reload();
+  await expect(line(page, name)).toBeChecked();
+  await expect(page.getByRole("button", { name: `להחזיר לרשימה: ${name}` })).toHaveCount(0);
+  // Typing with the chips row on screen: the label must not touch the add box.
+  await box.fill(name.slice(0, 3));
+  await shot(page, "shopping-recent-typing");
+  await box.fill("");
+  await line(page, name).click();
+  await expect(line(page, name)).not.toBeChecked();
+  await buyIt(page, name);
+});
+
 test("shopping: the add box says what happened", async ({ page }) => {
   await signIn(page);
   const name = `חלב ${Date.now()}`;

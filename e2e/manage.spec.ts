@@ -6,8 +6,11 @@ test("ניהול: grouped by task, values on the rows, version in ניטור", a
   await page.goto("/settings");
 
   // Groups in order: connections, people, the house (with values), logs.
-  const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
-  expect(titles.filter((t) => ["חיבורים", "אנשים", "הבית", "יומנים"].includes(t))).toEqual(["חיבורים", "אנשים", "הבית", "יומנים"]);
+  await expect(page.getByRole("heading", { name: "חיבורים", level: 2 })).toBeVisible();
+  const groups = ["חיבורים", "אנשים", "הבית", "יומנים"];
+  await expect
+    .poll(async () => (await page.getByRole("heading", { level: 2 }).allTextContents()).filter((t) => groups.includes(t)))
+    .toEqual(groups);
   await expect(page.getByTestId("connections").getByRole("link", { name: /היסטוריית עדכונים|ניטור|פעולות/ })).toHaveCount(0);
 
   const house = page.getByTestId("home-settings");
