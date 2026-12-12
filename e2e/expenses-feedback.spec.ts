@@ -18,7 +18,7 @@ test("add from a past month: the date is its last day and saving returns to that
   await signIn(page);
   const y = year(testInfo.retry, 0);
   await page.goto(`/expenses?month=${y}-11`);
-  await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
+  await page.getByRole("link", { name: "+ הוצאה" }).click();
   await expect(page).toHaveURL(new RegExp(`/expenses/new\\?month=${y}-11`));
   await expect(page.getByRole("button", { name: "30/11" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "היום" })).toHaveCount(0);
@@ -33,7 +33,7 @@ test("add from a past month: the date is its last day and saving returns to that
 
   // The current month keeps היום / אתמול.
   await page.goto("/expenses");
-  await page.getByRole("link", { name: "+ הוספת הוצאה" }).click();
+  await page.getByRole("link", { name: "+ הוצאה" }).click();
   await expect(page.getByRole("button", { name: "אתמול" })).toBeVisible();
 });
 

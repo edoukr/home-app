@@ -42,7 +42,7 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   // No row hides under the add button when scrolled to the end.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const last = await page.locator(".expense-row").last().boundingBox();
-  const fab = await page.locator(".add-fab").boundingBox();
+  const fab = await page.getByTestId("bottom-action").boundingBox();
   expect(last!.y + last!.height).toBeLessThanOrEqual(fab!.y);
 
   // All categories are listed, no folded "אחר" row.

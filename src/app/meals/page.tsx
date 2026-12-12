@@ -2,6 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { RoomTabs } from "@/app/room-tabs";
+import { RoomBand } from "@/app/room-band";
+import { BottomAction } from "@/app/bottom-action";
 import { getDb } from "@/lib/db";
 import { loadMealList, type MealRow } from "@/lib/meals";
 import { withFrom } from "@/lib/nav";
@@ -27,12 +29,9 @@ export default async function MealsPage() {
   return (
     <main>
       <BackLink href="/" />
-      <header className="room-header" data-paint="sage">
-        <h1>מטבח</h1>
-      </header>
+      <RoomBand room="kitchen" paint="sage" title="מטבח" />
       <RoomTabs room="kitchen" current="meals" />
-
-      <Link href={withFrom("/meals/new", "/meals")} className="button">+ ארוחה</Link>
+      <BottomAction href={withFrom("/meals/new", "/meals")}>+ ארוחה</BottomAction>
       <h2 className="section-title">הקרובות</h2>
       {upcoming.length === 0 ? (
         <div className="empty">

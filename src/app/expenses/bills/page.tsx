@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
+import { RoomBand } from "@/app/room-band";
 
 export default async function BillsPage(props: PageProps<"/expenses/bills">) {
   await connection();
@@ -16,12 +17,10 @@ export default async function BillsPage(props: PageProps<"/expenses/bills">) {
   return (
     <main className="month-screen">
       <BackLink href="/expenses" from={from} />
-      <header className="room-header" data-paint="ochre">
-        <h1>משרד</h1>
-        <p data-testid="bills-title">{view.title}</p>
-        {view.summary && <p data-testid="bills-summary">{view.summary}</p>}
-      </header>
+      <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="bills" />
+      <p className="manage-hint" data-testid="bills-title">{view.title}</p>
+      {view.summary && <p className="manage-hint" data-testid="bills-summary">{view.summary}</p>}
       {view.rows.length === 0 ? (
         <div className="empty">
           <strong>עוד אין חשבונות</strong>

@@ -1,9 +1,8 @@
 import { BackLink } from "@/app/back-link";
-import Link from "next/link";
 import { connection } from "next/server";
-import { safeFrom, withFrom } from "@/lib/nav";
+import { safeFrom } from "@/lib/nav";
 import { FAILURE_TEXT, loadSmartHome } from "@/lib/smart-home";
-import { VoiceCapture } from "../capture/voice-capture";
+import { RoomBand } from "../room-band";
 import { SmartHome } from "./smart-home";
 
 export default async function SmartHomePage(props: PageProps<"/smart-home">) {
@@ -14,14 +13,7 @@ export default async function SmartHomePage(props: PageProps<"/smart-home">) {
   return (
     <main>
       <BackLink href="/" from={from} />
-      <header className="room-header" data-paint="lilac">
-        <h1>בית חכם</h1>
-        <p>מכשירים · תרחישים</p>
-      </header>
-      <Link href={withFrom("/media", "/smart-home")} className="button button-quiet">
-        סרטים וסדרות
-      </Link>
-      {result.ok && <VoiceCapture open hint="לחצו ותגידו מה להדליק, לכבות או לכוון" />}
+      <RoomBand room="smart" paint="lilac" title="בית חכם" />
       {result.ok ? (
         <SmartHome initial={result.view} />
       ) : (

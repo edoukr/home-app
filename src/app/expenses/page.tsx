@@ -8,6 +8,8 @@ import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
 import { FlashToast } from "./flash-toast";
 import { PendingLink } from "../pending-link";
 import { RoomTabs } from "../room-tabs";
+import { RoomBand } from "../room-band";
+import { BottomAction } from "../bottom-action";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
@@ -85,8 +87,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
 
   return (
     <main className="month-screen">
-      <header className="room-header" data-paint="ochre">
-        <h1>משרד</h1>
+      <RoomBand room="office" paint="ochre" title="משרד">
         <div className="month-nav">
           <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>
           <h2 className="month-title">{view.title}</h2>
@@ -97,13 +98,12 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           )}
         </div>
         <p className="month-total" data-testid="month-total">{view.total}</p>
-        <p className="month-summary" data-testid="month-summary">{view.summary}</p>
         {view.budgetLine && (
           <p className="budget-line" data-over={view.budgetLine.over} data-testid="budget-line">
             {view.budgetLine.text}
           </p>
         )}
-      </header>
+      </RoomBand>
       <RoomTabs room="office" current="month" />
 
       {reconnect && (
@@ -197,7 +197,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       </p>
 
       {flash && <FlashToast key={flashRaw} flash={flash} />}
-      <Link href={addExpenseHref(month, today)} className="button add-fab">+ הוספת הוצאה</Link>
+      <BottomAction href={addExpenseHref(month, today)}>+ הוצאה</BottomAction>
     </main>
   );
 }

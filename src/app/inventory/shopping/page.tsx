@@ -6,6 +6,7 @@ import { emptyListText, listItems } from "@/lib/inventory";
 import { loadSyncedSections } from "@/lib/meals";
 import { loadRecentChips, loadSuggestionNames, shoppingText } from "@/lib/shopping";
 import { RoomTabs } from "@/app/room-tabs";
+import { RoomBand } from "@/app/room-band";
 import { CopyButton } from "../copy-button";
 import { ShoppingList } from "./shopping-list";
 
@@ -21,9 +22,7 @@ export default async function ShoppingPage(props: PageProps<"/inventory/shopping
   return (
     <main>
       <BackLink href="/" from={from} />
-      <header className="room-header" data-paint="sage">
-        <h1>מטבח</h1>
-      </header>
+      <RoomBand room="kitchen" paint="sage" title="מטבח" />
       <RoomTabs room="kitchen" current="shopping" />
       <ShoppingList sections={sections} empty={emptyListText(pantryCount)} recent={recent} suggestions={suggestions} />
       {text && <CopyButton text={text} />}

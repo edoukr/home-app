@@ -44,6 +44,15 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - **Buttons feel pressable.** Buttons, chips and tabs have a key edge under them, sink a
   little when pressed, and give a short vibration on touch where the phone supports it. (#689, 2026-12-12)
 
+- **Room band** (Edo, 2026-12-12, #838): the band shows the room name only, no subtitle, and a 44px
+  "⋯" at the inline-end. "⋯" opens the room's settings in a shared bottom sheet (handle, title, ✕,
+  scrolls, max ~82% height, focus trapped, Esc or a tap outside closes). The sheet has framed groups
+  with a small title; a row is a name, an optional small line, and a switch or ←.
+- **One primary action per room page** ("+ פריט", "+ פרויקט", "+ הוצאה", "+ ארוחה"): full width, fixed
+  at the bottom above the bottom nav, never at the top of the page. (#838, 2026-12-12)
+- **Less text on room pages**: no hint lines, no counts nobody acts on. (#838, 2026-12-12)
+- **No voice capture** ("להגיד") anywhere in the app. Removed. (#838, 2026-12-12)
+
 ## How the product changes
 - **Bugs** (the app doesn't do what it already promises) are fixed without asking.
 - **Everything else waits for Edo**: new features, new info on a screen, new fields,
@@ -79,7 +88,7 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 Top to bottom: **תרחישים** (scenes as buttons, 3 per row, with a small "אוטומטי: ..." line per
 automation that is on); **פועל עכשיו** (every light and AC that is on, "לכבות הכול" turns off what
 is listed and shows a 10s undo; empty: "הכול כבוי"); **לפי חדר** (one row per room, a tap opens
-the room's controls). Voice capture stays at the top. House map and Wi-Fi coverage are not on the page.
+the room's controls). No voice capture (removed, #838). House map and Wi-Fi coverage are not on the page.
 
 ## Movies and series (Edo, 2026-12-12, #807)
 - Page `/media`, "סרטים וסדרות", linked from בית חכם. Search (TMDB, Hebrew titles first), ask with
@@ -104,7 +113,7 @@ the room's controls). Voice capture stays at the top. House map and Wi-Fi covera
   Filling it from a receipt photo or a receipt email is a later proposal.
 
 ## Priorities (2026-12-07)
-Now: smart home; voice input (iPhone and Android); notifications (no Friday summary);
+Now: smart home; notifications (no Friday summary);
 house book (warranties, technicians, maintenance); bills; settings both can do.
 Not now: price memory, hosting mode.
 

@@ -5,7 +5,6 @@ import type { User } from "@/lib/users";
 export const HOME_ACTIONS = [
   { key: "expense", label: "הוספת הוצאה" },
   { key: "shopping", label: "רשימת קניות" },
-  { key: "voice", label: "להגיד במקום להקליד" },
   { key: "receipt", label: "צילום קבלה" },
 ] as const;
 

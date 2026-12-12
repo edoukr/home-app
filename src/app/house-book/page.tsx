@@ -2,6 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { RoomTabs } from "@/app/room-tabs";
+import { RoomBand } from "@/app/room-band";
+import { BottomAction } from "@/app/bottom-action";
 import { safeFrom } from "@/lib/nav";
 import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
@@ -16,14 +18,9 @@ export default async function HouseBookPage(props: PageProps<"/house-book">) {
   return (
     <main>
       <BackLink href="/chores" from={from} />
-      <header className="room-header" data-paint="rose">
-        <h1>שירות</h1>
-        <p>ספר הבית: אחריות, טכנאים ותחזוקה</p>
-      </header>
+      <RoomBand room="service" paint="rose" title="שירות" />
       <RoomTabs room="service" current="book" />
-      <div className="chore-add">
-        <Link href="/house-book/new" className="button">+ פריט חדש</Link>
-      </div>
+      <BottomAction href="/house-book/new">+ פריט</BottomAction>
       {rows.length === 0 ? (
         <div className="empty">
           <strong>הספר ריק</strong>
