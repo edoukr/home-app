@@ -812,6 +812,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .info-list dt { color: var(--ink-soft); }
 .info-list dd { margin: 0; font-weight: 700; }
 .field-hint { color: var(--ink-soft); }
+/* A block, not an inline span: a fallback font made the span box taller than its line and it overlapped the add box. */
+.recent-label { margin: 8px 0 0; }
 
 /* "More details" on the item form: closed by default. */
 .more summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }

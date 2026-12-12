@@ -637,7 +637,8 @@ export async function recordBought(db: Db, names: readonly string[], now: Date =
 /** Names for the chips: bought in the last weeks, newest first, not already on the list, at most MAX_RECENT. */
 export function recentChips(bought: readonly Bought[], sections: readonly Section[], now: Date = new Date()): string[] {
   const cutoff = now.getTime() - RECENT_DAYS * DAY_MS;
-  const onList = allLines(sections).filter((l) => !l.checked).map((l) => l.name);
+  // Ticked lines are still on the list (for example after "undo" on a finish), so they get no chip either.
+  const onList = allLines(sections).map((l) => l.name);
   return bought
     .filter((b) => Date.parse(b.boughtAt) >= cutoff && !onList.some((n) => sameName(n, b.name)))
     .sort((a, b) => b.boughtAt.localeCompare(a.boughtAt) || a.name.localeCompare(b.name, "he"))
