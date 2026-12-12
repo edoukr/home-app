@@ -651,6 +651,8 @@ span.month-step { border-color: transparent; }
 /* Inputs line up even when one label wraps. */
 .field-row { display: flex; gap: 12px; align-items: flex-end; }
 .field-row .field { flex: 1; }
+/* Whole-pixel label lines, so two side-by-side fields (bottom aligned) line up to the pixel. */
+.field-row .field > span { line-height: 24px; }
 fieldset.field > .field { margin-top: 8px; }
 .copy-status { min-height: 1.5em; margin: 8px 0 0; text-align: center; color: var(--ink-soft); }
 .home-note { min-height: 1.5em; margin: 8px 0 0; text-align: start; color: var(--ink-soft); }
@@ -813,7 +815,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .info-list dd { margin: 0; font-weight: 700; }
 .field-hint { color: var(--ink-soft); }
 /* A block, not an inline span: a fallback font made the span box taller than its line and it overlapped the add box. */
-.recent-label { margin: 8px 0 0; }
+.recent-label { display: block; margin: 12px 0 4px; padding: 2px 0; line-height: 24px; min-height: 28px; }
 
 /* "More details" on the item form: closed by default. */
 .more summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
