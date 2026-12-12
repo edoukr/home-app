@@ -12,6 +12,12 @@ import {
   lastRunText,
   lightsOnText,
   loadSmartHome,
+  onNowItems,
+  roomSummary,
+  turnAllOffCommands,
+  turnBackOnCommands,
+  turnedOffText,
+  UNDO_MS,
   runSmartHome,
   stepTemperature,
   tapText,
@@ -375,5 +381,87 @@ describe("tap status", () => {
     expect(tapText({ cmd: { kind: "automation.trigger", entity: automation.id }, phase: "done" })).toBe("הופעל ✓");
     expect(tapText({ cmd, phase: "failed", reason: "timeout" })).toBe("לא הגיב");
     expect(tapText({ cmd, phase: "failed", reason: "down" })).toBe("לא נשלח");
+  });
+});
+
+describe("what is on now, and rooms", () => {
+  const light = (id: string, on: boolean, brightness: number | null = null) => ({
+    id, name: id, on, brightness, dimmable: true, available: true,
+  });
+  const ac = (id: string, on: boolean, mode: string, target: number | null) => ({
+    id, name: "מזגן", on, mode, target, min: 16, max: 30, step: 1,
+    modes: [{ value: "cool", label: "קירור" }], fan: "", fans: [], available: true,
+  });
+  const rooms = [
+    { key: "living", name: "סלון", lights: [light("l1", true, 50), light("l2", false), light("l3", true)], acs: [ac("a1", true, "cool", 24)] },
+    { key: "bedroom", name: "חדר שינה", lights: [], acs: [ac("a2", false, "", null)] },
+  ] as never;
+
+  it("lists lights and ACs that are on, with room and detail", () => {
+    expect(onNowItems({ rooms })).toEqual([
+      { id: "l1", kind: "light", name: "l1", room: "סלון", detail: "50%" },
+      { id: "l3", kind: "light", name: "l3", room: "סלון", detail: "דולק" },
+      { id: "a1", kind: "ac", name: "מזגן", room: "סלון", detail: "קירור 24°" },
+    ]);
+  });
+
+  it("keeps devices with a tap on the way, and writes their state", () => {
+    const items = onNowItems({ rooms }, new Set(["l2", "a2"]));
+    expect(items.map((i) => [i.id, i.detail])).toEqual([
+      ["l1", "50%"], ["l2", "כבוי"], ["l3", "דולק"], ["a1", "קירור 24°"], ["a2", "כבוי"],
+    ]);
+  });
+
+  it("writes an AC with no known mode or target", () => {
+    const bare = [{ key: "x", name: "עוד", lights: [], acs: [ac("a", true, "weird", null)] }] as never;
+    expect(onNowItems({ rooms: bare })[0].detail).toBe("דולק");
+    const noTarget = [{ key: "x", name: "עוד", lights: [], acs: [ac("a", true, "cool", null)] }] as never;
+    expect(onNowItems({ rooms: noTarget })[0].detail).toBe("קירור");
+  });
+
+  it("is empty when everything is off", () => {
+    expect(onNowItems({ rooms: [] })).toEqual([]);
+  });
+
+  it("works on the fixture house", () => {
+    const ids = onNowItems(view()).map((i) => i.id);
+    expect(ids).toContain("light.wiz_tunable_white_5cf14a");
+    expect(ids).toContain("climate.living_room_living_room_ac");
+  });
+
+  it.each([
+    [0, 0, ""],
+    [0, 1, "אור אחד"],
+    [0, 3, "3 אורות"],
+    [1, 0, "מזגן"],
+    [1, 3, "מזגן, 3 אורות"],
+    [2, 1, "2 מזגנים, אור אחד"],
+  ])("summarises a room: %i ACs, %i lights", (acs, lights, text) => {
+    expect(
+      roomSummary({
+        acs: Array.from({ length: acs }) as never,
+        lights: Array.from({ length: lights }) as never,
+      }),
+    ).toBe(text);
+  });
+
+  it("builds off and back-on calls, all allowed by toCall", () => {
+    const items = [{ id: "light.a", kind: "light" as const }, { id: "climate.b", kind: "ac" as const }];
+    const off = turnAllOffCommands(items);
+    expect(off).toEqual([{ kind: "light.off", entity: "light.a" }, { kind: "ac.off", entity: "climate.b" }]);
+    expect(off.map(toCall)).toEqual([
+      { domain: "light", service: "turn_off", data: { entity_id: "light.a" } },
+      { domain: "climate", service: "turn_off", data: { entity_id: "climate.b" } },
+    ]);
+    const on = turnBackOnCommands(items);
+    expect(on).toEqual([{ kind: "light.on", entity: "light.a" }, { kind: "ac.on", entity: "climate.b" }]);
+    expect(on.every((c) => toCall(c) !== null)).toBe(true);
+    expect(turnAllOffCommands([])).toEqual([]);
+  });
+
+  it("says how many were turned off", () => {
+    expect(turnedOffText(1)).toBe("כובה מכשיר אחד");
+    expect(turnedOffText(3)).toBe("כובו 3 מכשירים");
+    expect(UNDO_MS).toBe(10_000);
   });
 });
