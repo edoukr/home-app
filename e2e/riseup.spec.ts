@@ -88,13 +88,10 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
 
   // Approve one with another category, ignore one.
   await shop.getByLabel(/קטגוריה/).selectOption("בית");
-  // Who paid: the approver by default, switchable before אישור.
-  await expect(shop.getByLabel(/מי שילם/)).toHaveValue("e2e@example.com");
-  await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
+  // Nobody is asked who paid.
+  await expect(shop.getByLabel(/מי שילם/)).toHaveCount(0);
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
-  // The same card now defaults to the last payer chosen for it.
-  await expect(rows.filter({ hasText: "קפה" }).getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
   await food.getByText("⋯").click();
   // The open menu is in the flow: it does not cover the next row's buttons.
   const ignore = food.getByRole("button", { name: /התעלם/ });
@@ -119,7 +116,7 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(page.getByTestId("month-total")).toHaveText("₪177.77");
   // Only that the row is there: its text shows the overage instead when another spec set a בית budget.
   await expect(page.locator(".cat-bars li", { hasText: "בית" })).toBeVisible();
-  await expect(page.locator(".expense-row", { hasText: shopName })).toContainText("· Partner");
+  await expect(page.locator(".expense-row", { hasText: shopName })).not.toContainText("Partner");
   await expect(page.getByText("מסעדה")).toHaveCount(0);
   await page.goto("/expenses");
   await expect(page.getByTestId("inbox-strip")).toHaveCount(0);
@@ -336,7 +333,6 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   const rows = page.getByTestId("inbox").getByRole("listitem");
   const shop = rows.filter({ hasText: shopName });
   await shop.first().getByLabel(/קטגוריה/).selectOption("אוכל בחוץ");
-  await shop.first().getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   // The shop has two rows: approve only the first one.
   await expect(shop).toHaveCount(2);
   await shop.first().getByRole("button", { name: /^אישור/ }).click();
@@ -356,7 +352,6 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   const again = rows.filter({ hasText: shopName });
   await expect(again).toContainText("מוכר מהפעם הקודמת");
   await expect(again.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
-  await expect(again.getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
   await expect(rows.filter({ hasText: "מסעדה" }).first()).not.toContainText("מוכר מהפעם הקודמת");
   await shot(page, "inbox-known");
 
@@ -376,28 +371,17 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await expect(page).toHaveURL(/\/expenses$/);
 });
 
-test("RiseUp settings: a card owner is the default payer in the inbox", async ({ page }, testInfo) => {
-  await signIn(page, "partner@example.com");
+test("RiseUp settings: no card-owner setting, and the inbox does not ask who paid", async ({ page }, testInfo) => {
   await signIn(page);
   await page.request.post(`${FAKE}/__reset?year=${2030 + testInfo.retry}`);
   await page.request.post(`${FAKE}/__expired?on=0`);
   expect((await page.request.post("/api/riseup/sync")).status()).toBe(200);
 
   await page.goto("/settings/riseup");
-  const owners = page.getByTestId("card-owners");
-  await owners.getByLabel("ויזה").selectOption({ label: "Partner" });
-  await owners.getByRole("button", { name: "שמירה" }).click();
-  await expect(owners.getByRole("status")).toHaveText("נשמר");
-  await shot(page, "card-owner");
+  await expect(page.getByTestId("riseup-status")).toBeVisible();
+  await expect(page.getByTestId("card-owners")).toHaveCount(0);
 
   await page.goto("/expenses/inbox");
-  const first = page.getByTestId("inbox").getByRole("listitem").first();
-  await expect(first.getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
-
-  // Back to "whoever approves".
-  await page.goto("/settings/riseup");
-  await owners.getByLabel("ויזה").selectOption({ label: "לפי מי שמאשר" });
-  await owners.getByRole("button", { name: "שמירה" }).click();
-  await expect(owners.getByRole("status")).toHaveText("נשמר");
-  await expect(owners.getByLabel("ויזה")).toHaveValue("");
+  await expect(page.getByTestId("inbox").getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByLabel(/מי שילם/)).toHaveCount(0);
 });

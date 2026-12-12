@@ -102,9 +102,10 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await expect(page.getByRole("heading", { name: "מרץ 2020", exact: true })).toBeVisible();
   await expect(page.getByTestId("month-total")).toHaveText("₪150.50");
   await expect(page.getByTestId("month-summary")).toHaveText("2 הוצאות");
-  await expect(page.getByText("Test ₪150.50")).toBeVisible();
+  await expect(page.getByText("Test ₪150.50")).toHaveCount(0);
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
-  await expect(page.locator(".expense-row").first()).toContainText("רכב · Test");
+  await expect(page.locator(".expense-row").first()).toContainText("רכב");
+  await expect(page.locator(".expense-row").first()).not.toContainText("Test");
   // the title is the note; it is isolated so mixed-direction notes keep their order
   await expect(page.locator(".expense-main strong bdi")).toHaveText(["דלק", "סופר"]);
 
@@ -141,17 +142,17 @@ test("edit an expense", async ({ page }, testInfo) => {
   await expect(page.getByTestId("month-total")).toHaveText("₪25");
 });
 
-test("add form: other payer, yesterday, and Israeli date text", async ({ page }) => {
-  await signIn(page, "partner@example.com"); // makes the partner show up in `users`
+test("add form: no payer picker, yesterday, and Israeli date text", async ({ page }) => {
+  await signIn(page, "partner@example.com"); // a second person exists, still nobody is asked
   await signIn(page);
   await page.goto("/expenses/new");
   await expect(page.getByLabel("סכום (₪)")).toBeFocused();
-  await expect(page.getByRole("radio", { name: "אני" })).toBeChecked();
+  await expect(page.getByText("מי שילם")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Partner" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "היום" })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByLabel("סכום (₪)").fill("33");
   await page.getByRole("radio", { name: "אוכל בחוץ" }).check();
-  await page.getByRole("radio", { name: "Partner" }).check();
   await page.getByRole("button", { name: "אתמול" }).click();
   await expect(page.getByTestId("date-text")).toHaveCount(0);
 
@@ -163,7 +164,8 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await page.getByLabel("הערה (לא חובה)").fill("פיצה");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByText("אוכל בחוץ · Partner")).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Partner");
+  await expect(page.getByRole("main")).not.toContainText("· Test");
   await expect(page.getByRole("heading", { name: "אתמול" })).toBeVisible();
 });
 

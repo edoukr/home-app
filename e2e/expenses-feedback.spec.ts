@@ -71,19 +71,21 @@ test("saving says where it went, delete can be undone", async ({ page }, testInf
   await expect(page.getByTestId("month-total")).toHaveText("₪27");
 });
 
-test("who paid can be changed when editing", async ({ page }, testInfo) => {
-  await signIn(page, "partner@example.com"); // makes the partner show up in `users`
+test("editing an expense has no payer to change and shows no name", async ({ page }, testInfo) => {
+  await signIn(page, "partner@example.com");
   await signIn(page);
   const y = year(testInfo.retry, 2);
   await addExpense(page, { amount: "60", note: "חשמל", date: `${y}-04-04` });
   await page.goto(`/expenses?month=${y}-04`);
-  await expect(page.getByText("בית · Test")).toBeVisible();
+  await expect(page.getByRole("link", { name: /חשמל/ })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("· Test");
   await page.getByRole("link", { name: /חשמל/ }).click();
-  await expect(page.getByRole("radio", { name: "אני" })).toBeChecked();
-  await page.getByRole("radio", { name: "Partner" }).check();
+  await expect(page.getByRole("radio", { name: "Partner" })).toHaveCount(0);
+  await expect(page.getByText("מי שילם")).toHaveCount(0);
+  await page.getByLabel("סכום (₪)").fill("65");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByText("בית · Partner")).toBeVisible();
-  await expect(page.locator(".split-legend")).toContainText("Partner ₪60");
+  await expect(page.getByRole("link", { name: /חשמל/ })).toContainText("₪65");
+  await expect(page.getByRole("main")).not.toContainText("Partner");
 });
 
 test("editing an expense the other person deleted says so and can save it as new", async ({ page, context }, testInfo) => {

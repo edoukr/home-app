@@ -35,9 +35,9 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await expect(recent).toHaveCount(5);
   await expect(recent.first()).toContainText("חלב");
   await expect(recent.first().locator("strong").first()).toHaveText("חלב");
-  await expect(recent.first().locator("small")).toHaveText(/^מכולת · .+/);
+  await expect(recent.first().locator("small")).toHaveText("מכולת");
   const order = await page.locator("main h2.section-title").allTextContents();
-  expect(order).toEqual(["אחרונות", "לפי קטגוריה", "מי שילם", "שאר ההוצאות"]);
+  expect(order).toEqual(["אחרונות", "לפי קטגוריה", "שאר ההוצאות"]);
   // No row hides under the add button when scrolled to the end.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const last = await page.locator(".expense-row").last().boundingBox();
@@ -57,10 +57,10 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await expect(page).toHaveURL(new RegExp(`month=${y}-03&cat=`));
   await expect(page.getByTestId("cat-title")).toHaveText("חשבונות · ₪1,850");
   await expect(page.locator(".expense-row")).toHaveCount(2);
-  // The note is the row title; the category is not repeated, only who paid.
+  // The note is the row title; the category is not repeated, and nobody is named.
   await expect(page.locator(".expense-main strong").filter({ hasText: /^חשבונות$/ })).toHaveCount(0);
   await expect(page.locator(".expense-row").first()).toContainText("חשבון 02");
-  await expect(page.locator(".expense-row").first().locator("small")).toHaveText("Test");
+  await expect(page.locator(".expense-row").first().locator("small")).toHaveCount(0);
   await expect(page.getByText("קניה 03")).toHaveCount(0);
   await shot(page, "month-category");
   await page.getByTestId("cat-clear").click();
@@ -72,15 +72,12 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await page.getByRole("link", { name: /^→/ }).first().click();
   await expect(page.getByTestId("cat-title")).toBeVisible();
 
-  // Payer colors: the allowlist order, the same every month.
+  // The house is one unit: no per-person split, no names.
   await page.goto(`/expenses?month=${y}-03`);
-  await expect(page.locator(".split-legend li")).toHaveCount(2);
-  await expect(page.locator('.split-legend li[data-i="0"]')).toContainText("Test");
-  await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
+  await expect(page.locator(".split-legend")).toHaveCount(0);
+  await expect(page.getByText("מי שילם")).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText("Partner");
   await shot(page, "month-screen");
-  await page.goto(`/expenses?month=${y}-04`);
-  await expect(page.locator(".split-legend li")).toHaveCount(1);
-  await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
 });
 
 test("month screen: a day split between recent and the rest keeps a date heading", async ({ page }, testInfo) => {

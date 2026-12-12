@@ -62,9 +62,9 @@ export function qtyText(item: Item): string {
   return `×${formatQuantity(n)}`;
 }
 
-/** The small line under the name: "3% · הוסיף: דנה". */
-export function lineSub(line: Pick<Line, "note" | "addedBy">): string {
-  return [line.note, line.addedBy && `הוסיף: ${line.addedBy}`].filter(Boolean).join(" · ");
+/** The small line under the name: the note or meal name. Never who added it. */
+export function lineSub(line: Pick<Line, "note">): string {
+  return line.note;
 }
 
 /** "חלב ×2", "קמח 2 ק״ג". */

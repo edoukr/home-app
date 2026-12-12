@@ -11,11 +11,9 @@ import { RoomTabs } from "../room-tabs";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
-import { parseAllowlist } from "@/lib/allowlist";
 import { addExpenseHref, buildCategoryView, buildMonthView, categoryHref, type MonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
 import { listMonthExpenses, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
-import { loadFirstNames } from "@/lib/users";
 
 type Item = MonthView["recent"][number]["items"][number];
 
@@ -25,7 +23,7 @@ function ExpenseRow({ item, back }: { item: Item; back: string }) {
       <PendingLink href={withFrom(`/expenses/${item.id}`, back)} className="expense-row">
         <span className="expense-main">
           <strong><bdi>{item.title}</bdi></strong>
-          <small><bdi>{item.sub}</bdi></small>
+          {item.sub && <small><bdi>{item.sub}</bdi></small>}
         </span>
         <strong className="expense-amount">{item.amount}</strong>
       </PendingLink>
@@ -71,16 +69,15 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   ]);
   const myEmail = session?.user?.email;
   // The person's own mail: asked for here, where receipts matter, not only in ניהול.
-  const [pending, reconnect, names] = await Promise.all([
+  const [pending, reconnect] = await Promise.all([
     riseupConfigured() ? countPending(db) : 0,
     loadReconnectLine(db, myEmail),
-    loadFirstNames(db, expenses.map((e) => e.paidBy)),
   ]);
   const connect = reconnect ? undefined : await loadConnectLine(db, myEmail);
   const connectHref = connectHrefFrom("/expenses");
-  const view = buildMonthView(month, expenses, previous, names, today, budgets, [...parseAllowlist(process.env.ALLOWED_EMAILS)]);
+  const view = buildMonthView(month, expenses, previous, today, budgets);
   const catRaw = (await props.searchParams).cat;
-  const catView = buildCategoryView(expenses, typeof catRaw === "string" ? catRaw : undefined, names, today);
+  const catView = buildCategoryView(expenses, typeof catRaw === "string" ? catRaw : undefined, today);
   const href = (m: string) => (m === thisMonth ? "/expenses" : `/expenses?month=${m}`);
 
   return (
@@ -161,23 +158,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
                       <span className="cat-fill" style={{ width: `${Math.round(c.ratio * 100)}%` }} />
                     </span>
                   </PendingLink>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="who-paid">
-            <h2 id="who-paid" className="section-title">מי שילם</h2>
-            <div className="split-bar" aria-hidden="true">
-              {view.payers.map((p) => (
-                <span key={p.key} className="split-segment" data-i={p.color} style={{ flexGrow: p.share }} />
-              ))}
-            </div>
-            <ul className="split-legend">
-              {view.payers.map((p) => (
-                <li key={p.key} data-i={p.color}>
-                  <span className="swatch" data-i={p.color} aria-hidden="true" />
-                  {p.name} {p.amount}
                 </li>
               ))}
             </ul>
