@@ -8,7 +8,8 @@ async function add(page: Page, f: { amount: string; category: string; note: stri
   await page.getByLabel("הערה (לא חובה)").fill(f.note);
   await page.getByLabel("תאריך", { exact: true }).fill(f.date);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/expenses/);
+  // Not /expenses/new: wait for the save to land, or the next goto cancels it.
+  await expect(page).toHaveURL(/\/expenses(\?.*)?$/);
 }
 
 test("month screen: newest rows first, tappable categories, stable payer colors", async ({ page }, testInfo) => {
