@@ -54,6 +54,7 @@ const LABELS: Record<string, string> = {
   "/meals": "מטבח · ארוחות",
   "/projects": "פרויקטים",
   "/smart-home": "בית חכם",
+  "/media": "סרטים וסדרות",
   "/chores": "שירות",
   "/chores/all": "כל המטלות",
   "/house-book": "ספר הבית",

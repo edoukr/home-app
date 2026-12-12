@@ -81,6 +81,15 @@ automation that is on); **פועל עכשיו** (every light and AC that is on, 
 is listed and shows a 10s undo; empty: "הכול כבוי"); **לפי חדר** (one row per room, a tap opens
 the room's controls). Voice capture stays at the top. House map and Wi-Fi coverage are not on the page.
 
+## Movies and series (Edo, 2026-12-12, #807)
+- Page `/media`, "סרטים וסדרות", linked from בית חכם. Search (TMDB, Hebrew titles first), ask with
+  "לבקש", and follow each request: ממתין למחשב בבית, מחפש, יורד · N%, מוכן לצפייה, לא הצליח.
+- The app never talks to Sonarr, Radarr or Plex. A bridge program on the home PC polls the app with a
+  bearer token (`MEDIA_BRIDGE_TOKEN`), adds requests there and reports back. No open ports at home.
+- A series is requested with all its seasons. No quality or season picking in the app.
+- The request list shows no names (rule 4): the house asks, not a person. `requestedBy` is kept for audit only.
+- When the bridge has not reported for 15 minutes the page says so, with the last time seen.
+
 ## Kitchen: the pantry list (2026-12-12)
 - The list serves two jobs: checking what we have, and updating it after shopping.
   Three modes: **מה יש** (check), **ספירה** (type what we have now), **קניתי** (add what was bought).

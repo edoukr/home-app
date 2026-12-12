@@ -58,6 +58,11 @@ export default defineConfig({
       // Fake Home Assistant (e2e/fake-ha.mjs), same server.
       HA_URL: "http://localhost:3101",
       HA_TOKEN: "e2e-token",
+      // Fake TMDB (e2e/fake-tmdb.mjs), same server. The media bridge token is what the specs send.
+      TMDB_TOKEN: "e2e-tmdb",
+      TMDB_API_BASE: "http://localhost:3101/tmdb/3",
+      TMDB_IMAGE_BASE: "http://localhost:3101/tmdb/img",
+      MEDIA_BRIDGE_TOKEN: "e2e-bridge-token",
     },
   },
   ],
