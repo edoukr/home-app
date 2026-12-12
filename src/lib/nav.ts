@@ -58,6 +58,7 @@ const LABELS: Record<string, string> = {
   "/chores/all": "כל המטלות",
   "/house-book": "ספר הבית",
   "/house-book/new": "פריט חדש",
+  "/repairs/new": "תיקון חדש",
 };
 
 /** Hebrew name of a screen, or null when we have no name for it. */
@@ -161,7 +162,7 @@ export const NAV_TABS: readonly NavTab[] = [
   { href: "/", label: "בית", prefixes: [] },
   { href: "/inventory", label: "מטבח", prefixes: ["/inventory", "/meals"] },
   { href: "/expenses", label: "משרד", prefixes: ["/expenses"] },
-  { href: "/chores", label: "שירות", prefixes: ["/chores", "/projects", "/house-book"] },
+  { href: "/chores", label: "שירות", prefixes: ["/chores", "/projects", "/house-book", "/repairs"] },
   { href: "/smart-home", label: "בית חכם", prefixes: ["/smart-home"] },
 ];
 

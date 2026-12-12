@@ -75,6 +75,13 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both.
 
+## Service: the היום tab (2026-12-12, #794)
+- שירות holds all the work of the house. The היום tab, top to bottom: today's chores; **תיקונים**
+  (one-off things to fix: name, optional note, small line "נוסף 08/12"; no person on it; fixed ones
+  leave the list); **פרויקטים** (active ones, max 2 cards, "הכול (n) ←" when there are more);
+  one row to ספר הבית. Empty sections hide (the repairs header stays: it holds "+ חדש").
+- Recurring maintenance stays a chore with a long interval. No separate concept.
+
 ## Kitchen: the pantry list (2026-12-12)
 - The list serves two jobs: checking what we have, and updating it after shopping.
   Three modes: **מה יש** (check), **ספירה** (type what we have now), **קניתי** (add what was bought).
