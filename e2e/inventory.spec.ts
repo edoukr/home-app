@@ -709,3 +709,19 @@ test("menu: copy to a new item, and delete with an undo", async ({ page }) => {
   await expect(page.getByRole("link", { name: copy, exact: true })).toBeVisible();
   for (const n of [name, copy]) await removeItem(page, n);
 });
+
+test("a count at or above 'צריך' takes a hand-marked item off the shopping list", async ({ page }) => {
+  await signIn(page);
+  const eggs = `ביצים ${Date.now()}`;
+  await addItem(page, { name: eggs, place: "מזווה", amount: "3", want: "1" });
+  await (await needTick(page, eggs)).check();
+  await page.getByRole("button", { name: "קניות", exact: true }).click();
+  await expect(page.getByTestId("shopping-list")).toContainText(eggs);
+
+  await setCount(page, eggs, "4");
+  await page.goto("/inventory");
+  await expect(await needTick(page, eggs)).not.toBeChecked();
+  await page.getByRole("button", { name: "קניות", exact: true }).click();
+  await expect(page.getByTestId("shopping-list")).not.toContainText(eggs);
+  await removeItem(page, eggs);
+});
