@@ -685,7 +685,8 @@ export function buildChores(
   };
 }
 
-export type DoneResult = { logId: string; previous: number | null };
+/** `by` is set when the chore was already done that day: the email of whoever did it. */
+export type DoneResult = { logId: string; previous: number | null; by?: string };
 
 /** The first log of a chore on a Jerusalem day, if any. A chore is done once per day. */
 export async function logOnDay(db: Db, id: string, day: string): Promise<ChoreLog | undefined> {
@@ -697,7 +698,7 @@ export async function logOnDay(db: Db, id: string, day: string): Promise<ChoreLo
 async function alreadyDone(db: Db, id: string, day: string): Promise<DoneResult | undefined> {
   const existing = await logOnDay(db, id, day);
   if (!existing || !(await choreRepo(db).get(id))) return undefined;
-  return { logId: existing.id, previous: existing.previous ?? null };
+  return { logId: existing.id, previous: existing.previous ?? null, by: existing.by };
 }
 
 /** Who did each chore today (first name), by chore id, for chores that still exist. */
@@ -734,10 +735,14 @@ export async function markDone(db: Db, id: string, by: string, now: number = clo
   return { logId: entry.id, previous };
 }
 
-/** Put the chore back as it was. Leaves it alone when it was done again since. */
+/**
+ * Put the chore back as it was. Leaves it alone when it was done again since.
+ * With an `actor`, a log made by someone else is left alone.
+ */
 export async function undoDone(db: Db, id: string, logId: string, previous: number | null, actor = ""): Promise<void> {
   const entry = await logRepo(db).get(logId);
   if (!entry || entry.choreId !== id) return;
+  if (actor && entry.by !== actor) return;
   const chore = await choreRepo(db).mutate(id, (c) => (c.lastDoneAt === entry.doneAt ? { lastDoneAt: previous } : undefined));
   await logRepo(db).delete(logId);
   if (chore) await logEvent(db, actor, "undone", choreEntity(chore));

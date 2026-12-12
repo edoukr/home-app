@@ -552,7 +552,15 @@ describe("once per day", () => {
     const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
     const first = (await markDone(db, id, "a@x.com", NOW))!;
     const again = await markDone(db, id, "b@x.com", NOW + 60_000);
-    expect(again).toEqual({ logId: first.logId, previous: first.previous });
+    expect(again).toEqual({ logId: first.logId, previous: first.previous, by: "a@x.com" });
+    // The other person's undo does not remove the first person's log; their own undo does.
+    await undoDone(db, id, again!.logId, again!.previous, "b@x.com");
+    expect(await db.repo<ChoreLog>("chore-log").list()).toHaveLength(1);
+    expect((await getChore(db, id))?.lastDoneAt).toBe(NOW);
+    await undoDone(db, id, again!.logId, again!.previous, "a@x.com");
+    expect(await db.repo<ChoreLog>("chore-log").list()).toHaveLength(0);
+    await markDone(db, id, "a@x.com", NOW);
+    await markDone(db, id, "b@x.com", NOW + 60_000);
     expect(await db.repo<ChoreLog>("chore-log").list()).toHaveLength(1);
     expect((await getChore(db, id))?.lastDoneAt).toBe(NOW);
     expect((await loadChores(db, NOW + 61_000)).weekLine).toBe("השבוע עשיתם דבר אחד ביחד");
@@ -565,7 +573,7 @@ describe("once per day", () => {
     const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
     const day = dayOf(NOW - 2 * DAY_MS);
     const first = (await markDoneOn(db, id, day, "a@x.com", NOW))!;
-    expect(await markDoneOn(db, id, day, "b@x.com", NOW)).toEqual({ logId: first.logId, previous: first.previous });
+    expect(await markDoneOn(db, id, day, "b@x.com", NOW)).toEqual({ logId: first.logId, previous: first.previous, by: "a@x.com" });
     expect(await db.repo<ChoreLog>("chore-log").list()).toHaveLength(1);
     expect(await markDoneOn(db, "nope", day, "a@x.com", NOW)).toBeUndefined();
   });
@@ -574,7 +582,7 @@ describe("once per day", () => {
     const db = getDb();
     const id = (await loadChores(db, NOW)).today.cards[0].chore.id;
     const old = await db.repo<ChoreLog>("chore-log").create({ choreId: id, doneAt: NOW, by: "a@x.com", card: false });
-    expect(await markDone(db, id, "b@x.com", NOW + 1000)).toEqual({ logId: old.id, previous: null });
+    expect(await markDone(db, id, "b@x.com", NOW + 1000)).toEqual({ logId: old.id, previous: null, by: "a@x.com" });
   });
 
   it("lists the chores done today (that still exist)", async () => {
