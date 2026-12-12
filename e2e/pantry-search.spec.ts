@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, needTick, stockChip } from "./helpers";
 
 async function addItem(page: Page, name: string, place: string, category: string) {
   await page.goto("/inventory/new");
@@ -7,7 +7,7 @@ async function addItem(page: Page, name: string, place: string, category: string
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: place }).check();
   await pickCategory(page, category);
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("1");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("1");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
   await page.goto("/inventory");
@@ -51,15 +51,12 @@ test("search filters the pantry, and נגמר puts the item on the list with und
   await search.fill(milk);
 
   await search.fill(milk);
-  const out = page.getByRole("button", { name: `נגמר: ${milk}`, exact: true });
-  await expect(out).toHaveText("נגמר");
-  await out.click();
-  const bought = page.getByRole("button", { name: `קניתי: ${milk}`, exact: true });
-  await expect(bought).toHaveText("קניתי");
-  await expect(out).toHaveCount(0);
+  // The menu works on a filtered list.
+  await (await needTick(page, milk)).check();
+  await expect(stockChip(page, milk)).toHaveClass(/inv-chip-low/);
   await shot(page, "pantry-search");
-  await bought.click();
-  await expect(out).toHaveText("נגמר");
+  await (await needTick(page, milk)).uncheck();
+  await expect(stockChip(page, milk)).not.toHaveClass(/inv-chip-low/);
 
   await search.fill("");
   await expect(row(page, bread)).toBeVisible();

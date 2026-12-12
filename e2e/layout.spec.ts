@@ -30,7 +30,7 @@ async function seed(page: Page, tag: string) {
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("5");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("5");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 

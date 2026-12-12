@@ -40,6 +40,7 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
           amount: String(item.amount),
           unit: item.unit,
           want: String(item.want),
+          min: String(item.min),
           counted: item.counted ? "yes" : "no",
           storeId: set?.id ?? "",
           price: priceInputText(item.price),

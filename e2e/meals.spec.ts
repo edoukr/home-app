@@ -10,7 +10,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("2");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("2");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 
@@ -143,7 +143,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("1");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("1");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 

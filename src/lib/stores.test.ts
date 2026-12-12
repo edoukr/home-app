@@ -281,7 +281,7 @@ describe("storage", () => {
 
 describe("groupByStore", () => {
   const mk = (id: string, o: Partial<Item> = {}): Item => ({
-    id, name: id, place: "מזווה", category: "אחר", amount: 1, unit: "יח׳", want: 1, counted: true, state: "have", needNow: false,
+    id, name: id, place: "מזווה", category: "אחר", amount: 1, unit: "יח׳", want: 1, min: o.min ?? o.want ?? 1, offList: false, counted: true, state: "have", needNow: false,
     hiddenUntil: null, store: "", storeId: "", price: null, note: "", checked: false, addedBy: "", createdAt: "x", ...o,
   });
   const st = (id: string, name: string, categories: Store["categories"] = []): Store => ({

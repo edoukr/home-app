@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, fillNeed } from "./helpers";
 
 // The fake Gemini (e2e/fake-riseup.mjs) reads any photo as a "שופרסל דיל" receipt:
 // ₪87.40, 2 lines: "חלב תנובה 3%" and "במבה".
@@ -16,8 +16,8 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("0");
-  await page.getByLabel("כמה צריך שיהיה בבית").fill("2");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
+  await fillNeed(page, "2");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 
@@ -45,7 +45,7 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await expect(page.getByText("שופרסל דיל").first()).toBeVisible();
   await page.goto("/inventory");
   const row = page.locator(".inv-item", { has: page.getByRole("link", { name: "במבה", exact: true }) });
-  await expect(row.getByRole("button", { name: "כמות: במבה" })).toHaveText("2");
+  await expect(row.getByTestId("stock-chip")).toHaveText("2");
 });
 
 test("the receipt API needs a login and refuses other files", async ({ page, request }) => {

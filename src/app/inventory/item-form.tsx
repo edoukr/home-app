@@ -16,6 +16,8 @@ export type ItemValues = {
   amount: string;
   unit: string;
   want: string;
+  /** "צריך". */
+  min: string;
   /** "yes" or "no". */
   counted: string;
   /** Store id, "" for the default of the category. */
@@ -49,7 +51,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
     const g = guessCategory(name);
     if (!picked && g) follow(g);
   };
-  const moreErrors = (["unit", "counted", "amount", "want", "storeId", "price", "note"] as const).some((k) => e[k]);
+  const moreErrors = (["unit", "counted", "amount", "want", "min", "storeId", "price", "note"] as const).some((k) => e[k]);
 
   return (
     <form action={action} className="expense-form">
@@ -167,18 +169,26 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
       </fieldset>
 
       {counted && (
-        <div className="field-row">
+        <>
           <label className="field">
-            <span>כמות</span>
+            <span>יש עכשיו</span>
             <input name="amount" inputMode="decimal" autoComplete="off" defaultValue={v.amount} required aria-invalid={!!e.amount} />
             {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
           </label>
-          <label className="field">
-            <span>כמה צריך שיהיה בבית</span>
-            <input name="want" inputMode="decimal" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
-            {e.want && <small className="field-error" role="alert">{e.want}</small>}
-          </label>
-        </div>
+          <div className="field-row">
+            <label className="field">
+              <span>צריך</span>
+              <input name="min" inputMode="decimal" autoComplete="off" defaultValue={v.min} aria-invalid={!!e.min} aria-describedby="min-hint" />
+              {e.min && <small className="field-error" role="alert">{e.min}</small>}
+            </label>
+            <label className="field">
+              <span>משלימים עד</span>
+              <input name="want" inputMode="decimal" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
+              {e.want && <small className="field-error" role="alert">{e.want}</small>}
+            </label>
+          </div>
+          <small className="field-hint" id="min-hint">פחות מ״צריך״ נכנס לרשימת הקניות, וקונים עד ״משלימים עד״.</small>
+        </>
       )}
 
       <fieldset className="field">

@@ -92,7 +92,7 @@ describe("meals and the list stay in sync", () => {
     const db = getDb();
     await stock("פלפל", "0");
     await stock("ביצים", "1");
-    await db.repo<Item>(INVENTORY).mutate((await pantryItem("ביצים")).id, () => ({ want: 12 }));
+    await db.repo<Item>(INVENTORY).mutate((await pantryItem("ביצים")).id, () => ({ want: 12, min: 12 }));
     const m = await newMeal();
     await addDish(db, m.id, "א", "פלפל, ביצים");
     const later = await newMeal({ name: "ארוחת שבת", date: "12/12/2026" });

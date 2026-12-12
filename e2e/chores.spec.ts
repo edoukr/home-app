@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { hydrateOnGoto, pickCategory, shot, signIn, openAdd, uid } from "./helpers";
+import { hydrateOnGoto, pickCategory, shot, signIn, openAdd, uid, fillNeed } from "./helpers";
 
 test.beforeEach(({ page }) => hydrateOnGoto(page));
 
@@ -20,8 +20,8 @@ async function addLowItem(page: Page, name: string, store: string) {
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("0");
-  await page.getByLabel("כמה צריך שיהיה בבית").fill("1");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
+  await fillNeed(page, "1");
   await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: store }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import { addItem, adjustHave, listItems, toggleNeedNow, type Item } from "@/lib/inventory";
+import { addItem, listItems, setAmount, setOnList, type Item } from "@/lib/inventory";
 import type { Use } from "@/lib/inventory-usage";
 import { saveSettings } from "@/lib/settings";
 import {
@@ -29,6 +29,8 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   amount: 4,
   unit: "יח׳",
   want: 1,
+  min: o.min ?? o.want ?? 1,
+  offList: false,
   counted: true,
   state: "have",
   needNow: false,
@@ -140,7 +142,7 @@ describe("loadSettingsPage", () => {
     for (const d of [4, 2, 0]) await repo.create({ itemId: rice.id, at: ago(d) });
     await repo.create({ itemId: old.id, at: ago(100) });
     await repo.create({ itemId: old.id, at: ago(120) });
-    await toggleNeedNow(db, rice.id);
+    await setOnList(db, rice.id, true);
     await saveSettings(db, { soonDays: "5", windowDays: "90" });
 
     const data = await loadSettingsPage(db, now);
@@ -181,9 +183,9 @@ describe("loadSettingsPage", () => {
     const db = getDb();
     const r = await addItem(db, { name: "אורז", place: "מזווה", category: "אחר", amount: "5", want: "1" });
     if (!r.ok) throw new Error("add failed");
-    await adjustHave(db, r.item.id, -1, new Date(now.getTime() - 100 * 86_400_000));
+    await setAmount(db, r.item.id, 4, new Date(now.getTime() - 100 * 86_400_000));
     await loadSettingsPage(db, now);
-    await adjustHave(db, r.item.id, -1, new Date(now.getTime() - 100 * 86_400_000 + 1000));
+    await setAmount(db, r.item.id, 3, new Date(now.getTime() - 100 * 86_400_000 + 1000));
     const row = (await loadSettingsPage(db, now)).learned.learning[0];
     expect(row.lastUse).toBe("26/08/2026");
     expect((await listItems(db))[0]).not.toHaveProperty("lastUseAt");

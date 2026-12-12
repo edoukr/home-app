@@ -54,9 +54,8 @@ export function defaultCounted(unit: Unit): boolean {
   return COUNTED_UNITS.includes(unit);
 }
 
-/** Tap on the chip of an item we do not count: יש -> נגמר בקרוב -> נגמר -> יש. */
-export function nextState(state: StockState): StockState {
-  return STOCK_STATES[(STOCK_STATES.indexOf(state) + 1) % STOCK_STATES.length];
+export function isStockState(value: string): value is StockState {
+  return (STOCK_STATES as readonly string[]).includes(value);
 }
 
 export const COLLECTION = "inventory";
@@ -70,14 +69,18 @@ export type Item = {
   amount: number;
   /** What we count in. Items saved before units existed are יח׳. */
   unit: Unit;
-  /** How many we want at home. Below this it goes on the shopping list. */
+  /** "משלימים עד": how many we buy up to. */
   want: number;
+  /** "צריך": below this it goes on the shopping list. Items saved before this read as `want`. */
+  min: number;
   /** Do we count it? Not counted items only have a `state`. Items saved before this are counted. */
   counted: boolean;
   /** For items we do not count. Counted items keep "have". */
   state: StockState;
   /** Manual "צריך לקנות": on the list whatever the amount is. */
   needNow: boolean;
+  /** Taken off the list by hand ("צריך לקנות" unticked) while low. Cleared when the amount or state changes. */
+  offList: boolean;
   /** A dismissed "אולי נגמר?" suggestion stays hidden until this time (ISO), or null. */
   hiddenUntil: string | null;
   /** The store we buy it at (id in `stores`), "" when not set. See `effectiveStore` in stores.ts. */
@@ -102,6 +105,8 @@ export type ItemInput = {
   amount?: string;
   unit?: string;
   want?: string;
+  /** "צריך". Empty is the same as `want`. */
+  min?: string;
   /** "yes" or "no". Empty follows the unit. */
   counted?: string;
   storeId?: string;
@@ -112,7 +117,7 @@ export type ItemInput = {
 export type ItemField = keyof ItemInput;
 export type ItemErrors = Partial<Record<ItemField, string>>;
 /** What the form edits. State, need-now and hiding are changed by the row buttons. */
-export type ValidItem = Omit<Item, "id" | "createdAt" | "state" | "needNow" | "hiddenUntil" | "store" | "checked" | "addedBy">;
+export type ValidItem = Omit<Item, "id" | "createdAt" | "state" | "needNow" | "offList" | "hiddenUntil" | "store" | "checked" | "addedBy">;
 export type ItemValidation = { ok: true; value: ValidItem } | { ok: false; errors: ItemErrors };
 
 export const ERRORS = {
@@ -122,6 +127,7 @@ export const ERRORS = {
   unit: "צריך לבחור יחידה",
   amount: `הכמות היא מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
   want: `מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
+  min: `מספר בין 0 ל-${MAX_QUANTITY}, לא יותר מ״משלימים עד״`,
   counted: "צריך לבחור אם לספור כמויות",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
   price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
@@ -171,6 +177,11 @@ export function validateItem(input: ItemInput): ItemValidation {
   const want = !counted || wantRaw === "" ? DEFAULT_WANT : parseQuantity(wantRaw);
   if (want === undefined) errors.want = ERRORS.want;
 
+  const minRaw = (input.min ?? "").trim();
+  const min = !counted || minRaw === "" ? want : parseQuantity(minRaw);
+  // Empty follows "משלימים עד", so only a typed value can be wrong.
+  if (min !== want && (min === undefined || (want !== undefined && min > want))) errors.min = ERRORS.min;
+
   const storeId = (input.storeId ?? "").trim();
 
   const priceRaw = (input.price ?? "").trim();
@@ -183,13 +194,13 @@ export function validateItem(input: ItemInput): ItemValidation {
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { name, place: place as Place, category: category as Category, amount: amount!, unit: unit as Unit, want: want!, counted, storeId, price: price!, note },
+    value: { name, place: place as Place, category: category as Category, amount: amount!, unit: unit as Unit, want: want!, min: min!, counted, storeId, price: price!, note },
   };
 }
 
-/** Counted and below what we want at home. */
-export function isLow(item: Pick<Item, "amount" | "want">): boolean {
-  return item.amount < item.want;
+/** Counted and below "צריך". */
+export function isLow(item: Pick<Item, "amount" | "min">): boolean {
+  return item.amount < item.min;
 }
 
 /** How many to buy to get back to what we want. */
@@ -200,25 +211,38 @@ export function toBuy(item: Pick<Item, "amount" | "want">): number {
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id);
 const categoryOrder = (c: Category) => CATEGORIES.indexOf(c);
 
-/** On the list: marked by hand, or counted and below want, or not counted and not "יש". */
+/** On the list: marked by hand, or counted and below "צריך", or not counted and not "יש". Not when taken off by hand. */
 export function needsBuying(item: Item): boolean {
   if (item.needNow) return true;
+  if (item.offList) return false;
   return item.counted ? isLow(item) : item.state !== "have";
 }
 
-/** Why a counted item is on the list: "חסר 1". Empty when it is not low. */
-export function missingText(item: Item): string {
-  if (!item.counted || !isLow(item)) return "";
-  // No-break spaces keep "חסר 1 ק״ג" on one line.
-  return `חסר ${formatAmount(toBuy(item), item.unit)}`.replace(/ /g, " ");
+/** How much to buy on the list and in "קניתי": what is missing, at least one step. */
+export function buyAmount(item: Pick<Item, "amount" | "want" | "unit">): number {
+  return Math.max(stepFor(item.unit), toBuy(item));
 }
 
-/** The small line under the name: place, how fast it runs out, and why it is on the list. */
+/** No-break spaces keep "לקנות 1 ק״ג" on one line. */
+const keep = (text: string) => text.replace(/ /g, " ");
+
+/** Why a counted item is on the list: "לקנות 1". Empty when it is not on the list. */
+export function missingText(item: Item): string {
+  if (!item.counted || !needsBuying(item)) return "";
+  return keep(`לקנות ${formatAmount(buyAmount(item), item.unit)}`);
+}
+
+/** The small line under the name: place, on the list ("ברשימה · לקנות 2") or what we need ("צריך 2"), and how fast it runs out. */
 export function subText(item: Item, rate: number | undefined): string {
   const parts: string[] = [item.place];
+  if (needsBuying(item)) {
+    parts.push("ברשימה");
+    const missing = missingText(item);
+    if (missing) parts.push(missing);
+  } else if (item.counted) {
+    parts.push(keep(`צריך ${formatAmount(item.min, item.unit)}`));
+  }
   if (item.counted && rate !== undefined) parts.push(daysLeftText(daysLeft(item, rate)));
-  const missing = missingText(item);
-  if (missing) parts.push(missing);
   return parts.join(" · ");
 }
 
@@ -228,20 +252,21 @@ export function chipText(item: Item): string {
   return `${formatQuantity(item.amount)} מתוך ${formatAmount(item.want, item.unit)}`;
 }
 
-/** Do we show the count on the row? Not for a plain "one of one": that only says we have it. Not counted items show their state. */
-export function showCount(item: Item): boolean {
-  if (!item.counted) return true;
-  return item.want !== DEFAULT_WANT || item.amount !== item.want;
-}
-
-/** The row chip: "3" or "250 גרם" for items we count (no verb, so it fits at 320px), the state for the rest, "" when there is nothing useful to show. */
+/** The row chip: "3" or "250 גרם" for items we count, the state for the rest. */
 export function rowChipText(item: Item): string {
-  if (!showCount(item)) return "";
   if (!item.counted) return STATE_LABELS[item.state];
   return formatAmount(item.amount, item.unit);
 }
 
-/** Pink chip: counted and below want, or not counted and not "יש". */
+/** Paint of the row chip: rose when on the shopping list; items we do not count show their state (יש sage, נגמר בקרוב ochre). */
+export type ChipTone = "plain" | "have" | "soon" | "list";
+export function chipTone(item: Item): ChipTone {
+  if (needsBuying(item)) return "list";
+  if (!item.counted) return item.state === "have" ? "have" : "soon";
+  return "plain";
+}
+
+/** Low by its own amount or state, whatever the list says: counted and below "צריך", or not counted and not "יש". */
 export function chipLow(item: Item): boolean {
   return item.counted ? isLow(item) : item.state !== "have";
 }
@@ -295,9 +320,12 @@ export function parseViewMode(value: string | undefined): ViewMode {
   return value === "store" ? "store" : "category";
 }
 
-/** Amount after a +/- tap of `delta` (already a whole step). Never below 0 or above the maximum. */
-export function stepAmount(amount: number, delta: number): number {
-  return round2(Math.min(MAX_QUANTITY, Math.max(0, amount + delta)));
+/** The list's three modes: "מה יש" (check), "ספירה" (type what we have), "קניתי" (add what was bought). */
+export type ListMode = "view" | "count" | "bought";
+
+/** `?mode=` to list mode. Anything unknown is "view". */
+export function parseListMode(value: string | undefined): ListMode {
+  return value === "count" || value === "bought" ? value : "view";
 }
 
 /** Price for the edit form: 790 -> "7.9", null -> "". */
@@ -306,12 +334,14 @@ export function priceInputText(price: number | null): string {
 }
 
 /** Items saved before "want", units, categories, counting and need-now existed read with defaults. */
-type StoredItem = Omit<Item, "want" | "unit" | "category" | "counted" | "state" | "needNow" | "hiddenUntil" | "storeId" | "note" | "checked" | "addedBy"> & {
+type StoredItem = Omit<Item, "want" | "min" | "unit" | "category" | "counted" | "state" | "needNow" | "offList" | "hiddenUntil" | "storeId" | "note" | "checked" | "addedBy"> & {
   storeId?: string;
   note?: string;
   checked?: boolean;
   addedBy?: string;
   want?: number;
+  min?: number;
+  offList?: boolean;
   lowAt?: number;
   unit?: Unit;
   category?: Category;
@@ -329,15 +359,18 @@ type StoredItem = Omit<Item, "want" | "unit" | "category" | "counted" | "state" 
 
 export function fromStored(s: StoredItem): Item {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { lowAt, want, unit, category, counted, state, needNow, hiddenUntil, storeId, note, checked, addedBy, lastUseAt, ...rest } = s;
+  const { lowAt, want, min, unit, category, counted, state, needNow, offList, hiddenUntil, storeId, note, checked, addedBy, lastUseAt, ...rest } = s;
+  const target = want ?? lowAt ?? DEFAULT_WANT;
   return {
     ...rest,
     category: category ?? DEFAULT_CATEGORY,
     unit: unit ?? DEFAULT_UNIT,
-    want: want ?? lowAt ?? DEFAULT_WANT,
+    want: target,
+    min: min ?? target,
     counted: counted ?? true,
     state: state ?? "have",
     needNow: needNow ?? false,
+    offList: offList ?? false,
     hiddenUntil: hiddenUntil ?? null,
     storeId: storeId ?? "",
     note: note ?? "",
@@ -374,7 +407,7 @@ export type AddItemResult = { ok: true; item: Item } | { ok: false; errors: Item
 export async function addItem(db: Db, input: ItemInput, now: Date = new Date(), addedBy = "", actor = ""): Promise<AddItemResult> {
   const result = validateItem(input);
   if (!result.ok) return result;
-  const created = await stored(db).create({ ...result.value, store: "", state: "have", needNow: false, hiddenUntil: null, checked: false, addedBy, createdAt: now.toISOString() });
+  const created = await stored(db).create({ ...result.value, store: "", state: "have", needNow: false, offList: false, hiddenUntil: null, checked: false, addedBy, createdAt: now.toISOString() });
   const item = fromStored(created);
   await log(db, actor, "add", itemEntity(item), [], now);
   return { ok: true, item };
@@ -388,11 +421,15 @@ export async function updateItem(db: Db, id: string, input: ItemInput, actor = "
   const result = validateItem(input);
   if (!result.ok) return result;
   // Not counted: keep the amounts we had, in case counting is turned back on.
-  const patch: Partial<ValidItem> = { ...result.value };
+  const patch: Partial<ValidItem> & { offList?: boolean } = { ...result.value };
   if (!patch.counted) {
     delete patch.amount;
     delete patch.want;
+    delete patch.min;
   }
+  // New amounts (or counting turned on/off): the list decides again. Uncounted edits keep it.
+  const amountsChanged = patch.counted ? patch.amount !== before.amount || patch.min !== before.min : false;
+  if (amountsChanged || patch.counted !== before.counted) patch.offList = false;
   await stored(db).update(id, patch);
   if (actor) {
     const stores = await listStores(db);
@@ -415,62 +452,116 @@ async function mutateItem(
   return after && { before: before!, after: fromStored(after) };
 }
 
-/** The − / + of "יש עכשיו": `direction` is -1 or 1, the size is one step of the unit. Atomic, so fast taps are not lost. A − logs a use. */
-export async function adjustHave(db: Db, id: string, direction: number, now: Date = new Date(), actor = ""): Promise<void> {
-  const result = await mutateItem(db, id, (item) => {
-    const amount = item.counted ? stepAmount(item.amount, direction * stepFor(item.unit)) : item.amount;
-    return amount !== item.amount ? { amount } : undefined;
-  });
+/** The amount line in "ספירה": what we have now. A smaller amount logs a use. Clears "taken off the list". */
+export async function setAmount(db: Db, id: string, amount: number, now: Date = new Date(), actor = ""): Promise<void> {
+  const value = round2(Math.min(MAX_QUANTITY, Math.max(0, amount)));
+  const result = await mutateItem(db, id, (item) => (item.counted && value !== item.amount ? { amount: value, offList: false } : undefined));
   if (!result || result.after.amount === result.before.amount) return;
   await logTap(db, actor, itemEntity(result.after), "have", result.before.amount, result.after.amount, now);
-  if (direction < 0) {
+  if (value < result.before.amount) {
     await logUse(db, id, now);
     await setLastUse(db, id, now.toISOString());
   }
 }
 
-/** The − / + of "צריך שיהיה". */
-export async function adjustWant(db: Db, id: string, direction: number, actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => {
-    const want = stepAmount(item.want, direction * stepFor(item.unit));
-    return want === item.want ? undefined : { want };
-  });
-  if (result) await logTap(db, actor, itemEntity(result.after), "want", result.before.want, result.after.want, now);
-}
-
-/** "יש לנו הכול": amount = want, and it is no longer marked as needed. */
-export async function haveAll(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => ({ amount: item.want, needNow: false, checked: false, ...(item.counted ? {} : { state: "have" as const }) }));
-  if (!result) return;
-  const { before, after } = result;
-  const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
-  await log(db, actor, "restock", itemEntity(after), changes, now);
-}
-
-/** The cart button. Turning it off only clears the flag: low items stay listed. Turning it on remembers who. */
-export async function toggleNeedNow(db: Db, id: string, by = "", actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => {
-    if (item.needNow) return { needNow: false, checked: false };
-    // "נגמר" on a counted item: none left, so the row must not say we have it.
-    return { needNow: true, addedBy: by, checked: false, ...(item.counted ? { amount: 0 } : {}) };
-  });
-  if (!result) return;
-  const { before, after } = result;
-  const changes = before.counted && before.amount !== after.amount ? [{ field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }] : [];
-  await log(db, actor, after.needNow ? "list" : "unlist", itemEntity(after), changes, now);
-  // "נגמר" teaches the rate; turning it off again is an undo.
-  if (after.needNow) {
-    await logOutUse(db, id, now, !needsBuying(before));
+/** יש / נגמר בקרוב / נגמר of an item we do not count. Going back to "יש" is a restock; "נגמר" teaches the rate. */
+export async function setState(db: Db, id: string, state: StockState, actor = "", now: Date = new Date()): Promise<void> {
+  const result = await mutateItem(db, id, (item) => (item.counted || item.state === state ? undefined : { state, offList: false, ...(state === "have" ? { needNow: false } : {}) }));
+  if (!result || result.after.state === result.before.state) return;
+  const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
+  await log(db, actor, state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
+  if (state === "out") {
+    await logOutUse(db, id, now, !needsBuying(result.before));
     await setLastUse(db, id, now.toISOString());
-  } else {
+  } else if (result.before.state === "out") {
     await removeOutUse(db, id);
     await setLastUse(db, id, null);
   }
 }
 
+/** The "צריך לקנות" tick in the row menu. On: on the list (remembers who). Off: off the list, also when it is low, until its amount changes. */
+export async function setOnList(db: Db, id: string, on: boolean, by = "", actor = "", now: Date = new Date()): Promise<void> {
+  const result = await mutateItem(db, id, (item) => {
+    if (needsBuying(item) === on) return undefined;
+    return on ? { needNow: true, offList: false, addedBy: by, checked: false } : { needNow: false, offList: true, checked: false };
+  });
+  if (result && needsBuying(result.before) !== needsBuying(result.after)) await log(db, actor, on ? "list" : "unlist", itemEntity(result.after), [], now);
+}
+
+export const BOUGHT_UNDO = "inventory-bought";
+const BOUGHT_KEEP_MS = 60 * 60 * 1000;
+type StockValues = Pick<Item, "amount" | "state" | "needNow" | "offList" | "checked">;
+type BoughtRecord = { id: string; by: string; createdAt: string; items: { id: string; before: StockValues; after: StockValues }[] };
+const stockValues = (i: StockValues): StockValues => ({ amount: i.amount, state: i.state, needNow: i.needNow, offList: i.offList, checked: i.checked });
+const sameValues = (a: StockValues, b: StockValues) => (Object.keys(a) as (keyof StockValues)[]).every((k) => a[k] === b[k]);
+
+/** One line of "קניתי": the item and how much was bought (text as typed; ignored for items we do not count). */
+export type BoughtLine = { id: string; qty: string };
+export type BoughtResult = { ok: true; count: number; undoId: string } | { ok: false; badId: string };
+export const QTY_ERROR = `כמות בין 0 ל-${MAX_QUANTITY}`;
+
+/** "5 פריטים עודכנו במלאי" / "פריט אחד עודכן במלאי". */
+export function boughtText(count: number): string {
+  return count === 1 ? "פריט אחד עודכן במלאי" : `${count} פריטים עודכנו במלאי`;
+}
+
+/**
+ * "עדכון המלאי" in קניתי: adds what was bought to what we have (items we do not count become "יש"),
+ * and takes the items off the list. Nothing is saved when one amount is not a number. Keeps what the undo needs.
+ */
+export async function addBought(db: Db, lines: readonly BoughtLine[], by: string, actor = "", now: Date = new Date()): Promise<BoughtResult> {
+  const items = new Map((await listItems(db)).map((i) => [i.id, i]));
+  const wanted: { id: string; qty: number }[] = [];
+  for (const line of lines) {
+    const item = items.get(line.id);
+    if (!item || wanted.some((w) => w.id === line.id)) continue;
+    const qty = item.counted ? parseQuantity(line.qty) : 0;
+    if (qty === undefined) return { ok: false, badId: line.id };
+    wanted.push({ id: line.id, qty });
+  }
+  const record: Omit<BoughtRecord, "id"> = { by, createdAt: now.toISOString(), items: [] };
+  for (const { id, qty } of wanted) {
+    const result = await mutateItem(db, id, (item) => ({
+      ...(item.counted ? { amount: round2(Math.min(MAX_QUANTITY, item.amount + qty)) } : { state: "have" as const }),
+      needNow: false,
+      offList: false,
+      checked: false,
+    }));
+    if (!result) continue;
+    const { before, after } = result;
+    record.items.push({ id, before: stockValues(before), after: stockValues(after) });
+    const change = before.counted
+      ? { field: "have", from: formatQuantity(before.amount), to: formatQuantity(after.amount) }
+      : { field: "state", from: STATE_LABELS[before.state], to: STATE_LABELS.have };
+    await log(db, actor, "restock", itemEntity(after), change.from === change.to ? [] : [change], now);
+  }
+  if (record.items.length === 0) return { ok: true, count: 0, undoId: "" };
+  // Undo records past their window are of no use: clear them, as delete does with its trash.
+  const undo = db.repo<BoughtRecord>(BOUGHT_UNDO);
+  for (const old of await undo.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - BOUGHT_KEEP_MS).toISOString() }] })) {
+    await undo.delete(old.id);
+  }
+  const saved = await undo.create(record);
+  return { ok: true, count: record.items.length, undoId: saved.id };
+}
+
+/** "ביטול" after "עדכון המלאי": items nobody changed since go back. Only the same person, soon after. */
+export async function undoBought(db: Db, undoId: string, by: string, now: Date = new Date()): Promise<boolean> {
+  const repo = db.repo<BoughtRecord>(BOUGHT_UNDO);
+  const record = await repo.get(String(undoId));
+  if (!record || record.by !== by) return false;
+  // One try per record: delete first, so a second tap (or a late one) never restores twice.
+  await repo.delete(record.id);
+  if (now.getTime() - Date.parse(record.createdAt) > (DELETE_UNDO_SECONDS + 20) * 1000) return false;
+  for (const i of record.items) {
+    await stored(db).mutate(i.id, (current) => (sameValues(stockValues(fromStored(current)), i.after) ? i.before : undefined));
+  }
+  return true;
+}
+
 /** "הוסף לרשימה" on a suggestion. */
 export async function addToList(db: Db, id: string, by = "", actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, () => ({ needNow: true, addedBy: by, checked: false }));
+  const result = await mutateItem(db, id, () => ({ needNow: true, offList: false, addedBy: by, checked: false }));
   if (result) await log(db, actor, "list", itemEntity(result.after), [], now);
 }
 
@@ -478,21 +569,6 @@ export async function addToList(db: Db, id: string, by = "", actor = "", now: Da
 export async function dismissSuggestion(db: Db, id: string, now: Date = new Date()): Promise<void> {
   const hiddenUntil = new Date(now.getTime() + SUGGESTION_HIDE_DAYS * DAY_MS).toISOString();
   await mutateItem(db, id, () => ({ hiddenUntil }));
-}
-
-/** Tap on the chip of an item we do not count. Going back to "יש" is a restock; the other states mark it low. */
-export async function cycleState(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
-  const result = await mutateItem(db, id, (item) => (item.counted ? undefined : { state: nextState(item.state) }));
-  if (!result || result.after.state === result.before.state) return;
-  const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
-  await log(db, actor, result.after.state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
-  if (result.after.state === "out") {
-    await logOutUse(db, id, now, !needsBuying(result.before));
-    await setLastUse(db, id, now.toISOString());
-  } else if (result.before.state === "out") {
-    await removeOutUse(db, id);
-    await setLastUse(db, id, null);
-  }
 }
 
 export async function deleteItem(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {

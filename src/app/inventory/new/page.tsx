@@ -6,7 +6,7 @@ import { guessCategory } from "@/lib/inventory-category";
 import { addedName, LAST_PLACE_COOKIE, suggestPlace } from "@/lib/inventory-add";
 import { getDb } from "@/lib/db";
 import { categoryDefaults, listStores } from "@/lib/stores";
-import { CATEGORIES, COUNTED_UNITS, DEFAULT_WANT, MAX_NAME_LENGTH, PLACES } from "@/lib/inventory";
+import { CATEGORIES, COUNTED_UNITS, DEFAULT_WANT, getItem, MAX_NAME_LENGTH, PLACES, priceInputText } from "@/lib/inventory";
 import { DEFAULT_UNIT, UNITS } from "@/lib/units";
 import { ItemForm } from "../item-form";
 
@@ -22,6 +22,8 @@ export default async function NewItemPage(props: PageProps<"/inventory/new">) {
   const lastPlace = (await cookies()).get(LAST_PLACE_COOKIE)?.value ?? null;
   const category = guessCategory(name) ?? "";
   const stores = await listStores(getDb());
+  // "העתקה לפריט חדש" in the row menu: start from that item, with an empty name.
+  const copy = typeof query.copy === "string" ? await getItem(getDb(), query.copy.slice(0, 64)) : undefined;
   return (
     <main>
       <BackLink href="/inventory" from={from ?? "/inventory"} />
@@ -38,7 +40,11 @@ export default async function NewItemPage(props: PageProps<"/inventory/new">) {
         categories={CATEGORIES}
         units={UNITS}
         countedUnits={COUNTED_UNITS}
-        initial={{ name, place: suggestPlace(category, lastPlace), category, amount: oneOff ? "0" : "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), counted: "yes", storeId: "", price: "", note: "" }}
+        initial={
+          copy
+            ? { name, place: copy.place, category: copy.category, amount: String(copy.amount), unit: copy.unit, want: String(copy.want), min: String(copy.min), counted: copy.counted ? "yes" : "no", storeId: copy.storeId, price: priceInputText(copy.price), note: copy.note }
+            : { name, place: suggestPlace(category, lastPlace), category, amount: oneOff ? "0" : "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), min: String(DEFAULT_WANT), counted: "yes", storeId: "", price: "", note: "" }
+        }
         stores={stores}
         defaults={categoryDefaults(stores)}
       />

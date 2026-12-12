@@ -1,45 +1,67 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
-import { rowAction, type RowAction } from "./actions";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useOptimistic, useState, useTransition, type ReactNode } from "react";
+import type { ChipTone } from "@/lib/inventory";
+import { deleteItemsAction, rowAction, type RowAction } from "./actions";
 
 export type RowData = {
   id: string;
   name: string;
   counted: boolean;
-  /** On the shopping list (marked, or low): the row offers "קניתי", not "נגמר". */
-  out: boolean;
-  /** "נשארו 2" or the state. "" hides the chip. */
+  /** On the shopping list: the chip is rose and "צריך לקנות" is ticked. */
+  onList: boolean;
+  /** "3", "250 גרם" or the state. */
   chip: string;
-  low: boolean;
-  /** Small line: place · rate · "חסר 1". */
+  tone: ChipTone;
+  /** Small line: place · "ברשימה · לקנות 1" or "צריך 2" · rate. */
   sub: string;
-  /** For the sheet: "2", "3 ק״ג". */
-  have: string;
-  want: string;
 };
 
-type Sheet = { openId: string | null; setOpenId: (id: string | null) => void };
-const SheetContext = createContext<Sheet>({ openId: null, setOpenId: () => {} });
+type Menu = { openId: string | null; setOpenId: (id: string | null) => void };
+const MenuContext = createContext<Menu>({ openId: null, setOpenId: () => {} });
 
-/** Remembers which row has its sheet open. A row can move between sections (it gets low) and must stay open. */
+/** Remembers which row has its "⋯" menu open: one at a time, and it stays open when the row repaints. */
 export function SheetProvider({ children }: { children: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  return <SheetContext.Provider value={{ openId, setOpenId }}>{children}</SheetContext.Provider>;
+  return <MenuContext.Provider value={{ openId, setOpenId }}>{children}</MenuContext.Provider>;
 }
 
 /** Select mode: the row is one big checkbox. */
 export type RowPick = { checked: boolean; onToggle: () => void };
 
-/** One inventory row: name, chip (opens the sheet, or cycles the state) and the cart. In select mode, a checkbox. */
+const TONE_CLASS: Record<ChipTone, string> = { plain: "", have: " inv-chip-have", soon: " inv-chip-soon", list: " inv-chip-low" };
+
+/** The amount or state, painted: rose on the list, sage "יש", ochre "נגמר בקרוב". Not a button: amounts change in ספירה or on the item page. */
+export function StockChip({ item }: { item: Pick<RowData, "chip" | "tone" | "name"> }) {
+  return (
+    <span className={`inv-chip inv-chip-static${TONE_CLASS[item.tone]}`} data-testid="stock-chip" aria-label={`${item.name}: ${item.chip}`}>
+      {item.chip}
+    </span>
+  );
+}
+
+/** One row of "מה יש": name, the amount and a "⋯" menu (צריך לקנות, עריכה, העתקה, מחיקה). In select mode, a checkbox. */
 export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
-  const { openId, setOpenId } = useContext(SheetContext);
+  const { openId, setOpenId } = useContext(MenuContext);
   const open = openId === item.id;
   const [, startTransition] = useTransition();
-  // Never disable buttons while saving: fast taps must all count.
-  const run = (action: RowAction) => startTransition(() => rowAction(item.id, action));
-  const chipClass = `inv-chip${item.low ? " inv-chip-low" : ""}`;
+  // The tick follows the tap at once; the server's answer replaces it.
+  const [onList, setOnList] = useOptimistic(item.onList);
+  const router = useRouter();
+  const pathname = usePathname();
+  const remove = () =>
+    startTransition(async () => {
+      const result = await deleteItemsAction([item.id]);
+      setOpenId(null);
+      if (result.undoId) {
+        const next = new URLSearchParams(window.location.search);
+        next.set("undo", result.undoId);
+        next.set("gone", result.text);
+        router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+      }
+    });
 
   if (pick) {
     return (
@@ -62,36 +84,30 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
           <Link href={`/inventory/${item.id}`} prefetch={false} className="inv-name">{item.name}</Link>
           <span className="inv-sub">{item.sub}</span>
         </div>
-        {!item.chip ? null : item.counted ? (
-          <button type="button" className={chipClass} aria-label={`כמות: ${item.name}`} aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>
-            {item.chip}
-          </button>
-        ) : (
-          <button type="button" className={chipClass} aria-label={`מצב: ${item.name}`} onClick={() => run({ kind: "state" })}>
-            {item.chip}
-          </button>
-        )}
-        {item.out ? (
-          <button type="button" className="cart-btn" aria-label={`קניתי: ${item.name}`} onClick={() => run({ kind: "haveAll" })}>קניתי</button>
-        ) : (
-          <button type="button" className="cart-btn" aria-label={`נגמר: ${item.name}`} onClick={() => run({ kind: "cart" })}>נגמר</button>
-        )}
+        <StockChip item={item} />
+        <button type="button" className="inv-more" aria-label={`פעולות: ${item.name}`} aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>
+          ⋯
+        </button>
       </div>
-      {open && item.counted && (
-        <div className="inv-sheet" role="group" aria-label={`עריכת כמות: ${item.name}`}>
-          <div className="sheet-line">
-            <span>יש עכשיו</span>
-            <button type="button" className="step-btn" aria-label={`פחות: ${item.name}`} onClick={() => run({ kind: "have", direction: -1 })}>−</button>
-            <span className="inv-count" aria-label={`יש עכשיו: ${item.name}`}>{item.have}</span>
-            <button type="button" className="step-btn" aria-label={`עוד: ${item.name}`} onClick={() => run({ kind: "have", direction: 1 })}>+</button>
-          </div>
-          <div className="sheet-line">
-            <span>צריך שיהיה</span>
-            <button type="button" className="step-btn" aria-label={`פחות צריך: ${item.name}`} onClick={() => run({ kind: "want", direction: -1 })}>−</button>
-            <span className="inv-count" aria-label={`צריך שיהיה: ${item.name}`}>{item.want}</span>
-            <button type="button" className="step-btn" aria-label={`עוד צריך: ${item.name}`} onClick={() => run({ kind: "want", direction: 1 })}>+</button>
-          </div>
-          <button type="button" className="button button-quiet" onClick={() => run({ kind: "haveAll" })}>יש לנו הכול</button>
+      {open && (
+        <div className="inv-menu" role="group" aria-label={`פעולות: ${item.name}`}>
+          <label className="inv-menu-item">
+            <input
+              type="checkbox"
+              checked={onList}
+              onChange={(e) => {
+                const on = e.target.checked;
+                startTransition(async () => {
+                  setOnList(on);
+                  await rowAction(item.id, { kind: "list", on });
+                });
+              }}
+            />
+            <span>צריך לקנות</span>
+          </label>
+          <Link className="inv-menu-item" href={`/inventory/${item.id}`} prefetch={false}>עריכה</Link>
+          <Link className="inv-menu-item" href={`/inventory/new?copy=${encodeURIComponent(item.id)}&from=${encodeURIComponent("/inventory")}`} prefetch={false}>העתקה לפריט חדש</Link>
+          <button type="button" className="inv-menu-item" onClick={remove}>מחיקה</button>
         </div>
       )}
     </li>
@@ -101,7 +117,7 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
 /** A row of "אולי נגמר?": add to the list, or hide for a week. */
 export function SuggestionRow({ id, name, sub }: { id: string; name: string; sub: string }) {
   const [, startTransition] = useTransition();
-  const run = (action: RowAction) => startTransition(() => rowAction(id, action));
+  const run = (action: RowAction) => startTransition(async () => void (await rowAction(id, action)));
   return (
     <li className="inv-item">
       <div className="inv-row">

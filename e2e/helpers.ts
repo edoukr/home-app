@@ -82,3 +82,41 @@ export async function shot(page: Page, name: string) {
   await checkLayout(page);
   await page.screenshot({ path: `screens/${name}.png`, fullPage: false });
 }
+
+/** The item form: "צריך" and "משלימים עד" set to the same number (on the list below it, buy up to it). */
+export async function fillNeed(page: Page, value: string) {
+  await page.getByLabel("צריך", { exact: true }).fill(value);
+  await page.getByLabel("משלימים עד", { exact: true }).fill(value);
+}
+
+/** The amount or state chip on a row of the pantry list. */
+export function stockChip(page: Page, name: string) {
+  return page.locator(".inv-item", { has: page.getByRole("link", { name, exact: true }) }).getByTestId("stock-chip");
+}
+
+/** The server action of the pantry list answered (other POSTs, like web metrics, do not count). */
+function saved(page: Page) {
+  return page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/inventory");
+}
+
+/** "ספירה": type what we have now and wait until it is saved. The value must differ from what is there. */
+export async function setCount(page: Page, name: string, value: string) {
+  if (!page.url().includes("mode=count")) await page.goto("/inventory?mode=count");
+  const box = page.getByLabel(`כמה יש: ${name}`, { exact: true });
+  await box.fill(value);
+  await Promise.all([saved(page), box.press("Enter")]);
+}
+
+/** "ספירה" for an item we do not count: pick יש / נגמר בקרוב / נגמר and wait until it is saved. */
+export async function pickState(page: Page, name: string, state: string) {
+  if (!page.url().includes("mode=count")) await page.goto("/inventory?mode=count");
+  const button = page.getByRole("group", { name: `מצב: ${name}`, exact: true }).getByRole("button", { name: state, exact: true });
+  await Promise.all([saved(page), button.click()]);
+}
+
+/** The "צריך לקנות" tick in a row's "⋯" menu (opens the menu first). */
+export async function needTick(page: Page, name: string) {
+  const menu = page.getByRole("group", { name: `פעולות: ${name}`, exact: true });
+  if (!(await menu.isVisible())) await page.getByRole("button", { name: `פעולות: ${name}`, exact: true }).click();
+  return menu.getByRole("checkbox", { name: "צריך לקנות" });
+}

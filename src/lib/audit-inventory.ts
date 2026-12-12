@@ -7,7 +7,7 @@ import { NO_STORE_LABEL, storeLabel, type Store } from "@/lib/stores";
 import { formatQuantity } from "@/lib/units";
 
 /** Fields of an item that people edit. `store` is the store name, `price` is agorot or null. */
-export type ItemFields = Pick<Item, "name" | "place" | "category" | "unit" | "want" | "counted" | "price" | "note" | "amount"> & { store: string };
+export type ItemFields = Pick<Item, "name" | "place" | "category" | "unit" | "want" | "min" | "counted" | "price" | "note" | "amount"> & { store: string };
 
 function diff(out: Change[], field: string, from: string, to: string) {
   if (from !== to) out.push({ field, from, to });
@@ -26,6 +26,7 @@ export function itemChanges(before: ItemFields, after: ItemFields): Change[] {
   diff(out, "counted", yesNo(before.counted), yesNo(after.counted));
   if (before.counted && after.counted) {
     diff(out, "have", formatQuantity(before.amount), formatQuantity(after.amount));
+    diff(out, "min", formatQuantity(before.min), formatQuantity(after.min));
     diff(out, "want", formatQuantity(before.want), formatQuantity(after.want));
   }
   diff(out, "store", before.store || "—", after.store || "—");
