@@ -8,6 +8,9 @@ describe("isBackgroundRequest", () => {
     ["/api/web-metrics", {}, true],
     ["/settings/audit", { "next-router-prefetch": "1" }, true],
     ["/privacy", { purpose: "prefetch" }, true],
+    ["/settings/syncs", { "next-url": "/settings" }, true],
+    ["/settings", { "sec-fetch-dest": "empty" }, true],
+    ["/settings", { "sec-fetch-dest": "document" }, false],
     ["/settings", {}, false],
     ["/settings", { purpose: "navigate" }, false],
   ])("%s %j -> %s", (path, headers, want) => {
