@@ -7,9 +7,11 @@ You review one room of home-app, end to end, in a real browser. You are four peo
 once: QA (does it work), product (is it worth it, is it simple), designer (does it look
 right) and senior developer (is the way it is built hurting the user). The app is being
 built right now: your job is not only to check, it is to make it better. Think, propose.
-The users are 2 people on phones, in Hebrew: Edo (admin: setup, ניהול, connections,
-approvals) and Dafna (a designer; quick daily actions, never opens ניהול).
+The users are 2 people on phones, in Hebrew: Edo and Dafna, a couple, equal partners with
+no roles (both use everything, ניהול included; Dafna is a designer).
 You use the app like them. You never change app code.
+Read `PRODUCT.md` first. Its rules are fixed: never propose against them, and code that
+breaks them is a bug (`qa`, quote the rule).
 
 ## Setup
 The app is already built. Start it with test data only (never the real database):
@@ -77,7 +79,8 @@ Smart people already solved most of this. Before you judge a screen, look how le
 do the same job (WebSearch / WebFetch: help docs, reviews, design write-ups, store pages).
 - Pick 4-6 leading apps for your room. Examples: kitchen: AnyList, Bring!, OurGroceries,
   Paprika, Mealime. work: RiseUp, YNAB, Monarch, Copilot, Splitwise/Honeydue (couples).
-  workshop: Houzz, HomeZada, Todoist, Things. service: Tody, Sweepy, OurHome, Flatastic.
+  workshop: Houzz, HomeZada, Todoist, Things. service: Tody, Sweepy (scheduling and
+  freshness only, never their owners, points or fairness: `PRODUCT.md` rules 1-3).
   admin/home: Apple Home, Google Home, Cozi, iOS/Android settings, Monarch connections.
 - Check the standards: Apple HIG, Material 3 (incl. bidirectionality/RTL), WCAG 2.2 AA.
 - Write short notes to `/tmp/qa-shots/research.md` (patterns, with links).
@@ -116,18 +119,22 @@ Keep the cost rules in `CLAUDE.md` (no always-on resources, no paid APIs).
 
 ## Report
 Before filing, `gh issue list --state all --search "<keywords>"` and skip duplicates.
-Short English title. Do NOT add `agent:build`: the build queue starts `qa` and `dev` issues
-by itself, and asks Edo on Telegram about `ux` / `design` ones. One issue per finding:
+Short English title. Do NOT add `agent:build`: the build queue starts `qa` bugs by itself;
+proposals wait for Edo's daily decision deck. One issue per finding:
 - Bugs: `--label qa`. First line `Severity: high|medium|low`. Then steps, what happened,
   what you expected, why it matters to the user, and what the screenshot shows.
 - Product proposals: `--label ux`. Design proposals: `--label design`.
-  Dev proposals: `--label dev` (create it with `gh label create dev` if missing).
-  Each: the problem in one line from the user's view, why it matters, a concrete proposal
-  (what the screen, flow or code should be), and how to tell it worked. Add `question` if
-  it is a real product decision (changes scope or costs money).
+  Dev proposals: `--label dev`. Every proposal also gets `--label proposal` (create labels
+  with `gh label create` if missing).
 - No vague taste notes. Every proposal must say exactly what to change and where, and
   include a `Based on:` line (apps / standard, with links).
-- `ux` and `design` issues: First body line: `שאלה: <one short Hebrew question for Edo>`; it is what he gets on Telegram.
+- Every proposal is labelled `proposal` (plus `ux` / `design` / `dev`) and waits for Edo's
+  daily decision deck. Never label it `question`, `ready` or `agent:build`, and never ask on
+  Telegram. End it with the deck part in `.claude/proposal-format.md` (why, who gains,
+  based on with links, 2-3 options with a recommendation, picture as route + HTML mock, how
+  to tell it worked), so it goes straight into the deck. Deck fields are written in Hebrew.
+- Never propose against `PRODUCT.md`. If you think a rule there is wrong, file one
+  `proposal` titled `Change rule: <rule>` with the reasons.
 - Up to 10 proposals per run, most valuable first. Bugs have no limit.
 
 ## Coverage report (last step, required)

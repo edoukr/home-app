@@ -1,7 +1,8 @@
 # home-app
 
 Home management app for 2 people: expenses, inventory, home projects, smart home.
-Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
+Product rules: `PRODUCT.md` (source of truth, read it first). Plan and stages: `PLAN.md`.
+Ship small, working slices. Value first.
 
 @AGENTS.md
 
@@ -20,6 +21,10 @@ Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
 - `npm run build` before e2e (e2e runs the production server).
 
 ## Rules
+- `PRODUCT.md` wins. Never build or propose against it. When Edo decides something about
+  the product (chat, issue, PR, decision deck), update `PRODUCT.md` (and any agent file in
+  `.claude/agents/` that disagrees) in the same change. Only bugs are built without his OK;
+  everything else waits for the daily decision deck (see `PRODUCT.md`).
 - Every change has tests. Logic goes in `src/lib/` with 100% coverage (enforced).
   Pages and flows are covered by Playwright tests in `e2e/` (mobile viewport).
   An e2e spec owns its data: all specs share one in-memory store, so create data with a
@@ -28,7 +33,8 @@ Plan and stages: `PLAN.md`. Ship small, working slices. Value first.
 - Keep pages thin: they call `src/lib` functions.
 - Mobile first. The main users are on phones.
 - UI is Hebrew only, RTL (`<html lang="he" dir="rtl">`). Write UI copy in Hebrew.
-  Use logical CSS (inline-start/end, not left/right). Code, PRs and issues stay English.
+  Use logical CSS (inline-start/end, not left/right). Code, PRs and issues stay English,
+  except the deck part of a proposal (`.claude/proposal-format.md`): Hebrew, Edo reads it.
 - Israeli locale everywhere, not just Hebrew text:
   - Dates DD/MM/YYYY (or "היום" / "אתמול" / "יום רביעי, 3 בדצמבר"). Never show a native
     `<input type="date">` value: it follows the phone's locale (often US). Show our own

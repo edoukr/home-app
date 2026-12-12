@@ -58,6 +58,9 @@ tf.plan
 # owner screenshots from e2e (see e2e/helpers.ts shot)
 /screens/
 /layout-shots/
+# decision deck job (.github/workflows/decision-deck.yml)
+/deck-work/
+/deck-branch/
 
 # private house data (floor plan, devices, Wi-Fi readings): never commit
 /private/
