@@ -21,6 +21,14 @@ export function shownMonth(from: string | null | undefined, today: string): stri
   return month ?? monthOf(today);
 }
 
+const FLASH_SCREENS = ["/expenses", "/expenses/bills", "/expenses/inbox"];
+
+/** True when the screen a save/delete returns to (`from`, else the month screen) shows the toast. */
+export function flashShownOn(from: string | null | undefined): boolean {
+  const path = (from ?? "/expenses").split(/[?#]/)[0].replace(/(.)\/$/, "$1");
+  return FLASH_SCREENS.includes(path);
+}
+
 /** The month screen for `month`. The current month has no query. */
 export function monthHref(month: string, today: string): string {
   return month === monthOf(today) ? "/expenses" : `/expenses?month=${month}`;

@@ -58,3 +58,25 @@ test("bills: what came this month, what is missing, compared to last month", asy
   // Leave the shared data as it was: other tests count this month's totals.
   for (const back of [0, 1]) await removeBills(page, monthStart(back).slice(0, 7));
 });
+
+test("bills: the toast and undo show on the bills tab, and not later on the month screen", async ({ page }) => {
+  await signIn(page);
+  await addBill(page, { amount: "610", note: "ארנונה", date: monthStart(0) });
+
+  await page.goto("/expenses/bills");
+  const row = page.getByTestId("bill-row").filter({ hasText: "ארנונה" });
+  await row.getByRole("link").click();
+  await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+
+  await expect(page).toHaveURL(/\/expenses\/bills/);
+  const toast = page.getByTestId("flash-toast");
+  await expect(toast).toContainText("ההוצאה נמחקה");
+  await toast.getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByTestId("bill-row").filter({ hasText: "ארנונה" })).toHaveCount(1);
+
+  // Seen once: the month screen shows nothing stale.
+  await page.goto("/expenses");
+  await expect(page.getByTestId("flash-toast")).toHaveCount(0);
+  await removeBills(page, monthStart(0).slice(0, 7));
+});
