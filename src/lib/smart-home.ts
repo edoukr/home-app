@@ -278,6 +278,70 @@ export function devicesOnText(view: Pick<SmartHomeView, "rooms">): string {
   return `${count} מכשירים פועלים`;
 }
 
+// ---------- What is on, and rooms ----------
+
+export type OnNowItem = {
+  id: string;
+  kind: "light" | "ac";
+  name: string;
+  room: string;
+  /** "50%", "דולק", "קירור 24°". */
+  detail: string;
+};
+
+/**
+ * Every light and AC that is on, in room order. `keep` lists devices to show anyway
+ * (a tap on them is still on its way, so its status line stays until it is done).
+ */
+export function onNowItems(view: Pick<SmartHomeView, "rooms">, keep: ReadonlySet<string> = new Set()): OnNowItem[] {
+  const items: OnNowItem[] = [];
+  for (const r of view.rooms) {
+    for (const l of r.lights) {
+      if (!l.on && !keep.has(l.id)) continue;
+      items.push({ id: l.id, kind: "light", name: l.name, room: r.name, detail: l.on ? (l.brightness ? `${l.brightness}%` : "דולק") : "כבוי" });
+    }
+    for (const a of r.acs) {
+      if (!a.on && !keep.has(a.id)) continue;
+      const mode = a.modes.find((m) => m.value === a.mode)?.label;
+      const parts = a.on ? [mode, a.target === null ? null : formatDegrees(a.target)].filter(Boolean) : ["כבוי"];
+      items.push({ id: a.id, kind: "ac", name: a.name, room: r.name, detail: parts.join(" ") || "דולק" });
+    }
+  }
+  return items;
+}
+
+/** "מזגן, 3 אורות", "אור אחד", "2 מזגנים, אור אחד". */
+export function roomSummary(room: Pick<RoomView, "lights" | "acs">): string {
+  const acs = room.acs.length;
+  const lights = room.lights.length;
+  const parts: string[] = [];
+  if (acs === 1) parts.push("מזגן");
+  else if (acs > 1) parts.push(`${acs} מזגנים`);
+  if (lights === 1) parts.push("אור אחד");
+  else if (lights > 1) parts.push(`${lights} אורות`);
+  return parts.join(", ");
+}
+
+const kindOf = (item: Pick<OnNowItem, "kind">, on: boolean) => `${item.kind}.${on ? "on" : "off"}` as Command["kind"];
+
+/** The calls that turn off everything in the list. */
+export function turnAllOffCommands(items: readonly Pick<OnNowItem, "id" | "kind">[]): Command[] {
+  return items.map((i) => ({ kind: kindOf(i, false), entity: i.id }));
+}
+
+/** The calls that put them back on. */
+export function turnBackOnCommands(items: readonly Pick<OnNowItem, "id" | "kind">[]): Command[] {
+  return items.map((i) => ({ kind: kindOf(i, true), entity: i.id }));
+}
+
+/** "כובה מכשיר אחד", "כובו 3 מכשירים". */
+export function turnedOffText(count: number): string {
+  return count === 1 ? "כובה מכשיר אחד" : `כובו ${count} מכשירים`;
+}
+
+/** How long "ביטול" stays after "לכבות הכול". */
+export const UNDO_MS = 10_000;
+
 // ---------- Actions ----------
 
 export const COMMAND_KINDS = [

@@ -75,6 +75,12 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both.
 
+## Smart home page (Edo, 2026-12-12, #795)
+Top to bottom: **תרחישים** (scenes as buttons, 3 per row, with a small "אוטומטי: ..." line per
+automation that is on); **פועל עכשיו** (every light and AC that is on, "לכבות הכול" turns off what
+is listed and shows a 10s undo; empty: "הכול כבוי"); **לפי חדר** (one row per room, a tap opens
+the room's controls). Voice capture stays at the top. House map and Wi-Fi coverage are not on the page.
+
 ## Kitchen: the pantry list (2026-12-12)
 - The list serves two jobs: checking what we have, and updating it after shopping.
   Three modes: **מה יש** (check), **ספירה** (type what we have now), **קניתי** (add what was bought).

@@ -7,15 +7,22 @@ import {
   DONE_MS,
   FAILURE_TEXT,
   isApplied,
-  lightsOnText,
+  onNowItems,
+  roomSummary,
   stepTemperature,
   formatDegrees,
   tapText,
+  turnAllOffCommands,
+  turnBackOnCommands,
+  turnedOffText,
+  UNDO_MS,
   withTaps,
   type AcView,
   type Command,
   type Failure,
   type LightView,
+  type OnNowItem,
+  type RoomKey,
   type SmartHomeResult,
   type SmartHomeView,
   type Tap,
@@ -67,6 +74,15 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
   // Bumped on every tap: a poll that started before it is older than what the tap shows.
   const generation = useRef(0);
   const view = withTaps(house, Object.values(taps));
+  // The room open on the page (null: the house), and what "לכבות הכול" turned off, for "ביטול".
+  const [open, setOpen] = useState<RoomKey | null>(null);
+  const [undo, setUndo] = useState<OnNowItem[] | null>(null);
+
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(t);
+  }, [undo]);
 
   const setTap = (entity: string, id: number, tap: Tap | null) => {
     if (latest.current[entity] !== id) return;
@@ -146,27 +162,68 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
     };
   }, []);
 
+  const keep = new Set(Object.keys(taps));
+  const onNow = onNowItems(view);
+  const listed = onNowItems(view, keep);
+  const room = view.rooms.find((r) => r.key === open);
+  const autoOn = view.automations.filter((a) => a.on);
+
+  const turnAllOff = () => {
+    if (onNow.length === 0) return;
+    for (const cmd of turnAllOffCommands(onNow)) send(cmd);
+    setUndo(onNow);
+  };
+  const turnBack = () => {
+    if (!undo) return;
+    for (const cmd of turnBackOnCommands(undo)) send(cmd);
+    setUndo(null);
+  };
+
+  const errorLine = error && (
+    <p className="error" role="alert" data-testid="ha-error">
+      <strong>{FAILURE_TEXT[error].title}</strong> {FAILURE_TEXT[error].hint}
+    </p>
+  );
+  const toast = undo && (
+    <div className="toast" role="status" data-testid="off-toast">
+      <span>{turnedOffText(undo.length)}</span>
+      <button type="button" className="toast-btn" onClick={turnBack}>
+        ביטול
+      </button>
+      <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setUndo(null)}>
+        ✕
+      </button>
+    </div>
+  );
+
+  if (room) {
+    return (
+      <div className="ha">
+        {errorLine}
+        <button type="button" className="text-button ha-back" onClick={() => setOpen(null)}>
+          → כל הבית
+        </button>
+        <section className="ha-room" aria-labelledby={`ha-room-${room.key}`}>
+          <h2 className="section-title" id={`ha-room-${room.key}`}>
+            {room.name}
+          </h2>
+          <ul className="ha-list">
+            {room.lights.map((l) => (
+              <LightRow key={l.id} light={l} room={room.name} send={send} tap={taps[l.id]} />
+            ))}
+            {room.acs.map((a) => (
+              <AcRow key={a.id} ac={a} room={room.name} send={send} tap={taps[a.id]} />
+            ))}
+          </ul>
+        </section>
+        {toast}
+      </div>
+    );
+  }
+
   return (
     <div className="ha">
-      {error && (
-        <p className="error" role="alert" data-testid="ha-error">
-          <strong>{FAILURE_TEXT[error].title}</strong> {FAILURE_TEXT[error].hint}
-        </p>
-      )}
-
-      <p className="ha-status" data-testid="lights-on">
-        {lightsOnText(view.lightsOn)}
-      </p>
-      {view.temperatures.length > 0 && (
-        <ul className="ha-temps" aria-label="טמפרטורות">
-          {view.temperatures.map((t) => (
-            <li key={t.id}>
-              <span>{t.name}</span>
-              <strong>{t.value}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
+      {errorLine}
 
       {view.scripts.length > 0 && (
         <section aria-labelledby="ha-scripts">
@@ -196,27 +253,93 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
         </section>
       )}
 
-      {view.rooms.map((room) => (
-        <section key={room.key} className="ha-room" aria-labelledby={`ha-room-${room.key}`}>
-          <h2 className="section-title" id={`ha-room-${room.key}`}>
-            {room.name}
+      {autoOn.length > 0 && (
+        <ul className="ha-list ha-auto" aria-label="אוטומציות פעילות">
+          {autoOn.map((a) => (
+            <li key={a.id} className="ha-row ha-auto-row" data-testid="automation-on">
+              <span className="ha-info">
+                <small>אוטומטי: {a.name}</small>
+                {taps[a.id] && <TapLine tap={taps[a.id]} fallback="" send={send} />}
+              </span>
+              <Switch
+                on={a.on}
+                label={a.name}
+                disabled={!a.available}
+                onChange={(on) => send({ kind: on ? "automation.on" : "automation.off", entity: a.id })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <section aria-labelledby="ha-now">
+        <div className="ha-now-head">
+          <h2 className="section-title" id="ha-now">
+            פועל עכשיו
+          </h2>
+          {onNow.length > 0 && (
+            <button type="button" className="text-button" onClick={turnAllOff}>
+              לכבות הכול
+            </button>
+          )}
+        </div>
+        {listed.length === 0 ? (
+          <p className="ha-status" data-testid="all-off">
+            הכול כבוי
+          </p>
+        ) : (
+          <ul className="ha-list" data-testid="on-now">
+            {listed.map((i) => (
+              <li key={i.id} className="ha-row" data-testid="on-now-row">
+                <span className="ha-info">
+                  <strong>{i.name}</strong>
+                  <TapLine tap={taps[i.id]} fallback={`${i.room} · ${i.detail}`} send={send} />
+                </span>
+                <Switch
+                  on={onNow.some((n) => n.id === i.id)}
+                  label={`${i.room}: ${i.name}`}
+                  onChange={(on) => send({ kind: `${i.kind}.${on ? "on" : "off"}`, entity: i.id })}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {view.rooms.length > 0 && (
+        <section aria-labelledby="ha-rooms">
+          <h2 className="section-title" id="ha-rooms">
+            לפי חדר
           </h2>
           <ul className="ha-list">
-            {room.lights.map((l) => (
-              <LightRow key={l.id} light={l} room={room.name} send={send} tap={taps[l.id]} />
-            ))}
-            {room.acs.map((a) => (
-              <AcRow key={a.id} ac={a} room={room.name} send={send} tap={taps[a.id]} />
+            {view.rooms.map((r) => (
+              <li key={r.key}>
+                <button type="button" className="ha-room-link" onClick={() => setOpen(r.key)}>
+                  <span>
+                    <strong>{r.name}</strong> · {roomSummary(r)}
+                  </span>
+                  <span aria-hidden="true">←</span>
+                </button>
+              </li>
             ))}
           </ul>
         </section>
-      ))}
+      )}
+
+      {view.temperatures.length > 0 && (
+        <ul className="ha-temps" aria-label="טמפרטורות">
+          {view.temperatures.map((t) => (
+            <li key={t.id}>
+              <span>{t.name}</span>
+              <strong>{t.value}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {view.automations.length > 0 && (
-        <section aria-labelledby="ha-automations">
-          <h2 className="section-title" id="ha-automations">
-            אוטומציות
-          </h2>
+        <details className="ha-all-auto">
+          <summary>כל האוטומציות</summary>
           <ul className="ha-list">
             {view.automations.map((a) => (
               <li key={a.id} className="ha-row" data-testid="automation">
@@ -233,17 +356,20 @@ export function SmartHome({ initial }: { initial: SmartHomeView }) {
                 >
                   הרצה
                 </button>
-                <Switch
-                  on={a.on}
-                  label={a.name}
-                  disabled={!a.available}
-                  onChange={(on) => send({ kind: on ? "automation.on" : "automation.off", entity: a.id })}
-                />
+                {!a.on && (
+                  <Switch
+                    on={a.on}
+                    label={a.name}
+                    disabled={!a.available}
+                    onChange={(on) => send({ kind: on ? "automation.on" : "automation.off", entity: a.id })}
+                  />
+                )}
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
+      {toast}
     </div>
   );
 }
