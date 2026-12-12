@@ -112,7 +112,8 @@ export type NotifyResult = { sent: number; skipped?: "quiet" | "off" | "nobody" 
  * Runs after each sync (every 10 minutes). Never at night (22:00-08:00 Jerusalem).
  * Each thing is told once; low, bank, chore and bill at most one message a day each.
  */
-export async function runNotifications(db: Db, send: Sender | undefined, env: Env = process.env, now: Date = new Date()): Promise<NotifyResult> {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so callers and tests keep their argument order
+export async function runNotifications(db: Db, send: Sender | undefined, _env: Env = process.env,now: Date = new Date()): Promise<NotifyResult> {
   if (!send) return { sent: 0, skipped: "off" };
   if (isQuietHour(now)) return { sent: 0, skipped: "quiet" };
   const people = await listAllSubs(db);
@@ -134,7 +135,7 @@ export async function runNotifications(db: Db, send: Sender | undefined, env: En
     return data.today.cards.filter((c) => !c.done).map((c) => c.chore.name);
   });
   const bills = once(async () => overdueBills(await loadBills(db, day), day).map((b) => b.name));
-  const riseup = once(async () => ({ state: await loadRiseupState(db), owner: (await loadRiseupAccount(db, env)).owner }));
+  const riseup = once(async () => ({ state: await loadRiseupState(db), owner: (await loadRiseupAccount(db)).owner }));
   const gmail = once(() => listAccounts(db));
 
   let sent = 0;

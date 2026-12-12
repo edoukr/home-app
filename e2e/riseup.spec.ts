@@ -159,7 +159,7 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings/riseup");
   const picker = page.getByLabel("של מי החשבון ברייזאפ");
-  // The admin is the default owner.
+  // The first person is the default owner.
   await expect(picker).toHaveValue("e2e@example.com");
   await expect(picker.locator("option")).toHaveCount(2);
   await picker.selectOption({ label: "Partner" });
@@ -174,7 +174,7 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   await page.goto("/settings/syncs");
   await expect(page.getByTestId("card-riseup-Partner")).toContainText("רייזאפ · Partner");
 
-  // Back to the admin.
+  // Back to the first person.
   await page.goto("/settings/riseup");
   await picker.selectOption({ label: "Test" });
   await page.getByRole("button", { name: "שמירה" }).first().click();
@@ -249,7 +249,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(page.getByRole("status")).toHaveText("הסנכרון לא עבד");
   await page.request.post(`${FAKE}/__expired?on=0`);
 
-  // Home tells the admin, and only the admin, that the connection expired. The pill opens the fix.
+  // Home tells both people that the connection expired. The pill opens the fix.
   await page.goto("/");
   await expect(page.getByTestId("admin-badge")).toContainText("חיבור רייזאפ פג");
   await shot(page, "home-admin-badge");

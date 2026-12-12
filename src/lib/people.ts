@@ -4,7 +4,7 @@ import { DISPLAY_NAME_ERROR, cleanDisplayName, userName, type User } from "@/lib
 
 export type DisplayNameResult = { ok: true; name: string } | { ok: false; error: string };
 
-/** Admin sets the name shown in the app for one known person. Audited. */
+/** Sets the name shown in the app for one known person. Audited. */
 export async function saveDisplayName(db: Db, email: string, raw: string, actor = "", now: Date = new Date()): Promise<DisplayNameResult> {
   const name = cleanDisplayName(raw);
   if (!name) return { ok: false, error: DISPLAY_NAME_ERROR };

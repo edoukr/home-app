@@ -120,11 +120,10 @@ describe("RiseUp account", () => {
     const db = createMemoryDb();
     await db.repo("users").set(A, { name: "Edo", displayName: "עידו" });
     await db.repo("users").set("b@x.com", { name: "Dana K" });
-    const e = { ADMIN_EMAILS: A };
-    await saveRiseupOwner(db, "b@x.com", A, NOW, e);
-    await saveRiseupOwner(db, "b@x.com", A, NOW, e);
-    await saveRiseupOwner(db, "nobody@x.com", A, NOW, e);
-    await saveRiseupOwner(db, A, "", NOW, e);
+    await saveRiseupOwner(db, "b@x.com", A, NOW);
+    await saveRiseupOwner(db, "b@x.com", A, NOW);
+    await saveRiseupOwner(db, "nobody@x.com", A, NOW);
+    await saveRiseupOwner(db, A, "", NOW);
     await logRiseupAccount(db, A, "a", "a");
     const list = await events(db);
     expect(list).toHaveLength(1);
