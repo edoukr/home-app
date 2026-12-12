@@ -156,6 +156,15 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   const u = uid();
   // The circles of the chores done today show as done.
   expect(await page.locator('.chore-done-small[aria-pressed="true"]').count()).toBeGreaterThanOrEqual(3);
+  // Dark mode: the ✓ is ink-colored (light), not the navy paint color that vanishes on the page.
+  await page.emulateMedia({ colorScheme: "dark" });
+  const done = page.locator('.chore-done-small[aria-pressed="true"]').first();
+  const colors = await done.evaluate((el) => ({
+    fg: getComputedStyle(el).color,
+    bg: getComputedStyle(document.body).backgroundColor,
+  }));
+  expect(colors.fg).not.toBe(colors.bg);
+  await page.emulateMedia({ colorScheme: "light" });
   await shot(page, "chores-all");
 
   await page.getByRole("link", { name: "+ מטלה חדשה" }).click();
