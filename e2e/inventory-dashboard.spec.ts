@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { shot, signIn, fillNeed, stockChip } from "./helpers";
 
 async function addItem(page: Page, f: { name: string; place: string; amount: string; want?: string }) {
   await page.goto("/inventory/new");
   await page.getByLabel("שם").fill(f.name);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: f.place }).check();
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill(f.amount);
-  if (f.want) await page.getByLabel("כמה צריך שיהיה בבית").fill(f.want);
+  await page.getByLabel("יש עכשיו", { exact: true }).fill(f.amount);
+  if (f.want) await fillNeed(page, f.want);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
   await page.goto("/inventory");
@@ -55,11 +55,12 @@ test("with 7 items out, the first pantry row is on the first screen", async ({ p
   for (const name of names) await addItem(page, { name, place: "מזווה", amount: "0", want: "1" });
   await page.goto("/inventory");
 
-  // One summary, and a single "קניתי" on each empty row.
+  // One summary; each empty row is rose, with only the "⋯" menu.
   await expect(page.getByTestId("tile-out")).toContainText("נגמר");
   await expect(page.getByText("דברים לקנות")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: `קניתי: ${names[0]}`, exact: true })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: `נגמר: ${names[0]}`, exact: true })).toHaveCount(0);
+  await expect(stockChip(page, names[0])).toHaveClass(/inv-chip-low/);
+  await expect(page.getByRole("button", { name: `פעולות: ${names[0]}`, exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: `קניתי: ${names[0]}`, exact: true })).toHaveCount(0);
   await expect(page.locator(".inv-item").first()).toBeInViewport();
   await shot(page, "pantry-top");
 

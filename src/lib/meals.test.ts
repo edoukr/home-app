@@ -140,7 +140,7 @@ describe("splitMeals", () => {
 });
 
 describe("pantry matching", () => {
-  const item = (name: string, o: Partial<Item> = {}) => ({ id: `id-${name}`, name, counted: true, amount: 1, want: 1, unit: "יח׳", state: "have", ...o }) as Item;
+  const item = (name: string, o: Partial<Item> = {}) => ({ id: `id-${name}`, name, counted: true, amount: 1, want: 1, min: o.min ?? o.want ?? 1, unit: "יח׳", state: "have", ...o }) as Item;
   it("inStock", () => {
     expect(inStock(item("a"))).toBe(true);
     expect(inStock(item("a", { amount: 0 }))).toBe(false);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import { addItem, cycleState, toggleNeedNow } from "./inventory";
+import { addItem, setState } from "./inventory";
 import { logOutUse, type Use } from "./inventory-usage";
 
 const good = { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: "5" };
@@ -23,40 +23,28 @@ describe("logOutUse surprise flag", () => {
 });
 
 describe("נגמר on an item that was not on the list", () => {
-  it("counted item in stock is a surprise; one already low is not", async () => {
-    const db = getDb();
-    const stocked = await addItem(db, good);
-    await toggleNeedNow(db, stocked.ok ? stocked.item.id : "");
-    expect(await uses()).toMatchObject([{ kind: "out", surprise: true }]);
-    const low = await addItem(db, { ...good, name: "פסטה", amount: "0" });
-    await toggleNeedNow(db, low.ok ? low.item.id : "");
-    const all = await uses();
-    expect(all).toHaveLength(2);
-    expect(all.filter((u) => u.surprise)).toHaveLength(1);
-  });
-
-  it("an item on the list by hand is not a surprise again after undo and redo of a low item", async () => {
-    const db = getDb();
-    const a = await addItem(db, { ...good, amount: "0" });
-    const id = a.ok ? a.item.id : "";
-    await toggleNeedNow(db, id); // on
-    await toggleNeedNow(db, id); // undo: removes the out use
-    expect(await uses()).toHaveLength(0);
-  });
-
   it("not counted item in stock is a surprise", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, name: "סוכר", counted: "no" });
-    await toggleNeedNow(db, a.ok ? a.item.id : "");
-    expect(await uses()).toMatchObject([{ surprise: true }]);
+    await setState(db, a.ok ? a.item.id : "", "out");
+    expect(await uses()).toMatchObject([{ kind: "out", surprise: true }]);
+  });
+
+  it("leaving נגמר removes its use", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, name: "סוכר", counted: "no" });
+    const id = a.ok ? a.item.id : "";
+    await setState(db, id, "out");
+    await setState(db, id, "have");
+    expect(await uses()).toHaveLength(0);
   });
 
   it("not counted item that went through נגמר בקרוב first is not a surprise", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, name: "מלח", counted: "no" });
     const id = a.ok ? a.item.id : "";
-    await cycleState(db, id); // soon
-    await cycleState(db, id); // out
+    await setState(db, id, "soon");
+    await setState(db, id, "out");
     const all = await uses();
     expect(all).toHaveLength(1);
     expect(all[0].surprise).toBeUndefined();

@@ -9,16 +9,21 @@ import { afterSave, safeFrom } from "@/lib/nav";
 import { addAnotherUrl, duplicateOf, LAST_PLACE_COOKIE, type DuplicateInfo } from "@/lib/inventory-add";
 import {
   addItem,
+  addBought,
   addToList,
-  adjustHave,
-  adjustWant,
-  cycleState,
   deleteItemsWithUndo,
+  undoBought,
   undoDelete,
+  type BoughtLine,
+  type BoughtResult,
   type DeleteResult,
   dismissSuggestion,
-  haveAll,
-  toggleNeedNow,
+  isStockState,
+  parseQuantity,
+  QTY_ERROR,
+  setAmount,
+  setOnList,
+  setState,
   updateItem,
   parseViewMode,
   VIEW_COOKIE,
@@ -42,7 +47,7 @@ export type ItemFormState = {
   done?: string;
 };
 
-const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "counted", "storeId", "price", "note"];
+const FIELDS: ItemField[] = ["name", "place", "category", "amount", "unit", "want", "min", "counted", "storeId", "price", "note"];
 
 async function signedIn(): Promise<boolean> {
   return !!(await auth())?.user?.email;
@@ -98,34 +103,29 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
 }
 
 export type RowAction =
-  | { kind: "have"; direction: 1 | -1 }
-  | { kind: "want"; direction: 1 | -1 }
-  | { kind: "haveAll" }
-  | { kind: "cart" }
-  | { kind: "state" }
+  | { kind: "amount"; value: string }
+  | { kind: "state"; state: string }
+  | { kind: "list"; on: boolean }
   | { kind: "addToList" }
   | { kind: "dismiss" };
 
-/** Every tap on an item row. Each one is a single atomic change, so fast taps all count. */
-export async function rowAction(id: string, action: RowAction) {
+/** Every change from a row: "ספירה" amounts and states, the "צריך לקנות" tick, suggestions. Each one is a single atomic change. */
+export async function rowAction(id: string, action: RowAction): Promise<{ error?: string }> {
   if (!(await signedIn())) redirect("/login");
   const db = getDb();
   const actor = await emailOf();
   switch (action.kind) {
-    case "have":
-      await adjustHave(db, id, action.direction, new Date(), actor);
+    case "amount": {
+      const amount = parseQuantity(action.value);
+      if (amount === undefined) return { error: QTY_ERROR };
+      await setAmount(db, id, amount, new Date(), actor);
       break;
-    case "want":
-      await adjustWant(db, id, action.direction, actor);
-      break;
-    case "haveAll":
-      await haveAll(db, id, actor);
-      break;
-    case "cart":
-      await toggleNeedNow(db, id, await whoAmI(), actor);
-      break;
+    }
     case "state":
-      await cycleState(db, id, actor);
+      if (isStockState(action.state)) await setState(db, id, action.state, actor);
+      break;
+    case "list":
+      await setOnList(db, id, action.on, await whoAmI(), actor);
       break;
     case "addToList":
       await addToList(db, id, await whoAmI(), actor);
@@ -136,6 +136,23 @@ export async function rowAction(id: string, action: RowAction) {
   }
   // Only what shows this item: the list, the shopping list and the home card.
   for (const path of ["/inventory", "/inventory/shopping", "/"]) revalidatePath(path);
+  return {};
+}
+
+/** "עדכון המלאי" in קניתי. */
+export async function boughtAction(lines: BoughtLine[]): Promise<BoughtResult> {
+  if (!(await signedIn())) redirect("/login");
+  const me = await emailOf();
+  const result = await addBought(getDb(), lines.slice(0, 500), me, me);
+  revalidatePath("/", "layout");
+  return result;
+}
+
+/** The "ביטול" on the toast after "עדכון המלאי". */
+export async function undoBoughtAction(undoId: string): Promise<void> {
+  if (!(await signedIn())) redirect("/login");
+  await undoBought(getDb(), undoId, await emailOf());
+  revalidatePath("/", "layout");
 }
 
 export async function deleteItemAction(formData: FormData) {

@@ -110,7 +110,7 @@ test("stores: item gets the category default, can override it, falls back when t
     await pickCategory(page, "אלכוהול");
     await page.getByText("עוד פרטים").click();
     await expect(page.getByText(`ברירת מחדל לפי קטגוריה: ${b}`)).toBeVisible();
-    await page.getByLabel("כמות", { exact: true }).fill("0");
+    await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 

@@ -52,7 +52,7 @@ beforeEach(() => {
 
 const record = async (db: ReturnType<typeof getDb>, id: string) => (await db.repo<UndoRecord>(UNDO).get(id))!;
 const item = (id: string, o: Partial<Item> = {}): Item => ({
-  id, name: id, place: "מקרר", category: "מוצרי חלב וביצים", amount: 0, unit: "יח׳", want: 1, counted: true, state: "have",
+  id, name: id, place: "מקרר", category: "מוצרי חלב וביצים", amount: 0, unit: "יח׳", want: 1, min: o.min ?? o.want ?? 1, offList: false, counted: true, state: "have",
   needNow: false, hiddenUntil: null, store: "", storeId: "", price: null, note: "", checked: false, addedBy: "",
   createdAt: "2026-12-04T08:00:00.000Z", ...o,
 });

@@ -64,6 +64,19 @@ The home screen is a floor plan. Everything lives in a room.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both.
 
+## Kitchen: the pantry list (2026-12-12)
+- The list serves two jobs: checking what we have, and updating it after shopping.
+  Three modes: **מה יש** (check), **ספירה** (type what we have now), **קניתי** (add what was bought).
+- Counted items have three amounts: **יש עכשיו**, **צריך** (below it the item goes on the shopping
+  list) and **משלימים עד** (how much we buy up to). They are edited on the item page only, never with
+  +/- on the list. Rows always show the amount with its unit.
+- Rose chip = on the shopping list. Items we do not count show their state in color (יש sage,
+  נגמר בקרוב ochre, נגמר rose). A tap never cycles a state: it is picked.
+- A row has no buy/out buttons. Its "⋯" menu has a "צריך לקנות" checkbox (on/off the list; taking a low
+  item off holds until its amount changes), edit, copy to a new item, delete.
+- קניתי starts from what is on the list with the missing amount; people change it to what they bought.
+  Filling it from a receipt photo or a receipt email is a later proposal.
+
 ## Priorities (2026-12-07)
 Now: smart home; voice input (iPhone and Android); notifications (no Friday summary);
 house book (warranties, technicians, maintenance); bills; settings both can do.

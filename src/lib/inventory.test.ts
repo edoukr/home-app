@@ -3,19 +3,24 @@ import { getDb, resetDb } from "@/lib/db";
 import {
   addItem,
   addToList,
-  adjustHave,
-  adjustWant,
   chipLow,
   chipText,
-  cycleState,
   defaultCounted,
   dismissSuggestion,
-  haveAll,
   missingText,
-  nextState,
+  isStockState,
   subText,
   suggestions,
-  toggleNeedNow,
+  setAmount,
+  setOnList,
+  setState,
+  addBought,
+  undoBought,
+  boughtText,
+  buyAmount,
+  chipTone,
+  parseListMode,
+  BOUGHT_UNDO,
   countLow,
   deleteItem,
   deleteItems,
@@ -33,13 +38,11 @@ import {
   emptyListText,
   EMPTY_PANTRY_TEXT,
   rowChipText,
-  showCount,
   lowItems,
   needsBuying,
   parseQuantity,
   parseViewMode,
   priceInputText,
-  stepAmount,
   toBuy,
   fromStored,
   updateItem,
@@ -67,6 +70,8 @@ const item = (id: string, o: Partial<Item> = {}): Item => ({
   amount: 3,
   unit: "יח׳",
   want: 1,
+  min: o.min ?? o.want ?? 1,
+  offList: false,
   counted: true,
   state: "have",
   needNow: false,
@@ -111,13 +116,13 @@ describe("validateItem", () => {
   it("accepts the minimum and applies defaults", () => {
     expect(validateItem(good)).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, counted: true, storeId: "", price: null, note: "" },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 1, min: 1, counted: true, storeId: "", price: null, note: "" },
     });
   });
   it("accepts every field", () => {
     expect(validateItem({ ...good, want: "0", storeId: " s1 ", price: "7,9" })).toEqual({
       ok: true,
-      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, counted: true, storeId: "s1", price: 790, note: "" },
+      value: { name: "אורז", place: "מזווה", category: "יבשים (אורז, פסטה, קטניות)", amount: 2, unit: "יח׳", want: 0, min: 0, counted: true, storeId: "s1", price: 790, note: "" },
     });
   });
   it("takes a unit and decimals", () => {
@@ -125,6 +130,13 @@ describe("validateItem", () => {
       ok: true,
       value: { unit: "ק״ג", amount: 1.5, want: 0.25, counted: true },
     });
+  });
+  it("takes צריך up to משלימים עד, empty is the same", () => {
+    expect(validateItem({ ...good, want: "4", min: "2" })).toMatchObject({ ok: true, value: { want: 4, min: 2 } });
+    expect(validateItem({ ...good, want: "4", min: " " })).toMatchObject({ ok: true, value: { want: 4, min: 4 } });
+    expect(validateItem({ ...good, want: "4", min: "5" })).toMatchObject({ ok: false, errors: { min: expect.any(String) } });
+    expect(validateItem({ ...good, want: "4", min: "x" })).toMatchObject({ ok: false, errors: { min: expect.any(String) } });
+    expect(validateItem({ ...good, counted: "no", min: "x" })).toMatchObject({ ok: true, value: { min: 1, want: 1 } });
   });
   it("rejects an unknown unit", () => {
     expect(validateItem({ ...good, unit: "מטר" })).toMatchObject({ ok: false, errors: { unit: expect.any(String) } });
@@ -145,11 +157,11 @@ describe("validateItem", () => {
 });
 
 describe("isLow / lowItems", () => {
-  it("is low only below what we want (1 milk of 1 is fine)", () => {
-    expect(isLow({ amount: 1, want: 1 })).toBe(false);
-    expect(isLow({ amount: 0, want: 1 })).toBe(true);
-    expect(isLow({ amount: 1, want: 4 })).toBe(true);
-    expect(isLow({ amount: 0, want: 0 })).toBe(false);
+  it("is low only below צריך (1 milk of 1 is fine)", () => {
+    expect(isLow({ amount: 1, min: 1 })).toBe(false);
+    expect(isLow({ amount: 0, min: 1 })).toBe(true);
+    expect(isLow({ amount: 1, min: 4 })).toBe(true);
+    expect(isLow({ amount: 0, min: 0 })).toBe(false);
   });
   it("toBuy is what is missing, never negative", () => {
     expect(toBuy({ amount: 1, want: 4 })).toBe(3);
@@ -218,15 +230,6 @@ describe("texts", () => {
   });
 });
 
-describe("stepAmount", () => {
-  it("stays in range", () => {
-    expect(stepAmount(3, 1)).toBe(4);
-    expect(stepAmount(0, -1)).toBe(0);
-    expect(stepAmount(9999, 1)).toBe(9999);
-    expect(stepAmount(0.1, 0.2)).toBe(0.3);
-  });
-});
-
 describe("storage", () => {
   it("adds, reads, lists and counts low", async () => {
     const db = getDb();
@@ -251,128 +254,117 @@ describe("storage", () => {
     expect(await updateItem(db, id, { name: "" })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
     expect(await updateItem(db, "nope", good)).toEqual({ ok: false, notFound: true });
   });
-  it("adjusts what we have and ignores unknown ids", async () => {
+  it("setAmount sets what we have, clamps, ignores unknown ids and items we do not count", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, amount: "1" });
     const id = a.ok ? a.item.id : "";
-    await adjustHave(db, id, -1);
-    await adjustHave(db, id, -1);
+    await setAmount(db, id, 2.5);
+    expect((await getItem(db, id))?.amount).toBe(2.5);
+    await setAmount(db, id, 99999);
+    expect((await getItem(db, id))?.amount).toBe(9999);
+    await setAmount(db, id, -3);
     expect((await getItem(db, id))?.amount).toBe(0);
-    await adjustHave(db, id, 1);
-    expect((await getItem(db, id))?.amount).toBe(1);
-    await adjustHave(db, "nope", 1);
+    await setAmount(db, "nope", 1);
+    const n = await addItem(db, { ...good, name: "מלח", counted: "no" });
+    const nid = n.ok ? n.item.id : "";
+    await setAmount(db, nid, 5);
+    expect((await getItem(db, nid))?.amount).toBe(0);
   });
-  it("fast taps are not lost: 5 parallel + add 5", async () => {
+  it("setAmount logs a use only when the amount went down", async () => {
     const db = getDb();
-    const a = await addItem(db, { ...good, amount: "0" });
-    const id = a.ok ? a.item.id : "";
-    await Promise.all([1, 2, 3, 4, 5].map(() => adjustHave(db, id, 1)));
-    expect((await getItem(db, id))?.amount).toBe(5);
-    await Promise.all([1, 2, 3].map(() => adjustWant(db, id, 1)));
-    expect((await getItem(db, id))?.want).toBe(4);
-  });
-  it("steps by the unit: 1 for ק״ג, 100 for גרם, never below 0", async () => {
-    const db = getDb();
-    const kg = await addItem(db, { ...good, unit: "ק״ג", amount: "1.5" });
-    const g = await addItem(db, { ...good, name: "סוכר", unit: "גרם", counted: "yes", amount: "150" });
-    const kgId = kg.ok ? kg.item.id : "";
-    const gId = g.ok ? g.item.id : "";
-    await adjustHave(db, kgId, -1);
-    await adjustHave(db, gId, -1);
-    expect((await getItem(db, kgId))?.amount).toBe(0.5);
-    expect((await getItem(db, gId))?.amount).toBe(50);
-    await adjustHave(db, kgId, -1);
-    await adjustHave(db, gId, -1);
-    expect((await getItem(db, kgId))?.amount).toBe(0);
-    expect((await getItem(db, gId))?.amount).toBe(0);
-    await adjustHave(db, gId, 1);
-    expect((await getItem(db, gId))?.amount).toBe(100);
-    await adjustWant(db, gId, 1);
-    expect((await getItem(db, gId))?.want).toBe(101);
-  });
-  it("want never goes below 0", async () => {
-    const db = getDb();
-    const a = await addItem(db, { ...good, want: "0" });
-    const id = a.ok ? a.item.id : "";
-    await adjustWant(db, id, -1);
-    expect((await getItem(db, id))?.want).toBe(0);
-  });
-  it("logs a use only for a − that changed something", async () => {
-    const db = getDb();
-    const a = await addItem(db, { ...good, amount: "1" });
+    const a = await addItem(db, { ...good, amount: "3" });
     const id = a.ok ? a.item.id : "";
     const at = new Date("2026-12-04T08:00:00Z");
-    await adjustHave(db, id, 1, at);
-    await adjustHave(db, "nope", -1, at);
-    expect(await db.repo("inventory-uses").list()).toHaveLength(0);
-    await adjustHave(db, id, -1, at);
-    await adjustHave(db, id, -1, at); // 1 -> 2 -> 1 -> 0, so this one logs too
-    await adjustHave(db, id, -1, at); // already 0: nothing changed, no use
-    expect(await db.repo("inventory-uses").list()).toHaveLength(2);
+    const uses = () => db.repo("inventory-uses").list();
+    await setAmount(db, id, 5, at);
+    await setAmount(db, id, 5, at);
+    expect(await uses()).toHaveLength(0);
+    await setAmount(db, id, 2, at);
+    expect(await uses()).toHaveLength(1);
     await deleteItem(db, id);
-    expect(await db.repo("inventory-uses").list()).toHaveLength(0);
+    expect(await uses()).toHaveLength(0);
   });
-  it("does not count an item that is not counted", async () => {
+  it("setState picks a state, only for items we do not count", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, counted: "no" });
     const id = a.ok ? a.item.id : "";
-    await adjustHave(db, id, -1);
-    expect((await getItem(db, id))?.amount).toBe(0);
-    expect(await db.repo("inventory-uses").list()).toHaveLength(0);
+    await setState(db, id, "soon");
+    expect((await getItem(db, id))?.state).toBe("soon");
+    await setState(db, id, "soon");
+    await setState(db, id, "have");
+    expect((await getItem(db, id))?.state).toBe("have");
+    const c = await addItem(db, { ...good, name: "פסטה" });
+    const cId = c.ok ? c.item.id : "";
+    await setState(db, cId, "out");
+    expect((await getItem(db, cId))?.state).toBe("have");
+    await setState(db, "nope", "out");
+    expect(isStockState("out")).toBe(true);
+    expect(isStockState("gone")).toBe(false);
   });
-  it("haveAll sets amount = want and clears need-now", async () => {
-    const db = getDb();
-    const a = await addItem(db, { ...good, amount: "0", want: "3" });
-    const id = a.ok ? a.item.id : "";
-    await toggleNeedNow(db, id);
-    await haveAll(db, id);
-    expect(await getItem(db, id)).toMatchObject({ amount: 3, needNow: false });
-    await haveAll(db, "nope");
-  });
-  it("haveAll on an item we do not count sets the state back to have", async () => {
+  it("setState into נגמר logs one use; leaving it undoes it; יש clears need-now", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, counted: "no" });
     const id = a.ok ? a.item.id : "";
-    await cycleState(db, id);
-    await cycleState(db, id); // out
-    await haveAll(db, id);
+    const uses = () => db.repo("inventory-uses").list();
+    await setState(db, id, "soon");
+    expect(await uses()).toHaveLength(0);
+    await setState(db, id, "out");
+    expect(await uses()).toHaveLength(1);
+    await setState(db, id, "soon");
+    expect(await uses()).toHaveLength(0);
+    await addToList(db, id);
+    await setState(db, id, "have");
     expect(await getItem(db, id)).toMatchObject({ state: "have", needNow: false });
   });
-  it("the cart toggles need-now; it stays on the list while low", async () => {
+  it("setOnList: on puts it on the list, off takes it off even while low", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, amount: "5" });
     const id = a.ok ? a.item.id : "";
     expect(await countLow(db)).toBe(0);
-    await toggleNeedNow(db, id);
-    expect(await countLow(db)).toBe(1);
-    await toggleNeedNow(db, id);
-    // "נגמר" took the amount to 0, so it is still low after the flag is cleared.
-    expect(await countLow(db)).toBe(1);
+    await setOnList(db, id, true, "דנה");
+    expect(await getItem(db, id)).toMatchObject({ needNow: true, offList: false, addedBy: "דנה" });
+    await setOnList(db, id, true);
+    await setOnList(db, id, false);
+    expect(await getItem(db, id)).toMatchObject({ needNow: false });
+    expect(await countLow(db)).toBe(0);
+    // Low by amount: taking it off holds until the amount changes.
     const low = await addItem(db, { ...good, name: "פסטה", amount: "0" });
     const lowId = low.ok ? low.item.id : "";
-    await toggleNeedNow(db, lowId);
-    await toggleNeedNow(db, lowId);
-    expect(await countLow(db)).toBe(2);
+    expect(await countLow(db)).toBe(1);
+    await setOnList(db, lowId, false);
+    expect(await countLow(db)).toBe(0);
+    await setAmount(db, lowId, 0.5);
+    expect(await countLow(db)).toBe(1);
+    await setOnList(db, lowId, false);
+    await setOnList(db, lowId, true);
+    expect(await getItem(db, lowId)).toMatchObject({ offList: false, needNow: true });
+    await setOnList(db, "nope", true);
   });
-  it("the cart on a counted item sets the amount to 0; not counted keeps it", async () => {
+  it("taken off the list comes back when the state or an edit changes it", async () => {
     const db = getDb();
-    const a = await addItem(db, { ...good, amount: "1", want: "1" });
+    const a = await addItem(db, { ...good, counted: "no" });
     const id = a.ok ? a.item.id : "";
-    await toggleNeedNow(db, id);
-    expect(await getItem(db, id)).toMatchObject({ needNow: true, amount: 0 });
-    expect(rowChipText((await getItem(db, id))!)).toBe("0");
-    const n = await addItem(db, { ...good, name: "מלח", counted: "no" });
-    const nid = n.ok ? n.item.id : "";
-    await toggleNeedNow(db, nid);
-    expect(await getItem(db, nid)).toMatchObject({ needNow: true, amount: 0, counted: false });
+    await setState(db, id, "out");
+    await setOnList(db, id, false);
+    expect(await countLow(db)).toBe(0);
+    await setState(db, id, "soon");
+    expect(await countLow(db)).toBe(1);
+    const c = await addItem(db, { ...good, name: "פסטה", amount: "0" });
+    const cId = c.ok ? c.item.id : "";
+    await setOnList(db, cId, false);
+    expect(await updateItem(db, cId, { ...good, name: "פסטה", amount: "0", note: "ברילה" })).toEqual({ ok: true });
+    expect((await getItem(db, cId))?.offList).toBe(true);
+    expect(await updateItem(db, cId, { ...good, name: "פסטה", amount: "0", want: "3", min: "2" })).toEqual({ ok: true });
+    expect((await getItem(db, cId))?.offList).toBe(false);
   });
-  it("addToList sets need-now (and keeps it when tapped twice)", async () => {
+  it("addToList sets need-now (and keeps it when tapped twice), and nothing for the rate", async () => {
     const db = getDb();
     const a = await addItem(db, { ...good, amount: "5" });
     const id = a.ok ? a.item.id : "";
     await addToList(db, id);
     await addToList(db, id);
     expect((await getItem(db, id))?.needNow).toBe(true);
+    expect(await db.repo("inventory-uses").list()).toHaveLength(0);
   });
   it("dismissSuggestion hides it for 7 days", async () => {
     const db = getDb();
@@ -381,54 +373,6 @@ describe("storage", () => {
     await dismissSuggestion(db, id, new Date("2026-12-04T08:00:00Z"));
     expect((await getItem(db, id))?.hiddenUntil).toBe("2026-12-11T08:00:00.000Z");
     await dismissSuggestion(db, "nope");
-  });
-  it("נגמר teaches the rate: one use on, none after undo, nothing for addToList", async () => {
-    const db = getDb();
-    const a = await addItem(db, { ...good, amount: "5" });
-    const id = a.ok ? a.item.id : "";
-    const uses = () => db.repo("inventory-uses").list();
-    await addToList(db, id);
-    expect(await uses()).toHaveLength(0);
-    await toggleNeedNow(db, id); // already on the list: this turns it off
-    expect(await uses()).toHaveLength(0);
-    await toggleNeedNow(db, id, "", "", new Date("2026-12-01T08:00:00Z"));
-    expect(await uses()).toHaveLength(1);
-    await adjustHave(db, id, 1); // "נגמר" left none; buy one
-    await adjustHave(db, id, -1, new Date("2026-12-02T08:00:00Z"));
-    expect(await uses()).toHaveLength(2);
-    // The undo removes the "נגמר" use only; the "−" use stays.
-    await toggleNeedNow(db, id);
-    expect(await uses()).toHaveLength(1);
-    expect((await uses())[0]).not.toHaveProperty("kind");
-    await toggleNeedNow(db, "nope");
-  });
-  it("cycleState into נגמר logs one use; leaving it undoes it", async () => {
-    const db = getDb();
-    const a = await addItem(db, { ...good, counted: "no" });
-    const id = a.ok ? a.item.id : "";
-    const uses = () => db.repo("inventory-uses").list();
-    await cycleState(db, id); // soon
-    expect(await uses()).toHaveLength(0);
-    await cycleState(db, id); // out
-    expect(await uses()).toHaveLength(1);
-    await cycleState(db, id); // have
-    expect(await uses()).toHaveLength(0);
-  });
-  it("cycleState goes יש -> נגמר בקרוב -> נגמר -> יש, only when not counted", async () => {
-    const db = getDb();
-    const a = await addItem(db, { ...good, counted: "no" });
-    const id = a.ok ? a.item.id : "";
-    const states = [];
-    for (let i = 0; i < 3; i++) {
-      await cycleState(db, id);
-      states.push((await getItem(db, id))?.state);
-    }
-    expect(states).toEqual(["soon", "out", "have"]);
-    const c = await addItem(db, { ...good, name: "פסטה" });
-    const cId = c.ok ? c.item.id : "";
-    await cycleState(db, cId);
-    expect((await getItem(db, cId))?.state).toBe("have");
-    await cycleState(db, "nope");
   });
   it("editing a not counted item keeps its amounts and state", async () => {
     const db = getDb();
@@ -471,7 +415,7 @@ describe("delete with undo", () => {
     const db = getDb();
     const a = await addItem(db, { ...good, name: "חלב" });
     const id = a.ok ? a.item.id : "";
-    await toggleNeedNow(db, id, "me", me, t0);
+    await setOnList(db, id, true, "me", me, t0);
     await logUse(db, id, t0);
     await logUse(db, id, after(5));
     const before = await listItemsWithLastUse(db);
@@ -481,7 +425,7 @@ describe("delete with undo", () => {
     expect(await db.repo<Use>(USES_COLLECTION).list()).toEqual([]);
     expect(await undoDelete(db, result.undoId, me, me, after(8))).toBe(true);
     expect(await listItemsWithLastUse(db)).toEqual(before);
-    expect(await db.repo<Use>(USES_COLLECTION).list()).toHaveLength(3);
+    expect(await db.repo<Use>(USES_COLLECTION).list()).toHaveLength(2);
     // One undo per record.
     expect(await undoDelete(db, result.undoId, me, me, after(9))).toBe(false);
   });
@@ -535,7 +479,10 @@ describe("items saved before \"want\"", () => {
     const base = { id: "1", name: "חלב", place: "מקרר" as const, amount: 1, store: "", price: null, createdAt: "x" };
     expect(fromStored({ ...base, want: 2 }).want).toBe(2);
     expect(fromStored({ ...base, lowAt: 3 }).want).toBe(3);
-    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1, counted: true, state: "have", needNow: false, hiddenUntil: null, storeId: "", note: "", checked: false, addedBy: "" });
+    expect(fromStored(base)).toEqual({ ...base, category: "אחר", unit: "יח׳", want: 1, min: 1, counted: true, state: "have", needNow: false, offList: false, hiddenUntil: null, storeId: "", note: "", checked: false, addedBy: "" });
+    // Items saved before "צריך" go on the list exactly as before: below "want".
+    expect(fromStored({ ...base, want: 3 })).toMatchObject({ want: 3, min: 3 });
+    expect(fromStored({ ...base, want: 3, min: 1, offList: true })).toMatchObject({ want: 3, min: 1, offList: true });
     expect(fromStored({ ...base, storeId: "s1" }).storeId).toBe("s1");
     expect(fromStored({ ...base, counted: false, state: "out", needNow: true, hiddenUntil: "x" })).toMatchObject({ counted: false, state: "out", needNow: true, hiddenUntil: "x" });
     expect(fromStored({ ...base, category: "אפייה" }).category).toBe("אפייה");
@@ -566,10 +513,11 @@ describe("new item fields", () => {
     expect(validateItem({ ...good, unit: "x", counted: "yes" })).toMatchObject({ ok: false });
     expect(validateItem({ ...good, unit: "x" })).toMatchObject({ ok: false });
   });
-  it("nextState cycles", () => {
-    expect(nextState("have")).toBe("soon");
-    expect(nextState("soon")).toBe("out");
-    expect(nextState("out")).toBe("have");
+  it("parseListMode: count, bought, else view", () => {
+    expect(parseListMode("count")).toBe("count");
+    expect(parseListMode("bought")).toBe("bought");
+    expect(parseListMode("x")).toBe("view");
+    expect(parseListMode(undefined)).toBe("view");
   });
   it("needsBuying: need-now, or low when counted, or not יש when not counted", () => {
     expect(needsBuying(item("1"))).toBe(false);
@@ -579,12 +527,23 @@ describe("new item fields", () => {
     expect(needsBuying(item("1", { counted: false, state: "soon" }))).toBe(true);
     expect(needsBuying(item("1", { counted: false, state: "out" }))).toBe(true);
     expect(lowItems([item("1", { counted: false, state: "out" }), item("2")]).map((i) => i.id)).toEqual(["1"]);
+    // צריך 2, משלימים עד 5: on the list below 2 only.
+    expect(needsBuying(item("1", { amount: 2, min: 2, want: 5 }))).toBe(false);
+    expect(needsBuying(item("1", { amount: 1, min: 2, want: 5 }))).toBe(true);
+    // Taken off by hand.
+    expect(needsBuying(item("1", { amount: 0, offList: true }))).toBe(false);
+    expect(needsBuying(item("1", { counted: false, state: "out", offList: true }))).toBe(false);
+    expect(needsBuying(item("1", { needNow: true, offList: true }))).toBe(true);
   });
-  it("missingText, chipText, chipLow", () => {
-    expect(missingText(item("1", { amount: 0, want: 2 }))).toBe("חסר 2");
-    expect(missingText(item("1", { amount: 1, want: 2, unit: "ק״ג" }))).toBe("חסר 1 ק״ג");
+  it("missingText, buyAmount, chipText, chipLow", () => {
+    expect(missingText(item("1", { amount: 0, want: 2 }))).toBe("לקנות\u00a02");
+    expect(missingText(item("1", { amount: 1, min: 2, want: 4, unit: "ק״ג" }))).toBe("לקנות\u00a03\u00a0ק״ג");
     expect(missingText(item("1"))).toBe("");
     expect(missingText(item("1", { counted: false, state: "out" }))).toBe("");
+    // On the list by hand with nothing missing: one step.
+    expect(missingText(item("1", { needNow: true, unit: "גרם" }))).toBe("לקנות\u00a0100\u00a0גרם");
+    expect(buyAmount({ amount: 1, want: 4, unit: "יח׳" })).toBe(3);
+    expect(buyAmount({ amount: 9, want: 4, unit: "יח׳" })).toBe(1);
     expect(chipText(item("1", { amount: 1, want: 2 }))).toBe("1 מתוך 2");
     expect(chipText(item("1", { amount: 250, want: 500, unit: "גרם" }))).toBe("250 מתוך 500 גרם");
     expect(chipText(item("1", { counted: false, state: "soon" }))).toBe("נגמר בקרוב");
@@ -593,27 +552,32 @@ describe("new item fields", () => {
     expect(chipLow(item("1", { counted: false, state: "out" }))).toBe(true);
     expect(chipLow(item("1", { counted: false }))).toBe(false);
   });
-  it("rowChipText hides a plain one of one, otherwise says what is left", () => {
-    expect(rowChipText(item("1", { amount: 1, want: 1 }))).toBe("");
-    expect(showCount(item("1", { amount: 1, want: 1 }))).toBe(false);
-    expect(rowChipText(item("1", { amount: 3, want: 6 }))).toBe("3");
-    expect(rowChipText(item("1", { amount: 0, want: 1 }))).toBe("0");
-    expect(rowChipText(item("1", { amount: 2, want: 1 }))).toBe("2");
-    expect(rowChipText(item("1", { amount: 250, want: 500, unit: "גרם" }))).toBe("250 גרם");
+  it("rowChipText: the amount with its unit, or the state", () => {
+    expect(rowChipText(item("1", { amount: 1, want: 1 }))).toBe("1");
+    expect(rowChipText(item("1", { amount: 1500, unit: "גרם" }))).toBe("1,500 גרם");
     expect(rowChipText(item("1", { amount: 0, want: 2, unit: "ק״ג" }))).toBe("0 ק״ג");
     expect(rowChipText(item("1", { counted: false, state: "soon" }))).toBe("נגמר בקרוב");
     expect(rowChipText(item("1", { counted: false }))).toBe("יש");
+  });
+  it("chipTone: rose on the list, sage יש, ochre נגמר בקרוב, else plain", () => {
+    expect(chipTone(item("1"))).toBe("plain");
+    expect(chipTone(item("1", { amount: 0 }))).toBe("list");
+    expect(chipTone(item("1", { needNow: true }))).toBe("list");
+    expect(chipTone(item("1", { counted: false }))).toBe("have");
+    expect(chipTone(item("1", { counted: false, state: "soon" }))).toBe("list");
+    expect(chipTone(item("1", { counted: false, state: "soon", offList: true }))).toBe("soon");
   });
   it("emptyListText tells an empty pantry from an all-in-stock one", () => {
     expect(emptyListText(0)).toEqual({ title: "המלאי ריק", hint: "מוסיפים פריטים כדי שנדע מה חסר." });
     expect(emptyListText(3)).toEqual({ title: "אין מה לקנות", hint: "הכול במלאי." });
     expect(EMPTY_PANTRY_TEXT).toBe("להוסיף מה יש במטבח");
   });
-  it("subText: place, days left, what is missing", () => {
-    expect(subText(item("1"), undefined)).toBe("מקרר");
-    expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · חסר 1");
-    expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · ייגמר בעוד ~2 ימים");
+  it("subText: place, on the list or what we need, days left", () => {
+    expect(subText(item("1"), undefined)).toBe("מקרר · צריך\u00a01");
+    expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · ברשימה · לקנות\u00a01");
+    expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · צריך\u00a01 · ייגמר בעוד ~2 ימים");
     expect(subText(item("1", { counted: false }), 1)).toBe("מקרר");
+    expect(subText(item("1", { counted: false, state: "out" }), 1)).toBe("מקרר · ברשימה");
   });
 });
 
@@ -661,27 +625,86 @@ describe("note, checked, addedBy", () => {
     const b = await addItem(db, good);
     expect(await getItem(db, b.ok ? b.item.id : "")).toMatchObject({ addedBy: "" });
   });
-  it("the cart button remembers who, and clears the tick", async () => {
+  it("setOnList and addToList remember who, and clear the tick", async () => {
     const db = getDb();
     const a = await addItem(db, good);
     const id = a.ok ? a.item.id : "";
     await db.repo<Item>("inventory").update(id, { checked: true });
-    await toggleNeedNow(db, id, "דנה");
+    await setOnList(db, id, true, "דנה");
     expect(await getItem(db, id)).toMatchObject({ needNow: true, addedBy: "דנה", checked: false });
     await db.repo<Item>("inventory").update(id, { checked: true });
-    await toggleNeedNow(db, id);
+    await setOnList(db, id, false);
     expect(await getItem(db, id)).toMatchObject({ needNow: false, checked: false });
     await addToList(db, id, "רון");
     expect(await getItem(db, id)).toMatchObject({ needNow: true, addedBy: "רון" });
     await addToList(db, id);
     expect(await getItem(db, id)).toMatchObject({ addedBy: "" });
   });
-  it("haveAll clears the tick", async () => {
+});
+
+describe("קניתי", () => {
+  const at = new Date("2026-12-12T10:00:00Z");
+  const add = async (input: Record<string, string>) => {
+    const r = await addItem(getDb(), { ...good, ...input });
+    return r.ok ? r.item.id : "";
+  };
+  it("adds what was bought, sets יש, takes items off the list, and undoes", async () => {
     const db = getDb();
-    const a = await addItem(db, good);
-    const id = a.ok ? a.item.id : "";
-    await db.repo<Item>("inventory").update(id, { checked: true });
-    await haveAll(db, id);
-    expect(await getItem(db, id)).toMatchObject({ checked: false });
+    const milk = await add({ name: "חלב", unit: "ליטר", amount: "1", min: "2", want: "3" });
+    const salt = await add({ name: "מלח", counted: "no" });
+    await setState(db, salt, "out");
+    const extra = await add({ name: "קפה", amount: "1" });
+    await setOnList(db, extra, true);
+    await db.repo<Item>("inventory").update(milk, { checked: true });
+    const r = await addBought(db, [{ id: milk, qty: "2,5" }, { id: salt, qty: "junk" }, { id: extra, qty: "0" }, { id: milk, qty: "9" }, { id: "nope", qty: "1" }], "a@x", "a@x", at);
+    expect(r).toMatchObject({ ok: true, count: 3 });
+    expect(await getItem(db, milk)).toMatchObject({ amount: 3.5, needNow: false, offList: false, checked: false });
+    expect(await getItem(db, salt)).toMatchObject({ state: "have" });
+    expect(await getItem(db, extra)).toMatchObject({ amount: 1, needNow: false });
+    expect(await countLow(db)).toBe(0);
+    const undoId = r.ok ? r.undoId : "";
+    expect(await undoBought(db, undoId, "b@x", at)).toBe(false);
+    // Changed since: left alone.
+    await setAmount(db, extra, 7);
+    expect(await undoBought(db, undoId, "a@x", new Date(at.getTime() + 5000))).toBe(true);
+    expect(await getItem(db, milk)).toMatchObject({ amount: 1, checked: true });
+    expect(await getItem(db, salt)).toMatchObject({ state: "out" });
+    expect(await getItem(db, extra)).toMatchObject({ amount: 7 });
+    expect(await undoBought(db, undoId, "a@x", at)).toBe(false);
+    expect(await db.repo(BOUGHT_UNDO).list()).toHaveLength(0);
+  });
+  it("caps at the maximum and refuses a bad amount without saving anything", async () => {
+    const db = getDb();
+    const rice = await add({ name: "אורז", amount: "9998" });
+    const pasta = await add({ name: "פסטה", amount: "0" });
+    expect(await addBought(db, [{ id: pasta, qty: "2" }, { id: rice, qty: "-1" }], "a@x")).toEqual({ ok: false, badId: rice });
+    expect((await getItem(db, pasta))?.amount).toBe(0);
+    await addBought(db, [{ id: rice, qty: "5" }], "a@x");
+    expect((await getItem(db, rice))?.amount).toBe(9999);
+  });
+  it("nothing bought gives no undo; a late undo does nothing", async () => {
+    const db = getDb();
+    expect(await addBought(db, [], "a@x")).toEqual({ ok: true, count: 0, undoId: "" });
+    const id = await add({ name: "חלב", amount: "0" });
+    const r = await addBought(db, [{ id, qty: "1" }], "a@x", "", at);
+    expect(await undoBought(db, r.ok ? r.undoId : "", "a@x", new Date(at.getTime() + 60_000))).toBe(false);
+    expect((await getItem(db, id))?.amount).toBe(1);
+    expect(await undoBought(db, "nope", "a@x")).toBe(false);
+  });
+  it("skips an item deleted while saving", async () => {
+    const db = getDb();
+    const id = await add({ name: "חלב", amount: "0" });
+    // The item is gone by the time we write it.
+    const gone = Object.assign(Object.create(db), {
+      repo: (name: string) => {
+        const repo = db.repo(name);
+        return name === "inventory" ? Object.assign(Object.create(repo), { mutate: async () => undefined }) : repo;
+      },
+    }) as typeof db;
+    expect(await addBought(gone, [{ id, qty: "1" }], "a@x")).toEqual({ ok: true, count: 0, undoId: "" });
+  });
+  it("boughtText", () => {
+    expect(boughtText(1)).toBe("פריט אחד עודכן במלאי");
+    expect(boughtText(4)).toBe("4 פריטים עודכנו במלאי");
   });
 });

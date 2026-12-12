@@ -8,12 +8,11 @@ import { createMemoryDb } from "@/lib/db/memory";
 import {
   addItem,
   addToList,
-  adjustHave,
-  adjustWant,
-  cycleState,
+  addBought,
+  setAmount,
+  setOnList,
+  setState,
   deleteItem,
-  haveAll,
-  toggleNeedNow,
   updateItem,
   type Item,
 } from "./inventory";
@@ -114,7 +113,7 @@ describe("logTap", () => {
 });
 
 describe("itemChanges / itemSnapshot / choreChanges", () => {
-  const f: ItemFields = { name: "חלב", place: "מקרר", category: "אחר", unit: "יח׳", want: 3, amount: 1, counted: true, price: null, note: "", store: "" };
+  const f: ItemFields = { name: "חלב", place: "מקרר", category: "אחר", unit: "יח׳", want: 3, min: 3, amount: 1, counted: true, price: null, note: "", store: "" };
 
   it("lists only what changed", () => {
     expect(itemChanges(f, f)).toEqual([]);
@@ -171,6 +170,7 @@ describe("inventory events", () => {
     const all = await events(db);
     expect(all.map((e) => e.action)).toEqual(["add", "edit", "delete"]);
     expect(all[1].changes).toEqual([
+      { field: "min", from: "3", to: "4" },
       { field: "want", from: "3", to: "4" },
       { field: "store", from: "—", to: "שופרסל" },
     ]);
@@ -195,47 +195,39 @@ describe("inventory events", () => {
   it("quantity taps in 2 minutes are one event; a missing item is ignored", async () => {
     const db = createMemoryDb();
     const item = await newItem(db);
-    await adjustHave(db, item.id, -1, at(1), A);
-    await adjustHave(db, item.id, -1, at(5), A);
-    await adjustHave(db, item.id, 1, at(9), "");
-    await adjustHave(db, "gone", 1, at(9), A);
-    await adjustWant(db, item.id, 1, A, at(10));
-    await adjustWant(db, item.id, 1, A, at(12));
-    await adjustWant(db, "gone", 1, A, at(12));
-    await adjustHave(db, item.id, -1, at(20), A);
+    await setAmount(db, item.id, 1, at(1), A);
+    await setAmount(db, item.id, 0, at(5), A);
+    await setAmount(db, "gone", 1, at(9), A);
+    await setAmount(db, item.id, 4, at(20), A);
     const q = (await events(db)).filter((e) => e.action === "quantity");
-    expect(q.map((e) => e.changes)).toEqual([
-      [{ field: "want", from: "3", to: "5" }],
-      [{ field: "have", from: "2", to: "0" }],
-    ]);
+    expect(q.map((e) => e.changes)).toEqual([[{ field: "have", from: "2", to: "4" }]]);
   });
 
   it("no event when a tap changes nothing", async () => {
     const db = createMemoryDb();
     const item = await newItem(db, { amount: "0" });
-    await adjustHave(db, item.id, -1, at(1), A);
+    await setAmount(db, item.id, 0, at(1), A);
     const u = await newItem(db, { counted: "no" });
-    await adjustHave(db, u.id, 1, at(2), A);
+    await setAmount(db, u.id, 1, at(2), A);
     expect((await events(db)).map((e) => e.action)).toEqual(["add", "add"]);
   });
 
-  it("haveAll, list, unlist, addToList, state cycle", async () => {
+  it("bought, list, unlist, addToList, states", async () => {
     const db = createMemoryDb();
     const item = await newItem(db);
-    await haveAll(db, item.id, A, at(1));
-    await haveAll(db, item.id, A, at(2));
-    await haveAll(db, "gone", A);
-    await toggleNeedNow(db, item.id, "דנה", A, at(3));
-    await toggleNeedNow(db, item.id, "דנה", A, at(4));
-    await toggleNeedNow(db, "gone", "דנה", A);
+    await addBought(db, [{ id: item.id, qty: "1" }], A, A, at(1));
+    await addBought(db, [{ id: item.id, qty: "0" }], A, A, at(2));
+    await setOnList(db, item.id, true, "דנה", A, at(3));
+    await setOnList(db, item.id, false, "דנה", A, at(4));
+    await setOnList(db, "gone", true, "דנה", A);
     await addToList(db, item.id, "דנה", A, at(5));
     await addToList(db, "gone", "דנה", A);
     const salt = await newItem(db, { name: "מלח", counted: "no" });
-    await cycleState(db, salt.id, A, at(6));
-    await cycleState(db, salt.id, A, at(7));
-    await cycleState(db, salt.id, A, at(8));
-    await cycleState(db, item.id, A, at(9));
-    await cycleState(db, "gone", A);
+    await setState(db, salt.id, "soon", A, at(6));
+    await setState(db, salt.id, "out", A, at(7));
+    await setState(db, salt.id, "have", A, at(8));
+    await setState(db, item.id, "out", A, at(9));
+    await setState(db, "gone", "out", A);
     const rest = (await events(db)).filter((e) => e.action !== "add");
     expect(rest.map((e) => `${e.label}:${e.action}`)).toEqual([
       "חלב:restock",
@@ -334,7 +326,7 @@ describe("history and the full list", () => {
     await newItem(db, { name: "ביצים", category: "אחר" });
     const gone = await newItem(db, { name: "גבינה" });
     const gone2 = await newItem(db, { name: "יוגורט", counted: "no" });
-    await adjustHave(db, keep.id, -1, at(1), A);
+    await setAmount(db, keep.id, 1, at(1), A);
     await deleteItem(db, gone.id, A, at(2));
     await deleteItem(db, gone2.id, A, at(3));
     // Same name added and removed twice: the latest removal counts, and a live item is never listed as removed.

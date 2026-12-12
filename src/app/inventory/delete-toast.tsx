@@ -3,10 +3,17 @@
 import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DELETE_UNDO_SECONDS } from "@/lib/inventory";
-import { undoDeleteAction } from "./actions";
+import { undoBoughtAction, undoDeleteAction } from "./actions";
 
-/** "נמחק: חלב" with "ביטול" for a few seconds. Same dark toast as after shopping. */
-export function DeleteToast({ undoId, text }: { undoId: string; text: string }) {
+/** Query values the list reads the toast from: delete ("undo", "gone") and "עדכון המלאי" ("bought", "done"). */
+const KINDS = {
+  delete: { id: "undo", text: "gone", undo: undoDeleteAction, testId: "delete-toast" },
+  bought: { id: "bought", text: "done", undo: undoBoughtAction, testId: "bought-toast" },
+} as const;
+
+/** "נמחק: חלב" or "3 פריטים עודכנו במלאי" with "ביטול" for a few seconds. Same dark toast as after shopping. */
+export function DeleteToast({ undoId, text, kind = "delete" }: { undoId: string; text: string; kind?: keyof typeof KINDS }) {
+  const k = KINDS[kind];
   const [open, setOpen] = useState(true);
   const [, startTransition] = useTransition();
   const router = useRouter();
@@ -15,8 +22,8 @@ export function DeleteToast({ undoId, text }: { undoId: string; text: string }) 
     setOpen(false);
     // Drop the query values so a reload does not bring the toast back.
     const query = new URLSearchParams(window.location.search);
-    query.delete("undo");
-    query.delete("gone");
+    query.delete(k.id);
+    query.delete(k.text);
     const rest = query.toString();
     router.replace(rest ? `${path}?${rest}` : path, { scroll: false });
   };
@@ -27,7 +34,7 @@ export function DeleteToast({ undoId, text }: { undoId: string; text: string }) 
   }, [undoId]);
   if (!open) return null;
   return (
-    <div className="toast" role="status" data-testid="delete-toast">
+    <div className="toast" role="status" data-testid={k.testId}>
       <span>{text}</span>
       <button
         type="button"
@@ -35,7 +42,7 @@ export function DeleteToast({ undoId, text }: { undoId: string; text: string }) 
         onClick={() => {
           close();
           startTransition(async () => {
-            await undoDeleteAction(undoId);
+            await k.undo(undoId);
           });
         }}
       >

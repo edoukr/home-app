@@ -3,7 +3,7 @@ import type { Item } from "@/lib/inventory";
 import { applyFilter, buildDashboard, filterHref, moreText, parseFilter } from "@/lib/inventory-dashboard";
 
 const base: Item = {
-  id: "x", name: "x", place: "מקרר", category: "אחר", amount: 2, unit: "יח׳", want: 1, counted: true, state: "have",
+  id: "x", name: "x", place: "מקרר", category: "אחר", amount: 2, unit: "יח׳", want: 1, min: 1, offList: false, counted: true, state: "have",
   needNow: false, hiddenUntil: null, storeId: "", store: "", price: null, note: "", checked: false, addedBy: "", createdAt: "2026-01-01T00:00:00.000Z",
 };
 const mk = (o: Partial<Item>): Item => ({ ...base, ...o });

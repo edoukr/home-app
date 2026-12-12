@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, fillNeed, setCount, stockChip } from "./helpers";
 
 test("add, edit and delete an expense: three events and the full list", async ({ page }, testInfo) => {
   await signIn(page);
@@ -85,20 +85,15 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מקרר" }).check();
   await pickCategory(page, "מוצרי חלב וביצים");
   await page.getByText("עוד פרטים").click();
-  await page.getByLabel("כמות", { exact: true }).fill("1");
-  await page.getByLabel("כמה צריך שיהיה בבית").fill("6");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("1");
+  await fillNeed(page, "6");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 
-  // Three quick taps on +: one event.
+  // A count: one event.
+  await setCount(page, name, "4");
   await page.goto("/inventory");
-  const chip = page.getByRole("button", { name: `כמות: ${name}`, exact: true });
-  await chip.click();
-  const plus = page.getByRole("button", { name: `עוד: ${name}`, exact: true });
-  for (let i = 0; i < 3; i++) await plus.click();
-  await expect(chip).toHaveText("4");
-  await page.reload();
-  await expect(chip).toHaveText("4");
+  await expect(stockChip(page, name)).toHaveText("4");
 
   // The full list has it, with the current quantity.
   await page.goto("/settings/audit?tab=items");

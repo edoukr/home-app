@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickCategory, shot, signIn } from "./helpers";
+import { pickCategory, shot, signIn, needTick } from "./helpers";
 
 test("ניטור shows page speed and browser errors", async ({ page }) => {
   await signIn(page);
@@ -65,14 +65,13 @@ test("several taps send at most one report per metric", async ({ page }) => {
   await page.goto("/inventory");
 
   const before = reports;
-  const out = page.getByRole("button", { name: `נגמר: ${name}`, exact: true });
-  const bought = page.getByRole("button", { name: `קניתי: ${name}`, exact: true });
-  await out.click();
-  await expect(bought).toBeVisible();
-  await bought.click();
-  await expect(out).toBeVisible();
-  await out.click();
-  await expect(bought).toBeVisible();
+  const tick = await needTick(page, name);
+  await tick.check();
+  await expect(tick).toBeChecked();
+  await tick.uncheck();
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  await expect(tick).toBeChecked();
   await page.waitForTimeout(500);
 
   // At most one report per metric (LCP, INP, CLS, TTFB), however many taps.
