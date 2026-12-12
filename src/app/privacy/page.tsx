@@ -25,6 +25,10 @@ export default async function PrivacyPage({ searchParams }: Props) {
       <p>&quot;בית&quot; היא אפליקציה פרטית לשני אנשים שגרים יחד. אין בה משתמשים אחרים.</p>
       <h2 className="section-title">מה נשמר</h2>
       <p>הוצאות, מלאי, פרויקטים והגדרות שאנחנו מכניסים, ותנועות מהבנק דרך רייזאפ.</p>
+      <p>
+        צילומי פרויקטים שמעלים נשמרים ב<bdi>Google Cloud</bdi>. מי שמאשר התראות בטלפון שומר באפליקציה
+        כתובת למכשיר שלו, כדי לשלוח לו התראה.
+      </p>
       <h2 className="section-title">Gmail</h2>
       <p>
         אם מחברים Gmail, האפליקציה קוראת רק מיילים מכתובות של חנויות שהגדרנו, כדי להוציא מהן פירוט של
@@ -47,9 +51,10 @@ export default async function PrivacyPage({ searchParams }: Props) {
       )}
       <h2 className="section-title">שיתוף</h2>
       <p>
-        המידע לא נמכר ולא משותף. הוא נשמר בשירות <bdi>Google Cloud</bdi>. טקסט של הזמנות נשלח לשירות <bdi>Gemini</bdi> (<bdi>Vertex AI</bdi>) כדי
-        להבין אותו, ולא משמש לאימון.
+        המידע לא נמכר ולא משותף. הוא נשמר בשירות <bdi>Google Cloud</bdi>. טקסט של הזמנות וצילומי קבלות נשלחים לשירות <bdi>Gemini</bdi> (<bdi>Vertex AI</bdi>) כדי
+        לקרוא אותם, ולא משמשים לאימון.
       </p>
+      <p>צילום קבלה לא נשמר אחרי שנקרא. נשמרים רק הפרטים שאישרנו.</p>
       <h2 className="section-title">מחיקה</h2>
       <p>אפשר למחוק כל פריט באפליקציה, ולנתק Gmail ורייזאפ בכל רגע.</p>
     </main>
