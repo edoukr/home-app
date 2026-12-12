@@ -3,10 +3,11 @@ import { countPending } from "@/lib/bank-inbox";
 import { loadBudgets, totalBudget } from "@/lib/budgets";
 import { formatShekel } from "@/lib/expense-month";
 import { withFrom } from "@/lib/nav";
+import { loadGmailView, type GmailView } from "@/lib/gmail-accounts";
 import { loadSettingsPage } from "@/lib/settings-info";
 import type { Store } from "@/lib/stores";
 import { ageText, buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
-import { SOURCE_NAMES, accountLabel, type Source } from "@/lib/sync-log";
+import { SOURCE_NAMES, accountLabel, sourceText, type Source } from "@/lib/sync-log";
 
 /** At most this many lines in "צריך טיפול". */
 export const MAX_ATTENTION = 3;
@@ -68,7 +69,13 @@ export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | 
 }
 
 /** One row per connection: how fresh it is, or what is wrong. */
-export function connectionRows(lines: readonly ConnectionLine[], me: string, riseupOn: boolean, now: Date): Line[] {
+export function connectionRows(
+  lines: readonly ConnectionLine[],
+  me: string,
+  riseupOn: boolean,
+  now: Date,
+  gmail: GmailView["state"] = "none",
+): Line[] {
   const rows = lines.map((c): Line => ({
     key: c.key,
     title: c.title,
@@ -81,19 +88,26 @@ export function connectionRows(lines: readonly ConnectionLine[], me: string, ris
     rows.push({ key: "riseup", title: SOURCE_NAMES.riseup, text: "עוד לא עודכן", href: CONNECTION_HREF.riseup, failed: false });
   }
   if (!lines.some((c) => c.source === "gmail")) {
-    rows.push({ key: "gmail", title: SOURCE_NAMES.gmail, text: "לא מחובר", href: CONNECTION_HREF.gmail, failed: false });
+    // No Gmail run yet: the connected account itself says what is true.
+    if (gmail === "connected") {
+      rows.push({ key: "gmail", title: sourceText("gmail", me), text: "מחובר · עוד לא עודכן", href: CONNECTION_HREF.gmail, failed: false });
+    } else {
+      const text = gmail === "reauth" ? "צריך לחבר מחדש" : "לא מחובר";
+      rows.push({ key: "gmail", title: SOURCE_NAMES.gmail, text, href: CONNECTION_HREF.gmail, failed: false });
+    }
   }
   return rows;
 }
 
 /** Everything ניהול shows, in the order it shows it. `me` is the viewer's first name. */
-export async function loadManageView(db: Db, me: string, riseupOn: boolean, now: Date = new Date()): Promise<ManageView> {
-  const [runs, pending, stores, page, budgets] = await Promise.all([
+export async function loadManageView(db: Db, me: string, riseupOn: boolean, now: Date = new Date(), email = ""): Promise<ManageView> {
+  const [runs, pending, stores, page, budgets, gmail] = await Promise.all([
     loadRuns(db),
     countPending(db),
     db.repo<Store>("stores").list(),
     loadSettingsPage(db, now),
     loadBudgets(db),
+    email ? loadGmailView(db, email) : undefined,
   ]);
   const lines = buildConnections(runs, now);
   const attention: Line[] = [];
@@ -107,7 +121,7 @@ export async function loadManageView(db: Db, me: string, riseupOn: boolean, now:
   const { known, learning } = page.learned;
   return {
     attention: attention.slice(0, MAX_ATTENTION),
-    connections: connectionRows(lines, me, riseupOn, now),
+    connections: connectionRows(lines, me, riseupOn, now, gmail?.state),
     home: [
       { key: "stores", title: "מקומות קנייה", text: String(stores.length), href: withFrom("/settings/stores", "/settings"), failed: false },
       { key: "budgets", title: "תקציב חודשי", text: budgetText(totalBudget(budgets)), href: withFrom("/expenses/budgets", "/settings"), failed: false },
