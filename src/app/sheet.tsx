@@ -11,7 +11,20 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Focus stays inside while it is open; Esc, ✕ and a tap outside close it, and focus goes back
  * to what opened it.
  */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({
+  title,
+  onClose,
+  children,
+  action,
+  testId = "sheet",
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Shown next to the title (for example a room's switch). */
+  action?: ReactNode;
+  testId?: string;
+}) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -49,10 +62,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
   return createPortal(
     <div className="sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} data-testid="sheet-backdrop">
-      <div ref={panel} className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid="sheet">
+      <div ref={panel} className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid={testId}>
         <span className="sheet-handle" aria-hidden="true" />
         <div className="sheet-head">
           <h2 id={titleId}>{title}</h2>
+          {action}
           <button type="button" className="sheet-close" aria-label="סגירה" onClick={onClose}>✕</button>
         </div>
         <div className="sheet-body">{children}</div>

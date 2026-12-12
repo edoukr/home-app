@@ -110,6 +110,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   line (lights, AC). Tapping a row opens the room's sheet: a switch for the whole room in the title,
   brightness sliders, AC with − / + and a switch.
 - **"⋯"** sheet: automations (switches), סרטים וסדרות, the Home Assistant connection.
+- The app loads the real plan at runtime from the Firestore doc `settings/house-plan` (field `json`,
+  the plan as a JSON string). Tests and e2e use a made-up house. Without a plan there is no map.
+  The app sends the per-light scene calls itself (it does not run Home Assistant scripts).
 
 ## Movies and series (Edo, 2026-12-12, #807)
 - Page `/media`, "סרטים וסדרות", opened from the "⋯" sheet of בית חכם (2026-12-12), not a tab or button. Search (TMDB, Hebrew titles first), ask with

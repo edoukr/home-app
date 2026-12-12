@@ -8,15 +8,31 @@ import { Sheet } from "./sheet";
 
 /**
  * The room's band: its name only, and a 44px "⋯" at the inline-end that opens the room's settings
- * sheet. `children` sit under the name (the office month picker).
+ * sheet. `children` sit under the name (the office month picker). `meta` is a small line beside the name.
+ * A room whose settings need live state (smart home) passes `onMore` and opens its own sheet.
  */
-export function RoomBand({ room, paint, title, children }: { room: SettingsRoomKey; paint: Paint; title: string; children?: React.ReactNode }) {
+export function RoomBand({
+  room,
+  paint,
+  title,
+  meta,
+  onMore,
+  children,
+}: {
+  room: SettingsRoomKey;
+  paint: Paint;
+  title: string;
+  meta?: React.ReactNode;
+  onMore?: () => void;
+  children?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const sheet = roomSettings(room);
   return (
     <header className="room-header" data-paint={paint}>
       <h1>{title}</h1>
-      <button type="button" className="room-more" aria-label="הגדרות החדר" aria-haspopup="dialog" onClick={() => setOpen(true)} data-testid="room-more">
+      {meta && <small className="room-meta">{meta}</small>}
+      <button type="button" className="room-more" aria-label="הגדרות החדר" aria-haspopup="dialog" onClick={() => (onMore ? onMore() : setOpen(true))} data-testid="room-more">
         ⋯
       </button>
       {children}

@@ -16,7 +16,7 @@ async function oldPage(page: Page) {
 test("smart home: a tap from a page older than the server reloads it and says the app was updated", async ({ page }) => {
   await signIn(page);
   await page.goto("/smart-home");
-  await page.getByRole("button", { name: /^סלון ·/ }).click();
+  await page.getByTestId("room-row").filter({ hasText: /^סלון/ }).click();
   const inner = page.getByRole("switch", { name: "סלון: פנימית" });
   await expect(inner).toBeVisible();
   await oldPage(page);
