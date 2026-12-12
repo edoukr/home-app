@@ -6,7 +6,7 @@ import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGO
 import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
 import { DONE_STATUS, ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
-import { effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
+import { categoryStore, effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { buyLabel, sumQty } from "@/lib/meal-amounts";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor, type Unit } from "@/lib/units";
 
@@ -140,12 +140,21 @@ export function buildSections(
   const storeIds = [...sortStores(stores).map((s) => s.id), ""];
   const title = (id: string) => stores.find((s) => s.id === id)?.name ?? NO_STORE_TITLE;
   const wanted = items.filter(needsBuying);
+  // A meal line goes where its pantry item goes, else to the default store of its guessed category.
+  const nameKey = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
+  const pantryByName = new Map(items.map((i) => [nameKey(i.name), i]));
+  const mealStoreId = (o: OneOff): string => {
+    const pantry = pantryByName.get(nameKey(o.name));
+    if (pantry) return effectiveStore(pantry, stores)?.id ?? "";
+    const category = guessCategory(o.name);
+    return (category && categoryStore(category, stores)?.id) || "";
+  };
   return storeIds
     .map((storeId) => {
       const mine = wanted.filter((i) => (effectiveStore(i, stores)?.id ?? "") === storeId);
       // A meal's ingredient sits in the aisle group of its name; unknown ones go to "עוד דברים".
       const mealLines = (category: string | undefined): Line[] =>
-        storeId === "" ? combineMealLines(oneOffs.filter((o) => o.mealId && guessCategory(o.name) === category)) : [];
+        combineMealLines(oneOffs.filter((o) => o.mealId && mealStoreId(o) === storeId && guessCategory(o.name) === category));
       const categories: Group[] = CATEGORIES.map((category) => ({
         title: category,
         project: false,
