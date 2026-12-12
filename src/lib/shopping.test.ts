@@ -149,6 +149,32 @@ describe("finish summary and headings", () => {
   });
 });
 
+describe("meal lines take a store (#768)", () => {
+  const meal = (name: string): OneOff => ({ id: name, name, checked: false, addedBy: "", createdAt: "x", mealId: "m", mealKey: name, group: "ארוחה: שישי" });
+  const stores = [store("a", "שופרסל", { categories: ["מוצרי חלב וביצים"] }), store("b", "ירקן", { categories: ["פירות וירקות"] })];
+  const where = (sections: ReturnType<typeof buildSections>, name: string) =>
+    sections.find((s) => s.groups.some((g) => g.lines.some((l) => l.name === name)))?.storeId;
+
+  it.each([
+    ["ביצים", "a"],
+    ["  ביצים ", "a"],
+    ["עגבניות", "b"],
+    ["זעפרן מיוחד", ""],
+  ])("%s goes to store %j by its category", (name, storeId) => {
+    expect(where(buildSections([], [], stores, [meal(name)]), name)).toBe(storeId);
+  });
+
+  it("follows the pantry item's own store over the category default", () => {
+    const sections = buildSections([item("ביצים", { amount: 5, storeId: "b" })], [], stores, [meal("ביצים")]);
+    expect(where(sections, "ביצים")).toBe("b");
+  });
+
+  it("a pantry item with no store keeps its meal line under בלי חנות", () => {
+    const sections = buildSections([item("זעפרן", { category: "אחר" })], [], stores, [meal("זעפרן")]);
+    expect(where(sections, "זעפרן")).toBe("");
+  });
+});
+
 describe("after shopping: save to pantry (#365)", () => {
   it("finishing reports the bought one-offs that are not in the pantry; saveBoughtToPantry adds them", async () => {
     const db = getDb();
