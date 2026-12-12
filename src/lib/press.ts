@@ -27,3 +27,26 @@ export function onSubmitMark(e: Event): void {
   if (!(form instanceof HTMLFormElement) || !(button instanceof HTMLElement)) return;
   markSending(form, button);
 }
+
+/** What a press buzzes on: buttons and links styled as buttons, not plain text links or rows. */
+export const HAPTIC_SELECTOR =
+  "button:not(:disabled), [role=button], .button, .room-tab, .chip span, .bottom-nav a, .room";
+
+/** How long the buzz is (ms): a tick, not a buzz. */
+export const HAPTIC_MS = 8;
+
+/**
+ * The document-wide pointerdown listener: a short tick under the finger on a button, where the
+ * phone allows it (Android; iOS Safari has no `vibrate`). Touch only, never a mouse.
+ */
+export function onPressHaptic(e: Event, nav: Pick<Navigator, "vibrate"> | undefined = globalThis.navigator): void {
+  if ((e as PointerEvent).pointerType !== "touch") return;
+  const target = e.target;
+  if (!(target instanceof Element) || !target.closest(HAPTIC_SELECTOR)) return;
+  if (typeof nav?.vibrate !== "function") return;
+  try {
+    nav.vibrate(HAPTIC_MS);
+  } catch {
+    // Some browsers throw before a first user gesture: a missing tick is fine.
+  }
+}
