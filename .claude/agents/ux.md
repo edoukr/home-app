@@ -43,12 +43,9 @@ Asia/Jerusalem). Fill realistic data first: a month of expenses for both, a full
 - Skip duplicates (`gh issue list --label ux --state all`).
 - Every proposal is labelled `proposal` (plus `ux` / `design` / `dev`) and waits for Edo's
   daily decision deck. Never label it `question`, `ready` or `agent:build`, and never ask on
-  Telegram. Write it so it can go straight into the deck (see `PRODUCT.md`):
-  - **Why:** the problem from the user's view, and who gains (Edo, Dafna, both).
-  - **Based on:** apps / standards / research, with links.
-  - **Options:** 2-3 real options with what each costs the user, and your recommendation.
-  - **Picture:** a screenshot of today and a mock of the recommended option (file names).
-  - **How to tell it worked.**
+  Telegram. End it with the deck part in `.claude/proposal-format.md` (why, who gains,
+  based on with links, 2-3 options with a recommendation, picture as route + HTML mock, how
+  to tell it worked), so it goes straight into the deck. Deck fields are written in Hebrew.
 - Never propose against `PRODUCT.md`. If you think a rule there is wrong, file one
   `proposal` titled `Change rule: <rule>` with the reasons.
 - Final answer: 5 lines max, in Hebrew, for the owner: the top things that make the app

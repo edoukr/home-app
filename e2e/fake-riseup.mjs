@@ -10,6 +10,8 @@
 //   POST /__voice?home=1   the next voice note turns the bedroom light off (already off: other specs see no change)
 //   Home Assistant: see e2e/fake-ha.mjs
 //   POST /__gmail?n=1&sender=a@b.com&pages=3   which mail Gmail has (pages: 60-day backfill pages of 2); GET /__state for what was seen
+//   Decision deck: GET /deck/latest.json, /deck/decks/<id>/deck.json and its pictures; POST /__deck?id=YYYY-MM-DD
+//   makes a new deck (fresh picks). Workflow dispatches (deck picks) are kept in /__state .dispatches
 import http from "node:http";
 import { handleHa } from "./fake-ha.mjs";
 
@@ -24,7 +26,37 @@ let monitoring = true;
 let voiceHome = false;
 let badGrant = false;
 let mail = { n: "0", sender: "orders@shop-e2e.com", pages: 0 };
-const seen = { authQuery: {}, revoked: 0, issues: [] };
+const seen = { authQuery: {}, revoked: 0, issues: [], dispatches: [] };
+let deckId = "2026-12-13";
+// A 1x1 PNG, enough for an <img>.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+function deck(id) {
+  const section = (issue, title, extra) => ({
+    issue,
+    title,
+    url: `https://github.com/edoukr/home-app/issues/${issue}`,
+    why: "מחיקה בטעות מוחקת את כל ההיסטוריה של המטלה.",
+    gains: "both",
+    basedOn: [{ text: "Material Design: Snackbar", url: "https://m3.material.io/components/snackbar" }],
+    options: [
+      { key: "A", text: "הודעת ביטול ל-10 שניות, בלי אישור", recommended: true },
+      { key: "B", text: "להשאיר את האישור, עם שם המטלה" },
+    ],
+    howToTell: "אין יותר מחיקות בטעות",
+    ...extra,
+  });
+  return {
+    version: 1,
+    id,
+    createdAt: `${id}T05:00:00.000Z`,
+    waiting: 3,
+    sections: [
+      section(9001, "מחיקת מטלה: ביטול במקום אישור", { route: "/chores/all", today: "9001-today.png", mock: "9001-mock.png" }),
+      section(9002, "שינוי כלל: שמות במטלות", { gains: "dafna", rule: 2 }),
+    ],
+  };
+}
 
 function transactions() {
   const base = (n, extra) => ({
@@ -83,6 +115,27 @@ const server = http.createServer(async (req, res) => {
       pages: Number(url.searchParams.get("pages") ?? 0),
     };
     return send(200, mail);
+  }
+  if (url.pathname === "/__deck") {
+    deckId = url.searchParams.get("id") ?? deckId;
+    return send(200, { id: deckId });
+  }
+  if (url.pathname === "/deck/latest.json") return send(200, { id: deckId });
+  const deckFile = /^\/deck\/decks\/(\d{4}-\d{2}-\d{2})\/(.+)$/.exec(url.pathname);
+  if (deckFile && deckFile[2] === "deck.json") return send(200, deck(deckFile[1]));
+  if (deckFile && /^\d+-(today|mock)\.png$/.test(deckFile[2])) {
+    res.writeHead(200, { "content-type": "image/png" });
+    return res.end(PNG);
+  }
+  if (req.method === "POST" && url.pathname === "/repos/edoukr/home-app/actions/workflows/build-queue.yml/dispatches") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      seen.dispatches.push(JSON.parse(raw));
+      res.writeHead(204);
+      res.end();
+    });
+    return;
   }
   // Fake GitHub: feedback issues are kept in /__state .issues
   if (req.method === "POST" && url.pathname === "/repos/edoukr/home-app/issues") {

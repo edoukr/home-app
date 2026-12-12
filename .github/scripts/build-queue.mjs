@@ -5,6 +5,8 @@
 //   the owner (PRODUCT.md: "How the product changes"). Nothing is asked per issue on
 //   Telegram any more: proposals reach him at most once a day, as one decision deck.
 //   An approved one (label `approved`) is built before bugs.
+// - Deck picks come from the app (/settings/decisions) as a dispatch input: an option
+//   adds `approved` and records the option, "no" closes, "later" changes nothing.
 // - Old Telegram ✅ / ❌ answers still work: ✅ adds `approved`, ❌ closes, a reply
 //   becomes an issue comment. They come from the app's webhook (/api/telegram).
 // - A build stuck for 4 hours: one Telegram alert.
@@ -47,17 +49,60 @@ export function nextToBuild(issues) {
   return ready[0] ?? null;
 }
 
-/** Decisions waiting for the owner's daily deck (not yet decided). */
+/**
+ * Decisions waiting for the owner's daily deck (not yet decided). `asked` (the old
+ * per-issue Telegram question) no longer counts as decided: those never got an answer.
+ * `needs-work` is a proposal the deck agent sent back.
+ */
 export function toAsk(issues) {
   return issues
     .filter(
       (i) =>
         trusted(i) &&
         has(i, ...WAITS_FOR_OWNER) &&
-        !has(i, "asked", "approved", "agent:build") &&
+        !has(i, "approved", "agent:build", "needs-work") &&
         !isRunLog(i),
     )
     .sort((a, b) => a.number - b.number);
+}
+
+/**
+ * A pick from the deck page (workflow_dispatch input), or null.
+ * { issue, pick: "option" | "no" | "later", option?: "B. text", rule?: n, deck: "YYYY-MM-DD" }
+ */
+export function deckDecision(input) {
+  let d;
+  try {
+    d = JSON.parse(input ?? "");
+  } catch {
+    return null;
+  }
+  if (!d || !Number.isInteger(d.issue) || d.issue <= 0) return null;
+  if (!["option", "no", "later"].includes(d.pick)) return null;
+  if (d.pick === "option" && !(typeof d.option === "string" && d.option.trim())) return null;
+  return {
+    issue: d.issue,
+    pick: d.pick,
+    option: d.pick === "option" ? d.option.trim().slice(0, 500) : undefined,
+    rule: Number.isInteger(d.rule) && d.rule > 0 ? d.rule : undefined,
+    deck: /^\d{4}-\d{2}-\d{2}$/.test(d.deck ?? "") ? d.deck : "",
+  };
+}
+
+/** The issue comment for a deck pick (null for "later": nothing changes). */
+export function decisionComment(d) {
+  const when = d.deck ? ` (${d.deck})` : "";
+  if (d.pick === "no") return `Declined in the decision deck${when}. Don't propose it again.`;
+  if (d.pick === "later") return null;
+  const lines = [
+    `Chosen in the decision deck${when}:`,
+    "",
+    `> ${d.option.replace(/\n/g, "\n> ")}`,
+    "",
+    "Build this option. Record the decision in `PRODUCT.md` in the same PR.",
+  ];
+  if (d.rule) lines.push(`This changes rule ${d.rule} in \`PRODUCT.md\`: update the rule in the same PR.`);
+  return lines.join("\n");
 }
 
 /** One-line Hebrew question: the body's `שאלה:` line if there is one, else the title. */
@@ -174,9 +219,35 @@ async function readAnswers(chatId, dry) {
   if (!dry) await tg("getUpdates", { offset: Math.max(...updates.map((u) => u.update_id)) + 1, timeout: 0 });
 }
 
+function applyDecision(d, issues, dry) {
+  if (!toAsk(issues).some((i) => i.number === d.issue)) {
+    return console.log(`decision ignored: #${d.issue} is not waiting for a decision`);
+  }
+  console.log(`decision: ${d.pick} #${d.issue}`);
+  if (dry) return;
+  const n = String(d.issue);
+  const comment = decisionComment(d);
+  if (d.pick === "option") {
+    gh("issue", "edit", n, "--add-label", "approved");
+    gh("issue", "comment", n, "--body", comment);
+  } else if (d.pick === "no") {
+    gh("issue", "close", n, "--reason", "not planned", "--comment", comment);
+  }
+}
+
+const listIssues = () =>
+  json("issue", "list", "--state", "open", "--limit", "200", "--json", "number,title,body,labels,url,updatedAt,author");
+
 async function main() {
   const dry = process.argv.includes("--dry-run");
   const chatId = process.env.TELEGRAM_CHAT_ID;
+
+  const decision = deckDecision(process.env.DECK_DECISION);
+  if (decision) {
+    applyDecision(decision, listIssues(), dry);
+    if (!dry && decision.pick === "option") gh("workflow", "run", "build-queue.yml");
+    return;
+  }
 
   const update = webhookUpdate(process.env.TELEGRAM_UPDATE);
   if (update) {
@@ -188,8 +259,7 @@ async function main() {
   }
   await readAnswers(chatId, dry);
 
-  const issues = json("issue", "list", "--state", "open", "--limit", "200",
-    "--json", "number,title,body,labels,url,updatedAt,author");
+  const issues = listIssues();
   const runs = json("run", "list", "--workflow", "claude.yml", "--limit", "20", "--json", "status");
   const devRunning = runs.some((r) => r.status !== "completed");
   const prs = json("pr", "list", "--state", "open", "--json", "number,body,statusCheckRollup");

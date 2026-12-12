@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answers, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
+import { answers, decisionComment, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
 
 const issue = (number, labels, body = "", extra = {}) => ({
   number,
@@ -54,7 +54,7 @@ describe("nextToBuild", () => {
 });
 
 describe("asking the owner", () => {
-  it("lists open decisions once, oldest first", () => {
+  it("lists open decisions, oldest first; old Telegram asks still wait", () => {
     const issues = [
       issue(6, ["design"]),
       issue(4, ["ux"]),
@@ -62,8 +62,9 @@ describe("asking the owner", () => {
       issue(7, ["ready"]),
       issue(8, ["question", "agent:build"]),
       issue(9, ["qa"]),
+      issue(10, ["proposal", "needs-work"]),
     ];
-    expect(toAsk(issues).map((i) => i.number)).toEqual([4, 6, 7]);
+    expect(toAsk(issues).map((i) => i.number)).toEqual([4, 5, 6, 7]);
   });
 
   it("uses the Hebrew question line when there is one", () => {
@@ -154,4 +155,52 @@ describe("webhook update", () => {
   });
 
   it.each([undefined, "", "not json", "null", "3"])("ignores %s", (input) => expect(webhookUpdate(input)).toBeNull());
+});
+
+describe("deck decisions", () => {
+  const input = (d) => JSON.stringify(d);
+
+  it("reads a pick", () => {
+    expect(deckDecision(input({ issue: 7, pick: "option", option: " B. Undo toast ", rule: 2, deck: "2026-12-13" }))).toEqual({
+      issue: 7,
+      pick: "option",
+      option: "B. Undo toast",
+      rule: 2,
+      deck: "2026-12-13",
+    });
+    expect(deckDecision(input({ issue: 7, pick: "no", option: "x", rule: -1, deck: "bad" }))).toEqual({
+      issue: 7,
+      pick: "no",
+      option: undefined,
+      rule: undefined,
+      deck: "",
+    });
+    expect(deckDecision(input({ issue: 7, pick: "later" }))?.pick).toBe("later");
+  });
+
+  it.each([
+    [undefined],
+    ["not json"],
+    ["null"],
+    [JSON.stringify({ issue: "7", pick: "no" })],
+    [JSON.stringify({ issue: 0, pick: "no" })],
+    [JSON.stringify({ issue: 7, pick: "yes" })],
+    [JSON.stringify({ issue: 7, pick: "option" })],
+    [JSON.stringify({ issue: 7, pick: "option", option: "  " })],
+  ])("refuses %s", (raw) => expect(deckDecision(raw)).toBeNull());
+
+  it("writes the comment the dev agent builds from", () => {
+    const pick = deckDecision(input({ issue: 7, pick: "option", option: "B. line one\nline two", deck: "2026-12-13" }));
+    expect(decisionComment(pick)).toBe(
+      "Chosen in the decision deck (2026-12-13):\n\n> B. line one\n> line two\n\n" +
+        "Build this option. Record the decision in `PRODUCT.md` in the same PR.",
+    );
+    const rule = deckDecision(input({ issue: 7, pick: "option", option: "A. x", rule: 2 }));
+    expect(decisionComment(rule)).toContain("Chosen in the decision deck:");
+    expect(decisionComment(rule)).toContain("This changes rule 2 in `PRODUCT.md`");
+    expect(decisionComment(deckDecision(input({ issue: 7, pick: "no", deck: "2026-12-13" })))).toBe(
+      "Declined in the decision deck (2026-12-13). Don't propose it again.",
+    );
+    expect(decisionComment(deckDecision(input({ issue: 7, pick: "later" })))).toBeNull();
+  });
 });
