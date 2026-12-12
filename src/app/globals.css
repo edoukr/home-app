@@ -1421,7 +1421,7 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .confirm, .confirm-inline, .feedback-sheet { scroll-margin-bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }
 
 .pause-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 8px; padding: 8px 12px; border-radius: var(--radius); background: var(--ochre-bg, var(--card, #f3ead7)); font-weight: 700; }
-.chore-skip { align-self: flex-start; font-size: 0.85rem; padding-inline: 0; justify-content: flex-start; }
+.chore-skip { align-self: start; justify-self: start; inline-size: auto; font-size: 0.85rem; padding-inline: 8px; margin-block-start: 6px; justify-content: flex-start; }
 
 /* ---------- Inventory dashboard ---------- */
 .inv-tiles { display: grid; gap: 8px; margin-top: 8px; }
@@ -1663,3 +1663,58 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Decision deck (/settings/decisions) ---------- */
+
+.deck-card {
+  margin: 20px 0 28px;
+  padding: 16px 0 8px;
+  border-top: var(--wall) solid var(--ink);
+}
+.deck-title { margin: 0 0 4px; font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
+.deck-meta { margin: 0; color: var(--ink-soft); }
+.deck-meta strong { color: var(--ink); }
+.deck-rule { margin: 8px 0 0; padding-inline-start: 10px; border-inline-start: var(--wall) solid var(--ochre); }
+.deck-label { margin: 16px 0 4px; font-size: 1rem; font-weight: 700; }
+.deck-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.deck-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 0; }
+.deck-shots figure { margin: 0; min-width: 0; }
+.deck-shots a { display: block; }
+.deck-shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.deck-shots figcaption { margin-top: 4px; color: var(--ink-soft); font-size: 0.9rem; }
+.deck-sources { margin: 0; padding-inline-start: 20px; }
+.deck-sources li { margin: 4px 0; overflow-wrap: anywhere; }
+.deck-sources a { color: var(--ink); text-underline-offset: 3px; }
+.deck-options { display: grid; gap: 8px; }
+.deck-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.deck-option span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.deck-option[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); font-weight: 700; border-color: var(--ochre); }
+.deck-option:disabled { cursor: default; }
+.deck-letter { min-width: 1.2em; }
+.deck-rec { align-self: center; padding: 2px 8px; border-radius: var(--radius); background: var(--sage); color: var(--on-paint); font-weight: 700; }
+.deck-other { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.deck-other .button[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); border-color: var(--ochre); }
+.deck-status:empty { min-height: 0; }
+.deck-change { margin: 4px 0 0; text-align: center; }
+.deck-option:active, .deck-other .button:active { opacity: 0.55; }

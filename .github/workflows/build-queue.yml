@@ -1,7 +1,8 @@
-# Build queue: starts the dev agent on the next bug (`qa` / `dev` issue) when
-# nothing else is building, asks the owner on Telegram about decisions
-# (`ux` / `design` / `question` / `ready`), and flags builds stuck 4 hours.
-# Owner answers come from the app's Telegram webhook as a dispatch input.
+# Build queue: starts the dev agent on the next bug (`qa` issue) or owner-approved
+# issue when nothing else is building, and flags builds stuck 4 hours. Proposals wait
+# for the owner's daily decision deck (PRODUCT.md); nothing is asked per issue.
+# Owner answers come from the app as dispatch inputs: deck picks (/settings/decisions)
+# and old Telegram buttons (webhook).
 # Logic: .github/scripts/build-queue.mjs. workflow_dispatch from GITHUB_TOKEN
 # does start a run, unlike labels, so this works without an app token.
 name: build-queue
@@ -15,11 +16,15 @@ on:
         description: One Telegram update from the app's webhook (/api/telegram)
         required: false
         type: string
+      decision:
+        description: One pick from the decision deck page (/settings/decisions)
+        required: false
+        type: string
 
 # Answer runs get their own group: a pending run in a shared group is replaced by
 # the next one, which would drop an answer. The queue itself runs one at a time.
 concurrency:
-  group: build-queue-${{ inputs.update && github.run_id || 'queue' }}
+  group: build-queue-${{ (inputs.update || inputs.decision) && github.run_id || 'queue' }}
   cancel-in-progress: false
 
 permissions:
@@ -38,6 +43,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
       TELEGRAM_UPDATE: ${{ inputs.update }}
+      DECK_DECISION: ${{ inputs.decision }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6

@@ -65,6 +65,11 @@ export default async function SettingsPage() {
         </ul>
       </section>
 
+      <h2 className="section-title">האפליקציה</h2>
+      <ul className="manage-list">
+        <ManageRow line={{ key: "decisions", title: "החלטות", text: "הצעות לשינוי באפליקציה, לבחירה", href: "/settings/decisions", failed: false }} testId="app-decisions" />
+      </ul>
+
       <h2 className="section-title">יומנים</h2>
       <ul className="manage-list" data-testid="logs">
         {view.logs.map((l) => <ManageRow key={l.key} line={l} />)}

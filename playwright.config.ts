@@ -52,6 +52,9 @@ export default defineConfig({
       MONITORING_API_BASE: "http://localhost:3101",
       GITHUB_FEEDBACK_TOKEN: "e2e-token",
       GITHUB_API_BASE: "http://localhost:3101",
+      // Decision deck: the deck branch and workflow dispatch, same fake server.
+      DECK_BASE_URL: "http://localhost:3101/deck",
+      GITHUB_DISPATCH_TOKEN: "e2e-token",
       // Fake Home Assistant (e2e/fake-ha.mjs), same server.
       HA_URL: "http://localhost:3101",
       HA_TOKEN: "e2e-token",

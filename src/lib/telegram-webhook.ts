@@ -3,10 +3,12 @@
 // doesn't spin, and start build-queue.yml with the update. The queue does the
 // GitHub side (label, close, comment) and checks the chat is the owner's.
 
+import { dispatchWorkflow, secretValue } from "@/lib/github-dispatch";
+
 type Env = Record<string, string | undefined>;
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
-export const REPO = "edoukr/home-app";
+export { REPO } from "@/lib/github-dispatch";
 export const QUEUE_WORKFLOW = "build-queue.yml";
 
 /** Header Telegram sends with every webhook call (set with setWebhook secret_token). */
@@ -20,11 +22,6 @@ export async function webhookSecret(botToken: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`webhook:${botToken}`)));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
-
-const set = (v: string | undefined) => {
-  const s = (v ?? "").trim();
-  return s && s !== "unset" ? s : "";
-};
 
 type Update = {
   update_id?: number;
@@ -70,7 +67,7 @@ export async function handleTelegramWebhook(
   env: Env = process.env,
   fetchFn: FetchFn = fetch,
 ): Promise<number> {
-  const bot = set(env.TELEGRAM_BOT_TOKEN);
+  const bot = secretValue(env.TELEGRAM_BOT_TOKEN);
   if (!bot) return 503;
   if (secretHeader !== (await webhookSecret(bot))) return 401;
 
@@ -88,23 +85,7 @@ export async function handleTelegramWebhook(
     }).catch(() => undefined);
   }
 
-  const gh = set(env.GITHUB_DISPATCH_TOKEN);
-  if (!gh) return 503;
-  const base = env.GITHUB_API_BASE || "https://api.github.com";
-  try {
-    const res = await fetchFn(`${base}/repos/${REPO}/actions/workflows/${QUEUE_WORKFLOW}/dispatches`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${gh}`,
-        accept: "application/vnd.github+json",
-        "content-type": "application/json",
-        "x-github-api-version": "2022-11-28",
-        "user-agent": "home-app",
-      },
-      body: JSON.stringify({ ref: "main", inputs: { update: JSON.stringify(update) } }),
-    });
-    return res.ok ? 200 : 502;
-  } catch {
-    return 502;
-  }
+  const result = await dispatchWorkflow(QUEUE_WORKFLOW, { update: JSON.stringify(update) }, env, fetchFn);
+  if (result === "no-token") return 503;
+  return result === "ok" ? 200 : 502;
 }
