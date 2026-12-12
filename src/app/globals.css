@@ -944,6 +944,9 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 }
 /* On the month screen the add button sits at the bottom: the toast goes just above it. */
 .month-screen .toast { bottom: calc(88px + var(--nav-h) + env(safe-area-inset-bottom)); }
+/* A long name (a pasted link) wraps and stops at 2 lines, so the buttons never leave the screen. */
+.toast > span { min-width: 6em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.toast > :is(button, form) { flex: none; }
 .toast-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); font-weight: 700; text-decoration: none; }
 .toast-close { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--paper); font: inherit; cursor: pointer; }
 .toast-btn { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--paper); border-radius: var(--radius); background: transparent; color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }

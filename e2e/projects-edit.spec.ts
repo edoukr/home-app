@@ -203,3 +203,24 @@ test("a new task and a delete show at once; a failed delete brings the row back 
   await expect(tasks.getByText("לצבוע", { exact: true })).toBeHidden({ timeout: 1000 });
   await expect(page.getByTestId("undo-toast")).toBeVisible();
 });
+
+test("a long task name is clamped in the delete toast; ביטול stays on screen", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, "ארוך " + Date.now());
+  const tasks = page.getByTestId("list-task");
+  const long = "https://example.com/" + "a".repeat(200);
+  await tasks.getByLabel("משימה חדשה").fill(long);
+  await tasks.getByRole("button", { name: "הוספה" }).click();
+  await tasks.getByRole("button", { name: /^מחיקה: https:\/\/example\.com\/a+/ }).click();
+  const toast = page.getByTestId("undo-toast");
+  await expect(toast).toBeVisible();
+  const undo = toast.getByRole("button", { name: "ביטול" });
+  await expect(undo).toBeVisible();
+  const vw = page.viewportSize()!.width;
+  const box = (await undo.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(vw);
+  expect((await toast.boundingBox())!.height).toBeLessThan(120);
+  await undo.click();
+  await expect(tasks.getByRole("checkbox", { name: /^https:\/\/example\.com\/a+/ })).toBeVisible();
+});
