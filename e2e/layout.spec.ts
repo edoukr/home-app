@@ -81,6 +81,7 @@ const STATIC_PAGES = [
   "/feedback",
   "/settings",
   "/settings/audit",
+  "/settings/decisions",
   "/settings/gmail",
   "/settings/learned",
   "/settings/monitoring",

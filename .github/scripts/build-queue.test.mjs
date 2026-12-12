@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answers, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
+import { answers, canDecide, decisionComment, decisionSteps, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
 
 const issue = (number, labels, body = "", extra = {}) => ({
   number,
@@ -54,7 +54,7 @@ describe("nextToBuild", () => {
 });
 
 describe("asking the owner", () => {
-  it("lists open decisions once, oldest first", () => {
+  it("lists open decisions, oldest first; old Telegram asks still wait", () => {
     const issues = [
       issue(6, ["design"]),
       issue(4, ["ux"]),
@@ -62,8 +62,9 @@ describe("asking the owner", () => {
       issue(7, ["ready"]),
       issue(8, ["question", "agent:build"]),
       issue(9, ["qa"]),
+      issue(10, ["proposal", "needs-work"]),
     ];
-    expect(toAsk(issues).map((i) => i.number)).toEqual([4, 6, 7]);
+    expect(toAsk(issues).map((i) => i.number)).toEqual([4, 5, 6, 7]);
   });
 
   it("uses the Hebrew question line when there is one", () => {
@@ -154,4 +155,84 @@ describe("webhook update", () => {
   });
 
   it.each([undefined, "", "not json", "null", "3"])("ignores %s", (input) => expect(webhookUpdate(input)).toBeNull());
+});
+
+describe("deck decisions", () => {
+  const input = (d) => JSON.stringify(d);
+
+  it("reads a pick", () => {
+    expect(deckDecision(input({ issue: 7, pick: "option", option: " B. Undo toast ", rule: 2, deck: "2026-12-13" }))).toEqual({
+      issue: 7,
+      pick: "option",
+      option: "B. Undo toast",
+      rule: 2,
+      deck: "2026-12-13",
+    });
+    expect(deckDecision(input({ issue: 7, pick: "no", option: "x", rule: -1, deck: "bad" }))).toEqual({
+      issue: 7,
+      pick: "no",
+      option: undefined,
+      rule: undefined,
+      deck: "",
+    });
+    expect(deckDecision(input({ issue: 7, pick: "later" }))?.pick).toBe("later");
+  });
+
+  it.each([
+    [undefined],
+    ["not json"],
+    ["null"],
+    [JSON.stringify({ issue: "7", pick: "no" })],
+    [JSON.stringify({ issue: 0, pick: "no" })],
+    [JSON.stringify({ issue: 7, pick: "yes" })],
+    [JSON.stringify({ issue: 7, pick: "option" })],
+    [JSON.stringify({ issue: 7, pick: "option", option: "  " })],
+  ])("refuses %s", (raw) => expect(deckDecision(raw)).toBeNull());
+
+  it("writes the comment the dev agent builds from", () => {
+    const pick = deckDecision(input({ issue: 7, pick: "option", option: "B. line one\nline two", deck: "2026-12-13" }));
+    expect(decisionComment(pick)).toBe(
+      "Chosen in the decision deck (2026-12-13):\n\n> B. line one\n> line two\n\n" +
+        "Build this option. Record the decision in `PRODUCT.md` in the same PR.",
+    );
+    const rule = deckDecision(input({ issue: 7, pick: "option", option: "A. x", rule: 2 }));
+    expect(decisionComment(rule)).toContain("Chosen in the decision deck:");
+    expect(decisionComment(rule)).toContain("This changes rule 2 in `PRODUCT.md`");
+    expect(decisionComment(deckDecision(input({ issue: 7, pick: "no", deck: "2026-12-13" })))).toBe(
+      "Declined in the decision deck (2026-12-13). Don't propose it again.",
+    );
+    expect(decisionComment(deckDecision(input({ issue: 7, pick: "later" })), true)).toBe(
+      "Moved back in the decision deck: Edo decides in a later deck. This replaces the earlier pick.",
+    );
+  });
+
+  it("lets a pick change until the build starts", () => {
+    expect(canDecide(issue(7, ["ux"]))).toBe(true);
+    expect(canDecide(issue(7, ["ux", "approved"], "", { state: "OPEN" }))).toBe(true);
+    expect(canDecide(issue(7, ["ux"], "", { state: "CLOSED", stateReason: "NOT_PLANNED" }))).toBe(true);
+    expect(canDecide(issue(7, ["ux"], "", { state: "CLOSED", stateReason: "COMPLETED" }))).toBe(false);
+    expect(canDecide(issue(7, ["ux", "approved", "agent:build"]))).toBe(false);
+    expect(canDecide(issue(7, ["qa"]))).toBe(false);
+    expect(canDecide(issue(7, ["ux"], "", { author: { login: "stranger" } }))).toBe(false);
+    expect(canDecide(issue(7, ["ux"], "", { title: "QA run 2026-12-12 kitchen" }))).toBe(false);
+  });
+
+  it("turns a pick into gh commands", () => {
+    const d = (pick, option) => deckDecision(input({ issue: 7, pick, option, deck: "2026-12-13" }));
+    const fresh = issue(7, ["ux"], "", { state: "OPEN" });
+    const approved = issue(7, ["ux", "approved"], "", { state: "OPEN" });
+    const declined = issue(7, ["ux"], "", { state: "CLOSED", stateReason: "NOT_PLANNED" });
+    const verbs = (steps) => steps.map((s) => s.slice(1, 4).join(" "));
+
+    expect(verbs(decisionSteps(d("option", "A. x"), fresh))).toEqual(["edit 7 --add-label", "comment 7 --body"]);
+    expect(verbs(decisionSteps(d("option", "B. y"), declined))).toEqual(["reopen 7", "edit 7 --add-label", "comment 7 --body"]);
+    expect(decisionSteps(d("option", "B. y"), approved)[1][4]).toContain("This replaces the earlier pick.");
+    expect(verbs(decisionSteps(d("no"), fresh))).toEqual(["close 7 --reason"]);
+    expect(verbs(decisionSteps(d("no"), approved))).toEqual(["edit 7 --remove-label", "close 7 --reason"]);
+    expect(verbs(decisionSteps(d("no"), declined))).toEqual(["comment 7 --body"]);
+    expect(decisionSteps(d("later"), fresh)).toEqual([]);
+    expect(verbs(decisionSteps(d("later"), approved))).toEqual(["edit 7 --remove-label", "comment 7 --body"]);
+    expect(verbs(decisionSteps(d("later"), declined))).toEqual(["reopen 7", "comment 7 --body"]);
+    expect(decisionSteps(d("no"), issue(7, ["ux", "agent:build"]))).toBeNull();
+  });
 });
