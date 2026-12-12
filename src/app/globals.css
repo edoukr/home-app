@@ -624,42 +624,26 @@ span.month-step { border-color: transparent; }
   cursor: pointer;
 }
 .inv-chip-low { background: var(--rose); color: var(--on-paint); }
-/* The row chip only shows: amounts change in ספירה or on the item page. */
-.inv-chip-static { display: inline-flex; align-items: center; cursor: default; }
-.inv-chip-have { background: var(--sage); border-color: var(--sage); color: var(--on-paint); }
-.inv-chip-soon { background: var(--ochre); border-color: var(--ochre); color: var(--on-paint); }
-.inv-chip-static.inv-chip-low { border-color: var(--rose); }
-.inv-more { flex: none; width: 44px; min-height: 44px; padding: 0; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; }
-.inv-more[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
-.inv-menu { display: grid; margin: 0 0 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); }
-.inv-menu-item { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--ink-soft); background: none; color: var(--ink); font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
-.inv-menu-item:last-child { border-bottom: 0; }
-.inv-menu-item input[type="checkbox"] { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
-.inv-modes { margin: 4px 0 12px; }
-.inv-modes .chip-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.inv-modes .chip-btn[aria-current="page"] { background: var(--ink); color: var(--paper); font-weight: 700; }
-.inv-qty-wrap { display: grid; justify-items: end; gap: 4px; flex: none; }
-.inv-qty { display: flex; align-items: center; min-height: 44px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
-.inv-qty input { width: 4.5em; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-align: center; }
-.inv-qty input[aria-invalid="true"] { outline: 2px solid var(--rose); }
-.inv-qty span { padding-inline: 4px 10px; color: var(--ink-soft); white-space: nowrap; }
-.inv-qty span:first-child { padding-inline: 10px 0; }
-[data-testid="count-list"] .inv-row { flex-wrap: wrap; padding: 6px 0; }
-.inv-states { display: flex; margin-inline-start: auto; }
-.inv-state { min-height: 44px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
-.inv-state + .inv-state { border-inline-start: 0; }
-.inv-state:first-child { border-start-start-radius: var(--radius); border-end-start-radius: var(--radius); }
-.inv-state:last-child { border-start-end-radius: var(--radius); border-end-end-radius: var(--radius); }
-.inv-state[aria-pressed="true"] { font-weight: 700; color: var(--on-paint); }
-.inv-state-have[aria-pressed="true"] { background: var(--sage); }
-.inv-state-soon[aria-pressed="true"] { background: var(--ochre); }
-.inv-state-out[aria-pressed="true"] { background: var(--rose); }
-.inv-tick { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--ink); }
-.inv-bought-add { margin-top: 16px; }
-.inv-bought-save { width: 100%; margin-top: 16px; }
 .inv-search { display: flex; gap: 8px; margin-bottom: 8px; }
 .inv-search .chip-btn { flex: none; min-height: 48px; }
 .inv-search input { flex: 1; min-width: 0; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; }
+.cart-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cart-btn[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); }
+.inv-sheet { display: grid; gap: 8px; padding: 8px 0 12px; }
+.sheet-line { display: flex; align-items: center; gap: 4px; }
+.sheet-line > span:first-child { flex: 1; font-weight: 700; }
 .sug-actions { display: flex; gap: 8px; padding-bottom: 12px; }
 .sug-actions .button { flex: 1; }
 .inv-maybe { border-inline-start: var(--outer-wall) solid var(--ochre); padding-inline-start: 12px; margin-top: 8px; }
@@ -828,8 +812,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .info-list dt { color: var(--ink-soft); }
 .info-list dd { margin: 0; font-weight: 700; }
 .field-hint { color: var(--ink-soft); }
-/* A block with room above: as an inline span its tall Hebrew glyph box reached into the add box. */
-.recent-label { display: block; margin-block-start: 12px; }
+/* A block, not an inline span: a fallback font made the span box taller than its line and it overlapped the add box. */
+.recent-label { margin: 8px 0 0; }
 
 /* "More details" on the item form: closed by default. */
 .more summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
@@ -1681,3 +1665,58 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Decision deck (/settings/decisions) ---------- */
+
+.deck-card {
+  margin: 20px 0 28px;
+  padding: 16px 0 8px;
+  border-top: var(--wall) solid var(--ink);
+}
+.deck-title { margin: 0 0 4px; font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
+.deck-meta { margin: 0; color: var(--ink-soft); }
+.deck-meta strong { color: var(--ink); }
+.deck-rule { margin: 8px 0 0; padding-inline-start: 10px; border-inline-start: var(--wall) solid var(--ochre); }
+.deck-label { margin: 16px 0 4px; font-size: 1rem; font-weight: 700; }
+.deck-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.deck-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 0; }
+.deck-shots figure { margin: 0; min-width: 0; }
+.deck-shots a { display: block; }
+.deck-shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.deck-shots figcaption { margin-top: 4px; color: var(--ink-soft); font-size: 0.9rem; }
+.deck-sources { margin: 0; padding-inline-start: 20px; }
+.deck-sources li { margin: 4px 0; overflow-wrap: anywhere; }
+.deck-sources a { color: var(--ink); text-underline-offset: 3px; }
+.deck-options { display: grid; gap: 8px; }
+.deck-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.deck-option span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.deck-option[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); font-weight: 700; border-color: var(--ochre); }
+.deck-option:disabled { cursor: default; }
+.deck-letter { min-width: 1.2em; }
+.deck-rec { align-self: center; padding: 2px 8px; border-radius: var(--radius); background: var(--sage); color: var(--on-paint); font-weight: 700; }
+.deck-other { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.deck-other .button[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); border-color: var(--ochre); }
+.deck-status:empty { min-height: 0; }
+.deck-change { margin: 4px 0 0; text-align: center; }
+.deck-option:active, .deck-other .button:active { opacity: 0.55; }

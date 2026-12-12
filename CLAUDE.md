@@ -33,7 +33,8 @@ Ship small, working slices. Value first.
 - Keep pages thin: they call `src/lib` functions.
 - Mobile first. The main users are on phones.
 - UI is Hebrew only, RTL (`<html lang="he" dir="rtl">`). Write UI copy in Hebrew.
-  Use logical CSS (inline-start/end, not left/right). Code, PRs and issues stay English.
+  Use logical CSS (inline-start/end, not left/right). Code, PRs and issues stay English,
+  except the deck part of a proposal (`.claude/proposal-format.md`): Hebrew, Edo reads it.
 - Israeli locale everywhere, not just Hebrew text:
   - Dates DD/MM/YYYY (or "היום" / "אתמול" / "יום רביעי, 3 בדצמבר"). Never show a native
     `<input type="date">` value: it follows the phone's locale (often US). Show our own

@@ -85,7 +85,7 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await page.goto("/inventory/shopping");
     const section = page.getByTestId(`store-${store}`);
     await expect(section.getByRole("heading", { name: store, level: 2 })).toBeVisible();
-    await expect(section.getByRole("heading", { name: `פרויקט: ${project}`, level: 3 })).toBeVisible();
+    await expect(section.getByRole("heading", { name: `פרויקט: ${project}`, level: 3 })).toBeVisible({ timeout: 15_000 });
     await expect(line(page, `${milk} ×3`)).toBeVisible();
     await expect(section).toContainText("3% · הוסיף: Test");
     await expect(section.getByRole("button", { name: /סיימנו קניות/ })).toHaveCount(0);

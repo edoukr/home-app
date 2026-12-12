@@ -29,10 +29,10 @@ describe("recently bought chips (#482)", () => {
     { storeId: "", title: "בלי חנות", groups: [{ title: "g", project: false, lines: names.map((n) => line(n, checked)) }] },
   ];
 
-  it("newest first, hides old ones and ones on the list, ticked ones come back", () => {
+  it("newest first, hides old ones and ones on the list, ticked ones too (#769)", () => {
     const all = [rec("לחם", 3), rec("חלב", 1), rec("ישן", 40), rec("ביצים", 2), rec("אורז", 1)];
     expect(recentChips(all, sec([" ביצים "]), now)).toEqual(["אורז", "חלב", "לחם"]);
-    expect(recentChips(all, sec(["ביצים"], true), now)).toContain("ביצים");
+    expect(recentChips(all, sec(["ביצים"], true), now)).not.toContain("ביצים");
     expect(recentChips(all, [], now)).not.toContain("ישן");
   });
 

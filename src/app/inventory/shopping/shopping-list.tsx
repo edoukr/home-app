@@ -190,7 +190,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
       <AddBox suggestions={suggestions} status={status} onResult={added} />
       {recent.length > 0 && (
         <>
-        <span className="field-hint recent-label" id="recent-label">קנינו לאחרונה:</span>
+        <p className="field-hint recent-label" id="recent-label">קנינו לאחרונה:</p>
         <div className="chips" role="group" aria-label="נקנו לאחרונה">
           {recent.map((n) => (
             <button
