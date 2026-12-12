@@ -270,6 +270,50 @@ describe("storage", () => {
     await setAmount(db, nid, 5);
     expect((await getItem(db, nid))?.amount).toBe(0);
   });
+  describe("setAmount: a − that takes back a recent + is not use", () => {
+    const t0 = new Date("2026-12-12T10:00:00Z");
+    const at = (s: number) => new Date(t0.getTime() + s * 1000);
+    const setup = async (amount: string) => {
+      const db = getDb();
+      const a = await addItem(db, { ...good, name: `חלב-${amount}`, amount });
+      const id = a.ok ? a.item.id : "";
+      const uses = async () => (await db.repo<Use>(USES_COLLECTION).list({ where: [{ field: "itemId", op: "==", value: id }] })).length;
+      return { db, id, uses };
+    };
+    it("+5 then −10 (clamped at 0) logs only the one real use", async () => {
+      const { db, id, uses } = await setup("1");
+      for (let i = 1; i <= 5; i++) await setAmount(db, id, 1 + i, at(i));
+      for (let i = 1; i <= 10; i++) await setAmount(db, id, Math.max(0, 6 - i), at(5 + i));
+      expect((await getItem(db, id))?.amount).toBe(0);
+      expect(await uses()).toBe(1);
+      expect((await getItem(db, id))).not.toHaveProperty("upCredit");
+    });
+    it("a − after more than a minute is use", async () => {
+      const { db, id, uses } = await setup("2");
+      await setAmount(db, id, 3, at(0));
+      await setAmount(db, id, 2, at(61));
+      expect(await uses()).toBe(1);
+    });
+    it("a − within a minute but bigger than the + counts once", async () => {
+      const { db, id, uses } = await setup("2");
+      await setAmount(db, id, 3, at(0));
+      await setAmount(db, id, 0, at(10));
+      expect(await uses()).toBe(1);
+    });
+    it("a − with no + before is use, each time", async () => {
+      const { db, id, uses } = await setup("5");
+      await setAmount(db, id, 4, at(0));
+      await setAmount(db, id, 3, at(1));
+      expect(await uses()).toBe(2);
+    });
+    it("a correction is used up once: the second − is use", async () => {
+      const { db, id, uses } = await setup("2");
+      await setAmount(db, id, 3, at(0));
+      await setAmount(db, id, 2, at(5));
+      await setAmount(db, id, 1, at(6));
+      expect(await uses()).toBe(1);
+    });
+  });
   it.each([
     ["setAmount", async (db: ReturnType<typeof getDb>, id: string, n: number) => setAmount(db, id, n)],
     ["updateItem", async (db: ReturnType<typeof getDb>, id: string, n: number) => void (await updateItem(db, id, { ...good, name: "ביצים", amount: String(n), min: "1" }))],

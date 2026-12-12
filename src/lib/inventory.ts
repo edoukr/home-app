@@ -355,11 +355,13 @@ type StoredItem = Omit<Item, "want" | "min" | "unit" | "category" | "counted" | 
    * Never write undefined: Firestore drops it, so the field would keep its old value.
    */
   lastUseAt?: string | null;
+  /** Recent "+" taps a "−" can take back without counting as use. `at` is the latest "+" or "−". */
+  upCredit?: { at: string; amount: number } | null;
 };
 
 export function fromStored(s: StoredItem): Item {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { lowAt, want, min, unit, category, counted, state, needNow, offList, hiddenUntil, storeId, note, checked, addedBy, lastUseAt, ...rest } = s;
+  const { lowAt, want, min, unit, category, counted, state, needNow, offList, hiddenUntil, storeId, note, checked, addedBy, lastUseAt, upCredit, ...rest } = s;
   const target = want ?? lowAt ?? DEFAULT_WANT;
   return {
     ...rest,
@@ -454,13 +456,32 @@ async function mutateItem(
   return after && { before: before!, after: fromStored(after) };
 }
 
-/** The amount line in "ספירה": what we have now. A smaller amount logs a use. Clears "taken off the list". */
+/** A "−" within this long of a "+" on the same item takes the "+" back: it is a correction, not use. */
+export const CORRECTION_MS = 60_000;
+
+/** The amount line in "ספירה": what we have now. A smaller amount logs a use, unless it only takes back a "+" from the last minute. Clears "taken off the list". */
 export async function setAmount(db: Db, id: string, amount: number, now: Date = new Date(), actor = ""): Promise<void> {
   const value = round2(Math.min(MAX_QUANTITY, Math.max(0, amount)));
-  const result = await mutateItem(db, id, (item) => (item.counted && value !== item.amount ? { amount: value, offList: false, ...(value > item.amount && value >= item.min ? { needNow: false } : {}) } : undefined));
-  if (!result || result.after.amount === result.before.amount) return;
-  await logTap(db, actor, itemEntity(result.after), "have", result.before.amount, result.after.amount, now);
-  if (value < result.before.amount) {
+  let before: Item | undefined;
+  let counts = false;
+  const after = await stored(db).mutate(id, (s) => {
+    const item = fromStored(s);
+    if (!item.counted || value === item.amount) return undefined;
+    before = item;
+    const fresh = s.upCredit && now.getTime() - Date.parse(s.upCredit.at) <= CORRECTION_MS ? s.upCredit.amount : 0;
+    const patch: Partial<Omit<StoredItem, "id">> = { amount: value, offList: false, ...(value > item.amount && value >= item.min ? { needNow: false } : {}) };
+    if (value > item.amount) {
+      patch.upCredit = { at: now.toISOString(), amount: round2(fresh + value - item.amount) };
+    } else {
+      const drop = item.amount - value;
+      counts = drop > fresh;
+      patch.upCredit = { at: now.toISOString(), amount: round2(Math.max(0, fresh - drop)) };
+    }
+    return patch;
+  });
+  if (!after || !before) return;
+  await logTap(db, actor, itemEntity(fromStored(after)), "have", before.amount, value, now);
+  if (counts) {
     await logUse(db, id, now);
     await setLastUse(db, id, now.toISOString());
   }
