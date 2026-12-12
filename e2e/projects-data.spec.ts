@@ -127,6 +127,7 @@ test("stage date fields: labels above, no sample date, error under the wrong fie
   await signIn(page);
   await newProject(page, `תאריכים ${Date.now()}`);
   await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "הושלם" }).check();
   const fields = ["רעיון", "בעבודה", "הושלם"].map((s) => page.getByLabel(`תאריך: ${s}`));
   await expect(fields[2]).toHaveAttribute("placeholder", "יום/חודש/שנה");
   const boxes = await Promise.all(fields.map((f) => f.boundingBox()));
@@ -137,4 +138,16 @@ test("stage date fields: labels above, no sample date, error under the wrong fie
   await expect(page.locator("label.field", { has: fields[1] }).locator(".field-error")).toContainText("יום/חודש/שנה");
   await expect(page.locator("label.field", { has: fields[0] }).locator(".field-error")).toHaveCount(0);
   await shot(page, "project-date-fields");
+});
+
+test("stage date fields show only for stages reached, so a typed date is never dropped", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, `עתיד ${Date.now()}`);
+  await page.getByText("עריכת פרויקט").click();
+  await expect(page.getByLabel("תאריך: בעבודה")).toBeVisible();
+  await expect(page.getByLabel("תאריך: הושלם")).toBeHidden();
+  await page.getByRole("radio", { name: "הושלם" }).check();
+  await expect(page.getByLabel("תאריך: הושלם")).toBeVisible();
+  await page.getByRole("radio", { name: "רעיון" }).check();
+  await expect(page.getByLabel("תאריך: בעבודה")).toBeHidden();
 });
