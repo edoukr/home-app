@@ -14,16 +14,21 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("./flash-cookie", () => ({ setFlash: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
-vi.mock("@/lib/expense-flash", () => ({ deletedFlash: (e: unknown) => ({ undo: e }), savedFlash: vi.fn() }));
+vi.mock("@/lib/expense-flash", async (orig) => ({
+  ...(await orig<typeof import("@/lib/expense-flash")>()),
+  deletedFlash: (e: unknown) => ({ undo: e }),
+  savedFlash: vi.fn(),
+}));
 vi.mock("@/lib/users", () => ({ allowedPayer: vi.fn(), loadOtherUsers: vi.fn(), resolvePayer: vi.fn() }));
 vi.mock("@/lib/expenses", () => ({ deleteExpense: (...a: unknown[]) => deleteExpense(...a) }));
 
 import { deleteExpenseAction } from "./actions";
 import { setFlash } from "./flash-cookie";
 
-const form = (id: string) => {
+const form = (id: string, from?: string) => {
   const f = new FormData();
   f.set("id", id);
+  if (from) f.set("from", from);
   return f;
 };
 
@@ -42,6 +47,15 @@ describe("deleteExpenseAction", () => {
     await expect(deleteExpenseAction(form("e1"))).rejects.toThrow("REDIRECT:/expenses:replace");
     expect(deleteExpense).toHaveBeenCalledWith({}, "e1", "a@b.c");
     expect(setFlash).toHaveBeenCalledWith({ undo: { id: "e1" } });
+  });
+
+  it("shows the undo toast on the bills tab, not on a screen without a toast", async () => {
+    auth.mockResolvedValue({ user: { email: "a@b.c" } });
+    deleteExpense.mockResolvedValue({ id: "e1" });
+    await expect(deleteExpenseAction(form("e1", "/expenses/bills"))).rejects.toThrow("REDIRECT:/expenses/bills:replace");
+    expect(setFlash).toHaveBeenCalledTimes(1);
+    await expect(deleteExpenseAction(form("e1", "/"))).rejects.toThrow("REDIRECT:/:replace");
+    expect(setFlash).toHaveBeenCalledTimes(1);
   });
 
   it("shows no toast when it was already gone", async () => {

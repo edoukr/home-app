@@ -5,6 +5,7 @@ import {
   budgetsSavedFlash,
   deletedFlash,
   encodeFlash,
+  flashShownOn,
   monthHref,
   parseFlash,
   savedFlash,
@@ -107,5 +108,24 @@ describe("approvedLanding", () => {
     [undefined, 5, "/expenses/inbox"],
   ])("flash %j, %i left -> %s", (f, left, to) => {
     expect(approvedLanding(f, left)).toBe(to);
+  });
+});
+
+describe("flashShownOn", () => {
+  it.each([
+    [undefined, true],
+    [null, true],
+    ["/expenses", true],
+    ["/expenses?month=2026-11", true],
+    ["/expenses/bills", true],
+    ["/expenses/bills/", true],
+    ["/expenses/bills?from=%2F", true],
+    ["/expenses/inbox", true],
+    ["/", false],
+    ["/inventory", false],
+    ["/expenses/trends", false],
+    ["/expenses/abc", false],
+  ])("%s -> %s", (from, shown) => {
+    expect(flashShownOn(from)).toBe(shown);
   });
 });

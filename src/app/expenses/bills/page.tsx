@@ -1,6 +1,9 @@
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
+import { FlashToast } from "../flash-toast";
 import { billsView, loadBills } from "@/lib/bills";
 import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
@@ -11,6 +14,8 @@ import { RoomBand } from "@/app/room-band";
 export default async function BillsPage(props: PageProps<"/expenses/bills">) {
   await connection();
   const from = safeFrom((await props.searchParams).from);
+  const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = parseFlash(flashRaw);
   const today = todayIso(new Date());
   const view = billsView(await loadBills(getDb(), today), today);
 
@@ -52,6 +57,7 @@ export default async function BillsPage(props: PageProps<"/expenses/bills">) {
           })}
         </ul>
       )}
+      {flash && <FlashToast key={flashRaw} flash={flash} />}
     </main>
   );
 }
