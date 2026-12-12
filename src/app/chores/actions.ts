@@ -16,11 +16,13 @@ import {
   unskip,
   updateChore,
   type ChoreField,
+  type DoneResult,
 } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { parseCardId, tickTask, untickTask } from "@/lib/meal-tasks";
 import { afterSave } from "@/lib/nav";
 import { saveOrder } from "@/lib/order-day";
+import { loadFirstNames } from "@/lib/users";
 
 export type ChoreFormState = {
   errors?: Partial<Record<ChoreField, string>>;
@@ -28,7 +30,8 @@ export type ChoreFormState = {
   values?: Record<string, string>;
 };
 
-export type DoneState = { logId: string; previous: number | null } | null;
+/** `already` is the first name of the other person who had already ticked it: nothing to undo then. */
+export type DoneState = { logId: string; previous: number | null; already?: string } | null;
 
 async function email(): Promise<string | undefined> {
   return (await auth())?.user?.email ?? undefined;
@@ -46,9 +49,14 @@ export async function doneAction(id: string): Promise<DoneState> {
   const by = await email();
   if (!by) return null;
   const meal = parseCardId(id);
-  const result = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
+  const result: DoneResult | undefined = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
   revalidateChores();
-  return result ?? null;
+  if (!result) return null;
+  if (result.by && result.by !== by) {
+    const names = await loadFirstNames(getDb(), [result.by]);
+    return { logId: result.logId, previous: result.previous, already: names[result.by] || "מישהו" };
+  }
+  return { logId: result.logId, previous: result.previous };
 }
 
 export async function undoAction(id: string, logId: string, previous: number | null): Promise<void> {

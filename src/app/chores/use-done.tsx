@@ -5,6 +5,11 @@ import { doneAction, skipAction, undoAction, undoTodayAction, unskipAction, type
 
 type Toast = { id: string; name: string; state: NonNullable<DoneState> | "skip" };
 
+function toastText(t: Toast): string {
+  if (t.state === "skip") return `${t.name}: לא היום`;
+  return t.state.already ? `${t.name}: כבר סומן על ידי ${t.state.already}` : `${t.name} ✓`;
+}
+
 /**
  * Tap = done. Shows "<name> ✓" with "בטל" until tapped, closed or replaced. Tap a checked chore = untick.
  * "לא היום" hides the card for today with the same kind of toast.
@@ -71,8 +76,10 @@ export function useDone() {
 
   const toastView = toast && (
     <div className="toast" role="status">
-      <span>{toast.state === "skip" ? `${toast.name}: לא היום` : `${toast.name} ✓`}</span>
-      <button type="button" className="toast-btn" onClick={undo}>בטל</button>
+      <span>{toastText(toast)}</span>
+      {!(toast.state !== "skip" && toast.state.already) && (
+        <button type="button" className="toast-btn" onClick={undo}>בטל</button>
+      )}
       <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setToast(null)}>✕</button>
     </div>
   );
