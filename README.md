@@ -31,5 +31,6 @@ node scripts/media-bridge.ts C:\path\to\media-bridge.env
 
 Every 60 seconds it asks the app for new requests, adds them, and reports status. Every 10 minutes
 it also sends the library lists. One line per action goes to stdout; the PC keeps the log.
-A wrong token (401) stops it after one log line. If it restarts, titles it was following that are
-not yet `ready` are no longer followed (their last status stays in the app).
+A wrong token (401) stops it after one log line. After a restart it asks the app which requests are
+still `sent` or `downloading`, finds them again in Sonarr/Radarr and keeps following them. A title
+that is no longer there is reported `failed` ("הוסר מהמחשב בבית").

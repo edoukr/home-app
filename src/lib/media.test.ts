@@ -11,6 +11,7 @@ import {
   STATUSES,
   applyReport,
   bridgeAuthorized,
+  bridgeActive,
   bridgePending,
   bridgePendingAnswer,
   bridgeReportAnswer,
@@ -327,6 +328,27 @@ describe("bridgePending", () => {
     await db.repo<BridgeDoc>(BRIDGE).set(BRIDGE_ID, { lastSeenAt: 1, movieTmdbIds: [5], seriesTvdbIds: [6] });
     await bridgePending(db, NOW);
     expect(await db.repo<BridgeDoc>(BRIDGE).get(BRIDGE_ID)).toMatchObject({ lastSeenAt: NOW, movieTmdbIds: [5], seriesTvdbIds: [6] });
+  });
+});
+
+describe("bridgeActive", () => {
+  it("lists only sent and downloading requests", async () => {
+    const repo = db.repo<MediaRequest>(REQUESTS);
+    await repo.set("movie-1", row({ tmdbId: 1, status: "downloading", requestedAt: 20 }));
+    await repo.set("movie-2", row({ tmdbId: 2, status: "sent", requestedAt: 10 }));
+    await repo.set("movie-3", row({ tmdbId: 3, status: "pending" }));
+    await repo.set("movie-4", row({ tmdbId: 4, status: "ready" }));
+    await repo.set("movie-5", row({ tmdbId: 5, status: "failed" }));
+    expect(await bridgeActive(db)).toEqual([
+      { id: "movie-2", type: "movie", tmdbId: 2, tvdbId: null },
+      { id: "movie-1", type: "movie", tmdbId: 1, tvdbId: null },
+    ]);
+  });
+
+  it("the answer carries it next to pending", async () => {
+    await db.repo<MediaRequest>(REQUESTS).set("movie-1", row({ status: "sent" }));
+    const res = await bridgePendingAnswer("Bearer tok-x", db, NOW, { MEDIA_BRIDGE_TOKEN: "tok-x" });
+    expect(res.body).toMatchObject({ requests: [], active: [{ id: "movie-1" }] });
   });
 });
 

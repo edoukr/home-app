@@ -174,6 +174,15 @@ export async function bridgePending(db: Db, now: number): Promise<Pick<MediaRequ
     .map(({ id, type, tmdbId, tvdbId, title, year }) => ({ id, type, tmdbId, tvdbId, title, year }));
 }
 
+/** Requests the bridge should already be following: `sent` or `downloading`. After a restart it re-finds them. */
+export async function bridgeActive(db: Db): Promise<Pick<MediaRequest, "id" | "type" | "tmdbId" | "tvdbId">[]> {
+  const rows = await db.repo<MediaRequest>(REQUESTS).list();
+  return rows
+    .filter((r) => r.status === "sent" || r.status === "downloading")
+    .sort((a, b) => a.requestedAt - b.requestedAt)
+    .map(({ id, type, tmdbId, tvdbId }) => ({ id, type, tmdbId, tvdbId }));
+}
+
 /** Applies a checked report. Unknown ids and invalid status changes are skipped, never deleted. */
 export async function applyReport(db: Db, report: Report, now: number): Promise<{ applied: number; skipped: number }> {
   const repo = db.repo<MediaRequest>(REQUESTS);
@@ -350,7 +359,7 @@ const UNAUTHORIZED: BridgeAnswer = { status: 401, body: { error: "unauthorized" 
 
 export async function bridgePendingAnswer(header: string | null, db: Db, now: number, env: Env = process.env): Promise<BridgeAnswer> {
   if (!bridgeAuthorized(header, env)) return UNAUTHORIZED;
-  return { status: 200, body: { requests: await bridgePending(db, now) } };
+  return { status: 200, body: { requests: await bridgePending(db, now), active: await bridgeActive(db) } };
 }
 
 export async function bridgeReportAnswer(header: string | null, raw: unknown, db: Db, now: number, env: Env = process.env): Promise<BridgeAnswer> {
