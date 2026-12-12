@@ -69,7 +69,25 @@ describe("connectionRows", () => {
   });
 });
 
+describe("connectionRows without a Gmail run", () => {
+  it.each([
+    ["connected", "מייל · עדו", "מחובר · עוד לא עודכן"],
+    ["reauth", "מייל", "צריך לחבר מחדש"],
+    ["none", "מייל", "לא מחובר"],
+  ] as const)("%s", (state, title, text) => {
+    expect(connectionRows([], "עדו", false, NOW, state).map((r) => [r.title, r.text, r.href, r.failed])).toEqual([
+      [title, text, "/settings/gmail", false],
+    ]);
+  });
+});
+
 describe("loadManageView", () => {
+  it("a connected Gmail with no run yet is not shown as disconnected", async () => {
+    const db = createMemoryDb();
+    await db.repo("gmail-accounts").set("edo@x.com", { id: "edo@x.com", token: "t", gmail: "e@gmail.com", status: "ok", seen: [], connectedAt: "2026-12-04T10:00:00Z" } as never);
+    const view = await loadManageView(db, "עדו", false, NOW, "Edo@x.com");
+    expect(view.connections.map((r) => [r.title, r.text])).toEqual([["מייל · עדו", "מחובר · עוד לא עודכן"]]);
+  });
   it("empty house: no attention, a way into every part", async () => {
     const view = await loadManageView(createMemoryDb(), "עדו", false, NOW);
     expect(view.attention).toEqual([]);

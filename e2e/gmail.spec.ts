@@ -54,6 +54,11 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   });
   await expect(page.getByRole("button", { name: "חבר Gmail" })).toHaveCount(0);
 
+  // Management agrees right away, before any sync run is logged.
+  await page.goto("/settings");
+  await expect(page.getByTestId("conn-gmail")).not.toContainText("לא מחובר");
+  await expect(page.getByTestId("conn-gmail")).toContainText("מייל");
+
   // Sync: the mail is saved once, and not again.
   const first = await (await page.request.post("/api/sync?source=gmail")).json();
   expect(first.gmail).toMatchObject({ accounts: 1, ok: true, fetched: 1, added: 1 });

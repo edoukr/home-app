@@ -38,7 +38,7 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await expect(recent.first().locator("strong").first()).toHaveText("חלב");
   await expect(recent.first().locator("small")).toHaveText(/^מכולת · .+/);
   const order = await page.locator("main h2.section-title").allTextContents();
-  expect(order).toEqual(["אחרונות", "לפי קטגוריה", "מי שילם", "שאר ההוצאות"]);
+  expect(order).toEqual(["אחרונות", "לפי קטגוריה", "שאר ההוצאות"]);
   // No row hides under the add button when scrolled to the end.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const last = await page.locator(".expense-row").last().boundingBox();
@@ -73,15 +73,17 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await page.getByRole("link", { name: /^→/ }).first().click();
   await expect(page.getByTestId("cat-title")).toBeVisible();
 
-  // Payer colors: the allowlist order, the same every month.
+  // No "who paid" section (rule 4); the month switch sits under the tabs, not in the band.
   await page.goto(`/expenses?month=${y}-03`);
-  await expect(page.locator(".split-legend li")).toHaveCount(2);
-  await expect(page.locator('.split-legend li[data-i="0"]')).toContainText("Test");
-  await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
+  await expect(page.getByText("מי שילם", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".split-legend")).toHaveCount(0);
+  await expect(page.locator(".room-header .month-nav")).toHaveCount(0);
+  const tabs = (await page.locator(".room-tabs").boundingBox())!;
+  const nav = (await page.getByTestId("month-nav").boundingBox())!;
+  expect(nav.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
   await shot(page, "month-screen");
   await page.goto(`/expenses?month=${y}-04`);
-  await expect(page.locator(".split-legend li")).toHaveCount(1);
-  await expect(page.locator('.split-legend li[data-i="1"]')).toContainText("Partner");
+  await expect(page.getByTestId("month-total")).toHaveText("₪60");
 });
 
 test("month screen: a day split between recent and the rest keeps a date heading", async ({ page }, testInfo) => {

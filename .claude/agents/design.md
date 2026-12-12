@@ -19,7 +19,12 @@ Design language (tokens live in `src/app/globals.css`):
   the text at the start like a default English layout.
 - Israeli formats: DD/MM/YYYY dates, ₪ amounts, Sunday-first weeks, 24h time.
   Never render a native date input value (it shows the phone locale).
-- Room pages open with a band in the room's paint color.
+- Room pages open with a band in the room's paint color: the room name only (no subtitle) and a "⋯"
+  button at its inline-end that opens the room's settings sheet. Then tabs, content, and one primary
+  action full width at the bottom above the nav. See `PRODUCT.md` → Look and feel (layout, sheets,
+  wizards, lists, less text).
+- Less text: no subtitles, no hint lines, no counts nobody acts on. If the screen shows it, don't write it.
+- Settings never sit on a main screen: they go in the "⋯" bottom sheet.
 - Quiet everywhere else: no shadows, small radius (3px).
 - **No gradients anywhere**, ever (owner rule). Flat paint only.
 - **No emoji and no decorative icons** (owner rule). Use paint, type and walls. Functional
@@ -34,10 +39,10 @@ Design language (tokens live in `src/app/globals.css`):
 Inventory:
 - Categories (fixed list in `src/lib/inventory.ts`) are the supermarket order. Lists and the
   shopping list group by category with a header; group headers show the count.
-- Category and place are chips (required). Switching "לפי קטגוריה / לפי חנות" uses pressed chip buttons.
-- Three modes at the top, as chip links (current one ink): "מה יש" (check), "ספירה" (type what we have),
+- Category and place are chips (required). Switching "לפי קטגוריה / לפי חנות" is a segmented control in the kitchen "⋯" sheet.
+- Three modes at the top, as one segmented control (current one ink), the only control above the list: "מה יש" (check), "ספירה" (type what we have),
   "קניתי" (add what was bought). See `PRODUCT.md` → Kitchen.
-- "מה יש" row: name + small line (place · "ברשימה · לקנות 1" or "צריך 2" · rate), the amount chip and a "⋯"
+- "מה יש" row: the name (no small line), the amount chip and a "⋯"
   button, both 44px. The chip shows the amount with its unit ("1,500 גרם") or the state, and is not a button.
   Rose when the item is on the shopping list; items we do not count: sage יש, ochre נגמר בקרוב.
   No +/- steppers and no buy/out buttons on rows.
@@ -50,7 +55,8 @@ Inventory:
   Never add silently.
 - Controls that change amounts are never disabled while saving: fast taps must all count.
 - No "צריך לקנות" section on the inventory page: items never move when the amount changes, only the chip
-  turns rose. One line at the top ("3 דברים לקנות", rose wall) links to the shopping list.
+  turns rose. No "n לקנות" line and no "נגמר" tiles at the top: the קניות tab is one tap away.
+- "+ פריט" is the primary action at the bottom.
 
 Shopping list (/inventory/shopping):
 - Sections by store (sage band), then category headers in supermarket order, then "פרויקט: <name>" groups.
