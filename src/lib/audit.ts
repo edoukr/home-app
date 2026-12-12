@@ -11,13 +11,14 @@ export const PAGE_SIZE = 50;
 /** How many events are read from the database in one go while filtering. */
 export const BATCH = 200;
 
-export const SECTIONS = ["expenses", "inventory", "chores", "projects", "settings"] as const;
+export const SECTIONS = ["expenses", "inventory", "chores", "projects", "repairs", "settings"] as const;
 export type Section = (typeof SECTIONS)[number];
 export const SECTION_NAMES: Record<Section, string> = {
   expenses: "הוצאות",
   inventory: "מלאי וקניות",
   chores: "מטלות",
   projects: "פרויקטים",
+  repairs: "תיקונים",
   settings: "הגדרות",
 };
 

@@ -5,7 +5,9 @@ import { pauseText } from "@/lib/chore-pause";
 import { getDb } from "@/lib/db";
 import { loadServiceDay } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
+import { loadServiceExtras } from "@/lib/repairs";
 import { RoomTabs } from "../room-tabs";
+import { ServiceExtrasView } from "./service-extras";
 import { FutureView, PastView } from "./day-parts";
 import { TodayView } from "./today-view";
 import { WeekStrip } from "./week-strip";
@@ -18,7 +20,8 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
   const raw = (await props.searchParams).day;
   const day = parseDay(typeof raw === "string" ? raw : undefined, today);
   const { data, live, pause } = await loadServiceDay(db, day, now);
-  const order = live?.today.cards.some((c) => c.chore.kind === "order") ? await loadOrder(db) : undefined;
+  const extras = data.kind === "today" ? await loadServiceExtras(db) : undefined;
+  const order =live?.today.cards.some((c) => c.chore.kind === "order") ? await loadOrder(db) : undefined;
 
   return (
     <main>
@@ -70,7 +73,8 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
           </Link>
         </div>
       )}
-      {data.kind === "past" && <PastView key={day} day={day} logs={data.logs} choices={data.choices} />}
+      {extras && <ServiceExtrasView extras={extras} />}
+      {data.kind === "past" &&<PastView key={day} day={day} logs={data.logs} choices={data.choices} />}
       {data.kind === "future" && <FutureView expected={data.expected} shabbat={data.shabbat} />}
     </main>
   );
