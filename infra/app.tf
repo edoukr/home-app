@@ -66,7 +66,7 @@ resource "random_password" "mail_ingest_key" {
 }
 
 resource "google_secret_manager_secret" "app" {
-  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN", "GITHUB_DISPATCH_TOKEN"])
+  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN"])
   secret_id = each.value
   replication {
     auto {}
@@ -81,13 +81,6 @@ import {
   id = "projects/${var.project_id}/secrets/HA_TOKEN"
 }
 
-# GITHUB_DISPATCH_TOKEN is made by scripts/setup-telegram-webhook.ps1 with the real
-# token as its first version (terraform apply is blocked on the owner's PC), so adopt it too.
-import {
-  to = google_secret_manager_secret.app["GITHUB_DISPATCH_TOKEN"]
-  id = "projects/${var.project_id}/secrets/GITHUB_DISPATCH_TOKEN"
-}
-
 resource "google_secret_manager_secret_version" "auth_secret" {
   secret      = google_secret_manager_secret.app["AUTH_SECRET"].id
   secret_data = random_password.auth_secret.result
@@ -100,11 +93,10 @@ resource "google_secret_manager_secret_version" "mail_ingest_key" {
 }
 
 # OAuth clients for personal accounts can't be created by API, so the real
-# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET / RISEUP_PAT / GITHUB_FEEDBACK_TOKEN / HA_TOKEN /
-# GITHUB_DISPATCH_TOKEN values are added by hand as new versions.
-# These placeholders only let Cloud Run start before that. HA_TOKEN and
-# GITHUB_DISPATCH_TOKEN have none: they already hold the real token, and a
-# placeholder would become "latest".
+# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET / RISEUP_PAT / GITHUB_FEEDBACK_TOKEN / HA_TOKEN
+# values are added by hand as new versions.
+# These placeholders only let Cloud Run start before that. HA_TOKEN has none: it
+# already holds the real token, and a placeholder would become "latest".
 resource "google_secret_manager_secret_version" "oauth_placeholder" {
   for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "GITHUB_FEEDBACK_TOKEN"])
   secret      = google_secret_manager_secret.app[each.value].id
@@ -180,6 +172,19 @@ resource "google_cloud_run_v2_service" "app" {
         value_source {
           secret_key_ref {
             secret  = google_secret_manager_secret.telegram.secret_id
+            version = "latest"
+          }
+        }
+      }
+
+      # Starting workflows (/api/cron/tick, Telegram answers) uses the same GitHub token
+      # as feedback issues: one fine-grained token for this repo with Issues and Actions
+      # read/write, so there is no second token to make by hand.
+      env {
+        name = "GITHUB_DISPATCH_TOKEN"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.app["GITHUB_FEEDBACK_TOKEN"].secret_id
             version = "latest"
           }
         }

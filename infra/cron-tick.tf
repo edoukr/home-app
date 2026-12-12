@@ -3,13 +3,9 @@
 # Scheduler free tier covers 3 jobs per billing account (riseup-sync + cron-tick = 2).
 # Nothing here runs always-on.
 #
-# Like riseup-sync, the service account has no project roles: the Cloud Run service is
-# public and the app checks the token's email and audience itself.
-
-resource "google_service_account" "cron_tick" {
-  account_id   = "cron-tick"
-  display_name = "App tick (Cloud Scheduler)"
-}
+# It signs in as the riseup-sync service account: the app's scheduler check
+# (isSchedulerToken in src/lib/riseup-auth.ts) accepts only that account's token.
+# The account has no project roles; the app checks the token's email and audience.
 
 resource "google_cloud_scheduler_job" "cron_tick" {
   name        = "cron-tick"
@@ -27,7 +23,7 @@ resource "google_cloud_scheduler_job" "cron_tick" {
     uri         = "${local.app_canonical_url}/api/cron/tick"
 
     oidc_token {
-      service_account_email = google_service_account.cron_tick.email
+      service_account_email = google_service_account.riseup_sync.email
       audience              = local.app_canonical_url
     }
   }
