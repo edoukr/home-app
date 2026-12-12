@@ -18,7 +18,13 @@ const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly Settings
           { name: "מתי פריט עולה לרשימה", href: "/settings/shopping" },
         ],
       },
-      { title: "מלאי", rows: [{ name: "מה האפליקציה למדה", line: "כמה מהר נגמרים הפריטים", href: "/settings/learned" }] },
+      {
+        title: "מלאי",
+        rows: [
+          { name: "מה האפליקציה למדה", line: "כמה מהר נגמרים הפריטים", href: "/settings/learned" },
+          { name: "רשימת התחלה", href: "/inventory/starter" },
+        ],
+      },
     ],
   },
   office: {

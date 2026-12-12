@@ -16,6 +16,7 @@ export function RoomBand({
   paint,
   title,
   meta,
+  extra,
   onMore,
   children,
 }: {
@@ -23,6 +24,8 @@ export function RoomBand({
   paint: Paint;
   title: string;
   meta?: React.ReactNode;
+  /** Shown first in the settings sheet (the kitchen's "לפי קטגוריה / לפי חנות"). */
+  extra?: React.ReactNode;
   onMore?: () => void;
   children?: React.ReactNode;
 }) {
@@ -38,6 +41,7 @@ export function RoomBand({
       {children}
       {open && (
         <Sheet title={sheet.title} onClose={() => setOpen(false)}>
+          {extra}
           {sheet.groups.map((g) => (
             <section key={g.title} className="sheet-group" aria-label={g.title}>
               <h3>{g.title}</h3>

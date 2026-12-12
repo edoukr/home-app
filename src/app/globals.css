@@ -640,9 +640,11 @@ span.month-step { border-color: transparent; }
 .inv-menu-item { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--ink-soft); background: none; color: var(--ink); font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
 .inv-menu-item:last-child { border-bottom: 0; }
 .inv-menu-item input[type="checkbox"] { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
-.inv-modes { margin: 4px 0 12px; }
-.inv-modes .chip-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.inv-modes .chip-btn[aria-current="page"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+/* Segmented control: one of a few modes, joined keys. The chosen one is ink. */
+.seg { display: flex; margin: 4px 0 12px; border: 1.5px solid var(--ink); border-block-end-width: 4px; border-radius: var(--radius); overflow: hidden; }
+.seg > * { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; }
+.seg > * + * { border-inline-start: 1.5px solid var(--ink); }
+.seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .inv-qty-wrap { display: grid; justify-items: end; gap: 4px; flex: none; }
 .inv-qty { display: flex; align-items: center; min-height: 44px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .inv-qty input { width: 4.5em; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-align: center; }
@@ -809,7 +811,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 }
 .expense-form textarea { width: 100%; }
 .confirm-inline .button { width: auto; }
-.inv-view { margin-top: 16px; }
+.inv-view { margin: 0; }
 
 /* ---------- Settings ---------- */
 .feedback-footer { display: flex; justify-content: center; padding: 8px 16px 24px; }
@@ -1450,11 +1452,6 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .chore-skip { align-self: start; justify-self: start; inline-size: auto; font-size: 0.85rem; padding-inline: 8px; margin-block-start: 6px; justify-content: flex-start; }
 
 /* ---------- Inventory dashboard ---------- */
-.inv-tiles { display: grid; gap: 8px; margin-top: 8px; }
-.inv-tile { display: block; padding: 12px; border-radius: var(--radius); background: var(--card, transparent); border: 1px solid var(--line, currentColor); color: var(--ink); }
-.inv-tile-title { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 1rem; font-weight: 700; }
-.inv-tile-names { display: block; margin-top: 4px; color: var(--ink-soft); }
-.inv-tile-link { text-decoration: none; }
 .inv-filter { margin: 8px 0 0; }
 .inv-pick { justify-content: flex-start; cursor: pointer; }
 .inv-pick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
