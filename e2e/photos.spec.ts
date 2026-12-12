@@ -97,7 +97,13 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   ]);
   await expect(work.getByRole("img")).toHaveCount(2);
   await work.getByRole("button", { name: "פתיחת תמונה: בעבודה: תמונה 1" }).click();
+  const viewerNav = page.locator(".photo-viewer-nav");
+  await expect(viewerNav).toContainText("1 מתוך 2");
+  await expect(viewerNav.getByRole("button", { name: "התמונה הבאה" })).toHaveText("←");
+  await expect(viewerNav.getByRole("button", { name: "התמונה הקודמת" })).toHaveText("→");
+  await expect(viewerNav.getByRole("button", { name: "התמונה הקודמת" })).toBeDisabled();
   await page.getByRole("button", { name: "התמונה הבאה" }).click();
+  await expect(viewerNav).toContainText("2 מתוך 2");
   await expect(page.getByRole("dialog", { name: "תמונה" }).getByRole("img", { name: "בעבודה: תמונה 2" })).toBeVisible();
   await shot(page, "project-photos");
   await page.getByRole("button", { name: "סגירה" }).click();

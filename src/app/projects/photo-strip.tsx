@@ -69,12 +69,12 @@ export function PhotoStrip({ photos, actions }: { photos: StripPhoto[]; actions:
             <button type="button" className="photo-viewer-close" onClick={close} aria-label="סגירה">✕</button>
             {photos.length > 1 && (
               <div className="photo-viewer-nav">
-                <button type="button" aria-label="התמונה הבאה" disabled={open >= photos.length - 1} onClick={() => setOpen(open + 1)}>
-                  ›
-                </button>
-                <span>{open + 1} / {photos.length}</span>
                 <button type="button" aria-label="התמונה הקודמת" disabled={open <= 0} onClick={() => setOpen(open - 1)}>
-                  ‹
+                  →
+                </button>
+                <span>{open + 1} מתוך {photos.length}</span>
+                <button type="button" aria-label="התמונה הבאה" disabled={open >= photos.length - 1} onClick={() => setOpen(open + 1)}>
+                  ←
                 </button>
               </div>
             )}
