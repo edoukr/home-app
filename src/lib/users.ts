@@ -80,16 +80,6 @@ export async function loadOtherUsers(db: Db, me: string): Promise<Payer[]> {
   return (await loadPeople(db)).filter((p) => p.email !== me);
 }
 
-/** An edit's requested payer if it is me or a known user, else "" (leave the payer as it was). */
-export function allowedPayer(me: string, requested: string, others: Payer[]): string {
-  return requested === me || others.some((o) => o.email === requested) ? requested : "";
-}
-
-/** Who paid: the requested user if it is me or a known user, else me. */
-export function resolvePayer(me: string, requested: string, others: Payer[]): string {
-  return others.some((o) => o.email === requested) ? requested : me;
-}
-
 export const DISPLAY_NAME_ERROR = "שם קצר, בלי @";
 export const DISPLAY_NAME_MAX = 20;
 

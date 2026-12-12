@@ -7,17 +7,14 @@ import { useActionState } from "react";
 import { dateText, formatDate, shiftDay } from "@/lib/dates";
 import type { CategoryHints } from "@/lib/category-hints";
 import { categoryForNote } from "@/lib/category-hints";
-import type { Payer } from "@/lib/users";
 import { saveExpense, type FormState } from "./actions";
 
-export type ExpenseValues = { amount: string; category: string; note: string; date: string; paidBy: string };
+export type ExpenseValues = { amount: string; category: string; note: string; date: string };
 
 export function ExpenseForm({
   categories,
   initial,
   today,
-  me,
-  others = [],
   id,
   hints,
   from,
@@ -31,10 +28,6 @@ export function ExpenseForm({
   initial: ExpenseValues;
   /** Today's date (YYYY-MM-DD, Asia/Jerusalem). */
   today: string;
-  /** Signed-in user's email and first name. Only for a new expense. */
-  me?: Payer;
-  /** The other user(s). With none, the "who paid" toggle is hidden. */
-  others?: Payer[];
   /** Set when editing. */
   id?: string;
   /** New expense only: common categories first, pre-select, pick from the note. */
@@ -59,7 +52,6 @@ export function ExpenseForm({
     first.scrollIntoView({ block: "center" });
     first.focus({ preventScroll: true });
   }, [state]);
-  const payers = me && others.length > 0 ? [me, ...others] : [];
 
   return (
     <form ref={formRef} action={action} className="expense-form" noValidate>
@@ -115,25 +107,6 @@ export function ExpenseForm({
         </div>
         {e.category && <small className="field-error" role="alert">{e.category}</small>}
       </fieldset>
-
-      {payers.length > 0 && (
-        <fieldset className="field">
-          <legend>מי שילם</legend>
-          <div className="chips">
-            {payers.map((p) => (
-              <label key={p.email} className="chip">
-                <input
-                  type="radio"
-                  name="paidBy"
-                  value={p.email}
-                  defaultChecked={(v.paidBy || me!.email) === p.email}
-                />
-                <span>{p.email === me!.email ? "אני" : p.name}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
 
       <fieldset className="field">
         <legend>מתי</legend>

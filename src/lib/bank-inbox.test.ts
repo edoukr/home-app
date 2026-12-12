@@ -5,11 +5,6 @@ import {
   agorotText,
   approveAll,
   approveTransaction,
-  defaultPayer,
-  loadAccountPayers,
-  listAccountRows,
-  saveAccountPayers,
-  rememberPayer,
   countPending,
   ignoreTransaction,
   listPending,
@@ -148,54 +143,12 @@ describe("approve / ignore", () => {
     expect(await approveAll(createMemoryDb(), "me")).toBe(0);
   });
 
-  it("remembers the last payer per account and approve-all uses it", async () => {
+  it("approve all records whoever approves, whatever the account", async () => {
     const repo = db.repo<BankTransaction>("bank-transactions");
     await repo.set("a", tx({ accountNickname: "ויזה/דפנה" }));
-    await repo.set("n", tx({ accountNickname: "" }));
-    await rememberPayer(db, "a", "dafna@x.com");
-    await rememberPayer(db, "n", "dafna@x.com");
-    await rememberPayer(db, "zzz", "dafna@x.com");
-    expect(await loadAccountPayers(db)).toEqual({ "ויזה/דפנה": "dafna@x.com" });
-    await repo.set("b", tx({ accountNickname: "ויזה/דפנה" }));
-    await repo.set("c", tx({ accountNickname: "אחר" }));
-    expect(await approveAll(db, "edo@x.com", NOW, ["edo@x.com", "dafna@x.com"])).toBe(4);
-    const paid = (await db.repo<Expense>("expenses").list()).map((e) => e.paidBy).sort();
-    expect(paid).toEqual(["dafna@x.com", "dafna@x.com", "edo@x.com", "edo@x.com"]);
-  });
-  it("lists accounts and saves their owners", async () => {
-    const repo = db.repo<BankTransaction>("bank-transactions");
-    await repo.set("a", tx({ accountNickname: "ויזה/דפנה", status: "approved" }));
-    await repo.set("b", tx({ accountNickname: "ויזה/דפנה" }));
-    await repo.set("c", tx({ accountNickname: "אשראי עדן" }));
-    await repo.set("d", tx({ accountNickname: "" }));
-    const known = ["edo@x.com", "dafna@x.com"];
-    expect((await listAccountRows(db)).map((r) => r.account).sort()).toEqual(["אשראי עדן", "ויזה/דפנה"].sort());
-    expect(
-      await saveAccountPayers(
-        db,
-        [
-          { account: "ויזה/דפנה", paidBy: "dafna@x.com" },
-          { account: "אשראי עדן", paidBy: "stranger@x.com" },
-          { account: "לא קיים", paidBy: "edo@x.com" },
-        ],
-        known,
-      ),
-    ).toBe(1);
-    expect(await loadAccountPayers(db)).toEqual({ "ויזה/דפנה": "dafna@x.com" });
-    expect((await listAccountRows(db)).find((r) => r.account === "ויזה/דפנה")?.paidBy).toBe("dafna@x.com");
-    expect((await listAccountRows(db)).find((r) => r.account === "אשראי עדן")?.paidBy).toBe("");
-    // A saved owner is used when approving.
-    expect(await approveAll(db, "edo@x.com", NOW, known)).toBe(3);
-    const paid = (await db.repo<Expense>("expenses").list()).map((e) => e.paidBy).sort();
-    expect(paid).toEqual(["dafna@x.com", "edo@x.com", "edo@x.com"].sort());
-    // An empty choice clears it.
-    await saveAccountPayers(db, [{ account: "ויזה/דפנה", paidBy: "" }], known);
-    expect(await loadAccountPayers(db)).toEqual({});
-  });
-  it("default payer falls back to me for unknown or removed people", () => {
-    const known = ["me", "she"];
-    expect(defaultPayer("v", { v: "she" }, known, "me")).toBe("she");
-    expect(defaultPayer("v", { v: "gone" }, known, "me")).toBe("me");
-    expect(defaultPayer("w", { v: "she" }, known, "me")).toBe("me");
+    await repo.set("b", tx({ accountNickname: "אחר" }));
+    expect(await approveAll(db, "edo@x.com", NOW)).toBe(2);
+    const paid = (await db.repo<Expense>("expenses").list()).map((e) => e.paidBy);
+    expect(paid).toEqual(["edo@x.com", "edo@x.com"]);
   });
 });

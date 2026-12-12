@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { approveAll, approveTransaction, rememberPayer, ignoreTransaction, listPending } from "@/lib/bank-inbox";
+import { approveAll, approveTransaction, ignoreTransaction, listPending } from "@/lib/bank-inbox";
 import { approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { approvedFlash, approvedLanding } from "@/lib/expense-flash";
 import { todayIso } from "@/lib/expenses";
-import { loadOtherUsers, resolvePayer } from "@/lib/users";
+import { loadOtherUsers } from "@/lib/users";
 import { setFlash } from "../flash-cookie";
 
 async function me(): Promise<string> {
@@ -25,11 +25,9 @@ function done(to = "/expenses/inbox") {
 export async function approveAction(formData: FormData) {
   const email = await me();
   const db = getDb();
-  const paidBy = resolvePayer(email, String(formData.get("paidBy") ?? ""), await loadOtherUsers(db, email));
   const id = String(formData.get("id") ?? "");
-  if ((await approveTransaction(db, id, paidBy, String(formData.get("category") ?? ""))) === "ok") {
-    await rememberPayer(db, id, paidBy);
-    await rememberBusiness(db, id, String(formData.get("category") ?? ""), paidBy);
+  if ((await approveTransaction(db, id, email, String(formData.get("category") ?? ""))) === "ok") {
+    await rememberBusiness(db, id, String(formData.get("category") ?? ""), email);
   }
   done();
 }
@@ -57,8 +55,7 @@ export async function approveAllAction() {
   const email = await me();
   const db = getDb();
   const dates = (await listPending(db)).map((tx) => tx.date);
-  const known = [email, ...(await loadOtherUsers(db, email)).map((p) => p.email)];
-  const count = await approveAll(db, email, new Date(), known);
+  const count = await approveAll(db, email);
   const flash = approvedFlash(count, dates, todayIso(new Date()));
   await setFlash(flash);
   done(approvedLanding(flash, (await listPending(db)).length));

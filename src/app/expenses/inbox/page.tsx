@@ -1,10 +1,10 @@
 import { BackLink } from "@/app/back-link";
 import { auth } from "@/auth";
-import { firstName, loadOtherUsers, type Payer } from "@/lib/users";
+import { loadOtherUsers } from "@/lib/users";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { defaultPayer, groupByDay, loadAccountPayers, listPending, toInboxRow } from "@/lib/bank-inbox";
+import { groupByDay, listPending, toInboxRow } from "@/lib/bank-inbox";
 import { knownChoice, loadBusinessChoices } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { CATEGORIES, todayIso } from "@/lib/expenses";
@@ -17,13 +17,8 @@ export default async function InboxPage() {
   await connection();
   if (!riseupConfigured()) notFound();
   const today = todayIso(new Date());
-  const session = await auth();
-  const me = session?.user?.email ?? "";
-  const payers: Payer[] = me
-    ? [{ email: me, name: firstName(session?.user?.name, me) }, ...(await loadOtherUsers(getDb(), me))]
-    : [];
-  const remembered = await loadAccountPayers(getDb());
-  const known = payers.map((p) => p.email);
+  const me = (await auth())?.user?.email ?? "";
+  const known = me ? [me, ...(await loadOtherUsers(getDb(), me)).map((p) => p.email)] : [];
   const choices = await loadBusinessChoices(getDb());
   const choiceOf = (key: string) => knownChoice(key, choices, known);
   const rows = (await listPending(getDb())).map((tx) => toInboxRow(tx, today));
@@ -74,17 +69,6 @@ export default async function InboxPage() {
                             <select name="category" key={choiceOf(r.businessKey)?.category ?? r.category} defaultValue={choiceOf(r.businessKey)?.category ?? r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
                               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
-                            {payers.length > 1 && (
-                              <select
-                                key={choiceOf(r.businessKey)?.paidBy ?? defaultPayer(r.account, remembered, known, me)}
-                                name="paidBy"
-                                defaultValue={choiceOf(r.businessKey)?.paidBy ?? defaultPayer(r.account, remembered, known, me)}
-                                className="inbox-chip" aria-label={`מי שילם: ${r.business}`}>
-                                {payers.map((p) => (
-                                  <option key={p.email} value={p.email}>{p.email === me ? "אני" : p.name}</option>
-                                ))}
-                              </select>
-                            )}
                             {choiceOf(r.businessKey) && <small>מוכר מהפעם הקודמת</small>}
                             {r.installment &&<small>{r.installment}</small>}
                             {r.duplicate && <small>כנראה כבר נרשם</small>}

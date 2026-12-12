@@ -455,14 +455,6 @@ span.month-step { border-color: transparent; }
 
 .section-title { margin: 28px 0 10px; font-size: 1.15rem; font-weight: 700; }
 
-.split-bar { display: flex; gap: 3px; height: 16px; }
-/* Ochre and sky are light on paper: an ink outline keeps them above 3:1. Names always sit beside the color. */
-.split-segment { flex-basis: 0; min-width: 4px; background: var(--ochre); border: 1.5px solid var(--ink); border-radius: var(--radius); }
-.split-segment[data-i="1"], .swatch[data-i="1"] { background: var(--sky); }
-.split-segment[data-i="2"], .swatch[data-i="2"] { background: var(--sage); }
-.split-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 700; }
-.swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; background: var(--ochre); border: 1.5px solid var(--ink); border-radius: var(--radius); }
-
 .cat-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .cat-link {
   display: grid;

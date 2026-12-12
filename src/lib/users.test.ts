@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { SEEN_EVERY_MINUTES, allowedPayer, cleanDisplayName, firstName, loadFirstNames, loadMyName, loadOtherUsers, loadPeople, recordSignIn, resolvePayer, touchLastSeen, userName, type User } from "./users";
+import { SEEN_EVERY_MINUTES, cleanDisplayName, firstName, loadFirstNames, loadMyName, loadOtherUsers, loadPeople, recordSignIn, touchLastSeen, userName, type User } from "./users";
 
 describe("firstName", () => {
   it("takes the first word", () => expect(firstName("  דנה  כהן ", "d@x.com")).toBe("דנה"));
@@ -43,7 +43,7 @@ describe("loadFirstNames", () => {
   });
 });
 
-describe("loadOtherUsers / resolvePayer", () => {
+describe("loadOtherUsers", () => {
   it("lists everyone except me, with first names", async () => {
     const db = createMemoryDb();
     await recordSignIn(db, "me@x.com", "Me Self");
@@ -53,19 +53,6 @@ describe("loadOtherUsers / resolvePayer", () => {
       { email: "b@x.com", name: "Bob" },
       { email: "z@x.com", name: "Zed" },
     ]);
-  });
-  it("accepts only me or a known user", () => {
-    const others = [{ email: "b@x.com", name: "Bob" }];
-    expect(resolvePayer("me@x.com", "b@x.com", others)).toBe("b@x.com");
-    expect(resolvePayer("me@x.com", "evil@x.com", others)).toBe("me@x.com");
-    expect(resolvePayer("me@x.com", "", others)).toBe("me@x.com");
-  });
-  it("on an edit, keeps the old payer unless the request is me or a known user", () => {
-    const others = [{ email: "b@x.com", name: "Bob" }];
-    expect(allowedPayer("me@x.com", "b@x.com", others)).toBe("b@x.com");
-    expect(allowedPayer("me@x.com", "me@x.com", others)).toBe("me@x.com");
-    expect(allowedPayer("me@x.com", "evil@x.com", others)).toBe("");
-    expect(allowedPayer("me@x.com", "", others)).toBe("");
   });
 });
 

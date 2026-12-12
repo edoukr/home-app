@@ -74,10 +74,10 @@ describe("texts", () => {
     expect(qtyText(item("a", { counted: false, state: "out", want: 3 }))).toBe("");
   });
   it("lineSub and lineLabel", () => {
-    expect(lineSub({ note: "", addedBy: "" })).toBe("");
-    expect(lineSub({ note: "3%", addedBy: "" })).toBe("3%");
-    expect(lineSub({ note: "3%", addedBy: "דנה" })).toBe("3% · הוסיף: דנה");
-    expect(lineSub({ note: "", addedBy: "דנה" })).toBe("הוסיף: דנה");
+    expect(lineSub({ note: "" })).toBe("");
+    expect(lineSub({ note: "3%" })).toBe("3%");
+    // Never who added it, even when the line carries a name.
+    expect(lineSub({ note: "3%", addedBy: "דנה" } as Parameters<typeof lineSub>[0])).toBe("3%");
     expect(lineLabel({ name: "חלב", qty: "×2" })).toBe("חלב ×2");
     expect(lineLabel({ name: "חלב", qty: "" })).toBe("חלב");
   });

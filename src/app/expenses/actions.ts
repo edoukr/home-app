@@ -10,7 +10,6 @@ import { addExpense, deleteExpense, restoreExpense, todayIso, updateExpense, typ
 import { recordAdd } from "@/lib/usage-events";
 import { userLabel } from "@/lib/web-metrics";
 import { setFlash } from "./flash-cookie";
-import { allowedPayer, loadOtherUsers, resolvePayer } from "@/lib/users";
 
 export type FormState = {
   errors?: Partial<Record<ExpenseField, string>>;
@@ -24,7 +23,7 @@ export type FormState = {
 export async function saveExpense(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = (await auth())?.user?.email;
   const values = Object.fromEntries(
-    ["amount", "category", "note", "date", "paidBy"].map((k) => [k, String(formData.get(k) ?? "")]),
+    ["amount", "category", "note", "date"].map((k) => [k, String(formData.get(k) ?? "")]),
   );
   if (!email) return { errors: { amount: "צריך להתחבר מחדש" }, values };
   // "Save as a new expense" after the old one was deleted: same form, without the id.
@@ -32,12 +31,10 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
   const asNew = !!formData.get("asNew");
   const id = String(formData.get("id") ?? "");
   const db = getDb();
-  const others = await loadOtherUsers(db, email);
-  let result = id
-    ? await updateExpense(db, id, values, new Date(), email, allowedPayer(email, values.paidBy, others))
-    : await addExpense(db, resolvePayer(email, values.paidBy, others), values);
+  // The house is one unit: the payer is never asked. `paidBy` only records who entered it.
+  let result = id ? await updateExpense(db, id, values, new Date(), email) : await addExpense(db, email, values);
   if (id && asNew && "notFound" in result) {
-    result = await addExpense(db, resolvePayer(email, values.paidBy, others), values, new Date(), "manual", id);
+    result = await addExpense(db, email, values, new Date(), "manual", id);
   }
   const from = safeFrom(formData.get("from"));
   if (result.ok) {

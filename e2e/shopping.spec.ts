@@ -87,7 +87,10 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await expect(section.getByRole("heading", { name: store, level: 2 })).toBeVisible();
     await expect(section.getByRole("heading", { name: `פרויקט: ${project}`, level: 3 })).toBeVisible({ timeout: 15_000 });
     await expect(line(page, `${milk} ×3`)).toBeVisible();
-    await expect(section).toContainText("3% · הוסיף: Test");
+    await expect(section).toContainText("3%");
+    // The house is one unit: no first name on the list.
+    await expect(page.getByRole("main")).not.toContainText("הוסיף");
+    await expect(page.getByRole("main")).not.toContainText("· Test");
     await expect(section.getByRole("button", { name: /סיימנו קניות/ })).toHaveCount(0);
 
     // Tick two: struck through, and the ticked item sinks below the open one.

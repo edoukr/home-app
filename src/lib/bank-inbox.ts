@@ -116,65 +116,11 @@ export async function ignoreTransaction(db: Db, id: string): Promise<DecisionRes
   return (await claim(db, id, "ignored")) ? "ok" : "missing";
 }
 
-type AccountPayer = { id: string; paidBy: string };
-const payerRepo = (db: Db) => db.repo<AccountPayer>("bank-account-payers");
-const accountKey = (account: string) => encodeURIComponent(account);
-
-/** Remember who paid for this transaction's card/account, so the next one defaults to them. */
-export async function rememberPayer(db: Db, txId: string, paidBy: string): Promise<void> {
-  const tx = await repoOf(db).get(txId);
-  if (tx?.accountNickname) await payerRepo(db).set(accountKey(tx.accountNickname), { paidBy });
-}
-
-/** Account name -> the last payer chosen for it. */
-export async function loadAccountPayers(db: Db): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const p of await payerRepo(db).list()) out[decodeURIComponent(p.id)] = p.paidBy;
-  return out;
-}
-
-export type AccountRow = { account: string; paidBy: string };
-
-/** Every card/account the bank has sent (any status), with its saved payer ("" = not set). */
-export async function listAccountRows(db: Db): Promise<AccountRow[]> {
-  const names = new Set<string>();
-  for (const tx of await repoOf(db).list()) if (tx.accountNickname) names.add(tx.accountNickname);
-  const saved = await loadAccountPayers(db);
-  return [...names].sort((a, b) => a.localeCompare(b, "he")).map((account) => ({ account, paidBy: saved[account] ?? "" }));
-}
-
-/** Save the owner of each card/account. Empty or unknown people clear the saved owner. Returns how many are set. */
-export async function saveAccountPayers(db: Db, choices: AccountRow[], known: string[]): Promise<number> {
-  const accounts = new Set((await listAccountRows(db)).map((r) => r.account));
-  let set = 0;
-  for (const { account, paidBy } of choices) {
-    if (!accounts.has(account)) continue;
-    if (known.includes(paidBy)) {
-      await payerRepo(db).set(accountKey(account), { paidBy });
-      set++;
-    } else await payerRepo(db).delete(accountKey(account));
-  }
-  return set;
-}
-
-/** The default payer for an account: the remembered one if still a known person, else `me`. */
-export function defaultPayer(account: string, remembered: Record<string, string>, known: string[], me: string): string {
-  const who = remembered[account];
-  return who !== undefined && known.includes(who) ? who : me;
-}
-
-/** Approve every pending one with its guessed category. Each goes to its account's last payer, else `paidBy`. */
-export async function approveAll(
-  db: Db,
-  paidBy: string,
-  now: Date = new Date(),
-  known: string[] = [paidBy],
-): Promise<number> {
+/** Approve every pending one with its guessed category, entered by `paidBy`. */
+export async function approveAll(db: Db, paidBy: string, now: Date = new Date()): Promise<number> {
   let approved = 0;
-  const remembered = await loadAccountPayers(db);
   for (const tx of await listPending(db)) {
-    const who = defaultPayer(tx.accountNickname, remembered, known, paidBy);
-    if ((await approveTransaction(db, tx.id, who, undefined, now)) === "ok") approved++;
+    if ((await approveTransaction(db, tx.id, paidBy, undefined, now)) === "ok") approved++;
   }
   return approved;
 }
