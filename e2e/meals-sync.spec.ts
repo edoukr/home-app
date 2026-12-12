@@ -1,14 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { shot, signIn, openAdd } from "./helpers";
-
-/** The number in "3 דברים לקנות" on the pantry tab. */
-async function pantryCount(page: Page): Promise<number> {
-  await page.goto("/inventory");
-  const tile = page.getByTestId("tile-out");
-  if ((await tile.count()) === 0) return 0;
-  const text = (await tile.getByRole("strong").textContent()) ?? "";
-  return Number(/\d+/.exec(text)![0]);
-}
 
 test("meal and shopping list agree: bought stays bought, past meals stay off the list", async ({ page }) => {
   await signIn(page);
@@ -91,18 +82,10 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   await expect(page.getByRole("link", { name: `מתנה ${id}`, exact: true }).first()).toBeVisible();
   await page.goto("/inventory/shopping");
 
-  // The pantry tab counts every line of the list, meal lines included.
-  // Other specs share the data, so read both until they agree.
-  await expect
-    .poll(async () => {
-      await page.goto("/inventory/shopping");
-      const lines = await page.getByRole("checkbox").count();
-      return (await pantryCount(page)) - lines;
-    })
-    .toBe(0);
   await shot(page, "pantry-count");
 
   // Clean up.
+  await page.goto("/inventory");
   await page.getByRole("link", { name: `מתנה ${id}`, exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await expect(page.getByTestId("delete-toast")).toBeVisible();

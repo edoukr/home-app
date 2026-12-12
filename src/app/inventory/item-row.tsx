@@ -16,7 +16,6 @@ export type RowData = {
   chip: string;
   tone: ChipTone;
   /** Small line: place · "ברשימה · לקנות 1" or "צריך 2" · rate. */
-  sub: string;
 };
 
 type Menu = { openId: string | null; setOpenId: (id: string | null) => void };
@@ -70,7 +69,6 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
           <input type="checkbox" checked={pick.checked} onChange={pick.onToggle} aria-label={`בחירה: ${item.name}`} />
           <span className="inv-info">
             <span className="inv-name">{item.name}</span>
-            <span className="inv-sub">{item.sub}</span>
           </span>
         </label>
       </li>
@@ -82,7 +80,6 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
       <div className="inv-row">
         <div className="inv-info">
           <Link href={`/inventory/${item.id}`} prefetch={false} className="inv-name">{item.name}</Link>
-          <span className="inv-sub">{item.sub}</span>
         </div>
         <StockChip item={item} />
         <button type="button" className="inv-more" aria-label={`פעולות: ${item.name}`} aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>

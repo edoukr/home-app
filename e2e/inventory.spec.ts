@@ -27,6 +27,13 @@ async function removeItem(page: Page, name: string) {
   await expect(page).toHaveURL(/\/inventory(\?|$)/);
 }
 
+/** A view button ("לפי קטגוריה" / "לפי חנות") in the kitchen "⋯" sheet; opens the sheet if it is closed. */
+async function viewButton(page: Page, name: string) {
+  const sheet = page.getByTestId("sheet");
+  if (!(await sheet.isVisible())) await page.getByTestId("room-more").click();
+  return sheet.getByRole("button", { name });
+}
+
 const row = (page: Page, name: string) => page.locator(".inv-item", { has: page.getByRole("link", { name, exact: true }) });
 const chip = (page: Page, name: string) => row(page, name).getByTestId("stock-chip");
 const menuButton = (page: Page, name: string) => page.getByRole("button", { name: `פעולות: ${name}`, exact: true });
@@ -60,7 +67,8 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
   // Every row shows its amount and what we need; nothing to buy yet. No buttons that change amounts on the row.
   await expect(chip(page, milk)).toHaveText("1");
   await expect(chip(page, milk)).not.toHaveClass(/inv-chip-low/);
-  await expect(row(page, milk)).toContainText("צריך 1");
+  // No small line under the name: the chip says it.
+  await expect(row(page, milk).locator(".inv-sub")).toHaveCount(0);
   await expect(chip(page, soap)).toHaveText("4");
   await expect(row(page, milk).getByRole("button", { name: /^(קניתי|נגמר|עוד|פחות)/ })).toHaveCount(0);
 
@@ -72,12 +80,10 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
   await page.goto("/inventory");
   await expect(chip(page, milk)).toHaveText("0");
   await expect(chip(page, milk)).toHaveClass(/inv-chip-low/);
-  await expect(row(page, milk)).toContainText("ברשימה · לקנות 1");
   await shot(page, "kitchen-ran-out");
-  // No separate "to buy" section: the item stays in its group, one line links to the shopping list.
+  // No separate "to buy" section and no summary tile: the item stays in its group, the קניות tab has the list.
   await expect(page.getByRole("heading", { name: "צריך לקנות" })).toHaveCount(0);
-  await expect(page.getByTestId("tile-out")).toHaveAttribute("href", "/inventory/shopping?from=%2Finventory");
-  await expect(page.getByTestId("tile-out")).toContainText("נגמר");
+  await expect(page.getByTestId("tile-out")).toHaveCount(0);
 
   await page.getByRole("button", { name: "קניות", exact: true }).click();
   await expect(page.getByTestId("shopping-list")).toContainText(milk);
@@ -366,7 +372,6 @@ test("units: flour in kg goes on the shopping list with its unit", async ({ page
   const name = `קמח ${Date.now()}`;
   await addItem(page, { name, place: "מזווה", unit: "ק״ג", amount: "3", want: "2" });
   await expect(chip(page, name)).toHaveText("3 ק״ג");
-  await expect(row(page, name)).toContainText("צריך 2 ק״ג");
   await setCount(page, name, "0");
   await page.goto("/inventory");
   await expect(chip(page, name)).toHaveText("0 ק״ג");
@@ -455,20 +460,20 @@ test("categories: guess from the name, group both ways, grouped shopping list", 
   await expect(page.getByRole("heading", { name: /^מוצרי חלב וביצים \(\d+\)$/, level: 2 })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^ניקיון \(\d+\)$/, level: 2 })).toBeVisible();
 
-  // By store, and the choice sticks after a reload.
-  await page.getByRole("button", { name: "לפי חנות" }).click();
-  await expect(page.getByRole("button", { name: "לפי חנות" })).toHaveAttribute("aria-pressed", "true");
+  // By store, and the choice sticks after a reload. The choice lives in the kitchen "⋯" sheet.
+  await viewButton(page, "לפי חנות").then((b) => b.click());
+  await expect(await viewButton(page, "לפי חנות")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "לפי מקום" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /^בלי חנות \(\d+\)$/, level: 2 })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "לפי חנות" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "לפי קטגוריה" }).click();
-  await expect(page.getByRole("button", { name: "לפי קטגוריה" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: /^בלי חנות \(\d+\)$/, level: 2 })).toBeVisible();
+  await expect(await viewButton(page, "לפי חנות")).toHaveAttribute("aria-pressed", "true");
+  await (await viewButton(page, "לפי קטגוריה")).click();
+  await expect(await viewButton(page, "לפי קטגוריה")).toHaveAttribute("aria-pressed", "true");
 
   // An old cookie value falls back to category.
   await page.context().addCookies([{ name: "inventory-view", value: "place", url: page.url() }]);
   await page.reload();
-  await expect(page.getByRole("button", { name: "לפי קטגוריה" })).toHaveAttribute("aria-pressed", "true");
+  await expect(await viewButton(page, "לפי קטגוריה")).toHaveAttribute("aria-pressed", "true");
 
   for (const name of [milk, cheese, soap]) await removeItem(page, name);
 });
@@ -678,12 +683,14 @@ test("edit page: צריך and משלימים עד; below צריך it goes on the
   await shot(page, "inventory-edit-need");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory(\?|$)/);
-  await expect(row(page, name)).toContainText("צריך 4");
   await expect(chip(page, name)).not.toHaveClass(/inv-chip-low/);
   await setCount(page, name, "2");
   await page.goto("/inventory");
   await expect(chip(page, name)).toHaveClass(/inv-chip-low/);
-  await expect(row(page, name)).toContainText("לקנות 10");
+  // It buys up to משלימים עד: the shopping list line says how many.
+  await page.goto("/inventory/shopping");
+  await expect(page.getByRole("checkbox", { name: `${name} ×10` })).toBeVisible();
+  await page.goto("/inventory");
 
   // צריך above משלימים עד is refused.
   await page.getByRole("link", { name, exact: true }).first().click();

@@ -1,4 +1,3 @@
-import { withFrom } from "@/lib/nav";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -14,15 +13,11 @@ import {
   parseViewMode,
   rowChipText,
   STATE_LABELS,
-  subText,
   suggestions,
   VIEW_COOKIE,
   type Item,
 } from "@/lib/inventory";
-import { applyFilter, buildDashboard, filterHref, moreText, parseFilter } from "@/lib/inventory-dashboard";
-import { daysLeft, daysLeftText, loadRates, type Rates } from "@/lib/inventory-usage";
-import { loadSyncedSections } from "@/lib/meals";
-import { allLines } from "@/lib/shopping";
+import { daysLeft, daysLeftText, loadRates } from "@/lib/inventory-usage";
 import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmount, formatQuantity, stepFor } from "@/lib/units";
 import { STARTER_TITLE } from "@/lib/starter-pantry";
@@ -36,7 +31,8 @@ import { BoughtList, type BoughtRow } from "./bought-list";
 import { ItemGroups } from "./item-groups";
 import { DeleteToast } from "./delete-toast";
 
-function rowData(item: Item, rates: Rates): RowData {
+/** A "מה יש" row: the name, the amount chip and "⋯". No small line under the name (less text, 2026-12-12). */
+function rowData(item: Item): RowData {
   return {
     id: item.id,
     name: item.name,
@@ -44,7 +40,6 @@ function rowData(item: Item, rates: Rates): RowData {
     onList: needsBuying(item),
     chip: rowChipText(item),
     tone: chipTone(item),
-    sub: subText(item, rates[item.id]),
   };
 }
 
@@ -84,24 +79,30 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const settings = await loadSettings(db);
   const [items, rates, stores] = await Promise.all([listItems(db), loadRates(db, new Date(), settings.windowDays), listStores(db)]);
   const now = new Date();
-  const onList = allLines(await loadSyncedSections(db, now, { items })).length;
   const maybe = suggestions(items, rates, settings.soonDays, now);
   // Items stay in their group when they get low: only the chip turns pink.
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
   const query = await searchParams;
-  const filter = parseFilter(query.show);
-  const dash = buildDashboard(items, rates, settings.soonDays, now, onList);
-  const shownItems = applyFilter(items, filter);
   const mode = parseListMode(query.mode);
   const grouped =
     view === "category"
-      ? groupByCategory(shownItems).map((g) => ({ key: g.category, items: g.items }))
-      : groupByStore(shownItems, stores).map((g) => ({ key: g.label, items: g.items }));
-  const groups = grouped.map((g) => ({ key: g.key, rows: g.items.map((i) => rowData(i, rates)) }));
+      ? groupByCategory(items).map((g) => ({ key: g.category, items: g.items }))
+      : groupByStore(items, stores).map((g) => ({ key: g.label, items: g.items }));
+  const groups = grouped.map((g) => ({ key: g.key, rows: g.items.map(rowData) }));
 
   return (
     <main>
-      <RoomBand room="kitchen" paint="sage" title="מטבח" />
+      <RoomBand
+        room="kitchen"
+        paint="sage"
+        title="מטבח"
+        extra={
+          <form action={setViewAction} className="seg inv-view" aria-label="תצוגה">
+            <button type="submit" name="view" value="category" aria-pressed={view === "category"}>לפי קטגוריה</button>
+            <button type="submit" name="view" value="store" aria-pressed={view === "store"}>לפי חנות</button>
+          </form>
+        }
+      />
       <RoomTabs room="kitchen" current="inventory" />
       <BottomAction href="/inventory/new">+ פריט</BottomAction>
 
@@ -122,9 +123,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         </div>
       ) : (
         <>
-        <nav className="chips inv-modes" aria-label="מצב הרשימה">
+        <nav className="seg inv-modes" aria-label="מצב הרשימה">
           {MODES.map((m) => (
-            <Link key={m.mode} href={m.href} className="chip-btn" aria-current={mode === m.mode ? "page" : undefined} replace scroll={false}>
+            <Link key={m.mode} href={m.href} aria-current={mode === m.mode ? "page" : undefined} replace scroll={false}>
               {m.label}
             </Link>
           ))}
@@ -139,19 +140,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           />
         ) : (
         <SheetProvider>
-          <div className="inv-tiles" data-testid="inv-tiles">
-            {dash.out && (
-              <Link href={withFrom("/inventory/shopping", "/inventory")} className="inv-tile inv-tile-link" aria-label={`נגמר: ${dash.out.count}`} data-testid="tile-out">
-                <span className="inv-tile-title">נגמר <strong>{dash.out.count}</strong></span>
-                <span className="inv-tile-names">{dash.out.names.join(", ")} {moreText(dash.out.more)}</span>
-              </Link>
-            )}
-          </div>
-          {filter && (
-            <p className="inv-filter">
-              <Link href={filterHref(null)} data-testid="clear-filter">הצגת הכול</Link>
-            </p>
-          )}
           {maybe.length > 0 && (
             <section aria-labelledby="inv-maybe" className="inv-maybe">
               <h2 id="inv-maybe" className="section-title">אולי נגמר?</h2>
@@ -162,10 +150,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               </ul>
             </section>
           )}
-          <form action={setViewAction} className="chips inv-view" aria-label="תצוגה">
-            <button type="submit" name="view" value="category" className="chip-btn" aria-pressed={view === "category"}>לפי קטגוריה</button>
-            <button type="submit" name="view" value="store" className="chip-btn" aria-pressed={view === "store"}>לפי חנות</button>
-          </form>
           <ItemGroups groups={groups} />
         </SheetProvider>
         )}

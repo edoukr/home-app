@@ -21,29 +21,22 @@ async function removeItem(page: Page, name: string) {
   await expect(page).toHaveURL(/\/inventory(\?|$)/);
 }
 
-test("dashboard tiles filter the list and hide when empty", async ({ page }) => {
+test("the pantry top has only the mode switch: no tiles, no summary line", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
   const milk = `חלב ${id}`;
   const cheese = `גבינה ${id}`;
   await addItem(page, { name: milk, place: "מקרר", amount: "2" });
   await addItem(page, { name: cheese, place: "מקרר", amount: "0", want: "1" });
-  // No count of what is at home: it was noise.
   await expect(page.getByText("בבית עכשיו")).toHaveCount(0);
-
-  // Nothing is about to run out yet: no tile.
-  await expect(page.getByTestId("tile-maybe")).toHaveCount(0);
-
-  // "נגמר" lists the empty item, and tapping it filters the list to what is out.
-  const out = page.getByTestId("tile-out");
-  await expect(out).toContainText(cheese);
+  await expect(page.getByTestId("tile-out")).toHaveCount(0);
+  await expect(page.getByTestId("inv-tiles")).toHaveCount(0);
+  // The empty item is still easy to spot: its chip is rose.
+  await expect(stockChip(page, cheese)).toHaveClass(/inv-chip-low/);
+  // Above the list: one segmented control, and the view choice is not on the page.
+  await expect(page.getByRole("navigation", { name: "מצב הרשימה" }).getByRole("link")).toHaveText(["מה יש", "ספירה", "קניתי"]);
+  await expect(page.getByRole("button", { name: "לפי חנות" })).toHaveCount(0);
   await shot(page, "inventory-dashboard");
-  // The card is the only summary and it opens the shopping list.
-  await expect(out).toHaveAttribute("href", /\/inventory\/shopping/);
-  await out.click();
-  await expect(page).toHaveURL(/\/inventory\/shopping/);
-  await page.goto("/inventory");
-  await expect(page.getByRole("link", { name: milk, exact: true })).toBeVisible();
 
   for (const name of [milk, cheese]) await removeItem(page, name);
 });
@@ -56,7 +49,7 @@ test("with 7 items out, the first pantry row is on the first screen", async ({ p
   await page.goto("/inventory");
 
   // One summary; each empty row is rose, with only the "⋯" menu.
-  await expect(page.getByTestId("tile-out")).toContainText("נגמר");
+  await expect(page.getByTestId("tile-out")).toHaveCount(0);
   await expect(page.getByText("דברים לקנות")).toHaveCount(0);
   await expect(stockChip(page, names[0])).toHaveClass(/inv-chip-low/);
   await expect(page.getByRole("button", { name: `פעולות: ${names[0]}`, exact: true })).toHaveCount(1);
