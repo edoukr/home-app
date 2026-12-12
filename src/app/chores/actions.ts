@@ -16,6 +16,7 @@ import {
   unskip,
   updateChore,
   type ChoreField,
+  type DoneResult,
 } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { parseCardId, tickTask, untickTask } from "@/lib/meal-tasks";
@@ -28,7 +29,8 @@ export type ChoreFormState = {
   values?: Record<string, string>;
 };
 
-export type DoneState = { logId: string; previous: number | null } | null;
+/** `already`: the other person had already ticked it, so there is nothing to undo. No name: chores never say who (PRODUCT.md). */
+export type DoneState = { logId: string; previous: number | null; already?: true } | null;
 
 async function email(): Promise<string | undefined> {
   return (await auth())?.user?.email ?? undefined;
@@ -46,9 +48,11 @@ export async function doneAction(id: string): Promise<DoneState> {
   const by = await email();
   if (!by) return null;
   const meal = parseCardId(id);
-  const result = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
+  const result: DoneResult | undefined = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
   revalidateChores();
-  return result ?? null;
+  if (!result) return null;
+  if (result.by && result.by !== by) return { logId: result.logId, previous: result.previous, already: true };
+  return { logId: result.logId, previous: result.previous };
 }
 
 export async function undoAction(id: string, logId: string, previous: number | null): Promise<void> {

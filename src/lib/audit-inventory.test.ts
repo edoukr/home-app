@@ -309,7 +309,8 @@ describe("chore events", () => {
     // Deleted meanwhile: the undo has nothing to log.
     const late = await markDone(db, id, A, T0.getTime() + 5000);
     await db.repo("chores").delete(id);
-    await undoDone(db, id, late!.logId, late!.previous, A);
+    // `late` is the log made without a name, so this undo has no actor (one by A would leave it alone).
+    await undoDone(db, id, late!.logId, late!.previous);
     await db.repo("chores").set(id, { ...added.chore });
     await markDone(db, id, A, T0.getTime() + 6000);
     await db.repo("chores").delete(id);
