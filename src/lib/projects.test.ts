@@ -21,6 +21,7 @@ import {
   isKind,
   isStatus,
   itemLine,
+  typedItemLine,
   listOpenTasks,
   listProjectItems,
   hasBuyPrice,
@@ -204,6 +205,28 @@ describe("counts and totals", () => {
     expect(countsText({ openTasks: 0, toBuy: 0 })).toBe("אין משימות פתוחות · אין מה לקנות");
     expect(itemLine({ text: "צבע", price: null })).toBe("צבע");
     expect(itemLine({ text: "צבע", price: 12050 })).toBe("צבע · ₪120.50");
+    expect(typedItemLine("צבע", "")).toBe("צבע");
+  });
+
+  it.each([
+    ["1200", "₪1,200"],
+    ["1200.00", "₪1,200"],
+    ["1,200", "₪1,200"],
+    ["1200.5", "₪1,200.50"],
+    ["1200,5", "₪1,200.50"],
+    ["₪1200", "₪1,200"],
+    ["120", "₪120"],
+    [" 80 ", "₪80"],
+  ])("typedItemLine formats the typed price %s", (typed, shown) => {
+    expect(typedItemLine(" ארון כיור 80 ", typed)).toBe(`ארון כיור 80 · ${shown}`);
+  });
+
+  it("typedItemLine drops a price that is not a number", () => {
+    expect(typedItemLine("ארון", "abc")).toBe("ארון");
+    expect(typedItemLine("ארון", "   ")).toBe("ארון");
+  });
+
+  it("describes counts", () => {
     expect(activeProjectsText(0)).toBe("אין פרויקט פעיל");
     expect(activeProjectsText(1)).toBe("פרויקט אחד בעבודה");
     expect(activeProjectsText(3)).toBe("3 פרויקטים בעבודה");

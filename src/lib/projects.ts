@@ -463,6 +463,12 @@ export function itemLine(item: Pick<ProjectItem, "text" | "price">): string {
   return item.price === null ? item.text : `${item.text} · ${formatShekel(item.price)}`;
 }
 
+/** The line of a to-buy item as typed, before the server has it: the price is parsed and formatted like a saved one. */
+export function typedItemLine(text: string, priceRaw: string): string {
+  const parsed = priceRaw.trim() === "" ? undefined : parseAmountToAgorot(priceRaw.trim());
+  return itemLine({ text: text.trim(), price: parsed ?? null });
+}
+
 /** "3 פרויקטים בעבודה", "פרויקט אחד בעבודה", "אין פרויקט פעיל". */
 export function activeProjectsText(count: number): string {
   if (count === 0) return "אין פרויקט פעיל";
