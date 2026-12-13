@@ -730,10 +730,23 @@ test("chores: the away pause stops the cards, shows its end date, and ends", asy
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 25/12/2026");
     await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
+    await expect(page.getByTestId("pause-end")).toHaveText("חזרנו, מסיימים את ההפסקה");
     await page.getByTestId("pause-end").click();
     await expect(page).toHaveURL(/\/chores$/);
     await expect(page.getByTestId("pause-banner")).toHaveCount(0);
     await expect(page.getByTestId("chore-card").first()).toBeVisible();
+
+    // A pause that has not started is cancelled, not "ended", and the two buttons do not touch.
+    await page.goto("/chores/pause");
+    await page.getByLabel("מתי יוצאים").fill("01/01/2099");
+    await page.getByLabel("מתי חוזרים").fill("05/01/2099");
+    await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
+    await expect(page).toHaveURL(/\/chores$/);
+    await page.goto("/chores/pause");
+    await expect(page.getByTestId("pause-end")).toHaveText("ביטול ההפסקה");
+    const save = await page.getByRole("button", { name: "שמירה" }).boundingBox();
+    const end = await page.getByTestId("pause-end").boundingBox();
+    expect(end!.y - (save!.y + save!.height)).toBeGreaterThanOrEqual(12);
   } finally {
     // Never leave the pause on for the other tests.
     await endPauseIfActive(page);
