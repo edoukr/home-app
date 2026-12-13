@@ -394,9 +394,9 @@ export async function copyDishes(db: Db, mealId: string, fromId: string): Promis
   await repo(db).mutate(mealId, (m) => {
     const room = Math.max(0, MAX_DISHES - m.dishes.length);
     const have = new Set(m.dishes.map((d) => squash(d.name)));
-    const dishes = from.dishes
+    const dishes = scaleDishes(from.dishes, from.guests, m.guests)
       .filter((d) => !have.has(squash(d.name)))
-      .slice(0, room).map((d) => ({ ...d, id: randomUUID(), ingredients: [...d.ingredients] }));
+      .slice(0, room).map((d) => ({ ...d, id: randomUUID() }));
     copied = dishes.length;
     return { dishes: [...m.dishes, ...dishes] };
   });

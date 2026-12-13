@@ -127,10 +127,12 @@ export function qtyLabel(qty: number, unit: Unit): string {
   return formatAmount(qty, unit);
 }
 
-/** Count items (no unit) round up to a whole number; units keep one decimal. */
+/** Round to what you can buy: count items up to whole, grams and ml to 10, kg and liters to 0.1. Never to zero. */
 export function scaleQty(qty: number, unit: Unit, factor: number): number {
   const n = qty * factor;
-  return unit === DEFAULT_UNIT ? Math.ceil(round2(n)) : Math.round(n * 10) / 10;
+  if (unit === DEFAULT_UNIT) return Math.ceil(round2(n));
+  const step = unit === "גרם" || unit === "מ״ל" ? 10 : 0.1;
+  return Math.max(step, round2(Math.round(round2(n / step)) * step));
 }
 
 /** Multiply the amount of a typed line. A line without an amount stays as it is. */

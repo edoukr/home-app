@@ -358,6 +358,15 @@ describe("dishes and the shopping list", () => {
     expect((await oneOffs()).map((o) => o.name)).toEqual(["שום"]);
   });
 
+  it("copying scales the amounts from the source guests to this meal's guests", async () => {
+    const db = getDb();
+    const big = await newMeal({ name: "גדולה", guests: "8" });
+    const small = await newMeal({ name: "קטנה", guests: "4" });
+    await addDish(db, big.id, "עוגה", "8 ביצים, שוקולד מריר 200 גרם, בצל");
+    await copyDishes(db, small.id, big.id);
+    expect((await getMeal(db, small.id))!.dishes[0].ingredients).toEqual(["4 ביצים", "100 גרם שוקולד מריר", "בצל"]);
+  });
+
   it("copies dishes from another meal", async () => {
     const db = getDb();
     const past = await newMeal({ name: "קודמת", date: "01/11/2026" });
