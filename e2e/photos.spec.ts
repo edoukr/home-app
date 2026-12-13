@@ -91,6 +91,11 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   await expect(viewer).toBeHidden();
   await expect(page).toHaveURL(projectUrl);
 
+  // A file that is not an image says so (retrying can never work).
+  await work.getByLabel("הוספת תמונה: בעבודה").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 not a photo") });
+  await expect(work.getByRole("alert")).toHaveText("זה לא קובץ תמונה");
+  await expect(work.getByRole("img")).toHaveCount(0);
+
   await work.getByLabel("הוספת תמונה: בעבודה").setInputFiles([
     { name: "a.png", mimeType: "image/png", buffer: png(320, 240, 200) },
     { name: "b.png", mimeType: "image/png", buffer: png(320, 240, 90) },
