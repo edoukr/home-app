@@ -510,10 +510,10 @@ describe("storage", () => {
     expect((await loadChores(getDb(), NOW)).weekLine).toBe("");
   });
 
-  it("add starts fresh; bad input saves nothing", async () => {
+  it("add saves a chore nobody did yet; bad input saves nothing", async () => {
     const db = getDb();
     const r = await addChore(db, { name: "מדיח", intervalDays: "2", effort: "small", minutes: "5" }, NOW);
-    expect(r).toMatchObject({ ok: true, chore: { name: "מדיח", lastDoneAt: NOW, minutes: 5, weekday: null } });
+    expect(r).toMatchObject({ ok: true, chore: { name: "מדיח", lastDoneAt: null, minutes: 5, weekday: null } });
     const bad = await addChore(db, { name: "" }, NOW);
     expect(bad).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
   });
@@ -522,7 +522,7 @@ describe("storage", () => {
     const db = getDb();
     const added = (await addChore(db, { name: "מדיח", intervalDays: "2", effort: "small", minutes: "" }, NOW)) as { ok: true; chore: Chore };
     const edited = await updateChore(db, added.chore.id, { name: "מדיח כלים", intervalDays: "3", effort: "tiny", minutes: "" });
-    expect(edited).toMatchObject({ ok: true, chore: { name: "מדיח כלים", intervalDays: 3, effort: "tiny", lastDoneAt: NOW } });
+    expect(edited).toMatchObject({ ok: true, chore: { name: "מדיח כלים", intervalDays: 3, effort: "tiny", lastDoneAt: null } });
     expect(await updateChore(db, "nope", { name: "x", intervalDays: "1", effort: "tiny" })).toEqual({ ok: false, notFound: true });
     expect(await updateChore(db, added.chore.id, { name: "" })).toMatchObject({ ok: false, errors: expect.any(Object) });
   });
