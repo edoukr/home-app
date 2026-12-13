@@ -608,6 +608,11 @@ export function allLines(sections: readonly Section[]): Line[] {
   return sections.flatMap(sectionLines);
 }
 
+/** The list without project groups: what the kitchen is missing (project items belong to their project). */
+export function kitchenLines(sections: readonly Section[]): Line[] {
+  return sections.flatMap((s) => s.groups.filter((g) => !g.project).flatMap((g) => g.lines));
+}
+
 /**
  * "Save to pantry" on a one-off line: the new pantry item takes its place on the list
  * (the line goes away). Returns false when the line is not a plain one-off any more.

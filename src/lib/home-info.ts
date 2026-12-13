@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { EMPTY_PANTRY_TEXT, listItems, lowCountText, type Item } from "@/lib/inventory";
 import { loadHomeMeal, loadSyncedSections } from "@/lib/meals";
-import { allLines } from "@/lib/shopping";
+import { kitchenLines } from "@/lib/shopping";
 import { devicesOnText, loadSmartHome, type SmartHomeResult } from "@/lib/smart-home";
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import { choresText } from "@/lib/chores";
@@ -101,7 +101,7 @@ export async function loadHomeInfo(
     date: dateLine(now),
     rooms: {
       work: monthTotalText(monthExpenses, budgets),
-      kitchen: missingItemsText(allLines(sections), pantry.length),
+      kitchen: missingItemsText(kitchenLines(sections), pantry.length),
       service: choresText(chores.today),
       ...(house.ok ? { "smart-home": devicesOnText(house.view) } : {}),
     },
