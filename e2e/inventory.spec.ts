@@ -673,6 +673,8 @@ test("select mode: deleting more than 5 items asks first", async ({ page }) => {
   await page.getByRole("button", { name: "בחירת הכול" }).click();
   await page.getByRole("button", { name: "מחיקה", exact: true }).click();
   await expect(page.getByRole("alertdialog", { name: "אישור מחיקה" })).toContainText("למחוק 6 פריטים?");
+  // Bulk delete can be undone, so the confirm must not say it cannot.
+  await expect(page.getByRole("alertdialog")).not.toContainText("אי אפשר לבטל");
   await page.getByRole("button", { name: "לא, להשאיר" }).click();
   await expect(page.getByRole("checkbox", { name: `בחירה: ${names[0]}` })).toBeVisible();
   await page.getByRole("button", { name: "מחיקה", exact: true }).click();

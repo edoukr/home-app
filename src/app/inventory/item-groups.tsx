@@ -103,7 +103,7 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
           <p role="status" data-testid="picked-count">{selectedText(picked.size)}</p>
           {asking ? (
             <div className="confirm-inline" role="alertdialog" aria-label="אישור מחיקה">
-              <strong>{bulkDeleteQuestion(picked.size)}</strong> אי אפשר לבטל.
+              <strong>{bulkDeleteQuestion(picked.size)}</strong>
               <button type="button" className="button button-danger" disabled={pending} onClick={deletePicked}>כן, למחוק</button>
               <button type="button" className="text-button" onClick={() => setAsking(false)}>לא, להשאיר</button>
             </div>
