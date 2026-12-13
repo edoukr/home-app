@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { ERRORS, STATUSES } from "@/lib/projects";
+import { ERRORS, MAX_NAME_LENGTH, STATUSES } from "@/lib/projects";
 import { saveProject, type ProjectFormState } from "./actions";
 
 /** `budget` in shekels as text; `date0`.. are the stage dates (DD/MM/YYYY), in stage order. */
@@ -27,6 +27,7 @@ export function ProjectForm({
   // Stages after the chosen one have no date field: a date typed there would be dropped on save.
   const [picked, setPicked] = useState(v.status);
   const reached = statuses.indexOf(picked);
+  const [nameFull, setNameFull] = useState(v.name.length >= MAX_NAME_LENGTH);
 
   // After a refused save the button is far below the message: bring it into view.
   const noteRef = useRef<HTMLParagraphElement>(null);
@@ -50,7 +51,8 @@ export function ProjectForm({
 
       <label className="field">
         <span>שם הפרויקט</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={80} aria-invalid={!!e.name} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={MAX_NAME_LENGTH} onInput={(ev) => setNameFull(ev.currentTarget.value.length >= MAX_NAME_LENGTH)} aria-invalid={!!e.name} />
+        {nameFull && !e.name && <small className="field-hint" role="status">הגעתם למקסימום: {MAX_NAME_LENGTH} תווים</small>}
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
 
