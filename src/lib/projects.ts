@@ -2,7 +2,7 @@ import type { Change } from "@/lib/audit";
 import { buyLabel, costLabel, logProject, logProjectSave, projectSnapshot, taskLabel } from "@/lib/audit-projects";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
-import { formatDate } from "@/lib/dates";
+import { dateText, formatDate } from "@/lib/dates";
 import { isTooBigAmount, isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
 
 /** In display order: idea, then in progress, then done. */
@@ -512,9 +512,9 @@ export function nextStage(status: Status): { stage: Status; label: string } | un
 }
 
 /** "בעבודה מאז 05/12 · ₪300 מתוך ₪1,000": the one status line under the title. */
-export function statusLine(project: Pick<Project, "status" | "stageDates">, budgetLine: string): string {
+export function statusLine(project: Pick<Project, "status" | "stageDates">, budgetLine: string, today: string): string {
   const date = project.stageDates[project.status];
-  const since = date ? `${project.status} מאז ${formatDate(date).slice(0, 5)}` : project.status;
+  const since = date ? `${project.status} מאז ${dateText(date, today)}` : project.status;
   return budgetLine ? `${since} · ${budgetLine}` : since;
 }
 

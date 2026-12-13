@@ -74,3 +74,15 @@ test("project-added toast shows once, on one line, and can be closed", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(toast).toHaveCount(0);
 });
+
+test("status line shows the year of the stage date", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(`תאריך ${Date.now()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה מאז היום");
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByLabel("תאריך: בעבודה").fill("01/06/2025");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה מאז 01/06/2025");
+});

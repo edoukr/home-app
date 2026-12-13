@@ -54,10 +54,13 @@ describe("stage button", () => {
     expect(nextStage("הושלם")).toBeUndefined();
   });
   it("status line shows the date when there is one", () => {
-    expect(statusLine(project("a", { status: "בעבודה", stageDates: { בעבודה: "2026-12-05" } }), "₪300 מתוך ₪1,000")).toBe(
-      "בעבודה מאז 05/12 · ₪300 מתוך ₪1,000",
-    );
-    expect(statusLine(project("a", { status: "בעבודה" }), "")).toBe("בעבודה");
+    const today = "2026-12-13";
+    const at = (date: string, line = "") => statusLine(project("a", { status: "בעבודה", stageDates: { בעבודה: date } }), line, today);
+    expect(at("2026-12-05", "₪300 מתוך ₪1,000")).toBe("בעבודה מאז 05/12/2026 · ₪300 מתוך ₪1,000");
+    expect(at("2025-06-01")).toBe("בעבודה מאז 01/06/2025");
+    expect(at("2026-12-13")).toBe("בעבודה מאז היום");
+    expect(at("2026-12-12")).toBe("בעבודה מאז אתמול");
+    expect(statusLine(project("a", { status: "בעבודה" }), "", today)).toBe("בעבודה");
   });
   it("says what is left open", () => {
     expect(openItemsText({ openTasks: 0, toBuy: 0 })).toBe("");
