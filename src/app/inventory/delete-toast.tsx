@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DELETE_UNDO_SECONDS } from "@/lib/inventory";
 import { undoBoughtAction, undoDeleteAction } from "./actions";
@@ -15,11 +15,18 @@ const KINDS = {
 export function DeleteToast({ undoId, text, kind = "delete" }: { undoId: string; text: string; kind?: keyof typeof KINDS }) {
   const k = KINDS[kind];
   const [open, setOpen] = useState(true);
+  /** What the undo skipped ("כבר במלאי: חלב"), shown after the toast closed. */
+  const [note, setNote] = useState("");
   const [, startTransition] = useTransition();
   const router = useRouter();
   const path = usePathname();
+  const used = useRef(false);
   const close = () => {
+    if (used.current) return;
     setOpen(false);
+    dropQuery();
+  };
+  const dropQuery = () => {
     // Drop the query values so a reload does not bring the toast back.
     const query = new URLSearchParams(window.location.search);
     query.delete(k.id);
@@ -32,6 +39,17 @@ export function DeleteToast({ undoId, text, kind = "delete" }: { undoId: string;
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoId]);
+  if (note) {
+    return (
+      <div className="toast" role="status" data-testid="undo-note">
+        <span>{note}</span>
+        <button type="button" className="toast-close" aria-label="סגירה" onClick={() => {
+            setNote("");
+            dropQuery();
+          }}>✕</button>
+      </div>
+    );
+  }
   if (!open) return null;
   return (
     <div className="toast" role="status" data-testid={k.testId}>
@@ -40,9 +58,18 @@ export function DeleteToast({ undoId, text, kind = "delete" }: { undoId: string;
         type="button"
         className="toast-btn"
         onClick={() => {
-          close();
+          used.current = true;
+          setOpen(false);
           startTransition(async () => {
-            await k.undo(undoId);
+            const said = await k.undo(undoId);
+            if (said) {
+              setNote(said);
+              // The query values go after the note, or the page would drop this toast with it.
+              setTimeout(() => {
+                setNote("");
+                dropQuery();
+              }, DELETE_UNDO_SECONDS * 1000);
+            } else dropQuery();
           });
         }}
       >

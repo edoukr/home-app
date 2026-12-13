@@ -14,6 +14,7 @@ import {
   deleteItemsWithUndo,
   undoBought,
   undoDelete,
+  undoTakenText,
   type BoughtLine,
   type BoughtResult,
   type DeleteResult,
@@ -177,11 +178,13 @@ export async function deleteItemsAction(ids: string[]): Promise<DeleteResult> {
 }
 
 /** The "ביטול" on the delete toast. */
-export async function undoDeleteAction(undoId: string): Promise<void> {
+export async function undoDeleteAction(undoId: string): Promise<string> {
   if (!(await signedIn())) redirect("/login");
   const me = await emailOf();
-  await undoDelete(getDb(), undoId, me, me);
+  const { taken } = await undoDelete(getDb(), undoId, me, me);
   revalidatePath("/", "layout");
+  // Items whose name was added again stay out; the toast says so.
+  return undoTakenText(taken);
 }
 
 /** Add the ticked starter basics, then back to the pantry with a note of what happened. */

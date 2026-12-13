@@ -3,6 +3,7 @@ import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
 import { listStores, storeLabel } from "@/lib/stores";
+import { findDuplicate } from "@/lib/inventory-add";
 import { DAY_MS, daysLeft, daysLeftText, deleteUses, logOutUse, logUse, removeOutUse, runsOutSoon, USES_COLLECTION, type Rates, type Use } from "@/lib/inventory-usage";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
@@ -651,20 +652,40 @@ export async function deleteItemsWithUndo(db: Db, ids: readonly string[], by: st
   return { count: items.length, text: deletedText(items.map((i) => i.name)), undoId: record.id };
 }
 
-/** Bring back what one delete removed, with the same ids. False when it is gone, too old or not yours. */
-export async function undoDelete(db: Db, undoId: string, by: string, actor = "", now: Date = new Date()): Promise<boolean> {
+/** `restored` is false when nothing came back. `taken` are names skipped because the pantry already has that name. */
+export type UndoDeleteResult = { restored: boolean; taken: string[] };
+
+/** Short note after an undo that skipped items: "כבר במלאי: חלב". Empty when nothing was skipped. */
+export function undoTakenText(taken: readonly string[]): string {
+  return taken.length === 0 ? "" : `כבר במלאי: ${taken.join(", ")}`;
+}
+
+/**
+ * Bring back what one delete removed, with the same ids. `restored` is false when it is gone, too old or not yours.
+ * An item whose name is now taken (someone added it again) stays out, with its uses.
+ */
+export async function undoDelete(db: Db, undoId: string, by: string, actor = "", now: Date = new Date()): Promise<UndoDeleteResult> {
+  const none: UndoDeleteResult = { restored: false, taken: [] };
   const trash = db.repo<TrashRecord>(TRASH);
   const record = await trash.get(String(undoId));
-  if (!record || record.by !== by) return false;
+  if (!record || record.by !== by) return none;
   // One undo per record, even when two taps arrive together.
   await trash.delete(record.id);
-  if (now.getTime() - Date.parse(record.createdAt) > (DELETE_UNDO_SECONDS + 20) * 1000) return false;
+  if (now.getTime() - Date.parse(record.createdAt) > (DELETE_UNDO_SECONDS + 20) * 1000) return none;
+  const present = await listItems(db);
+  const taken: string[] = [];
+  const back = new Set<string>();
   for (const { id, ...item } of record.items) {
+    if (findDuplicate(present, item.name, id)) {
+      taken.push(item.name);
+      continue;
+    }
     await stored(db).set(id, item);
+    back.add(id);
     await log(db, actor, "add", itemEntity(fromStored({ id, ...item })), [], now);
   }
-  for (const { id, ...use } of record.uses) await db.repo<Use>(USES_COLLECTION).set(id, use);
-  return true;
+  for (const { id, ...use } of record.uses) if (back.has(use.itemId)) await db.repo<Use>(USES_COLLECTION).set(id, use);
+  return { restored: taken.length < record.items.length, taken };
 }
 
 /** "נבחר פריט אחד" / "נבחרו 3 פריטים" on the select bar. */

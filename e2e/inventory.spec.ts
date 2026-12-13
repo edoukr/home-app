@@ -283,7 +283,23 @@ test("undo of a delete brings back the item with its refill rate", async ({ page
   await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
-test("taking back a fresh + is not learned as use", async ({ page }) => {
+test("undo after the other phone added the same name skips it with a note", async ({ page, context }) => {
+  await signIn(page);
+  const name = `נוטלה ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה", amount: "1" });
+  await removeItem(page, name);
+  // The other phone adds the same item again while the toast is still up.
+  const other = await context.newPage();
+  await addItem(other, { name, place: "מזווה", amount: "1" });
+  await other.close();
+  await page.getByTestId("delete-toast").getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByTestId("undo-note")).toContainText(`כבר במלאי: ${name}`);
+  await shot(page, "inventory-undo-name-taken");
+  await page.goto("/inventory");
+  await expect(page.getByRole("link", { name, exact: true })).toHaveCount(1);
+});
+
+test("taking back a fresh + is not learned as use",async ({ page }) => {
   await signIn(page);
   const name = `דבש ${Date.now()}`;
   await addItem(page, { name, place: "מזווה", amount: "2", want: "1" });
