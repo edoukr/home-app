@@ -183,6 +183,7 @@ export function ExpenseForm({
         <span>הערה (לא חובה)</span>
         <input
           name="note"
+          dir="auto"
           maxLength={200}
           defaultValue={v.note}
           autoComplete="off"

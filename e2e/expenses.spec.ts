@@ -106,8 +106,8 @@ test("month screen: totals, split, categories and list update; delete one", asyn
   await expect(page.getByText("מי שילם", { exact: true })).toHaveCount(0);
   await expect(page.locator(".cat-bars li")).toHaveText([/מכולת.*₪100/, /רכב.*₪50\.50/]);
   await expect(page.locator(".expense-row").first()).toContainText("רכב · Test");
-  // the title is the note; it is isolated so mixed-direction notes keep their order
-  await expect(page.locator(".expense-main strong bdi")).toHaveText(["דלק", "סופר"]);
+  // the title is the note; it has its own direction (dir=auto) so mixed-direction notes keep their order
+  await expect(page.locator(".expense-main strong[dir=auto]")).toHaveText(["דלק", "סופר"]);
 
   await page.getByRole("link", { name: /חודש קודם/ }).click();
   await expect(page.getByRole("heading", { name: "פברואר 2020", exact: true })).toBeVisible();
@@ -340,4 +340,25 @@ test("a picked category survives a save error and is what gets saved", async ({ 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.getByText("רכב").first()).toBeVisible();
+});
+
+test("a long English note shows its start in the row and keeps its direction in the form", async ({ page }) => {
+  await signIn(page);
+  const id = uid();
+  const note = `Amazon order ${id}: USB-C cable, phone case and screen protector, extra long tail`;
+  await addExpense(page, { amount: "37", category: "בית", note });
+  const title = page.locator("strong[dir=auto]", { hasText: `Amazon order ${id}` }).first();
+  await expect(title).toBeVisible();
+  // The start of the text must sit inside the box (the end is the part that is cut).
+  const startInside = await title.evaluate((el) => {
+    const r = document.createRange();
+    r.setStart(el.firstChild!, 0);
+    r.setEnd(el.firstChild!, 1);
+    const c = r.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    return c.left >= b.left - 1 && c.right <= b.right + 1;
+  });
+  expect(startInside).toBe(true);
+  await title.click();
+  await expect(page.getByLabel("הערה (לא חובה)")).toHaveAttribute("dir", "auto");
 });
