@@ -18,6 +18,7 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await signIn(page);
   await page.goto("/inventory/starter");
   await expect(page.getByRole("heading", { name: "התחילו עם מוצרי בסיס" })).toBeVisible();
+  await expect(page.getByText("מה שחסר עכשיו, מעבירים ל״חסר״ והוא נכנס לרשימת הקניות.")).toBeVisible();
 
   // Nothing is pre-ticked, so the button is off.
   await expect(page.locator(".starter-item input:checked")).toHaveCount(0);
