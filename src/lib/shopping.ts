@@ -1,7 +1,7 @@
 import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
 import type { Meal } from "@/lib/meals";
-import { addExpense, deleteExpense, getExpense, parseAmountToAgorot, type Expense } from "@/lib/expenses";
+import { addExpense, deleteExpense, getExpense, isTooBigAmount, parseAmountToAgorot, type Expense } from "@/lib/expenses";
 import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, toBuy, type Item, type StockState } from "@/lib/inventory";
 import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
@@ -374,6 +374,7 @@ export const ERRORS = {
   name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
   nothing: "הקנייה כבר נשמרה",
   amount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  amountTooBig: "הסכום גבוה מדי (עד ₪1,000,000)",
 } as const;
 
 /** `bought`: names of the one-off lines that were bought, to offer "save to pantry". */
@@ -449,7 +450,7 @@ export async function finishShopping(
   now: Date = new Date(),
 ): Promise<FinishResult> {
   const amountText = input.amount.trim();
-  if (amountText !== "" && parseAmountToAgorot(amountText) === undefined) return { ok: false, error: ERRORS.amount };
+  if (amountText !== "" && parseAmountToAgorot(amountText) === undefined) return { ok: false, error: isTooBigAmount(amountText) ? ERRORS.amountTooBig : ERRORS.amount };
 
   const sections = await loadSections(db);
   const section = sections.find((s) => s.storeId === input.storeId);

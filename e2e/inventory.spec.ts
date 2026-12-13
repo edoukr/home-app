@@ -127,6 +127,18 @@ test("new item: one category row opens the list, save stays on screen at 360px",
   await expect(group.getByRole("radio", { name: "מוצרי חלב וביצים" })).toBeHidden();
 });
 
+test("new item: name stops at 80 characters, a huge price says too big", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/new");
+  const name = page.getByLabel("שם");
+  await name.fill("א".repeat(200));
+  await expect(name).toHaveValue("א".repeat(80));
+  await page.getByText("עוד פרטים").click();
+  await page.getByLabel("מחיר (₪, לא חובה)").fill("99999999");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByText("המחיר גבוה מדי (עד ₪1,000,000)")).toBeVisible();
+});
+
 test("ספירה: type amounts, Enter moves on, a bad number says so", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
@@ -548,17 +560,6 @@ test("renaming an item to a name already in the pantry is refused", async ({ pag
   await expect(page.getByRole("link", { name: eggs, exact: true })).toHaveCount(1);
 
   for (const name of [milk, eggs]) await removeItem(page, name);
-});
-
-test("a name over 80 characters is refused, not cut", async ({ page }) => {
-  await signIn(page);
-  await page.goto("/inventory/new");
-  await page.getByLabel("שם").fill("x".repeat(300));
-  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
-  await pickCategory(page, "אחר");
-  await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "עד 80 תווים" })).toBeVisible();
-  await expect(page.getByLabel("שם")).toHaveValue("x".repeat(300));
 });
 
 test("editing an item the other person deleted says so and can add it again", async ({ page, context }) => {

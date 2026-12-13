@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/db";
-import { parseAmountToAgorot } from "@/lib/expenses";
+import { isTooBigAmount, parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
 import { listStores, storeLabel } from "@/lib/stores";
@@ -127,11 +127,12 @@ export const ERRORS = {
   category: "צריך לבחור קטגוריה",
   unit: "צריך לבחור יחידה",
   amount: `הכמות היא מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
-  want: `מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
-  min: `מספר בין 0 ל-${MAX_QUANTITY}, לא יותר מ״משלימים עד״`,
+  want: `הכמות שצריכה להיות בבית היא מספר בין 0 ל-${MAX_QUANTITY}, עד שתי ספרות אחרי הנקודה`,
+  min: `הכמות המינימלית היא מספר בין 0 ל-${MAX_QUANTITY}, לא יותר מ״משלימים עד״`,
   counted: "צריך לבחור אם לספור כמויות",
   note: `ההערה ארוכה מדי (עד ${MAX_NOTE_LENGTH} תווים)`,
   price: "המחיר צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
+  priceTooBig: "המחיר גבוה מדי (עד ₪1,000,000)",
 } as const;
 
 export function isPlace(value: string): value is Place {
@@ -187,7 +188,7 @@ export function validateItem(input: ItemInput): ItemValidation {
 
   const priceRaw = (input.price ?? "").trim();
   const price = priceRaw === "" ? null : (parseAmountToAgorot(priceRaw) ?? undefined);
-  if (price === undefined) errors.price = ERRORS.price;
+  if (price === undefined) errors.price = isTooBigAmount(priceRaw) ? ERRORS.priceTooBig : ERRORS.price;
 
   const note = (input.note ?? "").trim();
   if (note.length > MAX_NOTE_LENGTH) errors.note = ERRORS.note;

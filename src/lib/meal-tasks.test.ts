@@ -328,6 +328,7 @@ describe("cost", () => {
     const meal = await newMeal();
     expect(await saveCost(db(), meal.id, "a", "100", new Date("2026-12-10T10:00:00Z"))).toEqual({ ok: false, error: COST_ERRORS.early });
     expect(await saveCost(db(), meal.id, "a", "abc", AFTER)).toEqual({ ok: false, error: COST_ERRORS.amount });
+    expect(await saveCost(db(), meal.id, "a", "99999999", AFTER)).toEqual({ ok: false, error: "הסכום גדול מדי, המקסימום הוא ₪1,000,000" });
     expect(await saveCost(db(), "nope", "a", "100", AFTER)).toEqual({ ok: false, notFound: true });
     expect(await expenses()).toEqual([]);
   });
