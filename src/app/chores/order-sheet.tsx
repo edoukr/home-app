@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { amountLabel, type OrderStore } from "@/lib/order-day";
 import { orderAction } from "./actions";
 
@@ -27,12 +27,15 @@ export function OrderSheet({
     });
   }
 
-  function submit(form: FormData) {
+  function submit(e: FormEvent<HTMLFormElement>) {
+    // Not a form action: React 19 would reset the inputs and lose the typed amount on an error.
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
     send(Object.fromEntries(stores.map((s) => [s.storeId, String(form.get(`amount-${s.storeId}`) ?? "")])));
   }
 
   return (
-    <form action={submit} className="shop-sheet" role="group" aria-label="הוזמן? נרשום את ההוצאה" data-testid="order-sheet">
+    <form onSubmit={submit} className="shop-sheet" role="group" aria-label="הוזמן? נרשום את ההוצאה" data-testid="order-sheet">
       <strong>הוזמן? נרשום את ההוצאה</strong>
       {stores.length === 1 && stores[0].storeId !== "" && <small className="chore-sub">{stores[0].title}</small>}
       {stores.map((s) => (
