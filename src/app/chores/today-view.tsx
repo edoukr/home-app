@@ -170,7 +170,7 @@ export function TodayView({
         </p>
       )}
       {cards.length === 0 && empty && (
-        <Link href="/chores/new" className="button" data-testid="chore-new">
+        <Link href={withFrom("/chores/new", "/chores")} className="button" data-testid="chore-new">
           + מטלה חדשה
         </Link>
       )}
