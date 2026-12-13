@@ -126,7 +126,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       {view.count === 0 ? (
         <div className="empty">
           <strong>אין הוצאות בחודש הזה</strong>
-          לחצו על ״הוספת הוצאה״ כדי להתחיל.
         </div>
       ) : catView ? (
         <section aria-labelledby="cat-title">
@@ -173,10 +172,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           )}
         </>
       )}
-
-      <p className="month-projects-note" data-testid="projects-note">
-        קניות לפרויקט דרך רשימת הקניות נכללות בסכום החודשי. עלויות שהקלדתם בתוך הפרויקט נספרות בנפרד, ולא נכללות.
-      </p>
 
       {flash && <FlashToast key={flashRaw} flash={flash} />}
       <BottomAction href={addExpenseHref(month, today)}>+ הוצאה</BottomAction>

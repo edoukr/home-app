@@ -40,7 +40,6 @@ test("bills: what came this month, what is missing, compared to last month", asy
   await page.getByRole("button", { name: "חשבונות", exact: true }).click();
   await expect(page).toHaveURL(/\/expenses\/bills\?from=%2F$/);
 
-  await expect(page.getByTestId("bills-summary")).toHaveText("הגיעו 1 מתוך 2, חסרים 1");
   const rows = page.getByTestId("bill-row");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAttribute("data-status", "missing");

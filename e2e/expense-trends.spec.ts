@@ -57,8 +57,6 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await expect(page.getByTestId("trend-bar")).toHaveCount(3);
   await expect(page.getByTestId("trend-average")).toHaveText("₪500");
   await expect(page.getByTestId("trend-cat").first()).toContainText("מכולת");
-  // The change chip says what it compares, with the sign in front.
-  await expect(page.getByText("שינוי בחודש האחרון שנגמר")).toBeVisible();
 
   // The average line stays inside the chart and never touches the heading.
   const chartBox = (await page.locator(".trend-chart").boundingBox())!;

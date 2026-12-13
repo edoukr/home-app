@@ -160,19 +160,12 @@ export type BillView = {
   expenseId: string;
 };
 
-export type BillsView = { title: string; summary: string; rows: BillView[] };
+export type BillsView = { rows: BillView[] };
 
 export function billsView(rows: readonly BillRow[], today: string): BillsView {
   const month = monthOf(today);
   const prev = shiftMonth(month, -1);
-  const due = rows.filter((r) => r.status !== "later");
-  const paid = due.filter((r) => r.status === "paid").length;
-  const missing = due.length - paid;
-  let summary = "";
-  if (due.length > 0) summary = missing === 0 ? `כל החשבונות הגיעו (${paid})` : `הגיעו ${paid} מתוך ${due.length}, חסרים ${missing}`;
   return {
-    title: `חשבונות ${monthName(month)}`,
-    summary,
     rows: rows.map((r) => {
       let last = "";
       if (r.lastAmount !== null) {

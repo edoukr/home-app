@@ -166,8 +166,6 @@ describe("billsView", () => {
       "2026-12-10",
     );
     const view = billsView(rows, "2026-12-10");
-    expect(view.title).toBe("חשבונות דצמבר");
-    expect(view.summary).toBe("הגיעו 1 מתוך 3, חסרים 2");
     expect(view.rows.map((r) => [r.name, r.amount, r.last, r.change, r.usual, r.expenseId])).toEqual([
       ["מים", "עוד לא הגיע", "אוקטובר ₪80", "", "בדרך כלל ב-3 לחודש", ""],
       ["גז", "עוד לא הגיע", "חודש שעבר ₪95", "", "בדרך כלל ב-12 לחודש", ""],
@@ -176,9 +174,10 @@ describe("billsView", () => {
     ]);
   });
 
-  it("says when everything came, and when there is nothing", () => {
-    expect(billsView(buildBills([bill("1", "גז", "2026-12-02", 100)], "2026-12-10"), "2026-12-10").summary).toBe("כל החשבונות הגיעו (1)");
-    expect(billsView([], "2026-12-10").summary).toBe("");
+  it("has no rows when there is nothing", () => {
+    expect(billsView([], "2026-12-10").rows).toEqual([]);
+    const first = billsView(buildBills([bill("1", "גז", "2026-12-02", 100)], "2026-12-10"), "2026-12-10").rows;
+    expect(first.map((r) => [r.name, r.amount, r.last])).toEqual([["גז", "₪1", ""]]);
   });
 });
 

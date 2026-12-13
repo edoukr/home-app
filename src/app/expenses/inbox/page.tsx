@@ -37,7 +37,6 @@ export default async function InboxPage() {
       <BackLink href="/expenses" />
       <header className="room-header" data-paint="ochre">
         <h1>לאישור מהבנק</h1>
-        <p>{rows.length > 0 ? `נשארו ${rows.length}` : "תנועות מהבנק ומהכרטיסים"}</p>
       </header>
 
       {rows.length === 0 ? (

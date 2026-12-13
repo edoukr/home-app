@@ -117,9 +117,6 @@ export function TrendsView(props: {
             </button>
           ))}
         </div>
-        <p className="trend-legend">
-          {view.comparable ? "קו מקווקו: ממוצע לחודש · " : ""}פסים: החודש הנוכחי, עוד לא נגמר
-        </p>
 
         <div className="trend-detail" data-testid="trend-detail">
           <h3>{monthTitle(chosen.month)} · {chosen.amount}</h3>
@@ -160,7 +157,6 @@ export function TrendsView(props: {
             </li>
           ))}
         </ul>
-        <p className="trend-legend">האחוז: שינוי בחודש האחרון שנגמר מול הממוצע של החודשים שלפניו</p>
       </section>
     </>
   );
