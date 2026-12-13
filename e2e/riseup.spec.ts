@@ -9,7 +9,7 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await signIn(page);
   // Other specs (and a retry) leave unapproved bank rows in the shared inbox: clear it first.
   await page.goto("/expenses/inbox");
-  const approveAll = page.getByRole("button", { name: /אשר הכול/ });
+  const approveAll = page.getByRole("button", { name: /אישור הכול/ });
   if (await approveAll.isVisible()) {
     await approveAll.click();
     await expect(page).toHaveURL(/\/expenses$/);
@@ -93,6 +93,10 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("flash-toast")).toHaveText("נוספה הוצאה אחת");
+  // The one primary action is at the bottom, with no other button above the list.
+  const bar = page.getByTestId("inbox-actions");
+  expect((await bar.boundingBox())!.y).toBeGreaterThan((await rows.first().boundingBox())!.y);
   // The same card now defaults to the last payer chosen for it.
   await expect(rows.filter({ hasText: "קפה" }).getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
   await food.getByText("⋯").click();
@@ -104,9 +108,10 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
   await ignore.click();
   await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId("flash-toast")).toHaveText("התנועה הוסרה מהרשימה");
 
   // Approve all.
-  await page.getByRole("button", { name: /אשר הכול/ }).click();
+  await page.getByRole("button", { name: /אישור הכול/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.getByTestId("flash-toast")).toHaveText(new RegExp(`נוספה הוצאה אחת · פברואר ${year} ←`));
   await page.getByTestId("flash-toast").getByRole("link").click();
@@ -308,7 +313,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
 
   // After everything is approved, the run says so: no link to an empty inbox.
   await page.goto("/expenses/inbox");
-  await page.getByRole("button", { name: /אשר הכול/ }).click();
+  await page.getByRole("button", { name: /אישור הכול/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await page.goto("/settings/syncs");
   const after = page.getByTestId("sync-list").getByRole("listitem").filter({ hasText: "3 חדשות" }).first();
@@ -336,7 +341,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await page.request.post(`${FAKE}/__expired?on=0`);
   // Start with an empty inbox: other tests leave rows from their own years.
   await page.goto("/expenses/inbox");
-  const all = page.getByRole("button", { name: /אשר הכול/ });
+  const all = page.getByRole("button", { name: /אישור הכול/ });
   if (await all.count()) await all.click();
   await page.request.post(`${reset}&twin=1`);
   await page.goto("/settings/riseup");
@@ -384,7 +389,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await expect(known).toHaveCount(0);
 
   // Leave the inbox empty for other tests.
-  await page.getByRole("button", { name: /אשר הכול/ }).click();
+  await page.getByRole("button", { name: /אישור הכול/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 });
 

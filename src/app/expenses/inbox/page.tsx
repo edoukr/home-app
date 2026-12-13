@@ -46,14 +46,6 @@ export default async function InboxPage() {
         </div>
       ) : (
         <>
-          {knownCount > 0 && (
-            <form action={approveKnownAction}>
-              <button type="submit" className="button">אישור כל המוכרים ({knownCount})</button>
-            </form>
-          )}
-          <form action={approveAllAction}>
-            <button type="submit" className="button">אשר הכול ({rows.length})</button>
-          </form>
           <div data-testid="inbox">
             {groupByDay(rows).map((day) => (
               <section key={day.date}>
@@ -102,6 +94,18 @@ export default async function InboxPage() {
                 </ul>
               </section>
             ))}
+          </div>
+          <div className="shop-finish" data-testid="inbox-actions">
+            {knownCount > 0 && (
+              <form action={approveAllAction}>
+                <button type="submit" className="button button-quiet">אישור הכול ({rows.length})</button>
+              </form>
+            )}
+            <form action={knownCount > 0 ? approveKnownAction : approveAllAction}>
+              <button type="submit" className="button">
+                {knownCount > 0 ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${rows.length})`}
+              </button>
+            </form>
           </div>
         </>
       )}

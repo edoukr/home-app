@@ -4,6 +4,7 @@ import {
   approvedLanding,
   budgetsSavedFlash,
   deletedFlash,
+  ignoredFlash,
   encodeFlash,
   flashShownOn,
   monthHref,
@@ -70,6 +71,12 @@ describe("deletedFlash / approvedFlash", () => {
       href: "/expenses",
     });
     expect(approvedFlash(2, ["2026-02-01", "2026-03-01"], TODAY)).toEqual({ text: "נוספו 2 הוצאות" });
+  });
+});
+
+describe("ignoredFlash", () => {
+  it("says the row was removed", () => {
+    expect(ignoredFlash()).toEqual({ text: "התנועה הוסרה מהרשימה" });
   });
 });
 
