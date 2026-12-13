@@ -47,6 +47,8 @@ for (const room of ROOMS) {
     const sheet = page.getByRole("dialog", { name: room.sheet });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("link", { name: room.row })).toBeVisible();
+    // e2e runs with RiseUp set up, so the bank inbox row is there (and its page opens).
+    if (room.path === "/expenses") await expect(sheet.getByRole("link", { name: "לאישור מהבנק" })).toBeVisible();
     const sb = (await sheet.boundingBox())!;
     expect(sb.height).toBeLessThanOrEqual(viewport.height * 0.82 + 1);
     await sheet.getByRole("button", { name: "סגירה" }).click();

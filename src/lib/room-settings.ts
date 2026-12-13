@@ -6,6 +6,8 @@ export type SettingsGroup = { title: string; rows: readonly SettingsRow[] };
 
 export type SettingsRoomKey = "kitchen" | "office" | "service" | "smart";
 
+const BANK_INBOX = "/expenses/inbox";
+
 const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly SettingsGroup[]; back: string }> = {
   kitchen: {
     title: "הגדרות המטבח",
@@ -38,7 +40,7 @@ const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly Settings
           { name: "מייל", href: "/settings/gmail" },
         ],
       },
-      { title: "הוצאות", rows: [{ name: "לאישור מהבנק", href: "/expenses/inbox" }] },
+      { title: "הוצאות", rows: [{ name: "לאישור מהבנק", href: BANK_INBOX }] },
     ],
   },
   service: {
@@ -54,10 +56,20 @@ const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly Settings
 };
 
 /** The sheet behind a room's "⋯": its title and framed groups. Each link comes back to the room. */
-export function roomSettings(room: SettingsRoomKey): { title: string; groups: SettingsGroup[] } {
+export function roomSettings(
+  room: SettingsRoomKey,
+  opts: { riseup?: boolean } = {},
+): { title: string; groups: SettingsGroup[] } {
   const { title, groups, back } = GROUPS[room];
+  const riseup = opts.riseup ?? true;
   return {
     title,
-    groups: groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, href: withFrom(r.href, back) })) })),
+    groups: groups
+      .map((g) => ({
+        ...g,
+        // The bank inbox page 404s without RiseUp, so its row is only there when RiseUp is set up.
+        rows: g.rows.filter((r) => riseup || r.href !== BANK_INBOX).map((r) => ({ ...r, href: withFrom(r.href, back) })),
+      }))
+      .filter((g) => g.rows.length > 0),
   };
 }

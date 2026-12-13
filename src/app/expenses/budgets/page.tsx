@@ -2,6 +2,7 @@ import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
+import { riseupConfigured } from "@/lib/riseup";
 import { connection } from "next/server";
 import { budgetHints, budgetInputText, fillFromAverage, loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
@@ -24,7 +25,7 @@ export default async function BudgetsPage(props: PageProps<"/expenses/budgets">)
   return (
     <main>
       <BackLink href="/expenses" from={from} />
-      <RoomBand room="office" paint="ochre" title="משרד" />
+      <RoomBand room="office" paint="ochre" title="משרד" riseup={riseupConfigured()} />
       <RoomTabs room="office" current="budgets" />
       <BudgetForm from={from} categories={CATEGORIES} initial={initial} hints={hints} />
     </main>

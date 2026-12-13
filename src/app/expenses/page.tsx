@@ -87,7 +87,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
 
   return (
     <main className="month-screen">
-      <RoomBand room="office" paint="ochre" title="משרד">
+      <RoomBand room="office" paint="ochre" title="משרד" riseup={riseupConfigured()}>
         <p className="month-total" data-testid="month-total">{view.total}</p>
         {view.budgetLine && (
           <p className="budget-line" data-over={view.budgetLine.over} data-testid="budget-line">

@@ -18,6 +18,7 @@ export function RoomBand({
   meta,
   extra,
   onMore,
+  riseup,
   children,
 }: {
   room: SettingsRoomKey;
@@ -27,10 +28,12 @@ export function RoomBand({
   /** Shown first in the settings sheet (the kitchen's "לפי קטגוריה / לפי חנות"). */
   extra?: React.ReactNode;
   onMore?: () => void;
+  /** Office only: whether RiseUp is set up (the bank inbox row needs it). Default true. */
+  riseup?: boolean;
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const sheet = roomSettings(room);
+  const sheet = roomSettings(room, { riseup });
   return (
     <header className="room-header" data-paint={paint}>
       <h1>{title}</h1>

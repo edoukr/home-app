@@ -2,6 +2,7 @@ import { BackLink } from "@/app/back-link";
 import { connection } from "next/server";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
+import { riseupConfigured } from "@/lib/riseup";
 import { safeFrom } from "@/lib/nav";
 import { getDb } from "@/lib/db";
 import { monthOf, parseMonth } from "@/lib/expense-month";
@@ -23,7 +24,7 @@ export default async function TrendsPage(props: PageProps<"/expenses/trends">) {
   return (
     <main className="month-screen">
       <BackLink href="/expenses" from={safeFrom(params.from)} />
-      <RoomBand room="office" paint="ochre" title="משרד" />
+      <RoomBand room="office" paint="ochre" title="משרד" riseup={riseupConfigured()} />
       <RoomTabs room="office" current="trends" />
       <TrendsView
         expenses={expenses}
