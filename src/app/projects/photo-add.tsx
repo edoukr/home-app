@@ -6,7 +6,9 @@ import { fitWithin, JPEG_QUALITY, MAX_PHOTO_SIDE, THUMB_SIDE } from "@/lib/proje
 
 /** Shrinks the picked photo on the phone to a JPEG whose long side is at most `max`. */
 async function resize(file: File, max: number): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
+    throw new Error("זה לא קובץ תמונה");
+  });
   const { width, height } = fitWithin(bitmap.width, bitmap.height, max);
   const canvas = document.createElement("canvas");
   canvas.width = width;
