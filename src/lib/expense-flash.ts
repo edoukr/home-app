@@ -61,6 +61,10 @@ export function approvedFlash(count: number, dates: string[], today: string): Fl
   return { text: `${text} · ${monthTitle(month)} ←`, href: monthHref(month, today) };
 }
 
+export function ignoredFlash(): Flash {
+  return { text: "התנועה הוסרה מהרשימה" };
+}
+
 /** Where to go after a bulk approve: the month when the inbox is empty, else stay and keep sorting. */
 export function approvedLanding(flash: Flash | undefined, left: number): string {
   return flash && left === 0 ? "/expenses" : "/expenses/inbox";
