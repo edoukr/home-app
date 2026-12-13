@@ -1,6 +1,29 @@
 import { expect, test } from "@playwright/test";
 import { shot, signIn } from "./helpers";
 
+test("a finished project shows no expected spend and says when it finished", async ({ page }) => {
+  await signIn(page);
+  const name = `סיום ${Date.now()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  const buy = page.getByTestId("list-buy");
+  await buy.getByLabel("פריט לקנייה").fill("צבע");
+  await buy.getByLabel("מחיר (₪, לא חובה)").fill("450.5");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByTestId("planned-text")).toHaveText("צפוי ₪450.50");
+
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "הושלם" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("status-line")).toContainText("הושלם");
+  await expect(page.getByTestId("status-line")).not.toContainText("מאז");
+  await expect(page.getByTestId("planned-text")).toHaveCount(0);
+  await expect(page.getByTestId("buy-total")).toHaveCount(0);
+  await expect(page.getByTestId("list-buy").getByText("צבע")).toBeVisible();
+});
+
 test("create a project, add tasks and to-buy items, tick, check counts, total and home room", async ({ page }) => {
   await signIn(page);
   const name = `מדף ${Date.now()}`;
