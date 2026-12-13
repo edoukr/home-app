@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db";
+import { userName, type User } from "@/lib/users";
 import { runTimeText } from "@/lib/sync-log";
 import { isUsageBody, parseBatch, recordUsage } from "@/lib/usage-events";
 
@@ -57,6 +58,16 @@ export function cleanMessage(raw: unknown): string {
 /** A short name, never an email address. */
 export function userLabel(email: string): string {
   return email.split("@")[0].slice(0, 20);
+}
+
+/** Stored short label -> the app display name, for everyone in `users`. Unknown labels stay as stored. */
+export async function loadLabelNames(db: Db): Promise<(label: string) => string> {
+  const names = new Map<string, string>();
+  for (const u of await db.repo<User>("users").list()) {
+    const label = userLabel(u.id);
+    if (!names.has(label)) names.set(label, userName(u));
+  }
+  return (label) => names.get(label) ?? label;
 }
 
 export type Report = { type: MetricType; value: number; message: string; page: string };

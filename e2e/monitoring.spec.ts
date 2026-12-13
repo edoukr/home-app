@@ -66,6 +66,9 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   await expect(page.getByTestId("usage-people-seen")).toContainText("Partner");
   await expect(page.getByTestId("usage-people-seen")).toContainText("Test");
   await expect(page.getByTestId("usage")).toContainText("קריאות Gemini");
+  // One name per person: the app name, not the email prefix.
+  await expect(page.getByTestId("measures")).not.toContainText("e2e:");
+  await expect(page.getByTestId("app-usage").getByRole("heading", { name: "e2e", exact: true })).toHaveCount(0);
   await page.getByTestId("usage").scrollIntoViewIfNeeded();
   await shot(page, "monitoring-usage");
 

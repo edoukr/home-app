@@ -13,7 +13,7 @@ import {
   sparkPoints,
 } from "@/lib/monitoring";
 import { versionText } from "@/lib/settings-info";
-import { loadWebView } from "@/lib/web-metrics";
+import { loadLabelNames, loadWebView } from "@/lib/web-metrics";
 import { loadUsageSummary } from "@/lib/usage-events";
 import { durationText, loadMeasures, percentText } from "@/lib/measures";
 import { todayIso } from "@/lib/expenses";
@@ -26,13 +26,14 @@ export default async function MonitoringPage({ searchParams }: Props) {
   await connection();
   await requireAdmin();
   const period = parsePeriod((await searchParams).period);
-  const [server, cost, usage, web, appUsage, measures] =await Promise.all([
+  const [server, cost, usage, web, appUsage, measures, nameOf] = await Promise.all([
     loadServerView(cloudMonitoring(), period),
     loadCostView(getDb()),
     loadUsageView(getDb(), period),
     loadWebView(getDb()),
     loadUsageSummary(getDb(), period),
     loadMeasures(getDb()),
+    loadLabelNames(getDb()),
   ]);
   const today = todayIso(new Date());
   return (
@@ -126,7 +127,7 @@ export default async function MonitoringPage({ searchParams }: Props) {
             <ul className="mon-list">
               <li data-testid="measure-opens">
                 <span>פתיחות לאדם</span>
-                <strong>{w.opens.length ? w.opens.map((o) => `${o.user}: ${o.count}`).join(" · ") : "—"}</strong>
+                <strong>{w.opens.length ? w.opens.map((o) => `${nameOf(o.user)}: ${o.count}`).join(" · ") : "—"}</strong>
               </li>
               <li data-testid="measure-typed">
                 <span>הוצאות בלי הקלדה ({w.expenses.auto} מתוך {w.expenses.total})</span>
@@ -186,7 +187,7 @@ export default async function MonitoringPage({ searchParams }: Props) {
           {web.errors.map((e) => (
             <li key={e.id} className="mon-row mon-error" data-testid="error-row">
               <strong dir="auto">{e.message}</strong>
-              <span><bdi>{e.page}</bdi> · {e.time} · {e.user}</span>
+              <span><bdi>{e.page}</bdi> · {e.time} · {nameOf(e.user)}</span>
             </li>
           ))}
         </ul>
@@ -202,7 +203,7 @@ export default async function MonitoringPage({ searchParams }: Props) {
         {appUsage.people.length > 0 ? (
           appUsage.people.map((p) => (
             <div key={p.user} data-testid="person-usage" data-user={p.user}>
-              <h3>{p.user}</h3>
+              <h3>{nameOf(p.user)}</h3>
               <p className="mon-note" data-testid="person-counts">
                 {p.views} צפיות · {p.taps} לחיצות · {p.backs} חזרות אחורה
               </p>
