@@ -1,6 +1,7 @@
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
 import { inboxHref } from "@/lib/nav";
+import { countPending } from "@/lib/bank-inbox";
 import { todayIso } from "@/lib/expenses";
 import { listAccounts } from "@/lib/gmail-accounts";
 import { loadRiseupAccount } from "@/lib/riseup-run";
@@ -15,6 +16,7 @@ import {
   countsText,
   isQuiet,
   loadDetails,
+  PENDING_LINK,
   runTimeText,
   sourceText,
   type Detail,
@@ -216,13 +218,28 @@ export type HistoryRow =
   | { kind: "quiet"; id: string; title: string; text: string }
   | { kind: "failure"; id: string; title: string; text: string; open: boolean; hint: string; href: string; linkText: string };
 
+/**
+ * Whether the run still has something to approve.
+ * A run with details: some row is still pending. An old run without details: it added rows and the inbox is not empty.
+ */
+export function hasPending(run: Pick<SyncRun, "counts">, details: readonly Detail[] | undefined, pendingTotal: number): boolean {
+  if (!run.counts.added) return false;
+  if (details?.length) return details.some((d) => d.linkText === PENDING_LINK);
+  return pendingTotal > 0;
+}
+
 export type DayGroup = { key: string; label: string; rows: HistoryRow[] };
 
 /**
  * Runs (newest first) as day groups.
  * A streak of failures is one row. Quiet runs fold into one row per day and connection.
  */
-export function buildDays(runs: readonly SyncRun[], now: Date, details: ReadonlyMap<string, Detail[]> = new Map()): DayGroup[] {
+export function buildDays(
+  runs: readonly SyncRun[],
+  now: Date,
+  details: ReadonlyMap<string, Detail[]> = new Map(),
+  pendingTotal = 1,
+): DayGroup[] {
   const { head, rest } = findStreaks(runs);
   const today = todayIso(now);
   const days = new Map<string, DayGroup>();
@@ -269,7 +286,7 @@ export function buildDays(runs: readonly SyncRun[], now: Date, details: Readonly
         text: countsText(run.counts) || (run.result === "off" ? "כבוי" : ""),
         manual: run.manual,
         note: noteText(run.note),
-        inboxHref: run.counts.added ? inboxHref("/settings/syncs") : "",
+        inboxHref: hasPending(run, details.get(run.id), pendingTotal) ? inboxHref("/settings/syncs") : "",
         details: details.get(run.id) ?? [],
       });
     }
@@ -365,5 +382,5 @@ export async function loadHistoryView(
   const person = parsePerson(query.person, people);
   const shown = all.filter((r) => (!filter || r.source === filter) && (!person || accountLabel(r.account) === person));
   const details = await loadDetails(db, shown.filter((r) => r.items?.length), now);
-  return { connections: buildConnections(shown, now), days: buildDays(shown, now, details), filter, people, person };
+  return { connections: buildConnections(shown, now), days: buildDays(shown, now, details, await countPending(db)), filter, people, person };
 }

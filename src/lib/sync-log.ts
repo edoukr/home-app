@@ -216,17 +216,19 @@ export function sourceText(source: Source, account: string | undefined): string 
 
 const NO_NAME = "ללא שם";
 
+export const PENDING_LINK = "לאישור מהבנק";
+
 /** Where a bank transaction can be seen: its expense once approved, else its row in the inbox. */
 function txLink(tx: BankTransaction | undefined): { href: string; linkText: string } {
   if (!tx || tx.status === "ignored") return { href: "", linkText: "" };
   if (tx.status === "approved" && tx.expenseId) return { href: `/expenses/${tx.expenseId}`, linkText: "להוצאה" };
-  return { href: `/expenses/inbox#tx-${encodeURIComponent(tx.id)}`, linkText: "לאישור מהבנק" };
+  return { href: `/expenses/inbox#tx-${encodeURIComponent(tx.id)}`, linkText: PENDING_LINK };
 }
 
 export function bankDetail(item: Extract<RunItem, { kind: "bank" }>, tx: BankTransaction | undefined, today: string): Detail {
-  const notes = [item.change === "new" ? "חדשה" : "עודכנה"];
+  const state = tx?.status === "approved" ? "אושרה" : tx?.status === "ignored" ? "נדחתה" : item.change === "new" ? "חדשה" : "עודכנה";
+  const notes = [state];
   if (item.duplicate) notes.push("כנראה כבר נרשם");
-  if (tx?.status === "ignored") notes.push("התעלמתם");
   return {
     key: item.id,
     title: item.business || NO_NAME,

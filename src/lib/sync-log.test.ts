@@ -219,12 +219,13 @@ describe("bankDetail", () => {
   });
   it("links to the expense once approved", () => {
     expect(bankDetail(bank(), tx({ status: "approved", expenseId: "e9" }), TODAY)).toMatchObject({ href: "/expenses/e9", linkText: "להוצאה" });
+    expect(bankDetail(bank(), tx({ status: "approved", expenseId: "e9" }), TODAY).notes).toEqual(["אושרה"]);
     expect(bankDetail(bank(), tx({ status: "approved", expenseId: "" }), TODAY).href).toBe("/expenses/inbox#tx-t1");
   });
   it("no link when ignored or gone", () => {
     const ignored = bankDetail(bank(), tx({ status: "ignored" }), TODAY);
     expect(ignored).toMatchObject({ href: "", linkText: "" });
-    expect(ignored.notes).toContain("התעלמתם");
+    expect(ignored.notes).toEqual(["נדחתה"]);
     expect(bankDetail(bank(), undefined, TODAY).href).toBe("");
   });
 });
