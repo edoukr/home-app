@@ -1,4 +1,3 @@
-import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
@@ -23,7 +22,6 @@ export default async function BudgetsPage(props: PageProps<"/expenses/budgets">)
   const initial = Object.keys(budgets).length === 0 ? fillFromAverage(hints, saved) : saved;
   return (
     <main>
-      <BackLink href="/expenses" from={from} />
       <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="budgets" />
       <BudgetForm from={from} categories={CATEGORIES} initial={initial} hints={hints} />

@@ -53,7 +53,7 @@ test("room pages have no back link; sub-screens name their parent", async ({ pag
   await expect(page.locator("a.back")).toHaveCount(0);
 
   await page.goto("/chores/all");
-  await expect(page.getByRole("link", { name: "→ שירות" })).toBeVisible();
+  await expect(page.locator("a.back")).toHaveCount(0);
   // A fresh tab has no earlier page: the label is the default parent.
   const fresh = await page.context().newPage();
   await fresh.goto("/projects/new");
@@ -88,7 +88,8 @@ test("trends: tapping a bar keeps the scroll and adds no history", async ({ page
   await expect(page.getByTestId("trend-bar")).toHaveCount(3);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
   // A tab is a sibling of the month: back leaves the room.
-  await page.getByRole("link", { name: "→ כל החדרים" }).click();
+  await expect(page.locator("a.back")).toHaveCount(0);
+  await page.getByRole("link", { name: "בית", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
 

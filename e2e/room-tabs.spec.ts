@@ -52,7 +52,8 @@ test("משרד: a tab lights up and its page shows at once; back leaves the room
   await expect(page).toHaveURL(/\/expenses\/trends\?from=%2F$/, { timeout: 500 });
   await expect(page.locator("main:not([aria-busy])")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("expenses-loading")).toHaveCount(0);
-  await page.getByRole("link", { name: "→ כל החדרים" }).click();
+  await expect(page.locator("a.back")).toHaveCount(0);
+  await page.getByRole("link", { name: "בית", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -83,6 +84,34 @@ test("שירות: tabs switch pages in place and back goes home", async ({ page 
   await expect(page.getByRole("heading", { name: "שירות", level: 1 })).toBeVisible();
   await shot(page, "service-house-book-tab");
   // Tabs replace each other, so back never walks through them: it leaves the room.
-  await page.getByRole("link", { name: "→ כל החדרים" }).click();
+  await expect(page.locator("a.back")).toHaveCount(0);
+  await page.getByRole("link", { name: "בית", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+const STABLE = [
+  { name: "משרד", start: "/expenses", tabs: ["החודש", "מגמות", "חשבונות", "תקציב"] },
+  { name: "שירות", start: "/chores", tabs: ["היום", "כל המטלות", "פרויקטים", "ספר הבית"] },
+  { name: "מטבח", start: "/inventory", tabs: ["מלאי", "קניות", "ארוחות"] },
+];
+
+for (const room of STABLE) {
+  test(`${room.name}: the band and the tab row stay in the same place on every tab`, async ({ page }) => {
+    await signIn(page);
+    await page.goto(room.start);
+    const tops: number[] = [];
+    const bands: number[] = [];
+    for (const tab of room.tabs) {
+      const button = page.getByRole("button", { name: tab, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("main:not([aria-busy])")).toBeVisible();
+      const tabs = page.locator(".room-tabs");
+      await expect(tabs).toBeVisible();
+      tops.push(Math.round((await tabs.boundingBox())!.y));
+      bands.push(Math.round((await page.locator(".room-header").boundingBox())!.height));
+    }
+    expect(new Set(tops).size).toBe(1);
+    expect(new Set(bands).size).toBe(1);
+  });
+}

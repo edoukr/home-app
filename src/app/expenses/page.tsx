@@ -87,14 +87,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
 
   return (
     <main className="month-screen">
-      <RoomBand room="office" paint="ochre" title="משרד">
-        <p className="month-total" data-testid="month-total">{view.total}</p>
-        {view.budgetLine && (
-          <p className="budget-line" data-over={view.budgetLine.over} data-testid="budget-line">
-            {view.budgetLine.text}
-          </p>
-        )}
-      </RoomBand>
+      <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="month" />
       <div className="month-nav" data-testid="month-nav">
         <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>
@@ -105,6 +98,12 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           <span className="month-step" aria-hidden="true" />
         )}
       </div>
+      <p className="month-total" data-testid="month-total">{view.total}</p>
+      {view.budgetLine && (
+        <p className="budget-line" data-over={view.budgetLine.over} data-testid="budget-line">
+          {view.budgetLine.text}
+        </p>
+      )}
 
       {reconnect && (
         <p className="home-last" data-testid="expenses-gmail-reconnect">

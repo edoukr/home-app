@@ -282,11 +282,11 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await expect(card).toHaveCSS("background-color", "rgb(255, 212, 71)");
     await expect(card).toHaveCSS("background-image", "none");
 
-    // The list opens, and back returns to the chores screen.
+    // The list opens (a room tab: no back link), and the browser's back returns to the chores screen.
     await card.getByRole("link", { name: "לרשימה ←" }).click();
     await expect(page).toHaveURL(/\/inventory\/shopping/);
     await expect(page.getByRole("checkbox", { name: rice })).toBeVisible();
-    await page.getByRole("link", { name: /^→/ }).first().click();
+    await page.goBack();
     await expect(page).toHaveURL(/\/chores$/);
 
     // After ordering: one amount per store. A bad amount saves nothing.

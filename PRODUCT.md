@@ -50,6 +50,9 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   1. Band in the room's paint, 72px: the room name only, and a "⋯" button at its inline-end.
   2. Tabs right under the band (when the room has tabs).
   3. Content: lists, map, cards. 375px wide, 20px margins, 4 columns, 12px gap, 8px spacing unit.
+  The band and the tab row sit in the same place on every tab of a room: no back link above the band
+  on a tab page (the bottom bar's בית leaves the room), and the month total / budget line live under
+  the tabs, not in the band. (#866, 2026-12-13)
   4. One primary action ("+ פרויקט", "+ פריט", "+ הוצאה"), full width at the bottom, above the
      bottom nav. Never at the top of the page.
 - **Settings live under "⋯"**, never on the main screen. "⋯" opens the room's settings as a bottom
