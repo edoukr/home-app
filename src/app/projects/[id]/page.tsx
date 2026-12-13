@@ -38,6 +38,7 @@ import {
 } from "@/lib/projects";
 import { listStores, projectDefaultStore, projectItemStore, type Store } from "@/lib/stores";
 import { formatDate } from "@/lib/dates";
+import { todayIso } from "@/lib/expenses";
 import { listProjectPhotos, photosForStage, photoStages, type ProjectPhoto } from "@/lib/project-photos";
 import { PhotoAdd } from "../photo-add";
 import { PhotoStrip } from "../photo-strip";
@@ -242,7 +243,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       </header>
       {step && <StageButton projectId={id} label={step.label} finishing={step.stage === DONE_STATUS} openText={openItemsText(countItems(items))} hasTasks={countItems(items).openTasks > 0} hasBuys={countItems(items).toBuy > 0} />}
       <p className="proj-line" data-testid="status-line">
-        <bdi>{statusLine(project, budgetText(project.budget, spentTotal(costs, items)))}</bdi>
+        <bdi>{statusLine(project, budgetText(project.budget, spentTotal(costs, items)), todayIso(new Date()))}</bdi>
       </p>
       {project.note && <p className="proj-note">{project.note}</p>}
 
