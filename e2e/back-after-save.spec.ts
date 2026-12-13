@@ -18,6 +18,23 @@ test("store: back after save skips the blank form", async ({ page }) => {
   await expect(page).not.toHaveURL(/\/new/);
 });
 
+test("chore: save lands where the form was opened from (today), like ביטול", async ({ page }) => {
+  await signIn(page);
+  // The today empty state links here; it needs zero chores, which shared data can't give.
+  await page.goto("/chores/new?from=%2Fchores");
+  const name = `מטלה ${Date.now()}`;
+  await page.getByLabel("שם המטלה").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/chores$/);
+  // Other specs count the seeded chores: remove ours.
+  await page.goto("/chores/all");
+  await page.getByTestId("chore-row").filter({ hasText: name }).getByRole("link").click();
+  await page.getByRole("button", { name: "מחיקת מטלה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/chores\/all$/);
+  await expect(page.getByTestId("chore-row").filter({ hasText: name })).toHaveCount(0);
+});
+
 test("project: back after create skips the blank form", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects");
