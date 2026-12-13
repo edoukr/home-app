@@ -1,0 +1,691 @@
+{
+  "version": 1,
+  "id": "2026-12-13",
+  "createdAt": "2026-12-13T19:48:31.953Z",
+  "waiting": 18,
+  "sections": [
+    {
+      "issue": 703,
+      "title": "כפתור \"סיימנו\" נראה כמו שאר הכפתורים",
+      "url": "https://github.com/edoukr/home-app/issues/703",
+      "why": "כשיש משימות פתוחות, \"סיימנו\" מופיע בתוך מסגרת והטקסט צמוד לימין. בלי משימות פתוחות הוא כפתור כהה ממורכז. זה נראה כמו שני רכיבים שונים ובאג.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Apple HIG: Buttons: סגנון אחד לכל תפקיד",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/buttons"
+        },
+        {
+          "text": "Material 3: Bottom sheets: הכפתור נשאר כפתור, והשאלה בתוך הגיליון",
+          "url": "https://m3.material.io/components/bottom-sheets/guidelines"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "כפתור סגור בלי מסגרת וממורכז, זהה ל\"התחלנו\". המסגרת רק כשהגיליון פתוח, ובתוכו \"נשארו …\" והכפתורים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "כמו A, ובנוסף שורת שאלה בראש הגיליון (\"לסיים את הפרויקט?\"). מוסיף טקסט",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "פרויקט עם משימות פתוחות ופרויקט בלי מציגים כפתור \"סיימנו\" זהה לפני הלחיצה.",
+      "route": "/projects",
+      "today": "703-today.png",
+      "mock": "703-mock.png"
+    },
+    {
+      "issue": 704,
+      "title": "שורת כסף אחת בפרויקט",
+      "url": "https://github.com/edoukr/home-app/issues/704",
+      "why": "כדי לדעת כמה הפרויקט עלה וכמה נשאר לקנות קוראים 4 שורות ב-3 מקומות, ו\"צפוי\" לא ברור.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Houzz Pro: project budget: תצפית אחת של צפוי מול בפועל",
+          "url": "https://pro.houzz.com/pro-help/r/how-to-manage-your-project-budget"
+        },
+        {
+          "text": "HomeZada: home improvement: לוח אחד עם הפער",
+          "url": "https://homezada.com/homeowners/home-improvement"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "שורה אחת מתחת לכותרת: \"שולם ₪6,140 מתוך ₪5,000 · עוד ₪1,340 לקנות\", ורוד כשחורגים. בכרטיס: \"₪6,140 / ₪5,000 · עוד ₪1,340\". \"סה״כ לקנות\" ו\"צפוי\" נעלמים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק לאחד את \"צפוי\" ו\"סה״כ לקנות\" לשורה אחת, והשאר כמו היום",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "כל מספר כסף מופיע פעם אחת בכל מסך פרויקט, ואפשר לענות \"כמה נשאר לקנות\" במבט אחד.",
+      "route": "/projects",
+      "today": "704-today.png",
+      "mock": "704-mock.png"
+    },
+    {
+      "issue": 705,
+      "title": "עריכת עלות בפרויקט",
+      "url": "https://github.com/edoukr/home-app/issues/705",
+      "why": "טעות הקלדה בעלות (₪3500 במקום ₪350) אפשר רק למחוק ולהקליד מחדש. משימות ופריטי קנייה נפתחים לעריכה בלחיצה, עלויות לא.",
+      "gains": "edo",
+      "basedOn": [
+        {
+          "text": "Houzz Pro app: הצגה ועריכה של הוצאות בנייד",
+          "url": "https://pro.houzz.com/pro-help/r/how-do-i-use-the-houzz-pro-app"
+        },
+        {
+          "text": "Apple HIG: Consistency: אותו רכיב מתנהג אותו דבר",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/consistency"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "לחיצה על שורת עלות פותחת עריכה במקום (תיאור, ₪, שמירה, ביטול), כמו בפריט קנייה. שורה \"מהרשימה\" פותחת עריכת הפריט",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "עריכה רק של הסכום",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "לוחצים על עלות, משנים ₪3,500 ל-₪350, שומרים, ואחרי רענון השורה ושורת התקציב מציגות ₪350.",
+      "route": "/projects",
+      "today": "705-today.png",
+      "mock": "705-mock.png"
+    },
+    {
+      "issue": 707,
+      "title": "פחות עבודה ברקע אחרי סימון משימה",
+      "url": "https://github.com/edoukr/home-app/issues/707",
+      "why": "סימון משימה אחד גורם לטלפון להביא 10 דפים ברקע, כולל רינדור מלא של דף הבית. זה בזבוז סוללה וגלישה, וקריאות Firestore בכל לחיצה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Next.js: prefetching: מתי נטען מראש ומה מנקה את המטמון",
+          "url": "https://nextjs.org/docs/app/guides/prefetching"
+        },
+        {
+          "text": "Next.js: revalidating: רענון ממוקד אחרי פעולה",
+          "url": "https://nextjs.org/docs/app/getting-started/revalidating"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "דף הבית נטען במלואו מראש רק בנגיעה בלשונית הבית, ופעולות מרעננות רק את הדף הנוכחי",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "מטמון לנתוני הבית (`'use cache'` עם תג), שמתרענן רק מפעולות שמשנות אותו. טעינה מחדש תהיה פגיעה במטמון",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בדיקת e2e סופרת בקשות אחרי סימון אחד: אין רינדור מלא של `/`, ולכל היותר 5 בקשות רקע. דף הבית עדיין נפתח עם מספרים."
+    },
+    {
+      "issue": 736,
+      "title": "מטלה חדשה: מתי נעשתה לאחרונה?",
+      "url": "https://github.com/edoukr/home-app/issues/736",
+      "why": "מטלה חדשה נשמרת כ\"נעשתה היום\", ולכן היא מופיעה רק אחרי מחזור שלם. מוסיפים אותה כי צריך לעשות אותה עכשיו.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Tody: how to use: אחרי שם המשימה בוחרים את מצבה הנוכחי",
+          "url": "https://www.makeuseof.com/how-to-use-tody-app-for-tidying-up/"
+        },
+        {
+          "text": "Tody ב-App Store: אותו רעיון",
+          "url": "https://apps.apple.com/us/app/tody/id595339588"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "שורת צ'יפים \"מתי נעשתה לאחרונה?\": היום · לפני שבוע · מזמן. ברירת מחדל \"מזמן\", כלומר מופיעה מיד",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "בלי שאלה, כל מטלה חדשה מופיעה מיד",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מטלה חדשה עם \"מזמן\" מופיעה מיד בכרטיסי היום. אף מטלה חדשה לא מציגה \"נעשה היום\" בלי רישום.",
+      "route": "/chores/new",
+      "today": "736-today.png",
+      "mock": "736-mock.png"
+    },
+    {
+      "issue": 737,
+      "title": "מסך היום: כל מטלה שנעשתה מופיעה פעם אחת",
+      "url": "https://github.com/edoukr/home-app/issues/737",
+      "why": "אחרי 3 סימונים המסך אומר את אותו דבר 4 פעמים: שורת סיכום, כרטיסים מסומנים, \"סיימתם\" ורשימה כפולה. צריך לגלול כדי להגיע למה שנשאר.",
+      "gains": "dafna",
+      "basedOn": [
+        {
+          "text": "Things 3: משימה גמורה נשארת מסומנת במקומה, פעם אחת",
+          "url": "https://apps.apple.com/app/id904237743"
+        },
+        {
+          "text": "Tody: how to use: המצב על המשימה עצמה, בלי רשימה שנייה",
+          "url": "https://www.makeuseof.com/how-to-use-tody-app-for-tidying-up/"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "כרטיס מסומן בלבד, בלי רשימה כפולה וללא \"סיימתם\" שני. הרשימה \"נעשה היום\" רק למטלות שסומנו מחוץ לכרטיסים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר את הרשימה ולהסיר רק את \"סיימתם את של היום\"",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "עם 3 כרטיסים שנעשו, המסך עד \"עוד 2\" נכנס בלי גלילה, וכל מטלה מופיעה פעם אחת.",
+      "route": "/chores",
+      "today": "737-today.png",
+      "mock": "737-mock.png"
+    },
+    {
+      "issue": 738,
+      "title": "מחיקת מטלה עם \"בטל\"",
+      "url": "https://github.com/edoukr/home-app/issues/738",
+      "why": "מחיקת מטלה שואלת \"למחוק?\" ואז היא וההיסטוריה שלה נעלמות. במלאי, בפרויקטים ובהוצאות המחיקה היא לחיצה אחת ו\"בטל\".",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "NN/g: Confirmation dialogs: עדיף לאפשר ביטול מאשר לשאול",
+          "url": "https://www.nngroup.com/articles/confirmation-dialog/"
+        },
+        {
+          "text": "Material: Snackbars: הודעה עם פעולת ביטול",
+          "url": "https://material.io/components/snackbars"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "מחיקה מיידית והודעה \"נמחקה · בטל\". ההיסטוריה נשמרת (`deletedAt`), וביטול מחזיר הכול",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "מחיקה עם הודעת ביטול, בלי שמירת היסטוריה",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מוחקים, לוחצים \"בטל\", והמטלה חוזרת עם זמן הביצוע האחרון והנקודות בשבוע.",
+      "route": "/chores/all",
+      "today": "738-today.png",
+      "mock": "738-mock.png"
+    },
+    {
+      "issue": 740,
+      "title": "ריווח בחדר שירות",
+      "url": "https://github.com/edoukr/home-app/issues/740",
+      "why": "ההסבר \"משימה גדולה\" צמוד לצ'יפ, וכפתור \"+ מטלה חדשה\" בראש הרשימה נראה כלשונית רביעית. לפי PRODUCT.md הפעולה הראשית צריכה להיות בתחתית.",
+      "gains": "dafna",
+      "basedOn": [
+        {
+          "text": "Material 3: spacing: רשת של 8, וריווח גדול בין קבוצות לא קשורות",
+          "url": "https://m3.material.io/foundations/layout/understanding-layout/spacing"
+        },
+        {
+          "text": "Apple HIG: Layout: מקבצים קשור ומפרידים לא קשור",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/layout"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "\"+ מטלה חדשה\" עובר לתחתית, מעל הסרגל התחתון, ברוחב מלא. ההסבר מתחת לצ'יפ בשורה משלו עם 4px, ובין כפתורים רצופים 12px",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק ריווח: ההסבר בשורה משלו, וכפתור ההוספה נשאר למעלה עם 16px מהלשוניות",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "ברוחב 320 ו-412 שום טקסט לא נוגע בקצה של צ'יפ או כפתור, וכפתור ההוספה ברור שאינו לשונית.",
+      "route": "/chores/all",
+      "today": "740-today.png",
+      "mock": "740-mock.png"
+    },
+    {
+      "issue": 871,
+      "title": "ביטול אחרי \"התעלם\" בתנועות מהבנק",
+      "url": "https://github.com/edoukr/home-app/issues/871",
+      "why": "לחיצה בטעות על \"התעלם\" מעלימה תנועה מהבנק לתמיד. אין הודעה, אין ביטול ואין איפה למצוא אותה. הוצאה אמיתית פשוט לא נספרת בחודש.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Monarch: הסתרת תנועה אפשר תמיד לבטל: תנועה מוסתרת חוזרת בלחיצה",
+          "url": "https://help.monarch.com/hc/en-us/articles/4405041904916"
+        },
+        {
+          "text": "Quicken Simplifi: ביטול אחרי סימון כנבדק: כפתור ביטול אחרי הפעולה",
+          "url": "https://support.simplifi.quicken.com/en/articles/16634429-how-to-review-your-transactions-in-quicken-simplifi-mobile-app"
+        },
+        {
+          "text": "Material: Snackbar עם ביטול: ביטול לפעולה הפיכה",
+          "url": "https://m2.material.io/components/snackbars"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "הודעה כהה \"התעלמנו מ… · ביטול\" כמו במחיקת הוצאה. לחיצה אחת מחזירה את התנועה לאישור",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "כמו A, ועוד שורה ב-\"⋯\" של המשרד: \"תנועות שהתעלמנו מהן\" עם \"להחזיר לאישור\"",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אחרי \"התעלם\" יש הודעה עם ביטול; בבדיקת e2e לחיצה על ביטול מחזירה את התנועה לרשימה.",
+      "route": "/expenses/inbox",
+      "today": "871-today.png",
+      "mock": "871-mock.png"
+    },
+    {
+      "issue": 872,
+      "title": "במגמות: לחיצה על קטגוריה פותחת את ההוצאות שלה",
+      "url": "https://github.com/edoukr/home-app/issues/872",
+      "why": "רואים \"מכולת +457%\" אבל אי אפשר ללחוץ ולראות מה קרה. צריך לעבור לחודש, לדפדף ולחפש את הקטגוריה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "YNAB: לחיצה על הפעילות בקטגוריה פותחת את התנועות: מהסכום ישר לרשימה",
+          "url": "https://support.ynab.com/en_us/ynab-glossary-a-guide-BJd80SORq.md"
+        },
+        {
+          "text": "Monarch: מעבר מדוח לתנועות: קטגוריה בדוח פותחת את התנועות",
+          "url": "https://help.monarch.com/hc/en-us/articles/28953573066260-Tips-Tricks-for-Using-Monarch"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "כל שורת קטגוריה היא קישור עם \"←\" לרשימת ההוצאות שלה בחודש שנבחר בגרף",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "הקישור פותח את הקטגוריה ב-3 החודשים האחרונים ברשימה אחת",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "ממגמות מגיעים להוצאות של קטגוריה בלחיצה אחת במקום 3-5.",
+      "route": "/expenses/trends",
+      "today": "872-today.png",
+      "mock": "872-mock.png"
+    },
+    {
+      "issue": 873,
+      "title": "מסך החודש קורא גם את החודש הקודם בלי להציג אותו",
+      "url": "https://github.com/edoukr/home-app/issues/873",
+      "why": "בכל פתיחה של מסך המשרד האפליקציה קוראת את כל ההוצאות של החודש הקודם, רק כדי לחשב שורות שכבר לא מוצגות. זה מאט את הפתיחה ועולה קריאות במסד הנתונים.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Next.js: טעינת נתונים במקביל: לא לחכות לבקשה אחרי בקשה",
+          "url": "https://nextjs.org/docs/app/getting-started/fetching-data#parallel-data-fetching"
+        },
+        {
+          "text": "Firestore: כל קריאה עולה כסף: פחות קריאות, פחות עלות",
+          "url": "https://cloud.google.com/firestore/pricing"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "למחוק את הקריאה של החודש הקודם ואת הקוד שלא מוצג, ולטעון את שורת המייל במקביל",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק למחוק את הקריאה, בלי לגעת בשאר",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בטעינת /expenses יש שאילתה אחת פחות למסד הנתונים, וזמן הטעינה בניטור יורד."
+    },
+    {
+      "issue": 874,
+      "title": "סכום החודש מתחת לבורר החודש, הפס רק עם שם החדר",
+      "url": "https://github.com/edoukr/home-app/issues/874",
+      "why": "הפס הצהוב בהחודש גבוה פי 2 מבשאר הלשוניות, ולכן הלשוניות קופצות. בטלפון קטן רואים רק 2 הוצאות לפני הכפתור.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "YNAB: החודש והמספרים שלו יחד מתחת לכותרת: בורר חודש וסכום ביחד",
+          "url": "https://support.ynab.com/en_us/spotlight-BkdHBZUokg.md"
+        },
+        {
+          "text": "Monarch: כותרת קבועה בכל הלשוניות: אותו גובה בכל מסך",
+          "url": "https://www.monarch.com/blog/new-mobile-navigation"
+        },
+        {
+          "text": "Apple HIG: ניווט יציב בין לשוניות: הלשוניות לא זזות",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/tab-bars"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "הפס עם \"משרד\" בלבד (72px). מתחת ללשוניות: החודש, הסכום הגדול ושורת התקציב ביחד",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר את הסכום בפס ולהקטין אותו לשורה אחת קטנה ליד השם",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "הלשוניות לא זזות במעבר בין החודש לשאר; בטלפון 320px רואים לפחות 4 הוצאות בלי לגלול.",
+      "route": "/expenses",
+      "today": "874-today.png",
+      "mock": "874-mock.png"
+    },
+    {
+      "issue": 901,
+      "title": "לאן הלך הכסף: פילוח קטגוריות בראש מסך החודש",
+      "url": "https://github.com/edoukr/home-app/issues/901",
+      "why": "פותחים את מסך החודש כדי להבין לאן הולך הכסף, אבל רואים קודם 4 הוצאות אחרונות בלי פירוט. הפילוח נמצא מתחת לקיפול.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Monarch Money: the month view opens on spending by category, transactions after",
+          "url": "https://www.monarchmoney.com/features/budgeting"
+        },
+        {
+          "text": "YNAB: category totals first, transaction list second",
+          "url": "https://www.ynab.com/features"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "פילוח קטגוריות מיד מתחת לבורר החודש, ההוצאות האחרונות מתחתיו, מקופלות ל-3 שורות",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר את הסדר ולהוסיף קיצור \"לפי קטגוריה ↓\" בראש המסך",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בפתיחת מסך החודש רואים את הקטגוריה הגדולה ביותר בלי לגלול.",
+      "route": "/expenses",
+      "today": "901-today.png",
+      "mock": "901-mock.png"
+    },
+    {
+      "issue": 902,
+      "title": "מוצרי בסיס מתחילים בלי ספירה: מצב \"יש / נגמר\"",
+      "url": "https://github.com/edoukr/home-app/issues/902",
+      "why": "אחרי \"מוצרי בסיס\" כל פריט מציג \"1\" שלא אומר כלום, ואף פריט לא עולה לרשימת הקניות לבד. כדי לסמן \"נגמר החלב\" צריך 3 הקשות וגלילה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Bring! shopping list: items are just on/off, no counting",
+          "url": "https://www.getbring.com/"
+        },
+        {
+          "text": "AnyList: pantry items are added without quantities",
+          "url": "https://www.anylist.com/"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "פריטי בסיס מתחילים כ\"לא סופרים\": יש / נגמר בקרוב / נגמר. ספירה אפשרית בדף הפריט",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר ספירה, אבל לשאול בכל פריט \"כמה יש?\" בזמן ההוספה",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אחרי \"מוצרי בסיס\", סימון \"נגמר\" בפריט לוקח הקשה אחת והוא מופיע ברשימת הקניות.",
+      "route": "/inventory",
+      "today": "902-today.png",
+      "mock": "902-mock.png"
+    },
+    {
+      "issue": 912,
+      "title": "קנינו לפרויקט = הוצאה במשרד",
+      "url": "https://github.com/edoukr/home-app/issues/912",
+      "why": "סימון \"נקנה\" בפרויקט נספר בפרויקט אבל לא בהוצאות החודש. אותה קנייה דרך רשימת הקניות כן נספרת. יוצא שיש שני סכומים שלא מסתדרים, ובמשרד צריך פסקה שמסבירה את זה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Monarch – תגיות לעסקאות: הוצאה של פרויקט היא הוצאה רגילה עם תגית \"home project\", כסף אחד",
+          "url": "https://help.monarch.com/hc/en-us/articles/4409690120596-Organizing-Transactions-with-Tags"
+        },
+        {
+          "text": "HomeZada – שיפוצים: העלויות והקבלות של הפרויקט נרשמות מול התקציב במקום אחד",
+          "url": "https://homezada.com/homeowners/home-improvement"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "סימון פריט עם מחיר שואל \"כמה שילמנו?\" (ממולא מראש) ויוצר הוצאה במשרד; \"רק לסמן\" משאיר כמו היום",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "כל סימון יוצר הוצאה אוטומטית במחיר הפריט, בלי לשאול (מהיר, אבל אסור להוסיף בשקט — כלל 8)",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "סכום \"הוצאנו\" בפרויקט וסכום החודש במשרד מסכימים; הפסקה המסבירה במשרד נמחקת.",
+      "route": "/projects",
+      "today": "912-today.png",
+      "mock": "912-mock.png"
+    },
+    {
+      "issue": 913,
+      "title": "פרויקטים בעבודה: מה שנגענו בו לאחרונה למעלה",
+      "url": "https://github.com/edoukr/home-app/issues/913",
+      "why": "הרשימה לפי א-ב. הפרויקט שעובדים עליו עכשיו נדחק למטה מתחת לפרויקטים ריקים, וצריך לגלול כדי להגיע אליו.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Todoist – סדר ברירת מחדל: ברירת המחדל היא הסדר של המשתמש / סדר ההוספה; א-ב רק כבחירה",
+          "url": "https://www.todoist.com/help/articles/default-sorting-order-for-todoist-tasks-mqmgerY7"
+        },
+        {
+          "text": "Things 3: רשימת פרויקטים רגועה שבה מה שבעבודה זמין מיד",
+          "url": "https://apps.apple.com/us/app/id904237743"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "בעבודה לפי פעילות אחרונה (משימה, קנייה, עלות, תמונה, עריכה)",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "גרירה ידנית של סדר הפרויקטים",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר א-ב",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בפתיחת פרויקטים, הפרויקט שעבדנו עליו אחרון הוא הכרטיס הראשון בלי לגלול.",
+      "route": "/projects",
+      "today": "913-today.png",
+      "mock": "913-mock.png"
+    },
+    {
+      "issue": 914,
+      "title": "עריכה ומחיקה של פרויקט תחת \"⋯\"",
+      "url": "https://github.com/edoukr/home-app/issues/914",
+      "why": "עריכת הפרויקט מוסתרת בתחתית הדף אחרי כל הרשימות, ובפנים מופיעים התאריכים פעמיים. בשאר החדרים פעולות כאלה כבר יושבות תחת \"⋯\".",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Apple HIG – תפריטים ופעולות: פעולות משניות (עריכה, מחיקה) בתפריט \"עוד\" בכותרת, לא בתוכן",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/menus"
+        },
+        {
+          "text": "Material 3 – Top app bar: כפתור overflow בסוף הכותרת לפעולות של הדף",
+          "url": "https://m3.material.io/components/top-app-bar/guidelines"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "\"⋯\" בפס של הפרויקט: עריכה (כדף) ומחיקה; בלי ציר הזמן הכפול",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "\"⋯\" שפותח את טופס העריכה כולו בגיליון תחתון",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר בתחתית הדף",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אין יותר \"עריכת פרויקט\" בתחתית הדף; עריכה במרחק 2 הקשות מראש הדף.",
+      "route": "/projects/new",
+      "today": "914-today.png",
+      "mock": "914-mock.png"
+    },
+    {
+      "issue": 915,
+      "title": "רשימת הפרויקטים קוראת פחות מהמסד",
+      "url": "https://github.com/edoukr/home-app/issues/915",
+      "why": "כל פתיחה של פרויקטים קוראת את כל המשימות והעלויות של כל הפרויקטים שהיו אי פעם, גם של מה שהסתיים. זה נהיה איטי ויקר יותר עם כל שיפוץ שנגמר.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Firestore – best practices: לקרוא רק את המסמכים שצריך; תשלום לפי קריאת מסמך",
+          "url": "https://firebase.google.com/docs/firestore/best-practices"
+        },
+        {
+          "text": "Firestore – pricing: כל מסמך שנקרא נספר",
+          "url": "https://firebase.google.com/docs/firestore/pricing"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "קריאה אחת של פרויקטים, ומשימות ועלויות רק של פרויקטים פתוחים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק לקבץ פעם אחת בזיכרון (בלי לצמצם קריאות)",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מספר הקריאות לפתיחת /projects לא גדל כשמוסיפים פרויקטים שהסתיימו; הדף נפתח מהר יותר אחרי cold start."
+    }
+  ]
+}
