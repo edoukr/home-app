@@ -80,6 +80,8 @@ test("edit a task and a to-buy line in place; the store stays for the next item"
     // To buy: the store picked for the first item is still picked for the second.
     const buy = page.getByTestId("list-buy");
     await expect(buy.getByLabel("איפה קונים (לא חובה)")).toContainText(`${b} (רגיל)`);
+    // The usual store is the empty option only: it is not listed a second time.
+    await expect(buy.getByLabel("איפה קונים (לא חובה)").locator("option", { hasText: b })).toHaveCount(1);
     await buy.getByLabel("איפה קונים (לא חובה)").selectOption({ label: a });
     await buy.getByLabel("פריט לקנייה").fill("ברגים 4 מ״מ");
     await buy.getByLabel("מחיר (₪, לא חובה)").fill("180");
@@ -97,7 +99,7 @@ test("edit a task and a to-buy line in place; the store stays for the next item"
     const editing = buy.locator("li[data-editing]");
     await editing.getByLabel("פריט לקנייה").fill("ברגים 5 מ״מ");
     await editing.getByLabel("מחיר (₪, לא חובה)").fill("210");
-    await editing.locator("select").selectOption({ label: b });
+    await editing.locator("select").selectOption({ label: `${b} (רגיל)` });
     await shot(page, "project-edit-buy-line");
     await editing.getByRole("button", { name: "שמירה" }).click();
     await expect(buy.getByText("ברגים 5 מ״מ · ₪210")).toBeVisible();
