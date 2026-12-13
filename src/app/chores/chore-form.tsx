@@ -25,6 +25,8 @@ export function ChoreForm({
   const [days, setDays] = useState(v.intervalDays);
   const [fixed, setFixed] = useState(v.weekday !== undefined);
   const [other, setOther] = useState(v.weekday === undefined && v.intervalDays !== "" && !isPreset(v.intervalDays));
+  /** Focus the days field only after a tap on "אחר...", never when the screen opens. */
+  const [focusDays, setFocusDays] = useState(false);
   const heavy = state.values ? state.values.heavy === "on" : v.effort === "heavy";
   /** A chore with its own day still keeps a number of days, for the list order. */
   const fixedDays = /^\d+$/.test(days) ? days : "7";
@@ -82,6 +84,7 @@ export function ChoreForm({
               if (fixed || !other) setDays("");
               setFixed(false);
               setOther(true);
+              setFocusDays(true);
             }}
           >
             אחר...
@@ -110,7 +113,7 @@ export function ChoreForm({
               name="intervalDays"
               inputMode="numeric"
               autoComplete="off"
-              autoFocus
+              autoFocus={focusDays}
               value={days}
               onChange={(ev) => setDays(ev.target.value)}
               aria-invalid={!!e.intervalDays}
