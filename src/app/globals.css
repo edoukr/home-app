@@ -956,7 +956,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .toast > .toast-nowrap { display: block; white-space: nowrap; flex: none; min-width: 0; }
 .toast-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); font-weight: 700; text-decoration: none; }
 .toast-close { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--paper); font: inherit; cursor: pointer; }
-.toast-btn { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--paper); border-radius: var(--radius); background: transparent; color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
+.toast-btn { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--paper); border-radius: var(--radius); background: transparent; color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; white-space: nowrap; text-decoration: none; }
 
 /* ---------- Bank inbox ---------- */
 .inbox-strip {

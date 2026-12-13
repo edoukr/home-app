@@ -10,6 +10,9 @@ test("project page: first-task focus, banner gone after a task, saved toast on e
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\?added=1$/);
 
+  // The action is framed like the other toast buttons (not ink on ink).
+  await expect(page.getByRole("link", { name: "הוספת משימה ראשונה" })).toHaveCSS("border-top-style", "solid");
+
   // One tap on "הוספת משימה ראשונה" puts the cursor in the task field.
   await page.getByRole("link", { name: "הוספת משימה ראשונה" }).click();
   const tasks = page.getByTestId("list-task");
