@@ -23,15 +23,18 @@ export function ProjectToast({
   firstTask?: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  const withUndo = undo !== "";
 
   useEffect(() => {
     window.scrollTo(0, 0);
     const url = new URL(window.location.href);
     for (const key of ["added", "moved", "undo"]) url.searchParams.delete(key);
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    // A toast with undo stays until tapped or closed (WCAG 2.2.1), like the rest of the room.
+    if (withUndo) return;
     const timer = setTimeout(() => setOpen(false), SECONDS * 1000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [withUndo]);
 
   if (!open) return null;
   return (
