@@ -59,6 +59,18 @@ describe("stage button", () => {
     );
     expect(statusLine(project("a", { status: "בעבודה" }), "")).toBe("בעבודה");
   });
+  it.each([
+    ["2026-12-13", "הושלם היום"],
+    ["2026-12-12", "הושלם אתמול"],
+    ["2026-12-01", "הושלם ב־01/12/2026"],
+  ])("finished on %s reads %s", (date, text) => {
+    const p = project("a", { status: "הושלם", stageDates: { הושלם: date } });
+    expect(statusLine(p, "", "2026-12-13")).toBe(text);
+    expect(statusLine(p, "₪5 מתוך ₪9", "2026-12-13")).toBe(`${text} · ₪5 מתוך ₪9`);
+  });
+  it("finished without today uses the full date", () => {
+    expect(statusLine(project("a", { status: "הושלם", stageDates: { הושלם: "2026-12-01" } }), "")).toBe("הושלם ב־01/12/2026");
+  });
   it("says what is left open", () => {
     expect(openItemsText({ openTasks: 0, toBuy: 0 })).toBe("");
     expect(openItemsText({ openTasks: 1, toBuy: 1 })).toBe("נשארו משימה אחת ופריט אחד לקנות");

@@ -41,6 +41,7 @@ import {
 } from "@/lib/projects";
 import { listStores, projectDefaultStore, projectItemStore, type Store } from "@/lib/stores";
 import { formatDate } from "@/lib/dates";
+import { todayIso } from "@/lib/expenses";
 import { listProjectPhotos, photosForStage, photoStages, type ProjectPhoto } from "@/lib/project-photos";
 import { PhotoAdd } from "../photo-add";
 import { PhotoStrip } from "../photo-strip";
@@ -158,14 +159,15 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
   );
 }
 
-function Budget({ projectId, budget, costs, items }: { projectId: string; budget: number | null; costs: ProjectCost[]; items: ProjectItem[] }) {
+function Budget({ projectId, budget, costs, items, finished }: { projectId: string; budget: number | null; costs: ProjectCost[]; items: ProjectItem[]; finished: boolean }) {
   // Bought to-buy items with a price count here without typing them again.
   const bought = boughtCosts(items);
   const spent = spentTotal(costs, items);
   const parts = budget === null ? null : budgetParts(budget, spent);
   const text = budgetText(budget, spent);
   const over = overBudget(budget, spent);
-  const planned = plannedText(plannedTotal(items));
+  // Open items on a finished project will not be bought: no "expected".
+  const planned = finished ? "" : plannedText(plannedTotal(items));
   return (
     <section aria-labelledby="costs-title" data-testid="costs">
       <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
@@ -259,7 +261,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       </header>
       {step && <StageButton projectId={id} label={step.label} finishing={step.stage === DONE_STATUS} openText={openItemsText(countItems(items))} hasTasks={countItems(items).openTasks > 0} hasBuys={countItems(items).toBuy > 0} />}
       <p className="proj-line" data-testid="status-line">
-        <bdi>{statusLine(project, budgetText(project.budget, spentTotal(costs, items)))}</bdi>
+        <bdi>{statusLine(project, budgetText(project.budget, spentTotal(costs, items)), todayIso(new Date()))}</bdi>
       </p>
       {project.note && <p className="proj-note">{project.note}</p>}
 
@@ -271,10 +273,10 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         stores={stores}
         title="לקנות"
         items={items.filter((i) => i.kind === "buy")}
-        total={hasBuyPrice(items) ? formatShekel(buyTotal(items)) : undefined}
+        total={project.status !== DONE_STATUS && hasBuyPrice(items) ? formatShekel(buyTotal(items)) : undefined}
       />
 
-      <Budget projectId={id} budget={project.budget} costs={costs} items={items} />
+      <Budget projectId={id} budget={project.budget} costs={costs} items={items} finished={project.status === DONE_STATUS} />
       <Photos projectId={id} status={project.status} photos={photos} />
 
       <details className="proj-edit">
