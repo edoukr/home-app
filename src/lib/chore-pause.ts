@@ -48,6 +48,11 @@ export function pauseText(pause: Pause, today: string): string {
   return pause.from <= today ? `הפסקה עד ${formatDate(pause.to)}` : `הפסקה מ-${formatDate(pause.from)} עד ${formatDate(pause.to)}`;
 }
 
+/** The end button: cancelling a trip that has not started is not "we're back". */
+export function pauseEndLabel(pause: Pause, today: string): string {
+  return pause.from > today ? "ביטול ההפסקה" : "חזרנו, מסיימים את ההפסקה";
+}
+
 /** Chores done before the pause (or during it) are due later by the days the pause covered. Then the pause is gone. */
 async function settle(db: Db, pause: Pause): Promise<void> {
   const chores = await db.repo<Chore>("chores").list();

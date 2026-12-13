@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
-import { loadPause } from "@/lib/chore-pause";
+import { loadPause, pauseEndLabel } from "@/lib/chore-pause";
 import { clock, dayOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { formatDate } from "@/lib/dates";
@@ -25,9 +25,9 @@ export default async function PausePage() {
         editing={!!pause}
       />
       {pause && (
-        <form action={endPauseAction}>
+        <form action={endPauseAction} className="pause-end">
           <button type="submit" className="button button-quiet" data-testid="pause-end">
-            חזרנו, מסיימים את ההפסקה
+            {pauseEndLabel(pause, today)}
           </button>
         </form>
       )}
