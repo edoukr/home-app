@@ -45,9 +45,15 @@ function plain(text: string): string {
  */
 export function guessCategory(name: string): Category | undefined {
   const text = name.trim().replace(/\s+/g, " ");
+  const first = text.split(" ")[0];
+  // Phrases first, then the first word alone (so "יין לבן" is wine, not dairy), then any word.
+  return guessFrom(text, text, true) ?? guessFrom(text, first, false) ?? guessFrom(text, text, false);
+}
+
+function guessFrom(text: string, scope: string, phrases: boolean): Category | undefined {
   // Each word, without its prefix letter, and without a plural ending (ים/ות).
   // Final letters are written as plain ones, so "לימון" matches "לימונים".
-  const tokens = text
+  const tokens = scope
     .split(" ")
     .flatMap((t) => [t, bare(t)])
     .flatMap((t) => [t, singular(t)])
@@ -58,10 +64,8 @@ export function guessCategory(name: string): Category | undefined {
       : w.endsWith("*")
         ? tokens.some((t) => t.startsWith(plain(w.slice(0, -1))))
         : tokens.includes(plain(w));
-  for (const phrases of [true, false]) {
-    for (const [category, words] of KEYWORDS) {
-      if (words.some((w) => w.includes(" ") === phrases && matches(w))) return category;
-    }
+  for (const [category, words] of KEYWORDS) {
+    if (words.some((w) => w.includes(" ") === phrases && matches(w))) return category;
   }
   return undefined;
 }
