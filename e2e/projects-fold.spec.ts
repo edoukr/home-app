@@ -20,7 +20,7 @@ test("done tasks fold under בוצעו after a reload", async ({ page }) => {
   // Ticking does not move the row; after a reload it is folded.
   await expect(page.getByTestId("folded-tasks")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("folded-tasks")).toContainText("בוצעו (1)");
+  await expect(page.getByTestId("folded-tasks").locator("summary")).toHaveText("בוצעו");
   await expect(tasks.getByRole("checkbox", { name: "למדוד" })).toBeHidden();
   await page.getByTestId("folded-tasks").getByText(/^בוצעו/).click();
   await expect(tasks.getByRole("checkbox", { name: "למדוד" })).toBeVisible();

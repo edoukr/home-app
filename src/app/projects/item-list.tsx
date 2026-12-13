@@ -170,7 +170,7 @@ function ItemList({ items, stores = [], defaultStore, foldDone = false, onDelete
       <ul className="todo-items">{rows(open)}</ul>
       {folded.length > 0 && (
         <details className="proj-done" data-testid="folded-tasks">
-          <summary>בוצעו ({folded.length})</summary>
+          <summary>בוצעו</summary>
           <ul className="todo-items">{rows(folded)}</ul>
         </details>
       )}
