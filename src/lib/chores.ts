@@ -180,6 +180,14 @@ function groupIndex(days: number): number {
   return days <= 14 ? 2 : 3;
 }
 
+/** A fixed-day chore is grouped by days a week: 5+ every day or two, 2-4 several a week, 1 weekly. */
+function groupOf(chore: Chore): number {
+  if (!isFixed(chore)) return groupIndex(chore.intervalDays);
+  const perWeek = new Set(daysOf(chore)).size;
+  if (perWeek >= 5) return 0;
+  return perWeek >= 2 ? 1 : 2;
+}
+
 function byWear(chores: readonly Chore[], now: number): Chore[] {
   return [...chores].sort(
     (a, b) => wear(b, now) - wear(a, now) || a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id),
@@ -189,7 +197,7 @@ function byWear(chores: readonly Chore[], now: number): Chore[] {
 /** Chores grouped by how often, most worn first inside a group. Empty groups are left out. */
 export function groupChores(chores: readonly Chore[], now: number): Group[] {
   const groups = GROUP_TITLES.map((title): Group => ({ title, chores: [] }));
-  for (const c of byWear(chores, now)) groups[groupIndex(c.intervalDays)].chores.push(c);
+  for (const c of byWear(chores, now)) groups[groupOf(c)].chores.push(c);
   return groups.filter((g) => g.chores.length > 0);
 }
 

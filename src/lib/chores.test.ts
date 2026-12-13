@@ -206,6 +206,16 @@ describe("groupChores", () => {
     ]);
     expect(groupChores([chore("d", { intervalDays: 2 })], NOW).map((g) => g.title)).toEqual(["כל יום-יומיים"]);
   });
+  it("groups fixed-day chores by days a week", () => {
+    const fixed = (id: string, weekdays: number[]) => chore(id, { intervalDays: 7, weekday: weekdays[0], weekdays });
+    const titleOf = (c: Chore) => groupChores([c], NOW)[0].title;
+    expect(titleOf(fixed("one", [3]))).toBe("פעם בשבוע-שבועיים");
+    expect(titleOf(fixed("two", [0, 3]))).toBe("כמה פעמים בשבוע");
+    expect(titleOf(fixed("four", [0, 1, 2, 3]))).toBe("כמה פעמים בשבוע");
+    expect(titleOf(fixed("five", [0, 1, 2, 3, 4]))).toBe("כל יום-יומיים");
+    expect(titleOf(fixed("seven", [0, 1, 2, 3, 4, 5, 6]))).toBe("כל יום-יומיים");
+    expect(titleOf(chore("legacy", { intervalDays: 7, weekday: 2 }))).toBe("פעם בשבוע-שבועיים");
+  });
   it("breaks ties by name, then id", () => {
     const same = { intervalDays: 7, lastDoneAt: ago(7) };
     const groups = groupChores([chore("2", { ...same, name: "ב" }), chore("1", { ...same, name: "ב" }), chore("3", { ...same, name: "א" })], NOW);
