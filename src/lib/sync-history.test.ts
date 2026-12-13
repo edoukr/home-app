@@ -6,6 +6,7 @@ import {
   attemptsText,
   buildConnections,
   buildDays,
+  hasPending,
   dayHeading,
   failText,
   findStreaks,
@@ -207,6 +208,20 @@ describe("buildDays", () => {
     const detail = { key: "k", title: "t", meta: "", notes: [], href: "", linkText: "" };
     const [day] = buildDays([r], NOW, new Map([["x", [detail]]]));
     expect(day.rows[0]).toMatchObject({ details: [detail] });
+  });
+  it.each([
+    ["some row still pending", [{ linkText: "לאישור מהבנק" }, { linkText: "להוצאה" }], 5, true],
+    ["all rows approved", [{ linkText: "להוצאה" }, { linkText: "" }], 5, false],
+    ["old run, inbox not empty", [], 2, true],
+    ["old run, inbox empty", [], 0, false],
+  ])("inbox link: %s", (_n, rows, pendingTotal, shown) => {
+    const r = at("2026-12-04T19:00:00Z", { id: "x", counts: { added: 2 } });
+    const det = rows.map((d, i) => ({ key: `k${i}`, title: "t", meta: "", notes: [], href: "", ...d }));
+    const [day] = buildDays([r], NOW, new Map([["x", det]]), pendingTotal);
+    expect(day.rows[0]).toMatchObject({ inboxHref: shown ? expect.stringContaining("/expenses/inbox") : "" });
+  });
+  it("hasPending is false when nothing was added", () => {
+    expect(hasPending({ counts: { added: 0 } }, undefined, 9)).toBe(false);
   });
   it("nothing to show", () => {
     expect(buildDays([], NOW)).toEqual([]);

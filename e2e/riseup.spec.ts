@@ -304,6 +304,18 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   const target = new URL(page.url()).hash.slice(1);
   await expect(page.locator(`[id="${target}"]`)).toContainText(shopName);
   await page.goBack();
+  await expect(found.getByRole("link", { name: "לאישור ←" })).toBeVisible();
+
+  // After everything is approved, the run says so: no link to an empty inbox.
+  await page.goto("/expenses/inbox");
+  await page.getByRole("button", { name: /אשר הכול/ }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.goto("/settings/syncs");
+  const after = page.getByTestId("sync-list").getByRole("listitem").filter({ hasText: "3 חדשות" }).first();
+  await expect(after.getByRole("link", { name: "לאישור ←" })).toHaveCount(0);
+  await after.locator("summary").click();
+  await expect(after.getByTestId("run-details").getByRole("listitem").filter({ hasText: shopName })).toContainText("אושרה");
+  await shot(page, "sync-run-approved");
 
   // Filter by source: one row of chips.
   await page.getByTestId("filters").getByRole("link", { name: "מייל" }).click();
