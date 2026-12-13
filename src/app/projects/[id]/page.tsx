@@ -1,5 +1,7 @@
 import { BackLink } from "@/app/back-link";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { deletedProjectName } from "@/lib/projects";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
@@ -219,7 +221,19 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const movedParam = (await props.searchParams).moved;
   const moved = Array.isArray(movedParam) ? movedParam[0] : movedParam;
   const project = await getProject(db, id);
-  if (!project) notFound();
+  if (!project) {
+    // Deleted (and can still be restored): say so, instead of a bare "not found".
+    if (await deletedProjectName(db, id)) {
+      return (
+        <main>
+          <BackLink href="/projects" />
+          <header className="room-header" data-paint="rose"><h1>הפרויקט נמחק</h1></header>
+          <p className="todo-empty" data-testid="project-gone"><Link href="/projects">לפרויקטים</Link></p>
+        </main>
+      );
+    }
+    notFound();
+  }
   // What the move back dropped: stages that had a date before and are later than the stage now.
   const before = decodeStageState(undoText);
   const dropped = before ? droppedStages(before, project.status) : [];

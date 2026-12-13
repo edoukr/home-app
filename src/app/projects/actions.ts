@@ -19,6 +19,9 @@ import {
   deleteProjectItem,
   mergeStale,
   decodeStageState,
+  getProject,
+  GONE_ITEM,
+  GONE_PROJECT,
   isKind,
   projectFormValues,
   restoreStage,
@@ -83,11 +86,13 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
   const input = { name: values.name, status: values.status, note: values.note, budget: values.budget, dates };
   if (id) {
     const result = await updateProject(db, id, { ...input, version: values.version }, undefined, await email());
-    if (result.ok || "notFound" in result) {
+    // Deleted by the other person: keep what was typed and say why.
+    if ("notFound" in result) return { errors: { name: GONE_PROJECT }, values: echo };
+    if (result.ok) {
       revalidatePath("/", "layout");
       // Moving back dropped dates: the toast offers an undo that puts them back.
-      const undo = result.ok && result.undo ? `&undo=${encodeURIComponent(result.undo)}` : "";
-      redirect(result.ok ? `/projects/${id}?saved=${Date.now()}${undo}` : "/projects", RedirectType.replace);
+      const undo = result.undo ? `&undo=${encodeURIComponent(result.undo)}` : "";
+      redirect(`/projects/${id}?saved=${Date.now()}${undo}`, RedirectType.replace);
     }
     // Someone saved first: keep what was typed, take their version, and say what they changed.
     if (result.stale) {
@@ -135,7 +140,8 @@ export async function addItemAction(_prev: ItemFormState, formData: FormData): P
   const kind = text(formData, "kind");
   if (!isKind(kind)) return { errors: { text: "משהו השתבש, נסו שוב" }, values };
   const result = await addProjectItem(getDb(), text(formData, "projectId"), kind, values, undefined, await email());
-  if (result.ok || "notFound" in result) {
+  if ("notFound" in result) return { errors: { text: GONE_PROJECT }, values };
+  if (result.ok) {
     revalidateProject(text(formData, "projectId"));
     return {};
   }
@@ -148,7 +154,12 @@ export async function editItemAction(formData: FormData): Promise<ItemFormState>
   if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
   const projectId = text(formData, "projectId");
   const result = await updateProjectItem(getDb(), projectId, text(formData, "id"), values, await email());
-  if (result.ok || "notFound" in result) {
+  if ("notFound" in result) {
+    // Keep the edit open with the typed text; say whether the project or only the line is gone.
+    const message = (await getProject(getDb(), projectId)) ? GONE_ITEM : GONE_PROJECT;
+    return { errors: { text: message }, values };
+  }
+  if (result.ok) {
     revalidateProject(projectId);
     return {};
   }
@@ -199,7 +210,8 @@ export async function addCostAction(_prev: CostFormState, formData: FormData): P
   const values = { text: text(formData, "text"), amount: text(formData, "amount") };
   if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
   const result = await addProjectCost(getDb(), text(formData, "projectId"), values, undefined, await email());
-  if (result.ok || "notFound" in result) {
+  if ("notFound" in result) return { errors: { text: GONE_PROJECT }, values };
+  if (result.ok) {
     revalidateProject(text(formData, "projectId"));
     return {};
   }

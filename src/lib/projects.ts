@@ -962,3 +962,7 @@ function parseItem(value: unknown): ProjectItem | undefined {
     createdAt: i.createdAt,
   };
 }
+
+/** Shown when the other person deleted the project (or just the line) while someone was typing. */
+export const GONE_PROJECT = "הפרויקט נמחק. מה שהקלדתם נשאר כאן";
+export const GONE_ITEM = "השורה נמחקה. מה שהקלדתם נשאר כאן";
