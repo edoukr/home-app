@@ -511,8 +511,8 @@ span.month-step { border-color: transparent; }
   text-decoration: none;
 }
 .expense-main { display: flex; flex-direction: column; min-width: 0; }
-.expense-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.expense-main small { color: var(--ink-soft); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expense-main strong { unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expense-main small { color: var(--ink-soft); font-size: 0.9rem; unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expense-amount { white-space: nowrap; }
 
 .add-fab {

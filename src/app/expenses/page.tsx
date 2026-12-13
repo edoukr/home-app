@@ -26,8 +26,8 @@ function ExpenseRow({ item, back }: { item: Item; back: string }) {
     <li>
       <PendingLink href={withFrom(`/expenses/${item.id}`, back)} className="expense-row">
         <span className="expense-main">
-          <strong><bdi>{item.title}</bdi></strong>
-          <small><bdi>{item.sub}</bdi></small>
+          <strong dir="auto">{item.title}</strong>
+          <small dir="auto">{item.sub}</small>
         </span>
         <strong className="expense-amount">{item.amount}</strong>
       </PendingLink>
