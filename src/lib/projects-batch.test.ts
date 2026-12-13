@@ -65,23 +65,6 @@ describe("stage dates", () => {
     });
     expect(validateProject({ name: "x", status: "הושלם", dates: dates("01/12/2026", "", "05/12/2026") }).ok).toBe(true);
   });
-  it.each([
-    ["01/01/2030", false],
-    ["14/12/2026", false],
-    ["13/12/2026", true],
-    ["01/06/2025", true],
-    ["1.6.2025", true],
-  ])("future stage dates: %s ok=%s", (text, ok) => {
-    const r = validateProject({ name: "x", status: "בעבודה", dates: dates("", text) }, "2026-12-13");
-    expect(r.ok).toBe(ok);
-    if (!r.ok) expect(r.errors).toMatchObject({ dates: ERRORS.dateFuture, date1: ERRORS.dateFuture });
-  });
-  it("refuses a future stage date when saving", async () => {
-    const db = getDb();
-    const now = new Date("2026-12-13T10:00:00Z");
-    const r = await addProject(db, { name: "x", status: "בעבודה", dates: dates("", "01/01/2030") }, now);
-    expect(r).toMatchObject({ ok: false, errors: { dates: ERRORS.dateFuture } });
-  });
   it("does not check dates when the status is invalid", () => {
     expect(validateProject({ name: "x", status: "?", dates: dates("01/12/2026") })).toMatchObject({ errors: { status: ERRORS.status } });
   });

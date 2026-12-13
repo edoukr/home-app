@@ -100,7 +100,6 @@ export const ERRORS = {
   budget: "התקציב צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
   budgetTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   dates: "התאריך צריך להיות בצורה יום/חודש/שנה, למשל 03/12/2026",
-  dateFuture: "התאריך עוד לא הגיע",
   datesOrder: "תאריך של שלב לא יכול להיות לפני התאריך של השלב הקודם",
   stale: "מישהו שמר את הפרויקט לפניכם. מה שהקלדתם נשאר, בדקו ולחצו שמירה שוב",
   /** No digits: an example date reads like a date that was saved. */
@@ -121,8 +120,7 @@ export function isKind(value: string): value is Kind {
   return (KINDS as readonly string[]).includes(value);
 }
 
-/** `today` (YYYY-MM-DD, Asia/Jerusalem) turns on the check that a stage date is not in the future. */
-export function validateProject(input: ProjectInput, today?: string): ProjectValidation {
+export function validateProject(input: ProjectInput): ProjectValidation {
   const errors: ProjectErrors = {};
 
   const name = (input.name ?? "").trim();
@@ -155,10 +153,7 @@ export function validateProject(input: ProjectInput, today?: string): ProjectVal
       errors.dates = ERRORS.dates;
       errors[`date${i}`] = ERRORS.dates;
     } else if (i <= last) {
-      if (today !== undefined && iso > today) {
-        errors.dates ??= ERRORS.dateFuture;
-        errors[`date${i}`] = ERRORS.dateFuture;
-      } else if (iso < before) {
+      if (iso < before) {
         errors.dates ??= ERRORS.datesOrder;
         errors[`date${i}`] = ERRORS.datesOrder;
       }
@@ -662,7 +657,7 @@ export async function countActive(db: Db): Promise<number> {
 export type AddProjectResult = { ok: true; project: Project } | { ok: false; errors: ProjectErrors };
 
 export async function addProject(db: Db, input: ProjectInput, now: Date = new Date(), actor = ""): Promise<AddProjectResult> {
-  const result = validateProject(input, todayIso(now));
+  const result = validateProject(input);
   if (!result.ok) return result;
   if (!CREATE_STATUSES.includes(result.value.status)) return { ok: false, errors: { status: ERRORS.status } };
   const stageDates = mergeStageDates(undefined, result.value, todayIso(now));
@@ -687,7 +682,7 @@ export async function updateProject(
 ): Promise<SaveProjectResult> {
   const previous = await projects(db).get(id);
   if (!previous) return { ok: false, notFound: true };
-  const result = validateProject(input, todayIso(now));
+  const result = validateProject(input);
   if (!result.ok) return result;
   const stageDates = mergeStageDates(previous, result.value, todayIso(now));
   let stale = false;
