@@ -50,6 +50,9 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
   // What I typed stays, and the message at the top says what is different on their side.
   await expect(b.getByTestId("stale-note")).toContainText("מישהו שמר את הפרויקט לפניכם");
   await expect(b.getByTestId("stale-note")).toContainText("סטטוס");
+  // The note is on screen and focused, not left above the save button.
+  await expect(b.getByTestId("stale-note")).toBeInViewport();
+  await expect(b.getByTestId("stale-note")).toBeFocused();
   await expect(b.getByLabel("הערה (לא חובה)")).toHaveValue("הערה מהטלפון השני");
   await shot(b, "project-stale-form");
   // Their stage is already merged into my form and the note does not blame them for my own edit.
