@@ -456,6 +456,7 @@ describe("storage", () => {
     await setLineChecked(s.db, `i:${s.milk.id}`, true);
     expect(await finishShopping(s.db, { storeId: s.shop.id, amount: "abc", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.amount });
     expect(await finishShopping(s.db, { storeId: s.shop.id, amount: "0", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.amount });
+    expect(await finishShopping(s.db, { storeId: s.shop.id, amount: "99999999", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.amountTooBig });
     expect((await getItem(s.db, s.milk.id))?.amount).toBe(0);
     expect(await finishShopping(s.db, { storeId: "", amount: "", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.nothing });
     expect(await finishShopping(s.db, { storeId: "nope", amount: "", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.nothing });

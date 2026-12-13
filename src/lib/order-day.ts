@@ -1,6 +1,6 @@
 import { clock, dayOf, getChore, linkExpenses, logOnDay, markDone } from "@/lib/chores";
 import type { Db } from "@/lib/db";
-import { addExpense, validateExpense } from "@/lib/expenses";
+import { addExpense, isTooBigAmount, validateExpense } from "@/lib/expenses";
 import { ERRORS, expenseNote, linesCategory, loadSections, sectionLines } from "@/lib/shopping";
 import { listStores } from "@/lib/stores";
 
@@ -83,7 +83,7 @@ export async function saveOrder(
       note: expenseNote(section.storeId === "" ? "" : section.title, lines.length),
     };
     if (validateExpense(input, date).ok) inputs.push(input);
-    else errors[section.storeId] = ERRORS.amount;
+    else errors[section.storeId] = isTooBigAmount(amount) ? ERRORS.amountTooBig : ERRORS.amount;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 

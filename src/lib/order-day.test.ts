@@ -115,6 +115,8 @@ describe("saveOrder", () => {
     const { stores } = await loadOrder(db);
     const r = await saveOrder(db, ORDER_ID, "a@x.com", { [stores[0].storeId]: "50", [stores[1].storeId]: "abc", nope: "5" }, MONDAY);
     expect(r).toEqual({ ok: false, errors: { [stores[1].storeId]: expect.any(String) } });
+    const big = await saveOrder(db, ORDER_ID, "a@x.com", { [stores[0].storeId]: "99999999" }, MONDAY);
+    expect(big).toEqual({ ok: false, errors: { [stores[0].storeId]: "הסכום גבוה מדי (עד ₪1,000,000)" } });
     expect(await month()).toHaveLength(0);
     expect((await getChore(db, ORDER_ID))!.lastDoneAt).toBeNull();
   });

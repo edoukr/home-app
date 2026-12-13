@@ -297,7 +297,7 @@ export async function saveCost(db: Db, mealId: string, paidBy: string, amount: s
   if (!meal) return { ok: false, notFound: true };
   if (!isOver(meal, now)) return { ok: false, error: COST_ERRORS.early };
   const valid = validateExpense({ amount, category: await mealCategory(db), note: meal.name }, now);
-  if (!valid.ok) return { ok: false, error: COST_ERRORS.amount };
+  if (!valid.ok) return { ok: false, error: Object.values(valid.errors)[0]! };
   const expenses = db.repo<Expense>("expenses");
   const old = meal.expenseId ? await expenses.get(meal.expenseId) : undefined;
   let expenseId: string;

@@ -149,6 +149,11 @@ describe("validateItem", () => {
       ["amount", "category", "counted", "name", "place", "price", "unit", "want"],
     );
   });
+  it("says too big for a huge price, and names the want field", () => {
+    expect(validateItem({ ...good, price: "99999999" })).toMatchObject({ ok: false, errors: { price: "המחיר גבוה מדי (עד ₪1,000,000)" } });
+    expect(validateItem({ ...good, price: "0" })).toMatchObject({ ok: false, errors: { price: expect.stringContaining("גדול מאפס") } });
+    expect(validateItem({ ...good, want: "99999999" })).toMatchObject({ ok: false, errors: { want: expect.stringContaining("הכמות שצריכה להיות בבית") } });
+  });
   it("treats missing input as empty", () => {
     expect(validateItem({})).toMatchObject({ ok: false });
   });
