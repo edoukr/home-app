@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { MAX_ITEM_LENGTH, sortItemsStable, typedItemLine, type ItemField } from "@/lib/projects";
+import { MAX_ITEM_LENGTH, sortItemsStable, typedItemLine, typedPriceLabel, type ItemField } from "@/lib/projects";
+import { NameAndPrice } from "./name-and-price";
 import { DeleteWithUndo } from "./undo-host";
 import { StoreSelect, type StoreOption } from "./store-select";
 import { ItemAdd } from "./item-add";
@@ -15,6 +16,8 @@ export type ItemRowData = {
   createdAt: string;
   /** Text and price, ready to show. */
   line: string;
+  /** The price part of the line ("₪30"), "" for none. Shown apart from the text so mixed-direction names stay whole. */
+  priceLabel: string;
   /** Store name, "" for none. */
   store: string;
   /** For the edit fields: text, price in shekels as typed, store id. */
@@ -129,7 +132,7 @@ function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: It
         </button>
       </form>
       <button type="button" className="todo-text todo-edit" disabled={item.pending} onClick={() => setEditing(true)} aria-label={`עריכה: ${item.line}`}>
-        {item.line}
+        <NameAndPrice name={item.text} price={item.priceLabel} />
       </button>
       {item.store && <small className="todo-store">{item.store}</small>}
       {!item.pending && (
@@ -199,7 +202,7 @@ export function ItemSection({
     const p = price.trim();
     change({
       type: "add",
-      row: { id: `pending-${counter.current++}`, projectId, kind, done: false, createdAt: "", line: typedItemLine(t, p), store: "", text: t, price: p, storeId: "", pending: true },
+      row: { id: `pending-${counter.current++}`, projectId, kind, done: false, createdAt: "", line: typedItemLine(t, p), priceLabel: typedPriceLabel(p), store: "", text: t, price: p, storeId: "", pending: true },
     });
   };
   return (

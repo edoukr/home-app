@@ -463,6 +463,17 @@ export function itemLine(item: Pick<ProjectItem, "text" | "price">): string {
   return item.price === null ? item.text : `${item.text} · ${formatShekel(item.price)}`;
 }
 
+/** The price part of a line ("₪120.50"), "" when there is none. */
+export function priceLabel(price: number | null): string {
+  return price === null ? "" : formatShekel(price);
+}
+
+/** The price label of a price as typed, "" when it is empty or not a number. */
+export function typedPriceLabel(priceRaw: string): string {
+  const parsed = priceRaw.trim() === "" ? undefined : parseAmountToAgorot(priceRaw.trim());
+  return priceLabel(parsed ?? null);
+}
+
 /** The line of a to-buy item as typed, before the server has it: the price is parsed and formatted like a saved one. */
 export function typedItemLine(text: string, priceRaw: string): string {
   const parsed = priceRaw.trim() === "" ? undefined : parseAmountToAgorot(priceRaw.trim());
