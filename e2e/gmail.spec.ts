@@ -34,6 +34,14 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores$/);
 
+  // The sender reads left to right, and saving a store opened from here comes back here.
+  await page.goto("/settings/gmail");
+  const row = page.getByTestId("gmail-senders").getByRole("link", { name: new RegExp(`סופר שכונתי ${stamp}`) });
+  await expect(row.locator("span[dir=ltr]")).toHaveText(sender);
+  await row.click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/gmail$/);
+
   // Management links to the page. Not connected yet.
   await page.goto("/settings");
   await page.getByTestId("connections").getByRole("link", { name: /^מייל/ }).first().click();

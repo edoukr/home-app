@@ -6,6 +6,8 @@ import { getDb } from "@/lib/db";
 import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
 import Link from "next/link";
+import { withFrom } from "@/lib/nav";
+import { ManageRow } from "../manage-row";
 import { listStores, watchedStores } from "@/lib/stores";
 import { ConfirmAction } from "@/app/confirm-action";
 import { OneTimeNote } from "@/app/one-time-note";
@@ -53,19 +55,18 @@ export default async function GmailPage({ searchParams }: Props) {
         {watched.length === 0 ? (
           <p>
             אין שולחים מוגדרים.{" "}
-            <Link href="/settings/stores">מוסיפים שולח במקומות הקנייה&nbsp;←</Link>
+            <Link href={withFrom("/settings/stores", "/settings/gmail")}>מוסיפים שולח במקומות הקנייה&nbsp;←</Link>
           </p>
         ) : (
           <>
             <p>קורא מיילים מ:</p>
-            <ul className="learn-list">
+            <ul className="manage-list">
               {watched.map((s) => (
-                <li key={s.id}>
-                  <Link href={`/settings/stores/${s.id}`} className="learn-row">
-                    <strong>{s.name} ←</strong>
-                    <small>{s.senders.join(", ")}</small>
-                  </Link>
-                </li>
+                <ManageRow
+                  key={s.id}
+                  ltrText
+                  line={{ key: s.id, title: s.name, text: s.senders.join(", "), href: withFrom(`/settings/stores/${s.id}`, "/settings/gmail"), failed: false }}
+                />
               ))}
             </ul>
           </>
