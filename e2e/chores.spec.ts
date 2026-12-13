@@ -289,6 +289,8 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await sheet.getByLabel(`${shop} (₪)`).fill("abc");
     await sheet.getByRole("button", { name: "שמירה" }).click();
     await expect(sheet.locator(".field-error")).toContainText("הסכום");
+    // The typed text stays so one digit can be fixed.
+    await expect(sheet.getByLabel(`${shop} (₪)`)).toHaveValue("abc");
     await sheet.getByLabel(`${shop} (₪)`).fill("1234.50");
     await shot(page, "chores-order");
     await sheet.getByRole("button", { name: "שמירה" }).click();
