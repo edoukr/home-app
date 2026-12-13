@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
+import { addProject, addProjectItem } from "@/lib/projects";
 import { dateLine, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
 
 beforeEach(() => {
@@ -116,6 +117,16 @@ describe("loadHomeInfo", () => {
     await db.repo("shopping-oneoffs").create({ name: "נורות", checked: false, addedBy: "", createdAt: "x" });
     await db.repo("shopping-oneoffs").create({ name: "מתנה", checked: false, addedBy: "", createdAt: "x" });
     expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("חסר: חלב, מתנה ועוד 1");
+  });
+
+  it("project to-buy items are not missing in the kitchen (#904)", async () => {
+    const db = getDb();
+    await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
+    const proj = await addProject(db, { name: "שיפוץ חדר רחצה", status: "בעבודה" });
+    if (!proj.ok) throw new Error("project");
+    await addProjectItem(db, proj.project.id, "buy", { text: "ארון כיור 80" });
+    await addProjectItem(db, proj.project.id, "buy", { text: "אריחים 60x60" });
+    expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("חסר: חלב");
   });
 
   it("carries the next meal for the kitchen tile (#373)", async () => {
