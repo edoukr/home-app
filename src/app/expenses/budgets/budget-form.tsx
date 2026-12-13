@@ -2,7 +2,7 @@
 
 import { BackLink } from "@/app/back-link";
 import { useSaveExit } from "@/app/use-save-exit";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { fillFromAverage, type BudgetHint } from "@/lib/budgets";
 import { saveBudgetsAction, type BudgetFormState } from "./actions";
 
@@ -23,10 +23,20 @@ export function BudgetForm({
   const [filled, setFilled] = useState<{ values: Record<string, string>; version: number }>();
   const values = filled?.values ?? state.values ?? initial;
   const errors = state.errors ?? {};
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a failed save, bring the first error into view and move focus to it.
+  useEffect(() => {
+    if (!state.errors) return;
+    const first = formRef.current?.querySelector<HTMLElement>(".field-error");
+    if (!first) return;
+    first.tabIndex = -1;
+    first.scrollIntoView({ block: "center" });
+    first.focus({ preventScroll: true });
+  }, [state]);
   const canFill = Object.values(hints).some((h) => h.suggested !== undefined);
 
   return (
-    <form action={action} className="expense-form" key={filled?.version ?? 0}>
+    <form ref={formRef} action={action} className="expense-form" key={filled?.version ?? 0}>
       {from && <input type="hidden" name="from" value={from} />}
       {canFill && (
         <button
@@ -60,7 +70,7 @@ export function BudgetForm({
           {errors[c] && <small className="field-error" role="alert">{errors[c]}</small>}
         </label>
       ))}
-      <button type="submit" className="button" disabled={pending}>שמירה</button>
+      <button type="submit" className="button" disabled={pending}>{pending ? "שומר…" : "שמירה"}</button>
       <BackLink href="/expenses" from={from} label="ביטול" />
     </form>
   );
