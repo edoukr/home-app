@@ -202,9 +202,10 @@ describe("pause", () => {
     const a = await addChore(db, base, done);
     const never = await addChore(db, { ...base, name: "ב" }, done);
     if (!a.ok || !never.ok) throw new Error("not saved");
-    await db.repo<Chore>("chores").update(never.chore.id, { lastDoneAt: null });
+    await db.repo<Chore>("chores").update(a.chore.id, { lastDoneAt: done });
     const late = await addChore(db, { ...base, name: "ג" }, at("2026-12-25"));
     if (!late.ok) throw new Error("not saved");
+    await db.repo<Chore>("chores").update(late.chore.id, { lastDoneAt: at("2026-12-25") });
     await savePause(db, { from: "10/12/2026", to: "16/12/2026" }, NOW);
     const after = at("2026-12-17");
     expect(await loadPause(db, after)).toBeUndefined();
@@ -221,6 +222,7 @@ describe("pause", () => {
     const done = at("2026-12-01");
     const a = await addChore(db, base, done);
     if (!a.ok) throw new Error("not saved");
+    await db.repo<Chore>("chores").update(a.chore.id, { lastDoneAt: done });
     await endPause(db, NOW);
     await savePause(db, { from: "10/12/2026", to: "20/12/2026" }, NOW);
     await endPause(db, at("2026-12-05"));

@@ -798,11 +798,11 @@ export type SaveResult =
   | { ok: false; errors: ChoreErrors }
   | { ok: false; notFound: true };
 
-/** A new chore starts fresh: the count starts now. */
+/** A new chore was never done: it says "עוד לא נעשה" until someone ticks it. */
 export async function addChore(db: Db, input: ChoreInput, now: number = clock(), actor = ""): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
-  const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt: now, createdAt: now });
+  const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt: null, createdAt: now });
   await logEvent(db, actor, "add", choreEntity(chore));
   return { ok: true, chore };
 }

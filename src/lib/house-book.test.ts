@@ -242,7 +242,7 @@ describe("storage", () => {
     const added = await addAppliance(db(), { name: "מזגן סלון", maintTask: "החלפת פילטר", maintEvery: "3" }, NOW, "me");
     if (!added.ok) throw new Error("add failed");
     const choreId = added.appliance.choreId;
-    expect(await getChore(db(), choreId)).toMatchObject({ name: "החלפת פילטר - מזגן סלון", intervalDays: 90, lastDoneAt: NOW });
+    expect(await getChore(db(), choreId)).toMatchObject({ name: "החלפת פילטר - מזגן סלון", intervalDays: 90, lastDoneAt: null });
 
     const renamed = await updateAppliance(db(), added.appliance.id, { name: "מזגן חדר שינה", maintEvery: "6" }, "me");
     expect(renamed.ok && renamed.appliance).toMatchObject({ choreId, createdAt: NOW, maintMonths: 6 });

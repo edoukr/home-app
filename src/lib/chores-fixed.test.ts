@@ -124,6 +124,16 @@ describe("fixed-day chores", () => {
     expect(added).toMatchObject({ ok: true, chore: { weekday: 2 } });
   });
 
+  it("a new chore, fixed day or not, never says it was done", async () => {
+    const db = getDb();
+    for (const [i, weekday] of ["", "0,3"].entries()) {
+      const added = await addChore(db, { name: `השקיית גינה ${i}`, intervalDays: "7", effort: "small", minutes: "", ...(weekday ? { weekday } : {}) }, NOW);
+      if (!added.ok) throw new Error("not saved");
+      expect(rowOf(added.chore, NOW).sub).toContain("עוד לא נעשה");
+      expect(rowOf(added.chore, NOW).sub).not.toContain("נעשה היום");
+    }
+  });
+
   it("edit switches a chore between fixed day and every N days, both ways", async () => {
     const db = getDb();
     await loadChores(db, NOW);
