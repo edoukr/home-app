@@ -25,6 +25,7 @@ import {
   itemFormValues,
   getProject,
   itemLine,
+  priceLabel,
   listProjectCosts,
   listProjectItems,
   overBudget,
@@ -49,6 +50,7 @@ import { DeleteWithUndo, UndoHost } from "../undo-host";
 import { ProjectToast } from "../project-toast";
 import { StageButton } from "../stage-button";
 import { SavedToast } from "../saved-toast";
+import { NameAndPrice } from "../name-and-price";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
 function List({
@@ -82,6 +84,7 @@ function List({
           done: i.done,
           createdAt: i.createdAt,
           line: itemLine(i),
+          priceLabel: priceLabel(i.price),
           store: i.kind === "buy" ? (projectItemStore(i, stores)?.name ?? "") : "",
           kind: i.kind,
           ...itemFormValues(i),
@@ -187,14 +190,14 @@ function Budget({ projectId, budget, costs, items }: { projectId: string; budget
             const line = `${c.text} · ${formatShekel(c.amount)}`;
             return (
               <li key={c.id}>
-                <span className="todo-text">{line}</span>
+                <span className="todo-text"><NameAndPrice name={c.text} price={formatShekel(c.amount)} /></span>
                 <DeleteWithUndo action={deleteCostAction} kind="cost" fields={{ projectId, id: c.id }} label={`מחיקה: ${line}`} name={c.text} />
               </li>
             );
           })}
           {bought.map((b) => (
             <li key={`bought-${b.id}`} data-testid="bought-cost">
-              <span className="todo-text">{`${b.text} · ${formatShekel(b.amount)}`}</span>
+              <span className="todo-text"><NameAndPrice name={b.text} price={formatShekel(b.amount)} /></span>
               <small className="todo-store">מהרשימה</small>
             </li>
           ))}

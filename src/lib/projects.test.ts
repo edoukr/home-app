@@ -22,6 +22,8 @@ import {
   isStatus,
   itemLine,
   typedItemLine,
+  typedPriceLabel,
+  priceLabel,
   listOpenTasks,
   listProjectItems,
   hasBuyPrice,
@@ -219,6 +221,27 @@ describe("counts and totals", () => {
     [" 80 ", "₪80"],
   ])("typedItemLine formats the typed price %s", (typed, shown) => {
     expect(typedItemLine(" ארון כיור 80 ", typed)).toBe(`ארון כיור 80 · ${shown}`);
+  });
+
+  it.each([
+    [null, ""],
+    [3000, "₪30"],
+    [320000, "₪3,200"],
+    [12050, "₪120.50"],
+  ])("priceLabel of %s is %s", (price, shown) => {
+    expect(priceLabel(price)).toBe(shown);
+  });
+
+  it.each([
+    ["", ""],
+    ["  ", ""],
+    ["abc", ""],
+    ["30", "₪30"],
+    ["1,5", "₪1.50"],
+    ["3200", "₪3,200"],
+    ["₪30", "₪30"],
+  ])("typedPriceLabel of %j is %j", (typed, shown) => {
+    expect(typedPriceLabel(typed)).toBe(shown);
   });
 
   it("typedItemLine drops a price that is not a number", () => {
