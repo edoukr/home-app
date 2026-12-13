@@ -100,6 +100,15 @@ describe("scaling", () => {
     expect(scaleQty(3, "יח׳", 1)).toBe(3);
     expect(scaleQty(1, "ק״ג", 8 / 6)).toBe(1.3);
     expect(scaleQty(500, "גרם", 1.5)).toBe(750);
+    expect(scaleQty(200, "גרם", 8 / 6)).toBe(270);
+    expect(scaleQty(1, "ק״ג", 1.04)).toBe(1);
+    expect(scaleQty(2, "ליטר", 0.3)).toBe(0.6);
+    expect(scaleQty(300, "מ״ל", 0.5)).toBe(150);
+    expect(scaleQty(5, "גרם", 0.1)).toBe(10);
+    expect(scaleQty(0.1, "ק״ג", 0.1)).toBe(0.1);
+  });
+  it("scaleLine rounds grams to 10", () => {
+    expect(scaleLine("שוקולד מריר 200 גרם", 6, 8)).toBe("270 גרם שוקולד מריר");
   });
   it("scaleLine changes only lines with an amount", () => {
     expect(scaleLine("6 ביצים", 6, 8)).toBe("8 ביצים");
