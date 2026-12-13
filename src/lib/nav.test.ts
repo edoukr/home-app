@@ -71,6 +71,8 @@ describe("labels", () => {
     expect(screenLabel("/settings/shopping")).toBe("רשימת קניות");
     expect(screenLabel("/settings/monitoring")).toBe("ניטור");
     expect(screenLabel("/expenses/trends")).toBe("מגמות");
+    expect(screenLabel("/expenses/bills")).toBe("חשבונות");
+    expect(backLabel("/expenses/bills?from=%2F", "/expenses")).toBe("→ חשבונות");
   });
   it("falls back to the default parent's name", () => {
     expect(backLabel("/nope", "/chores")).toBe("→ שירות");
