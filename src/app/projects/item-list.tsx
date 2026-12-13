@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { MAX_ITEM_LENGTH, sortItemsStable, type ItemField } from "@/lib/projects";
+import { MAX_ITEM_LENGTH, sortItemsStable, typedItemLine, type ItemField } from "@/lib/projects";
 import { DeleteWithUndo } from "./undo-host";
 import { StoreSelect, type StoreOption } from "./store-select";
 import { ItemAdd } from "./item-add";
@@ -199,7 +199,7 @@ export function ItemSection({
     const p = price.trim();
     change({
       type: "add",
-      row: { id: `pending-${counter.current++}`, projectId, kind, done: false, createdAt: "", line: p ? `${t} · ₪${p}` : t, store: "", text: t, price: p, storeId: "", pending: true },
+      row: { id: `pending-${counter.current++}`, projectId, kind, done: false, createdAt: "", line: typedItemLine(t, p), store: "", text: t, price: p, storeId: "", pending: true },
     });
   };
   return (
