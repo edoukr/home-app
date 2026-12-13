@@ -31,7 +31,10 @@ async function setOrderDay(page: Page, day: string) {
   await page.goto("/chores/all");
   await page.getByTestId("chore-row").filter({ hasText: "הזמנת סופר" }).getByRole("link").click();
   // The order chore starts on Monday; the days are checkboxes now, so only the wanted day stays on.
-  await page.getByRole("checkbox", { name: "שני", exact: true }).uncheck();
+  // Idempotent: a failed first attempt may have left another day on, so clear every other day.
+  for (const other of ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי"]) {
+    if (other !== day) await page.getByRole("checkbox", { name: other, exact: true }).uncheck();
+  }
   await page.getByRole("checkbox", { name: day, exact: true }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
@@ -253,12 +256,13 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 test("chores: order day card shows the list, then saves one expense per store", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
-  const shop = `שופרסל ${id}`;
+  const shop =`שופרסל ${id}`;
   const mail = `אונליין ${id}`;
   const rice = `אורז ${id}`;
   const soap = `סבון ${id}`;
   try {
     // The pinned day is Wednesday: the card is not there, then it is once the order day is set to Wednesday.
+    await setOrderDay(page, "שני");
     await page.goto("/chores");
     await expect(page.getByTestId("order-card")).toHaveCount(0);
 
@@ -306,7 +310,10 @@ test("chores: order day card shows the list, then saves one expense per store", 
 
     // Undoing the order removes its expense, so ordering again cannot double it.
     await page.goto("/chores");
+    // The undo is optimistic: wait for the server to finish before reading the expenses.
+    const undone = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores"));
     await page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" }).getByRole("button", { name: "ביטול" }).click();
+    await undone;
     await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
     await page.goto("/expenses?month=2026-12");
     await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: shop })).toHaveCount(0);
