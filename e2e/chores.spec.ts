@@ -626,6 +626,10 @@ test("chores: a chore can have a fixed weekday, and switch back", async ({ page 
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
   await shot(page, "chores-two-days");
+  // On the full list, two days a week sits under "several times a week", not "once a week".
+  await page.goto("/chores/all");
+  await expect(page.getByRole("region", { name: "כמה פעמים בשבוע" }).getByTestId("chore-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "פעם בשבוע-שבועיים" }).getByTestId("chore-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(0);
   await page.goto("/chores?day=2026-12-06");
   await expect(page.getByTestId("expected-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
   await page.goto("/chores?day=2026-12-07");
