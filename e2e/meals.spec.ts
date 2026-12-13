@@ -275,3 +275,21 @@ test("copying dishes twice does not duplicate them", async ({ page }) => {
   await copy.click();
   await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);
 });
+
+test("meal form: ביטול goes back in history, so phone back leaves the meal", async ({ page }) => {
+  await signIn(page);
+  const name = `ארוחה ${uid()}`;
+  await page.goto("/meals");
+  await page.getByRole("link", { name: "+ ארוחה", exact: true }).click();
+  await page.getByLabel("שם הארוחה").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  const mealUrl = page.url();
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await expect(page.getByRole("heading", { name: "עריכת ארוחה" })).toBeVisible();
+  await page.getByRole("link", { name: "ביטול", exact: true }).click();
+  await expect(page).toHaveURL(mealUrl);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/edit/);
+  await expect(page).not.toHaveURL(mealUrl);
+});
