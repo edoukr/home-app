@@ -95,6 +95,13 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await shot(page, "chores-today");
   await expect(page.getByRole("status")).toContainText("כלים ✓");
   await expect(page.getByTestId("week-line")).toHaveText("השבוע עשיתם דבר אחד ביחד");
+  // The toast never covers a tap target: the last done button scrolls above it.
+  const lastDone = page.locator(".chore-done").last();
+  await lastDone.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const lastBox = await lastDone.boundingBox();
+  const toastBox = await page.getByRole("status").boundingBox();
+  expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(toastBox!.y);
   // The toast stays (no timeout) until closed.
   await page.waitForTimeout(6_000);
   await expect(page.getByRole("status")).toContainText("כלים ✓");

@@ -944,6 +944,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
   color: var(--paper);
   border-radius: var(--radius);
 }
+/* A persistent toast never covers a tap target: the page gets room to scroll the last row above it. */
+.toast-spacer { height: 96px; }
 /* On the month screen the add button sits at the bottom: the toast goes just above it. */
 .month-screen .toast { bottom: calc(88px + var(--nav-h) + env(safe-area-inset-bottom)); }
 /* A long name (a pasted link) wraps and stops at 2 lines, so the buttons never leave the screen. */

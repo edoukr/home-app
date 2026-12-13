@@ -75,13 +75,16 @@ export function useDone() {
   }
 
   const toastView = toast && (
-    <div className="toast" role="status">
-      <span>{toastText(toast)}</span>
-      {!(toast.state !== "skip" && toast.state.already) && (
-        <button type="button" className="toast-btn" onClick={undo}>בטל</button>
-      )}
-      <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setToast(null)}>✕</button>
-    </div>
+    <>
+      <div className="toast-spacer" aria-hidden="true" />
+      <div className="toast" role="status">
+        <span>{toastText(toast)}</span>
+        {!(toast.state !== "skip" && toast.state.already) && (
+          <button type="button" className="toast-btn" onClick={undo}>בטל</button>
+        )}
+        <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setToast(null)}>✕</button>
+      </div>
+    </>
   );
 
   return { overrides, hidden, done, skip, undone, reset, toastView };
