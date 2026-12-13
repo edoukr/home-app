@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { BackLink } from "@/app/back-link";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 import { BottomAction } from "@/app/bottom-action";
@@ -28,7 +27,6 @@ export default async function MealsPage() {
   const { upcoming, past } = await loadMealList(getDb());
   return (
     <main>
-      <BackLink href="/" />
       <RoomBand room="kitchen" paint="sage" title="מטבח" />
       <RoomTabs room="kitchen" current="meals" />
       <BottomAction href={withFrom("/meals/new", "/meals")}>+ ארוחה</BottomAction>

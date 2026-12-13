@@ -1,23 +1,19 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { BackLink } from "@/app/back-link";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 import { BottomAction } from "@/app/bottom-action";
-import { safeFrom } from "@/lib/nav";
 import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
 import { listAppliances, rowOf, telHref } from "@/lib/house-book";
 
-export default async function HouseBookPage(props: PageProps<"/house-book">) {
+export default async function HouseBookPage() {
   await connection();
-  const from = safeFrom((await props.searchParams).from);
   const today = todayIso(new Date());
   const rows = (await listAppliances(getDb())).map((a) => rowOf(a, today));
 
   return (
     <main>
-      <BackLink href="/chores" from={from} />
       <RoomBand room="service" paint="rose" title="שירות" />
       <RoomTabs room="service" current="book" />
       <BottomAction href="/house-book/new">+ פריט</BottomAction>

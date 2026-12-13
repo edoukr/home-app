@@ -1,5 +1,3 @@
-import { BackLink } from "@/app/back-link";
-import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { emptyListText, listItems } from "@/lib/inventory";
@@ -10,9 +8,8 @@ import { RoomBand } from "@/app/room-band";
 import { CopyButton } from "../copy-button";
 import { ShoppingList } from "./shopping-list";
 
-export default async function ShoppingPage(props: PageProps<"/inventory/shopping">) {
+export default async function ShoppingPage() {
   await connection();
-  const from = safeFrom((await props.searchParams).from);
   const db = getDb();
   const items = await listItems(db);
   const sections = await loadSyncedSections(db, new Date(), { items });
@@ -21,7 +18,6 @@ export default async function ShoppingPage(props: PageProps<"/inventory/shopping
   const text = shoppingText(sections);
   return (
     <main>
-      <BackLink href="/" from={from} />
       <RoomBand room="kitchen" paint="sage" title="מטבח" />
       <RoomTabs room="kitchen" current="shopping" />
       <ShoppingList sections={sections} empty={emptyListText(pantryCount)} recent={recent} suggestions={suggestions} />

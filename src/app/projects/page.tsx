@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { BackLink } from "@/app/back-link";
-import { safeFrom } from "@/lib/nav";
 import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
@@ -35,7 +33,6 @@ function Card({ s }: { s: ProjectSummary }) {
 export default async function ProjectsPage(props: { searchParams: Promise<{ show?: string; deleted?: string | string[]; from?: string | string[] }> }) {
   await connection();
   const params = await props.searchParams;
-  const from = safeFrom(params.from);
   const group = parseGroup(params.show);
   const db = getDb();
   const deletedId = Array.isArray(params.deleted) ? params.deleted[0] : params.deleted;
@@ -48,7 +45,6 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
   return (
     <main>
       {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
-      <BackLink href="/chores" from={from} />
       <RoomBand room="service" paint="rose" title="שירות" />
       <RoomTabs room="service" current="projects" />
       <BottomAction href="/projects/new">+ פרויקט</BottomAction>

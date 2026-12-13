@@ -1,4 +1,3 @@
-import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -7,13 +6,12 @@ import { FlashToast } from "../flash-toast";
 import { billsView, loadBills } from "@/lib/bills";
 import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
-import { safeFrom, withFrom } from "@/lib/nav";
+import { withFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 
-export default async function BillsPage(props: PageProps<"/expenses/bills">) {
+export default async function BillsPage() {
   await connection();
-  const from = safeFrom((await props.searchParams).from);
   const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;
   const flash = parseFlash(flashRaw);
   const today = todayIso(new Date());
@@ -21,7 +19,6 @@ export default async function BillsPage(props: PageProps<"/expenses/bills">) {
 
   return (
     <main className="month-screen">
-      <BackLink href="/expenses" from={from} />
       <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="bills" />
       <p className="manage-hint" data-testid="bills-title">{view.title}</p>
