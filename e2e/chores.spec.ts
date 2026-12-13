@@ -185,6 +185,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // The new form is name, how often and save: no "big task" chip.
   await expect(page.getByLabel("משימה גדולה")).toHaveCount(0);
   await page.getByRole("button", { name: "אחר..." }).click();
+  await expect(page.getByLabel("כל כמה ימים")).toBeFocused();
   await page.getByLabel("כל כמה ימים").fill("3");
   await shot(page, "chores-new");
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -240,6 +241,9 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page.getByRole("heading", { name: "עריכת מטלה" })).toBeVisible();
   // The service room is rose, like the other chores screens.
   await expect(page.locator(".room-header")).toHaveAttribute("data-paint", "rose");
+  // A non-preset interval opens on "אחר...", but nothing is focused: no keyboard over the form.
+  await expect(page.getByLabel("כל כמה ימים")).toHaveValue("3");
+  await expect(page.getByLabel("כל כמה ימים")).not.toBeFocused();
   await page.getByLabel("שם המטלה").fill(`מדיחה ${u}`);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
