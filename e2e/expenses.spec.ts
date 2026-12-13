@@ -85,6 +85,17 @@ test("a future date is refused with a clear message and the form is kept", async
   await expect(page).toHaveURL(/\/expenses\/new$/);
 });
 
+test("budgets: a failed save scrolls the first error into view", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/budgets");
+  await page.locator("main").getByLabel("מכולת").fill("abc");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  const err = page.locator(".field-error").first();
+  await expect(err).toBeFocused();
+  await expect(err).toBeInViewport();
+  await shot(page, "budget-error-in-view");
+});
+
 test("budgets: a huge amount says too big",async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/budgets");
