@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { ERRORS, STATUSES } from "@/lib/projects";
 import { saveProject, type ProjectFormState } from "./actions";
 
@@ -28,10 +28,22 @@ export function ProjectForm({
   const [picked, setPicked] = useState(v.status);
   const reached = statuses.indexOf(picked);
 
+  // After a refused save the button is far below the message: bring it into view.
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (noteRef.current) {
+      noteRef.current.scrollIntoView({ block: "center" });
+      noteRef.current.focus();
+      return;
+    }
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
+
   return (
     // A new `version` (someone else saved first) remounts the form with their values.
-    <form action={action} className="expense-form" key={v.version}>
-      {e.version && <p className="field-error" role="alert" data-testid="stale-note">{e.version}</p>}
+    <form ref={formRef} action={action} className="expense-form" key={v.version}>
+      {e.version && <p ref={noteRef} tabIndex={-1} className="field-error" role="alert" data-testid="stale-note">{e.version}</p>}
       {id && <input type="hidden" name="id" value={id} />}
       {id && FIELDS.map((k) => <input key={k} type="hidden" name={`base_${k}`} defaultValue={v[`base_${k}`] ?? initial[k] ?? ""} />)}
       {id && <input type="hidden" name="version" defaultValue={v.version ?? ""} />}

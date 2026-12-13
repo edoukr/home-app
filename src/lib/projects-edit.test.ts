@@ -72,6 +72,7 @@ describe("mergeStale", () => {
     expect(r.values.name).toBe("א");
     expect(r.conflicts).toEqual(["שם"]);
     expect(staleMessage(r.theirChanges, r.conflicts)).toContain("שניכם שניתם: שם");
+    expect(staleMessage(r.theirChanges, r.conflicts)).toContain("השארנו את מה שכתבתם, לחצו שמירה שוב");
   });
   it("is not a conflict when both made the same change", () => {
     const r = mergeStale(base, { ...base, note: "x" }, { ...base, note: " x " });

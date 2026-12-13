@@ -272,7 +272,7 @@ export function mergeStale(
 /** The "someone saved first" message with the names of the fields they changed, and the ones we both changed. */
 export function staleMessage(changed: readonly string[], conflicts: readonly string[] = []): string {
   const head = changed.length === 0 ? ERRORS.stale : `${ERRORS.stale}. שונה: ${changed.join(", ")}`;
-  return conflicts.length === 0 ? head : `${head}. שניכם שניתם: ${conflicts.join(", ")}. נשמר מה שכתבתם`;
+  return conflicts.length === 0 ? head : `${head}. שניכם שניתם: ${conflicts.join(", ")}. השארנו את מה שכתבתם, לחצו שמירה שוב`;
 }
 
 /** Stages after `status` that have a date: the dates a move back to `status` drops. */
