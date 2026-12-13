@@ -4,7 +4,7 @@
 export function FirstTaskLink() {
   return (
     <a
-      className="button"
+      className="toast-btn"
       href="#list-task"
       onClick={(ev) => {
         const field = document.querySelector<HTMLInputElement>('[data-testid="list-task"] input[name="text"]');
