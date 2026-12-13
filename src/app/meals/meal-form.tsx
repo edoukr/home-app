@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { useActionState, useRef, useState } from "react";
 import { formatDate, weekdayHint } from "@/lib/dates";
 import { scalePreview } from "@/lib/meal-amounts";
@@ -17,13 +17,11 @@ export function MealForm({
   initial,
   id,
   from,
-  cancelHref,
   amountLines = [],
 }: {
   initial: MealValues;
   id?: string;
   from?: string | null;
-  cancelHref: string;
   /** The ingredient lines of the meal (edit only): the ones with an amount can be scaled to the new guests. */
   amountLines?: string[];
 }) {
@@ -115,7 +113,7 @@ export function MealForm({
           {pending ? "שומר…" : "שמירה"}
         </button>
       )}
-      <Link href={cancelHref} className="text-button">ביטול</Link>
+      <BackLink href={id ? `/meals/${id}` : "/meals"} from={from} label="ביטול" className="text-button" />
     </form>
   );
 }
