@@ -907,6 +907,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
   font: inherit;
   text-align: start;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .shop-item { border-bottom: 1.5px solid var(--ink-soft); }
 .shop-save { display: block; padding: 0 12px 8px; padding-inline-start: 44px; font-size: 0.85rem; color: var(--ink-soft); text-decoration: underline; }
@@ -1387,14 +1388,15 @@ details.sync-details > summary { flex-wrap: wrap; }
 .meal-chip[data-ready="true"] { background: var(--sage); color: var(--on-paint); }
 .meal-dish { padding-block: 12px; border-bottom: 1.5px solid var(--ink-soft); }
 .meal-dish-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.meal-dish h3 { margin: 0; font-size: 1.05rem; }
-.meal-ingredients { margin: 4px 0 0; color: var(--ink-soft); }
+.meal-dish h3 { margin: 0; font-size: 1.05rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.meal-ingredients { margin: 4px 0 0; color: var(--ink-soft); overflow-wrap: anywhere; }
 .meal-list-link { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 700; color: var(--ink); }
 .meal-stepper { display: flex; align-items: center; gap: 8px; }
 .meal-stepper output { min-inline-size: 40px; text-align: center; font-weight: 700; font-size: 1.15rem; }
 .meal-date { display: flex; gap: 8px; align-items: stretch; position: relative; }
 .meal-date input[type="text"] { flex: 1; }
 .meal-date input[type="date"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
+.meal-ing-row > :first-child { min-inline-size: 0; }
 .meal-ing-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; border-bottom: 1.5px solid var(--ink-soft); }
 
 .audit-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
