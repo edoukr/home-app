@@ -10,6 +10,7 @@ import { todayIso } from "@/lib/expenses";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
+import { riseupConfigured } from "@/lib/riseup";
 
 export default async function BillsPage(props: PageProps<"/expenses/bills">) {
   await connection();
@@ -22,7 +23,7 @@ export default async function BillsPage(props: PageProps<"/expenses/bills">) {
   return (
     <main className="month-screen">
       <BackLink href="/expenses" from={from} />
-      <RoomBand room="office" paint="ochre" title="משרד" />
+      <RoomBand room="office" paint="ochre" title="משרד" riseup={riseupConfigured()} />
       <RoomTabs room="office" current="bills" />
       <p className="manage-hint" data-testid="bills-title">{view.title}</p>
       {view.summary && <p className="manage-hint" data-testid="bills-summary">{view.summary}</p>}

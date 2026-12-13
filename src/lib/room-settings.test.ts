@@ -19,6 +19,15 @@ describe("roomSettings", () => {
     expect(sheet.groups[0].rows[0].href).toBe(firstHref);
   });
 
+  it("office: the bank inbox row needs RiseUp; without it the empty group goes too", () => {
+    const hrefs = (riseup?: boolean) =>
+      roomSettings("office", { riseup }).groups.flatMap((g) => g.rows.map((r) => r.href));
+    expect(hrefs()).toContain("/expenses/inbox?from=%2Fexpenses");
+    expect(hrefs(true)).toContain("/expenses/inbox?from=%2Fexpenses");
+    expect(hrefs(false).some((h) => h.startsWith("/expenses/inbox"))).toBe(false);
+    expect(roomSettings("office", { riseup: false }).groups.map((g) => g.title)).toEqual(["חיבורים"]);
+  });
+
   it("keeps the small line of a row", () => {
     expect(roomSettings("kitchen").groups[1].rows[0].line).toBe("כמה מהר נגמרים הפריטים");
   });
