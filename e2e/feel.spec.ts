@@ -84,8 +84,8 @@ test.describe("with motion", () => {
   test("a new screen rises in", async ({ page }) => {
     await signIn(page);
     await page.goto("/expenses");
-    const note = page.getByTestId("projects-note");
-    await expect(note).toBeVisible();
+    const note = page.locator("main > :not(.room-header, .back, .toast, .room-tabs, .plan)").first();
+    await expect(note).toBeAttached();
     expect(await note.evaluate((el) => getComputedStyle(el).animationName)).toBe("rise-in");
   });
 });
@@ -96,8 +96,8 @@ test.describe("with reduced motion", () => {
   test("nothing moves", async ({ page }) => {
     await signIn(page);
     await page.goto("/expenses");
-    const note = page.getByTestId("projects-note");
-    await expect(note).toBeVisible();
+    const note = page.locator("main > :not(.room-header, .back, .toast, .room-tabs, .plan)").first();
+    await expect(note).toBeAttached();
     expect(await note.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   });
 });

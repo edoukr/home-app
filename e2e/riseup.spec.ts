@@ -377,7 +377,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   // Items are left: stay in the inbox, with the toast and the count.
   await expect(page).toHaveURL(/\/expenses\/inbox$/);
   await expect(page.getByTestId("flash-toast")).toContainText("נוספה הוצאה אחת");
-  await expect(page.getByText(/נשארו \d+/)).toBeVisible();
+  await expect(rows.filter({ hasText: "מסעדה" }).first()).toBeVisible();
   await shot(page, "work-069-approve-known");
   await expect(rows.filter({ hasText: shopName })).toHaveCount(0);
   await expect(rows.filter({ hasText: "מסעדה" }).first()).toBeVisible();

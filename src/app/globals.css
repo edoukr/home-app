@@ -556,7 +556,6 @@ span.month-step { border-color: transparent; }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 /* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
 .home-last-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.month-projects-note { margin: 8px 0 0; color: var(--ink-soft); font-size: 0.9rem; }
 .admin-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .admin-badge {
   display: inline-flex;
@@ -1247,7 +1246,6 @@ details.sync-details > summary { flex-wrap: wrap; }
   background: repeating-linear-gradient(45deg, var(--ochre) 0 5px, transparent 5px 9px);
   border: 1.5px solid var(--ochre);
 }
-.trend-legend { margin: 8px 0 0; font-size: 0.8rem; color: var(--ink-soft); }
 
 .trend-detail { margin-top: 12px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); }
 .trend-detail h3 { margin: 0 0 8px; font-size: 1rem; }

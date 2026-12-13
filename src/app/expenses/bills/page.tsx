@@ -21,13 +21,9 @@ export default async function BillsPage() {
     <main className="month-screen">
       <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="bills" />
-      <p className="manage-hint" data-testid="bills-title">{view.title}</p>
-      {view.summary && <p className="manage-hint" data-testid="bills-summary">{view.summary}</p>}
       {view.rows.length === 0 ? (
         <div className="empty">
-          <strong>עוד אין חשבונות</strong>
-          חשבון נכנס לכאן כשיש הוצאה בקטגוריה ״חשבונות״ עם שם כמו חשמל, מים, ארנונה, ועד בית, גז או אינטרנט.
-        </div>
+          <strong>עוד אין חשבונות</strong>        </div>
       ) : (
         <ul className="expense-list" data-testid="bills-list">
           {view.rows.map((r) => {
