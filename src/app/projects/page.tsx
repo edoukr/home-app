@@ -70,7 +70,6 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
       {all.length === 0 ? (
         <div className="empty">
           <strong>עוד אין פרויקטים</strong>
-          לחצו על ״+ פרויקט״ כדי להתחיל.
         </div>
       ) : shown ? (
         <>
