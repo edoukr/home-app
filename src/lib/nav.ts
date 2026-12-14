@@ -55,7 +55,7 @@ const LABELS: Record<string, string> = {
   "/projects": "פרויקטים",
   "/smart-home": "בית חכם",
   "/media": "סרטים וסדרות",
-  "/chores": "שירות",
+  "/chores": "היום",
   "/chores/all": "כל המטלות",
   "/house-book": "ספר הבית",
   "/house-book/new": "פריט חדש",
@@ -99,7 +99,9 @@ export function pushPath(stack: readonly string[], path: string): string[] {
   const last = stack[stack.length - 1];
   const form = last?.split(/[?#]/)[0].match(/^(.*)\/new$/);
   const saved = form !== null && form !== undefined && path.split(/[?#]/)[0].startsWith(`${form[1]}/`);
-  const base = saved ? stack.slice(0, -1) : stack;
+  // Same for the pause form: saving or ending it redirects to היום, and the form must not stay behind it.
+  const pauseDone = last?.split(/[?#]/)[0] === "/chores/pause" && path.split(/[?#]/)[0] === "/chores";
+  const base = saved || pauseDone ? stack.slice(0, -1) : stack;
   return [...base, path].slice(-MAX_STACK);
 }
 

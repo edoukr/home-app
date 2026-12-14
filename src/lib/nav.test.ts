@@ -57,7 +57,7 @@ describe("labels", () => {
     expect(screenLabel("/expenses")).toBe("משרד");
     expect(screenLabel("/projects")).toBe("פרויקטים");
     expect(screenLabel("/smart-home")).toBe("בית חכם");
-    expect(screenLabel("/chores")).toBe("שירות");
+    expect(screenLabel("/chores")).toBe("היום");
     expect(screenLabel("/projects/p1")).toBe("פרויקט");
     expect(screenLabel("/meals")).toBe("מטבח · ארוחות");
     expect(screenLabel("/meals/m1")).toBe("ארוחה");
@@ -73,7 +73,7 @@ describe("labels", () => {
     expect(screenLabel("/expenses/trends")).toBe("מגמות");
   });
   it("falls back to the default parent's name", () => {
-    expect(backLabel("/nope", "/chores")).toBe("→ שירות");
+    expect(backLabel("/nope", "/chores")).toBe("→ היום");
     expect(backLabel(null, "/chores/all")).toBe("→ כל המטלות");
     expect(backLabel("/settings", "/chores")).toBe("→ ניהול");
     expect(backLabel("/nope", "/nope2")).toBe("→ חזרה");
@@ -107,6 +107,15 @@ describe("stack", () => {
     expect(pushPath(["/meals", "/meals/new"], "/meals")).toEqual(["/meals"]);
     expect(pushPath(["/projects", "/projects/new"], "/chores/new")).toEqual(["/projects", "/projects/new", "/chores/new"]);
     expect(pushPath(["/meals", "/meals/new"], "/meals/new")).toEqual(["/meals", "/meals/new"]);
+  });
+  it("drops the pause form once it redirects to היום, so opening it again goes back to היום", () => {
+    const after = pushPath(["/chores/all", "/chores/pause"], "/chores");
+    expect(after).toEqual(["/chores/all", "/chores"]);
+    const again = pushPath(after, "/chores/pause");
+    expect(again).toEqual(["/chores/all", "/chores", "/chores/pause"]);
+    expect(previousPath(again)).toBe("/chores");
+    expect(pushPath(["/chores", "/chores/pause"], "/chores")).toEqual(["/chores"]);
+    expect(pushPath(["/chores/all", "/chores/pause"], "/expenses")).toEqual(["/chores/all", "/chores/pause", "/expenses"]);
   });
   it("is capped", () => {
     let s: string[] = [];
