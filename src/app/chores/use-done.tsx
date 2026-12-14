@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { scrollAboveToast } from "@/lib/toast-clear";
 import { doneAction, skipAction, undoAction, undoTodayAction, unskipAction, type DoneState } from "./actions";
 
@@ -21,6 +21,9 @@ export function useDone(cardsKey = "") {
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<Toast | null>(null);
   const [, startTransition] = useTransition();
+  // Cards whose first tap the server has not answered yet: a second tap on them is ignored,
+  // so the card, the server and the toast never disagree.
+  const saving = useRef(new Set<string>());
   // A toast must not cover the next card to tap: scroll that card above it, also when the
   // card list changes while the toast is up (`cardsKey`): the next chore fills in.
   useEffect(() => {
@@ -38,10 +41,16 @@ export function useDone(cardsKey = "") {
   }
 
   function done(id: string, name: string) {
+    if (saving.current.has(id)) return;
+    saving.current.add(id);
     setOverrides((o) => ({ ...o, [id]: true }));
     startTransition(async () => {
-      const state = await doneAction(id);
-      if (state) show({ id, name, state });
+      try {
+        const state = await doneAction(id);
+        if (state) show({ id, name, state });
+      } finally {
+        saving.current.delete(id);
+      }
     });
   }
 
@@ -71,6 +80,7 @@ export function useDone(cardsKey = "") {
   }
 
   function undone(id: string) {
+    if (saving.current.has(id)) return;
     if (toast?.id === id && toast.state !== "skip") {
       undo();
       return;
