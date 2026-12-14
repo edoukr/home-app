@@ -60,6 +60,35 @@ test("room pages have no back link; sub-screens name their parent", async ({ pag
   await expect(fresh.locator("a.back")).toHaveText("→ פרויקטים");
 });
 
+test("pause page opened again from the banner: back says היום and goes to היום", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chores/pause");
+  const end = page.getByTestId("pause-end");
+  if ((await end.count()) > 0) {
+    await end.click();
+    await expect(page).toHaveURL(/\/chores$/);
+  }
+  try {
+    await page.goto("/chores/all");
+    await page.getByTestId("room-more").click();
+    await page.getByRole("dialog", { name: "הגדרות השירות" }).getByRole("link", { name: "הפסקה במטלות" }).click();
+    await expect(page).toHaveURL(/\/chores\/pause/);
+    await page.getByLabel("מתי חוזרים").fill("17/12/2026");
+    await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
+    await expect(page).toHaveURL(/\/chores$/);
+    await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
+    await expect(page).toHaveURL(/\/chores\/pause/);
+    await expect(page.locator("a.back")).toHaveText("→ היום");
+    await shot(page, "pause-back-label");
+    await page.locator("a.back").click();
+    await expect(page).toHaveURL(/\/chores$/);
+  } finally {
+    await page.goto("/chores/pause");
+    const e = page.getByTestId("pause-end");
+    if ((await e.count()) > 0) await e.click();
+  }
+});
+
 test("new project is named on the next screen's back link", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects/new");
