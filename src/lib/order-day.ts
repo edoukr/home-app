@@ -22,10 +22,10 @@ export type OrderInfo = {
   stores: OrderStore[];
 };
 
-/** "יום הזמנת סופר. הרשימה מוכנה: 5 מוצרים". */
+/** "5 מוצרים ברשימה" (the card title already says it is order day). */
 export function orderText(count: number): string {
-  if (count === 0) return "יום הזמנת סופר. הרשימה ריקה";
-  return `יום הזמנת סופר. הרשימה מוכנה: ${count === 1 ? "מוצר אחד" : `${count} מוצרים`}`;
+  if (count === 0) return "הרשימה ריקה";
+  return `${count === 1 ? "מוצר אחד" : `${count} מוצרים`} ברשימה`;
 }
 
 /** The label of an amount field: a question when there is one field, else the store ("שאר הדברים" for no store). */

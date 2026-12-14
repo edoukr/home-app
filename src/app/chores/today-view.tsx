@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { orderAction } from "./actions";
-import { progressLine, type ChoreRow, type DayLogRow } from "@/lib/chores";
+import { type ChoreRow, type DayLogRow } from "@/lib/chores";
 import { withFrom } from "@/lib/nav";
 import type { OrderInfo } from "@/lib/order-day";
 import { ChoreBar } from "./chore-bar";
@@ -112,7 +112,6 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
 export function TodayView({
   cards: allCards,
   doneToday,
-  weekLine,
   more,
   allClear,
   idleText,
@@ -121,7 +120,6 @@ export function TodayView({
 }: {
   cards: TodayCard[];
   doneToday: DayLogRow[];
-  weekLine: string;
   more: number;
   allClear: boolean;
   /** The line when there are no cards (Shabbat, no chores, or clean). */
@@ -140,11 +138,8 @@ export function TodayView({
     done(id, name);
   }
 
-  const progress = progressLine(cards.filter(isDone).length, cards.length);
-
   return (
     <>
-      {progress && <p className="chore-progress" data-testid="chore-progress">{progress}</p>}
       {cards.length > 0 && (
         <ul className="chore-cards" data-testid="chore-cards">
           {cards.map((c) =>
@@ -164,7 +159,7 @@ export function TodayView({
         </ul>
       )}
 
-      {clear && (
+      {clear && (cards.length > 0 || idleText) && (
         <p className="chore-clear" data-testid="chore-clear">
           {cards.length === 0 ? idleText : more > 0 ? "סיימתם את של היום" : "הכול נקי להיום"}
         </p>
@@ -185,8 +180,6 @@ export function TodayView({
       )}
 
       <DayLogList logs={doneToday} title="נעשה היום" onUndo={(l) => reset(l.choreId)} />
-
-      {weekLine && <p className="chore-week-line" data-testid="week-line">{weekLine}</p>}
 
       {more > 0 && (
         <div className="chore-more">

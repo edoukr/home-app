@@ -19,7 +19,6 @@ export default async function PausePage() {
       <header className="room-header" data-paint="rose">
         <h1>הפסקה במטלות</h1>
       </header>
-      <p className="chore-sub">בזמן ההפסקה לא מציעים מטלות, והשעון של כל מטלה עומד. כשחוזרים לא הכול מאחר.</p>
       <PauseForm
         initial={{ from: formatDate(pause && pause.from > today ? pause.from : today), to: pause ? formatDate(pause.to) : "" }}
         editing={!!pause}

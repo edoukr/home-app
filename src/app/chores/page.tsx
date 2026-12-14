@@ -54,7 +54,6 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
             skippable: c.chore.kind !== "meal" && c.chore.kind !== "order",
           }))}
           doneToday={data.logs}
-          weekLine={live.weekLine}
           more={live.today.more}
           allClear={live.today.allClear}
           idleText={idleText(live.today)}

@@ -275,19 +275,6 @@ export function weekDots(logs: readonly Pick<ChoreLog, "doneAt">[], now: number)
   });
 }
 
-/** How many things were done this week (Sunday to Saturday). */
-export function weekCount(logs: readonly Pick<ChoreLog, "doneAt">[], now: number): number {
-  const dates = new Set(weekDots(logs, now).map((d) => d.date));
-  return logs.filter((l) => dates.has(dayOf(l.doneAt))).length;
-}
-
-/** "השבוע עשיתם 5 דברים ביחד"; empty when nothing was done yet. */
-export function weekText(count: number): string {
-  if (count === 0) return "";
-  if (count === 1) return "השבוע עשיתם דבר אחד ביחד";
-  return `השבוע עשיתם ${count} דברים ביחד`;
-}
-
 // ---------- Today ----------
 
 export type Card = { chore: Chore; done: boolean };
@@ -386,26 +373,15 @@ export function pickToday(
 
 /** The line on the chores screen when there are no cards: Shabbat, no chores at all, or really clean. */
 export function idleText(today: Pick<Today, "shabbat" | "empty"> & { paused?: boolean }): string {
-  if (today.paused) return "אתם בהפסקה. המטלות חוזרות כשחוזרים";
+  if (today.paused) return ""; // the pause banner already says it
   if (today.shabbat) return "שבת. אין מטלות היום";
   return today.empty ? "אין מטלות עדיין" : "הכול נקי להיום";
 }
 
-/**
- * One calm line at the top of today: "נעשו 1 מתוך 3", or "הכול נעשה היום" when all are done.
- * No line when there is nothing on the day. Nothing about late or overdue.
- */
-export function progressLine(done: number, total: number): string {
-  if (total <= 0) return "";
-  if (done >= total) return "הכול נעשה היום";
-  return `נעשו ${done} מתוך ${total}`;
-}
-
-/** Live line of the שירות room: "2 מתוך 3 היום", or why there are no cards. */
+/** Live line of the שירות room: why there are no cards. Empty when there are cards (no done counts). */
 export function choresText(today: Today): string {
   if (today.cards.length === 0) return today.paused ? "הפסקה" : today.shabbat ? "שבת" : today.empty ? "אין מטלות" : "הכול נקי להיום";
-  const done = today.cards.filter((c) => c.done).length;
-  return `${done} מתוך ${today.cards.length} היום`;
+  return "";
 }
 
 // ---------- Week strip and other days ----------
@@ -642,7 +618,7 @@ export function clock(env: Env = process.env): number {
 const choreRepo = (db: Db) => db.repo<Chore>("chores");
 const logRepo = (db: Db) => db.repo<ChoreLog>("chore-log");
 
-export type ChoresData = { now: number; chores: Chore[]; today: Today; dots: Dot[]; weekLine: string; dateText: string };
+export type ChoresData = { now: number; chores: Chore[]; today: Today; dots: Dot[]; dateText: string };
 
 const dateFormat = new Intl.DateTimeFormat("he-IL", {
   weekday: "long",
@@ -687,7 +663,6 @@ export function buildChores(
     chores: all,
     today: pickToday(all, recent, now, mealCards, paused),
     dots: weekDots(recent, now),
-    weekLine: weekText(weekCount(recent, now)),
     dateText: dateFormat.format(new Date(now)),
   };
 }

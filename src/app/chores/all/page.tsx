@@ -21,7 +21,6 @@ export default async function AllChoresPage() {
       {groups.length === 0 ? (
         <div className="empty">
           <strong>אין מטלות</strong>
-          לחצו על ״+ מטלה חדשה״ כדי להתחיל.
         </div>
       ) : (
         <AllList groups={groups} done={done} />
