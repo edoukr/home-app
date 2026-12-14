@@ -94,8 +94,10 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await line(page, `${milk} ×3`).click();
     await expect(line(page, `${milk} ×3`)).toBeChecked();
     await expect(section.locator(".shop-item").nth(1)).toContainText(milk);
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/inventory/shopping"));
     await line(page, paint).click();
     await expect(line(page, paint)).toBeChecked();
+    await saved;
     await expect(section.locator(".shop-item[data-checked='true'] .shop-name").first()).toHaveCSS("text-decoration-line", "line-through");
 
     // The tick is shared: it is still there after a reload.
