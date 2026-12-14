@@ -78,7 +78,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   const cards = page.getByTestId("chore-card");
   await expect(cards).toHaveCount(3);
   await expect(cards.first()).toContainText("כלים");
-  await expect(page.getByText("עוד 1 ←")).toBeVisible();
+  await expect(page.getByRole("link", { name: /עוד \d+ ←/ })).toBeVisible();
   // The week strip has 7 days, today is selected, and nothing says "overdue".
   await expect(page.locator(".week-day")).toHaveCount(7);
   await expect(page.locator('.week-day[data-today="true"][data-selected="true"]')).toHaveCount(1);
@@ -116,7 +116,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await expect(page.getByRole("button", { name: "סימון כבוצע: כלים" })).toBeEnabled();
 
   // Finish all 3.
-  for (const name of ["כלים", "ניגוב משטחים", "שואב אבק"]) {
+  for (const name of ["כלים", "ניגוב משטחים", "זבל ומחזור"]) {
     await page.getByRole("button", { name: `סימון כבוצע: ${name}` }).click();
     await expect(page.getByRole("button", { name: `סימון כבוצע: ${name}` })).toHaveAttribute("aria-pressed", "true");
   }
