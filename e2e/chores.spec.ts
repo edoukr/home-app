@@ -323,6 +323,23 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
     await page.goto("/expenses?month=2026-12");
     await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: shop })).toHaveCount(0);
+
+    // After "ביטול" the card is open again at once (no reload), and a tap on its ✓ unticks it too.
+    await page.goto("/chores");
+    const log = page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" });
+    const order = page.getByTestId("order-card");
+    await page.getByRole("button", { name: "סימון כבוצע: הזמנת סופר" }).click();
+    await page.getByTestId("order-sheet").getByRole("button", { name: "שמירה" }).click();
+    await expect(order).toHaveAttribute("data-done", "true");
+    await log.getByRole("button", { name: "ביטול" }).click();
+    await expect(order).toHaveAttribute("data-done", "false");
+    await expect(order).toContainText("יום הזמנת סופר");
+    await page.getByRole("button", { name: "סימון כבוצע: הזמנת סופר" }).click();
+    await page.getByTestId("order-sheet").getByRole("button", { name: "שמירה" }).click();
+    await expect(order).toHaveAttribute("data-done", "true");
+    await page.getByRole("button", { name: "סימון כבוצע: הזמנת סופר" }).click();
+    await expect(order).toHaveAttribute("data-done", "false");
+    await expect(log).toHaveCount(0);
   } finally {
     await setOrderDay(page, "שני");
     await remove(page, "/inventory", rice, "מחיקת פריט");

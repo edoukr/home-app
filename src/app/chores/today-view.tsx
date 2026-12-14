@@ -56,12 +56,23 @@ function Card({
 }
 
 /** The order day card: flat ochre, the list one tap away, and the sheet after ordering. */
-function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; onOrdered: () => void }) {
+function OrderCard({
+  card,
+  done,
+  onOrdered,
+  onUndo,
+}: {
+  card: TodayCard;
+  done: boolean;
+  onOrdered: () => void;
+  onUndo: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const order = card.order!;
   const [pending, startTransition] = useTransition();
   // An empty list has nothing to record: one tap marks the order day done.
   function tap() {
+    if (done) return onUndo();
     if (order.count > 0) return setOpen(true);
     startTransition(async () => {
       const result = await orderAction(card.id, {});
@@ -86,7 +97,7 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
         className="chore-done"
         aria-label={`סימון כבוצע: ${card.name}`}
         aria-pressed={done}
-        disabled={done || pending}
+        disabled={pending}
         onClick={tap}
       >
         {done ? "✓" : ""}
@@ -130,9 +141,8 @@ export function TodayView({
   empty: boolean;
   bonus?: ChoreRow;
 }) {
-  const { overrides, hidden, done, skip, undone, reset, toastView } = useDone();
-  const [ordered, setOrdered] = useState<string | null>(null);
-  const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
+  const { overrides, hidden, done, skip, undone, reset, mark, toastView } = useDone();
+  const isDone = (c: TodayCard) => overrides[c.id] ?? c.done;
   const cards = allCards.filter((c) => !hidden[c.id]);
   const clear = allClear || cards.every(isDone);
 
@@ -149,7 +159,7 @@ export function TodayView({
         <ul className="chore-cards" data-testid="chore-cards">
           {cards.map((c) =>
             c.order ? (
-              <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
+              <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => mark(c.id)} onUndo={() => undone(c.id)} />
             ) : (
             <Card
               key={c.id}

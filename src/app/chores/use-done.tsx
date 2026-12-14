@@ -68,6 +68,11 @@ export function useDone() {
     });
   }
 
+  /** Show a card as done at once (the order sheet saved on the server by itself). */
+  function mark(id: string) {
+    setOverrides((o) => ({ ...o, [id]: true }));
+  }
+
   /** Forget what a card showed on its own, once the server state was changed elsewhere (the day list). */
   function reset(id: string) {
     setOverrides((o) => ({ ...o, [id]: false }));
@@ -87,5 +92,5 @@ export function useDone() {
     </>
   );
 
-  return { overrides, hidden, done, skip, undone, reset, toastView };
+  return { overrides, hidden, done, skip, undone, reset, mark, toastView };
 }
