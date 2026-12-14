@@ -371,6 +371,17 @@ export function pickToday(
   return { cards, more, bonus, allClear, shabbat: false, paused: false, empty };
 }
 
+/**
+ * Keeps cards where they were while the screen is open: ids already shown keep their place
+ * (those that are gone are dropped), new ids go at the end in the order given.
+ */
+export function stableOrder(prev: readonly string[], ids: readonly string[]): string[] {
+  const now = new Set(ids);
+  const kept = prev.filter((id) => now.has(id));
+  const known = new Set(kept);
+  return [...kept, ...ids.filter((id) => !known.has(id))];
+}
+
 /** The line on the chores screen when there are no cards: Shabbat, no chores at all, or really clean. */
 export function idleText(today: Pick<Today, "shabbat" | "empty"> & { paused?: boolean }): string {
   if (today.paused) return ""; // the pause banner already says it

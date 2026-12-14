@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { orderAction } from "./actions";
-import { type ChoreRow, type DayLogRow } from "@/lib/chores";
+import { stableOrder, type ChoreRow, type DayLogRow } from "@/lib/chores";
 import { withFrom } from "@/lib/nav";
 import type { OrderInfo } from "@/lib/order-day";
 import { ChoreBar } from "./chore-bar";
@@ -131,7 +131,12 @@ export function TodayView({
   const { overrides, hidden, done, skip, undone, reset, toastView } = useDone(allCards.map((c) => c.id).join(","));
   const [ordered, setOrdered] = useState<string | null>(null);
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
-  const cards = allCards.filter((c) => !hidden[c.id]);
+  // A tap changes the card, never where it sits, until you leave: the server's new order is ignored.
+  const [order, setOrder] = useState(() => allCards.map((c) => c.id));
+  const nextOrder = stableOrder(order, allCards.map((c) => c.id));
+  if (nextOrder.join(",") !== order.join(",")) setOrder(nextOrder);
+  const byId = new Map(allCards.map((c) => [c.id, c] as const));
+  const cards = nextOrder.map((id) => byId.get(id)!).filter((c) => !hidden[c.id]);
   const clear = allClear || cards.every(isDone);
 
   function tap(id: string, name: string) {
