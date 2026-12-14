@@ -6,9 +6,11 @@ import { auth } from "@/auth";
 import { endPause, savePause, type PauseErrors } from "@/lib/chore-pause";
 import {
   addChore,
+  clock,
   deleteChore,
   markDone,
   markDoneOn,
+  restoreOrderChore,
   skipToday,
   undoDone,
   undoLog,
@@ -154,6 +156,13 @@ export async function endPauseAction(): Promise<void> {
   await endPause(getDb());
   revalidatePath("/", "layout");
   redirect("/chores", RedirectType.replace);
+}
+
+/** "להחזיר": the supermarket order day, after it was deleted. */
+export async function restoreOrderAction(): Promise<void> {
+  if (!(await email())) redirect("/login");
+  await restoreOrderChore(getDb(), clock());
+  revalidatePath("/", "layout");
 }
 
 export async function deleteChoreAction(formData: FormData): Promise<void> {

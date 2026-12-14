@@ -132,6 +132,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - No done counts anywhere in שירות: no "נעשו 1 מתוך 3", no week line, no "0 מתוך 1 היום" on the home
   tile (the tile shows a line only when there are no cards). A screen says a thing once: during a pause
   only the banner speaks; no hint paragraphs on the pause page or the empty list. (2026-12-14, #960)
+- Deleting "הזמנת סופר" is never final: the שירות "⋯" sheet then shows a row "יום הזמנת סופר" with
+  "להחזיר" (back on Mondays). The row shows only while the chore is missing. (2026-12-14, #961, a bug fix)
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 

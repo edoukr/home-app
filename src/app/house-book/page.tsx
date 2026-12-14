@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 import { BottomAction } from "@/app/bottom-action";
+import { OrderDayRow } from "@/app/chores/order-day-row";
 import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
 import { listAppliances, rowOf, telHref } from "@/lib/house-book";
@@ -14,7 +15,7 @@ export default async function HouseBookPage() {
 
   return (
     <main>
-      <RoomBand room="service" paint="rose" title="שירות" />
+      <RoomBand room="service" paint="rose" title="שירות" extra={<OrderDayRow />} />
       <RoomTabs room="service" current="book" />
       <BottomAction href="/house-book/new">+ פריט</BottomAction>
       {rows.length === 0 ? (

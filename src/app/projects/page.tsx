@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { OrderDayRow } from "../chores/order-day-row";
 import { getDb } from "@/lib/db";
 import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
@@ -45,7 +46,7 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
   return (
     <main>
       {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
-      <RoomBand room="service" paint="rose" title="שירות" />
+      <RoomBand room="service" paint="rose" title="שירות" extra={<OrderDayRow />} />
       <RoomTabs room="service" current="projects" />
       <BottomAction href="/projects/new">+ פרויקט</BottomAction>
 

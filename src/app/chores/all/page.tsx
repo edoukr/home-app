@@ -6,6 +6,7 @@ import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 import { BottomAction } from "@/app/bottom-action";
 import { AllList } from "./all-list";
+import { OrderDayRow } from "../order-day-row";
 
 export default async function AllChoresPage() {
   await connection();
@@ -15,7 +16,7 @@ export default async function AllChoresPage() {
 
   return (
     <main>
-      <RoomBand room="service" paint="rose" title="שירות" />
+      <RoomBand room="service" paint="rose" title="שירות" extra={<OrderDayRow />} />
       <RoomTabs room="service" current="all" />
       <BottomAction href={withFrom("/chores/new", "/chores/all")}>+ מטלה</BottomAction>
       {groups.length === 0 ? (
@@ -23,7 +24,7 @@ export default async function AllChoresPage() {
           <strong>אין מטלות</strong>
         </div>
       ) : (
-        <AllList groups={groups} done={done} />
+        <AllList key={groups.flatMap((g) => g.rows.map((r) => r.id)).sort().join(",")} groups={groups} done={done} />
       )}
     </main>
   );
