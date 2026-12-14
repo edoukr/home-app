@@ -103,6 +103,16 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   const lastBox = await lastDone.boundingBox();
   const toastBox = await page.getByRole("status").boundingBox();
   expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(toastBox!.y);
+  // The next card to tap is scrolled above the toast on its own (no manual scroll).
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole("button", { name: "סימון כבוצע: כלים" }).click(); // untick
+  await page.getByRole("button", { name: "סימון כבוצע: כלים" }).click(); // tick, new toast
+  await expect(page.getByRole("status")).toContainText("כלים ✓");
+  await expect.poll(async () => {
+    const third = await cards.nth(2).boundingBox();
+    const t = await page.getByRole("status").boundingBox();
+    return third!.y + third!.height <= t!.y;
+  }).toBe(true);
   // The toast stays (no timeout) until closed.
   await page.waitForTimeout(6_000);
   await expect(page.getByRole("status")).toContainText("כלים ✓");

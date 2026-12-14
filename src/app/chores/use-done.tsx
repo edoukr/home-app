@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { scrollAboveToast } from "@/lib/toast-clear";
 import { doneAction, skipAction, undoAction, undoTodayAction, unskipAction, type DoneState } from "./actions";
 
 type Toast = { id: string; name: string; state: NonNullable<DoneState> | "skip" };
@@ -20,6 +21,17 @@ export function useDone() {
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<Toast | null>(null);
   const [, startTransition] = useTransition();
+  // A new toast must not cover the next card to tap: scroll that card above it.
+  useEffect(() => {
+    if (!toast) return;
+    const el = document.querySelector(".toast");
+    if (!el) return;
+    const toastTop = el.getBoundingClientRect().top;
+    const undone = document.querySelectorAll('.chore-cards > .chore-card[data-done="false"]');
+    const dy = scrollAboveToast([...undone].map((c) => c.getBoundingClientRect()), toastTop);
+    if (dy > 0) window.scrollBy({ top: dy });
+  }, [toast]);
+
   function show(next: Toast) {
     setToast(next);
   }
