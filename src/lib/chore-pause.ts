@@ -22,11 +22,11 @@ export const PAUSE_ERRORS = {
   long: "הפסקה של עד שנה",
 } as const;
 
-/** Both days typed as DD/MM/YYYY. A start in the past starts today. */
+/** Both days typed as DD/MM/YYYY (also 18122026, 181226, 18/12). A start in the past starts today. */
 export function validatePause(input: { from?: string; to?: string }, today: string): PauseResult {
   const errors: PauseErrors = {};
-  const from = parseDisplayDate(input.from ?? "");
-  const to = parseDisplayDate(input.to ?? "");
+  const from = parseDisplayDate(input.from ?? "", today);
+  const to = parseDisplayDate(input.to ?? "", today);
   if (!from) errors.from = PAUSE_ERRORS.from;
   if (!to) errors.to = PAUSE_ERRORS.to;
   if (!from || !to) return { ok: false, errors };

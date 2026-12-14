@@ -168,6 +168,8 @@ describe("pause", () => {
   it("checks the dates", () => {
     const today = "2026-12-02";
     expect(validatePause({ from: "10/12/2026", to: "16/12/2026" }, today)).toEqual({ ok: true, pause });
+    expect(validatePause({ from: "1012", to: "161226" }, today)).toEqual({ ok: true, pause });
+    expect(validatePause({ from: "10122026", to: "16/12" }, today)).toEqual({ ok: true, pause });
     expect(validatePause({ from: "01/11/2026", to: "16/12/2026" }, today)).toMatchObject({ ok: true, pause: { from: today } });
     expect(validatePause({ from: "x", to: "" }, today)).toEqual({ ok: false, errors: { from: PAUSE_ERRORS.from, to: PAUSE_ERRORS.to } });
     expect(validatePause({}, today)).toMatchObject({ ok: false });

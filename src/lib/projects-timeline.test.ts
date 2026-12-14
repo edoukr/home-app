@@ -36,7 +36,30 @@ describe("parseDisplayDate", () => {
     expect(parseDisplayDate("3.2.2026")).toBe("2026-02-03");
     expect(parseDisplayDate(" 3-2-2026 ")).toBe("2026-02-03");
   });
+  it.each([
+    ["18122026", "2026-12-18"],
+    ["181226", "2026-12-18"],
+    ["18/12/26", "2026-12-18"],
+    ["18.12.26", "2026-12-18"],
+    ["8/1/27", "2027-01-08"],
+    ["18/12", "2026-12-18"],
+    ["1812", "2026-12-18"],
+    ["14/12", "2026-12-14"],
+    ["1/1", "2027-01-01"],
+    ["0101", "2027-01-01"],
+  ])("with today 2026-12-14, %s is %s", (raw, iso) => {
+    expect(parseDisplayDate(raw, "2026-12-14")).toBe(iso);
+  });
+  it("needs today to read a date with no year", () => {
+    expect(parseDisplayDate("18/12")).toBeUndefined();
+    expect(parseDisplayDate("1812")).toBeUndefined();
+  });
   it("rejects junk and impossible dates", () => {
+    expect(parseDisplayDate("3112", "2026-12-14")).toBe("2026-12-31");
+    expect(parseDisplayDate("31/02", "2026-12-14")).toBeUndefined();
+    expect(parseDisplayDate("29/02", "2026-12-14")).toBeUndefined();
+    expect(parseDisplayDate("123456789", "2026-12-14")).toBeUndefined();
+    expect(parseDisplayDate("181", "2026-12-14")).toBeUndefined();
     expect(parseDisplayDate("2026-12-03")).toBeUndefined();
     expect(parseDisplayDate("31/02/2026")).toBeUndefined();
     expect(parseDisplayDate("abc")).toBeUndefined();

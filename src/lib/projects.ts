@@ -166,11 +166,26 @@ export function validateProject(input: ProjectInput): ProjectValidation {
   return { ok: true, value: { name, status: status as Status, note, budget, stageDates } };
 }
 
-/** "03/12/2026" (or "3.12.2026", "3-12-2026") to "2026-12-03". undefined when not a real date. */
-export function parseDisplayDate(raw: string): string | undefined {
-  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw.trim());
+/**
+ * A typed date to "2026-12-03". undefined when not a real date. Accepts:
+ * "03/12/2026", "3.12.2026", "3-12-2026", "3/12/26", digits only ("03122026", "031226"),
+ * and, when `today` is given, no year ("3/12", "0312"): the next such day, today or later.
+ */
+export function parseDisplayDate(raw: string, today?: string): string | undefined {
+  const text = raw.trim();
+  const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?$/.exec(text) ?? /^(\d{2})(\d{2})(\d{4}|\d{2})?$/.exec(text);
   if (!m) return undefined;
-  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const pad = (n: string) => n.padStart(2, "0");
+  const [, d, mo, y] = m;
+  if (y === undefined) {
+    if (!today) return undefined;
+    const year = Number(today.slice(0, 4));
+    const thisYear = `${year}-${pad(mo)}-${pad(d)}`;
+    if (isValidDate(thisYear) && thisYear >= today) return thisYear;
+    const next = `${year + 1}-${pad(mo)}-${pad(d)}`;
+    return isValidDate(next) ? next : undefined;
+  }
+  const iso = `${y.length === 2 ? `20${y}` : y}-${pad(mo)}-${pad(d)}`;
   return isValidDate(iso) ? iso : undefined;
 }
 
