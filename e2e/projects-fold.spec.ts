@@ -12,8 +12,10 @@ test("done tasks fold under בוצעו after a reload", async ({ page }) => {
   const tasks = page.getByTestId("list-task");
   for (const t of ["למדוד", "לחתוך"]) {
     await tasks.getByLabel("משימה חדשה").fill(t);
+    const added = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/projects/"));
     await tasks.getByRole("button", { name: "הוספה" }).click();
     await expect(tasks.getByText(t)).toBeVisible();
+    await added;
   }
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/projects/"));
   await tasks.getByRole("checkbox", { name: "למדוד" }).click();
