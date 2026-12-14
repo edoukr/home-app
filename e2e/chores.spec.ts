@@ -673,6 +673,17 @@ test("chores: 'לא היום' hides a card for today and can be undone", async (
   await skip.click();
   await expect(page.getByRole("status")).toContainText("דילוג לבדיקה: לא היום");
   await expect(mine).toHaveCount(0);
+  // A card that fills in after the skip is not left under the toast either.
+  await expect.poll(async () => {
+    const toastTop = (await page.getByRole("status").boundingBox())!.y;
+    const dones = page.locator('.chore-cards > .chore-card[data-done="false"] .chore-done');
+    const n = await dones.count();
+    for (let i = 0; i < n; i++) {
+      const b = await dones.nth(i).boundingBox();
+      if (b && b.y + b.height > toastTop) return false;
+    }
+    return true;
+  }).toBe(true);
   await shot(page, "chores-not-today");
 
   // Undo from the toast brings it back.

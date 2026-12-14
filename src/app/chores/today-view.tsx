@@ -128,7 +128,7 @@ export function TodayView({
   empty: boolean;
   bonus?: ChoreRow;
 }) {
-  const { overrides, hidden, done, skip, undone, reset, toastView } = useDone();
+  const { overrides, hidden, done, skip, undone, reset, toastView } = useDone(allCards.map((c) => c.id).join(","));
   const [ordered, setOrdered] = useState<string | null>(null);
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
   const cards = allCards.filter((c) => !hidden[c.id]);

@@ -16,12 +16,13 @@ function toastText(t: Toast): string {
  * "לא היום" hides the card for today with the same kind of toast.
  * `overrides` lets a card look done (or not) right away, before the server answers.
  */
-export function useDone() {
+export function useDone(cardsKey = "") {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<Toast | null>(null);
   const [, startTransition] = useTransition();
-  // A new toast must not cover the next card to tap: scroll that card above it.
+  // A toast must not cover the next card to tap: scroll that card above it, also when the
+  // card list changes while the toast is up (`cardsKey`): the next chore fills in.
   useEffect(() => {
     if (!toast) return;
     const el = document.querySelector(".toast");
@@ -30,7 +31,7 @@ export function useDone() {
     const undone = document.querySelectorAll('.chore-cards > .chore-card[data-done="false"]');
     const dy = scrollAboveToast([...undone].map((c) => c.getBoundingClientRect()), toastTop);
     if (dy > 0) window.scrollBy({ top: dy });
-  }, [toast]);
+  }, [toast, cardsKey]);
 
   function show(next: Toast) {
     setToast(next);
