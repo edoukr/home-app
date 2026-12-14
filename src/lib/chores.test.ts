@@ -36,10 +36,8 @@ import {
   updateChore,
   validateChore,
   wear,
-  weekCount,
   weekdayOf,
   weekDots,
-  weekText,
   dayOf,
   type Chore,
   type ChoreLog,
@@ -118,11 +116,6 @@ describe("words", () => {
     expect(minutesText(10)).toBe("10 דק׳");
     expect(choreSub({ intervalDays: 21, minutes: 20 })).toBe("כל 3 שבועות · 20 דק׳");
     expect(choreSub({ intervalDays: 1, minutes: null })).toBe("כל יום");
-  });
-  it("week line", () => {
-    expect(weekText(0)).toBe("");
-    expect(weekText(1)).toBe("השבוע עשיתם דבר אחד ביחד");
-    expect(weekText(5)).toBe("השבוע עשיתם 5 דברים ביחד");
   });
 });
 
@@ -258,10 +251,6 @@ describe("week row", () => {
     const sunday = Date.parse("2026-12-06T08:00:00Z");
     expect(weekDots([], sunday)[0]).toMatchObject({ date: "2026-12-06", today: true });
   });
-  it("counts this week only", () => {
-    expect(weekCount([log("a", ago(0)), log("a", ago(1)), log("b", ago(3)), log("c", ago(4))], NOW)).toBe(3);
-    expect(weekCount([], NOW)).toBe(0);
-  });
 });
 
 describe("pickToday", () => {
@@ -338,7 +327,7 @@ describe("pickToday", () => {
     const none = { cards: [], more: 0, allClear: true, shabbat: false, paused: false, empty: false };
     expect(choresText(none)).toBe("הכול נקי להיום");
     expect(choresText({ ...none, paused: true })).toBe("הפסקה");
-    expect(idleText({ ...none, paused: true })).toBe("אתם בהפסקה. המטלות חוזרות כשחוזרים");
+    expect(idleText({ ...none, paused: true })).toBe("");
     expect(choresText({ ...none, shabbat: true })).toBe("שבת");
     expect(choresText({ ...none, empty: true })).toBe("אין מטלות");
     expect(idleText(none)).toBe("הכול נקי להיום");
@@ -346,7 +335,7 @@ describe("pickToday", () => {
     expect(idleText({ ...none, empty: true })).toBe("אין מטלות עדיין");
     expect(pickToday([], [], NOW).empty).toBe(true);
     const cards = [{ chore: chore("x"), done: true }, { chore: chore("y"), done: false }, { chore: chore("z"), done: false }];
-    expect(choresText({ ...none, cards, allClear: false })).toBe("1 מתוך 3 היום");
+    expect(choresText({ ...none, cards, allClear: false })).toBe("");
   });
 });
 
@@ -410,7 +399,6 @@ describe("storage", () => {
     expect(data.today.cards).toHaveLength(3);
     expect(data.today.cards.filter((c) => c.chore.effort === "heavy").length).toBeLessThanOrEqual(1);
     expect(data.today.more).toBeGreaterThan(0);
-    expect(data.weekLine).toBe("");
     expect(data.dateText).toBe("יום רביעי, 2 בדצמבר");
     expect(data.dots).toHaveLength(7);
 
@@ -434,7 +422,6 @@ describe("storage", () => {
     expect((await getChore(db, first.id))?.lastDoneAt).toBe(NOW);
 
     const after = await loadChores(db, NOW + 1000);
-    expect(after.weekLine).toBe("השבוע עשיתם דבר אחד ביחד");
     expect(after.today.cards[0]).toMatchObject({ done: true });
     expect(after.today.cards[0].chore.id).toBe(first.id);
     expect(after.dots.find((d) => d.today)?.filled).toBe(true);
@@ -442,7 +429,6 @@ describe("storage", () => {
     await undoDone(db, first.id, result.logId, result.previous);
     expect((await getChore(db, first.id))?.lastDoneAt).toBe(first.lastDoneAt);
     const undone = await loadChores(db, NOW + 2000);
-    expect(undone.weekLine).toBe("");
     expect(undone.today.cards[0]).toMatchObject({ done: false });
   });
 
@@ -517,7 +503,6 @@ describe("storage", () => {
 
   it("done on a missing chore does nothing", async () => {
     expect(await markDone(getDb(), "nope", "a@x.com", NOW)).toBeUndefined();
-    expect((await loadChores(getDb(), NOW)).weekLine).toBe("");
   });
 
   it("add saves a chore nobody did yet; bad input saves nothing", async () => {
@@ -544,13 +529,12 @@ describe("storage", () => {
     expect(await getChore(db, added.chore.id)).toBeUndefined();
   });
 
-  it("room line counts the cards done today", async () => {
+  it("room line shows no done counts", async () => {
     const db = getDb();
     const before = (await loadChores(db, NOW)).today;
-    expect(choresText(before)).toBe(`0 מתוך ${before.cards.length} היום`);
+    expect(choresText(before)).toBe("");
     for (const card of before.cards) await markDone(db, card.chore.id, "a@x.com", NOW);
-    const after = (await loadChores(db, NOW + 1000)).today;
-    expect(choresText(after)).toBe(`${before.cards.length} מתוך ${before.cards.length} היום`);
+    expect(choresText((await loadChores(db, NOW + 1000)).today)).toBe("");
   });
 });
 
@@ -573,7 +557,6 @@ describe("once per day", () => {
     await markDone(db, id, "b@x.com", NOW + 60_000);
     expect(await db.repo<ChoreLog>("chore-log").list()).toHaveLength(1);
     expect((await getChore(db, id))?.lastDoneAt).toBe(NOW);
-    expect((await loadChores(db, NOW + 61_000)).weekLine).toBe("השבוע עשיתם דבר אחד ביחד");
     // The next day it can be done again.
     expect((await markDone(db, id, "a@x.com", DAY2))!.logId).not.toBe(first.logId);
   });
@@ -608,17 +591,16 @@ describe("once per day", () => {
     expect(await doneToday(db, DAY2 + DAY_MS)).toEqual([]);
   });
 
-  it("the week line only counts chores that still exist", async () => {
+  it("the week dots only count chores that still exist", async () => {
     const db = getDb();
     const [a, b] = (await loadChores(db, NOW)).today.cards.map((c) => c.chore);
     await markDone(db, a.id, "a@x.com", NOW);
     await markDone(db, b.id, "a@x.com", NOW);
     await db.repo<ChoreLog>("chore-log").create({ choreId: "meal:x:y", doneAt: NOW, by: "a@x.com", card: true });
-    expect((await loadChores(db, NOW + 1000)).weekLine).toBe("השבוע עשיתם 2 דברים ביחד");
+    expect((await loadChores(db, NOW + 1000)).dots.some((d) => d.filled)).toBe(true);
     await deleteChore(db, a.id);
     await deleteChore(db, b.id);
     const after = await loadChores(db, NOW + 2000);
-    expect(after.weekLine).toBe("");
     expect(after.dots.some((d) => d.filled)).toBe(false);
   });
 

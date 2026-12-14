@@ -32,9 +32,9 @@ const month = () => listMonthExpenses(getDb(), "2026-11");
 
 describe("order card text", () => {
   it("says how many are ready", () => {
-    expect(orderText(0)).toBe("יום הזמנת סופר. הרשימה ריקה");
-    expect(orderText(1)).toBe("יום הזמנת סופר. הרשימה מוכנה: מוצר אחד");
-    expect(orderText(5)).toBe("יום הזמנת סופר. הרשימה מוכנה: 5 מוצרים");
+    expect(orderText(0)).toBe("הרשימה ריקה");
+    expect(orderText(1)).toBe("מוצר אחד ברשימה");
+    expect(orderText(5)).toBe("5 מוצרים ברשימה");
   });
 });
 
@@ -52,7 +52,7 @@ describe("loadOrder", () => {
     const db = await setup();
     const order = await loadOrder(db);
     expect(order.count).toBe(4);
-    expect(order.text).toBe("יום הזמנת סופר. הרשימה מוכנה: 4 מוצרים");
+    expect(order.text).toBe("4 מוצרים ברשימה");
     expect(order.stores).toEqual([
       { storeId: expect.any(String), title: "מחסני השוק", count: 1, mail: false },
       { storeId: expect.any(String), title: "שופרסל", count: 2, mail: true },
@@ -61,7 +61,7 @@ describe("loadOrder", () => {
   });
 
   it("is empty with nothing low", async () => {
-    expect(await loadOrder(getDb())).toEqual({ count: 0, text: "יום הזמנת סופר. הרשימה ריקה", stores: [] });
+    expect(await loadOrder(getDb())).toEqual({ count: 0, text: "הרשימה ריקה", stores: [] });
   });
 });
 

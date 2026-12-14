@@ -24,8 +24,10 @@ test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }
     const room = page.locator(".plan a.room", { has: page.locator(".room-title", { hasText: title }) });
     await expect(room).toHaveAttribute("href", href);
     await expect(room.locator(".room-holds")).toHaveText(holds);
-    await expect(room.locator(".room-live")).not.toBeEmpty();
+    // שירות shows no line while it has cards (no done counts, #960).
+    if (title !== "שירות") await expect(room.locator(".room-live")).not.toBeEmpty();
   }
+  await expect(page.locator(".plan a[href='/chores']")).not.toContainText("מתוך");
   await expect(page.getByTestId("chore-home")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "+ הוספת הוצאה" })).toBeVisible();
   await expect(page.getByRole("link", { name: "רשימת קניות" })).toBeVisible();

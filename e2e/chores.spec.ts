@@ -69,7 +69,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // The שירות room on the floor plan shows today's progress and links to the chores.
   await page.goto("/");
-  await expect(page.locator(".room-service .room-live")).toHaveText("0 מתוך 3 היום");
+  await expect(page.locator(".room-service")).not.toContainText("מתוך");
   await expect(page.locator(".room-service")).toHaveAttribute("href", "/chores");
 
   await page.goto("/chores");
@@ -90,14 +90,12 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   const button = page.getByRole("button", { name: "סימון כבוצע: כלים" });
   const buttonBox = await button.boundingBox();
   expect(buttonBox!.width).toBeGreaterThanOrEqual(52);
-  await expect(page.getByTestId("chore-progress")).toHaveText("נעשו 0 מתוך 3");
+  await expect(page.getByText(/מתוך 3|ביחד/)).toHaveCount(0);
 
   // Done shows the toast; undo brings it back.
   await button.click();
-  await expect(page.getByTestId("chore-progress")).toHaveText("נעשו 1 מתוך 3");
   await shot(page, "chores-today");
   await expect(page.getByRole("status")).toContainText("כלים ✓");
-  await expect(page.getByTestId("week-line")).toHaveText("השבוע עשיתם דבר אחד ביחד");
   // The toast never covers a tap target: the last done button scrolls above it.
   const lastDone = page.locator(".chore-done").last();
   await lastDone.scrollIntoViewIfNeeded();
@@ -116,8 +114,6 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await button.click();
   await page.getByRole("button", { name: "בטל" }).click();
   await expect(page.getByRole("button", { name: "סימון כבוצע: כלים" })).toBeEnabled();
-  await expect(page.getByTestId("week-line")).toHaveCount(0);
-  await expect(page.getByTestId("chore-progress")).toHaveText("נעשו 0 מתוך 3");
 
   // Finish all 3.
   for (const name of ["כלים", "ניגוב משטחים", "שואב אבק"]) {
@@ -126,9 +122,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   }
   // More chores are due, so it does not claim the house is clean.
   await expect(page.getByTestId("chore-clear")).toHaveText("סיימתם את של היום");
-  await expect(page.getByTestId("chore-progress")).toHaveText("הכול נעשה היום");
   await expect(page.getByRole("link", { name: /עוד \d+ ←/ })).toBeVisible();
-  await expect(page.getByTestId("week-line")).toHaveText("השבוע עשיתם 3 דברים ביחד");
   await expect(cards).toHaveCount(3);
   // One optional bonus chore.
   await expect(page.getByRole("button", { name: "סימון כבוצע: כביסה" })).toBeVisible();
@@ -150,7 +144,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // All of today's cards are done: the room says so.
   await page.goto("/");
-  await expect(page.locator(".room-service .room-live")).toHaveText("3 מתוך 3 היום");
+  await expect(page.locator(".room-service")).not.toContainText("מתוך");
 
   // All chores: grouped, add one.
   await page.goto("/chores");
@@ -278,7 +272,7 @@ test("chores: order day card shows the list, then saves one expense per store", 
 
     await page.goto("/chores");
     const card = page.getByTestId("order-card");
-    await expect(card).toContainText(/יום הזמנת סופר\. הרשימה מוכנה: \d+ מוצרים/);
+    await expect(card).toContainText(/\d+ מוצרים ברשימה/);
     await expect(card).toHaveCSS("background-color", "rgb(255, 212, 71)");
     await expect(card).toHaveCSS("background-image", "none");
 
@@ -461,7 +455,6 @@ test("chores: day view with the week strip, past days and future days", async ({
   await expect(page.getByTestId("day-title")).toHaveText("אתמול");
   await expect(page.getByTestId("chores-date")).toHaveText("יום שלישי, 1 בדצמבר");
   await expect(page.getByTestId("day-empty")).toHaveText("לא סומן כלום ביום הזה.");
-  await expect(page.getByTestId("chore-progress")).toHaveCount(0);
   await page.getByRole("button", { name: "נעשה עוד משהו ביום הזה" }).click();
   await page.getByTestId("day-choices").getByRole("button", { name: "כביסה", exact: true }).click();
   await expect(page.getByTestId("day-log")).toHaveCount(1);
@@ -498,7 +491,6 @@ test("chores: day view with the week strip, past days and future days", async ({
   await expect(page.getByRole("button", { name: /סימון כבוצע/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "נעשה עוד משהו ביום הזה" })).toHaveCount(0);
   await shot(page, "chores-expected");
-  await expect(page.getByTestId("chore-progress")).toHaveCount(0);
   await page.goto("/chores?day=2026-12-05");
   await expect(page.getByText("שבת.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("expected-row")).toHaveCount(0);
@@ -721,7 +713,8 @@ test("chores: the away pause stops the cards, shows its end date, and ends", asy
     await expect(page).toHaveURL(/\/chores$/);
     await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 20/12/2026");
     await expect(page.getByTestId("chore-card")).toHaveCount(0);
-    await expect(page.getByTestId("chore-clear")).toContainText("אתם בהפסקה");
+    await expect(page.getByTestId("chore-clear")).toHaveCount(0);
+    await expect(page.getByText("אתם בהפסקה")).toHaveCount(0);
     await shot(page, "chores-away-pause");
 
     // Edit the end date, then end it.
