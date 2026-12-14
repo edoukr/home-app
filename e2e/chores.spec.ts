@@ -63,6 +63,22 @@ async function untickAll(page: Page) {
   await expect(done).toHaveCount(0);
 }
 
+test("chores: ticking cards in turn never moves a card", async ({ page }) => {
+  await signIn(page);
+  await untickAll(page);
+  await page.goto("/chores");
+  const names = page.locator('[data-testid="chore-card"] .chore-name');
+  await expect(names).toHaveCount(3);
+  const before = await names.allTextContents();
+  for (const i of [0, 1, 2]) {
+    const btn = page.getByRole("button", { name: `סימון כבוצע: ${before[i]}` });
+    await btn.click();
+    await expect(btn).toHaveAttribute("aria-pressed", "true");
+    await page.waitForLoadState("networkidle");
+    expect(await names.allTextContents()).toEqual(before);
+  }
+});
+
 test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async ({ page }) => {
   await signIn(page);
   await untickAll(page);

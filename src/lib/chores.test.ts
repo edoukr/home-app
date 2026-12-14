@@ -27,6 +27,7 @@ import {
   choresText,
   idleText,
   pickToday,
+  stableOrder,
   rowOf,
   seedChores,
   STARTERS,
@@ -250,6 +251,18 @@ describe("week row", () => {
   it("starts the week on Sunday even on a Sunday", () => {
     const sunday = Date.parse("2026-12-06T08:00:00Z");
     expect(weekDots([], sunday)[0]).toMatchObject({ date: "2026-12-06", today: true });
+  });
+});
+
+describe("stableOrder", () => {
+  it.each([
+    [[], ["a", "b"], ["a", "b"]],
+    [["a", "b", "c"], ["c", "a", "b"], ["a", "b", "c"]],
+    [["a", "b"], ["b", "x", "a"], ["a", "b", "x"]],
+    [["a", "b", "c"], ["c", "a"], ["a", "c"]],
+    [["a"], [], []],
+  ])("%j + %j -> %j", (prev, ids, want) => {
+    expect(stableOrder(prev, ids)).toEqual(want);
   });
 });
 
