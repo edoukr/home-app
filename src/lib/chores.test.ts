@@ -137,7 +137,7 @@ describe("clock", () => {
     await loadChores(db);
     const first = (await loadChores(db)).today.cards[0].chore;
     const done = (await markDone(db, first.id, "a@x.com"))!;
-    expect(done.previous).not.toBeNull();
+    expect(done.previous).toBeNull();
     const added = (await addChore(db, { name: "x", intervalDays: "2", effort: "tiny" })) as { ok: true; chore: Chore };
     expect(Math.abs(added.chore.createdAt - Date.now())).toBeLessThan(5000);
     expect(added.chore.createdAt).toBe(NOW);
@@ -394,9 +394,15 @@ describe("storage", () => {
     const data = await loadChores(db, NOW);
     expect(data.chores).toHaveLength(STARTERS.length + 1);
     expect(data.now).toBe(NOW);
+    // Starters claim no past: no made-up "done N days ago".
+    expect(data.chores.every((c) => c.lastDoneAt === null)).toBe(true);
+    expect(data.chores.find((c) => c.name === "כלים")).toMatchObject({ lastDoneAt: null });
+    expect(whenText(data.chores.find((c) => c.name === "כלים")!, NOW)).toBe("עוד לא נעשה");
     expect(data.chores.find((c) => c.name === "קרצוף מקלחת")).toMatchObject({ intervalDays: 21, minutes: 20, effort: "heavy" });
     expect(data.chores.find((c) => c.name === "כלים")).toMatchObject({ intervalDays: 1, minutes: null });
     expect(data.today.cards).toHaveLength(3);
+    // Nothing was ever done, so the most frequent chores come first.
+    expect(data.today.cards.map((c) => c.chore.name)).toEqual(["כלים", "ניגוב משטחים", "זבל ומחזור"]);
     expect(data.today.cards.filter((c) => c.chore.effort === "heavy").length).toBeLessThanOrEqual(1);
     expect(data.today.more).toBeGreaterThan(0);
     expect(data.dateText).toBe("יום רביעי, 2 בדצמבר");

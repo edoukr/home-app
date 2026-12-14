@@ -134,6 +134,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   only the banner speaks; no hint paragraphs on the pause page or the empty list. (2026-12-14, #960)
 - Deleting "הזמנת סופר" is never final: the שירות "⋯" sheet then shows a row "יום הזמנת סופר" with
   "להחזיר" (back on Mondays). The row shows only while the chore is missing. (2026-12-14, #961, a bug fix)
+- Starter chores claim no past: no made-up "done N days ago". They show "עוד לא נעשה" until someone
+  ticks them. (2026-12-14, #962, a bug fix)
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 

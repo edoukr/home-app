@@ -190,7 +190,7 @@ function groupOf(chore: Chore): number {
 
 function byWear(chores: readonly Chore[], now: number): Chore[] {
   return [...chores].sort(
-    (a, b) => wear(b, now) - wear(a, now) || a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id),
+    (a, b) => wear(b, now) - wear(a, now) || a.intervalDays - b.intervalDays || a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id),
   );
 }
 
@@ -550,9 +550,6 @@ export const STARTERS: readonly Starter[] = [
   ["אבק גבוה", 30, "small"],
 ];
 
-/** How worn each starter is on the first day, so a few are due and the rest are not. */
-const SEED_WEAR = [1.6, 1.3, 1.1, 0.5, 0.4, 1.2, 0.3, 0.6, 0.8, 0.2, 0.5, 0.3, 0.4, 0.6] as const;
-
 export const META = "chore-meta";
 const SEEDED = "seeded";
 
@@ -569,7 +566,7 @@ export async function seedChores(db: Db, now: number): Promise<void> {
         effort,
         minutes: minutes ?? null,
         weekday: null,
-        lastDoneAt: Math.round(now - SEED_WEAR[i] * intervalDays * DAY_MS),
+        lastDoneAt: null, // no made-up past: "עוד לא נעשה" until someone ticks it
         createdAt: now,
       }),
     ),
