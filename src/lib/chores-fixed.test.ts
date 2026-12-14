@@ -12,7 +12,9 @@ import {
   ORDER_ID,
   ORDER_NAME,
   ORDER_WEEKDAY,
+  orderChoreMissing,
   pickToday,
+  restoreOrderChore,
   rowOf,
   seedChores,
   updateChore,
@@ -112,6 +114,18 @@ describe("fixed-day chores", () => {
     await deleteChore(db, ORDER_ID);
     await loadChores(db, MONDAY);
     expect(await getChore(db, ORDER_ID)).toBeUndefined();
+  });
+
+  it("restoring brings the order chore back once, and does nothing when it is there", async () => {
+    const db = getDb();
+    await loadChores(db, MONDAY);
+    expect(await orderChoreMissing(db)).toBe(false);
+    expect(await restoreOrderChore(db, NOW)).toBe(false);
+    await deleteChore(db, ORDER_ID);
+    expect(await orderChoreMissing(db)).toBe(true);
+    expect(await restoreOrderChore(db, NOW)).toBe(true);
+    expect(await getChore(db, ORDER_ID)).toMatchObject({ name: ORDER_NAME, weekday: ORDER_WEEKDAY, kind: "order", lastDoneAt: null });
+    expect(await restoreOrderChore(db, NOW)).toBe(false);
   });
 
   it("edit saves the weekday, and add accepts one", async () => {

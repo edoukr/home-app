@@ -602,6 +602,27 @@ export async function ensureOrderChore(db: Db, now: number): Promise<void> {
   await meta.set(ORDER_SEEDED, {});
 }
 
+/** The order chore was deleted (it is never added again by itself). */
+export async function orderChoreMissing(db: Db): Promise<boolean> {
+  return !(await db.repo<Chore>("chores").get(ORDER_ID));
+}
+
+/** "יום הזמנת סופר" back on, after a delete. Does nothing when it is already there. */
+export async function restoreOrderChore(db: Db, now: number): Promise<boolean> {
+  if (!(await orderChoreMissing(db))) return false;
+  await db.repo<Chore>("chores").set(ORDER_ID, {
+    name: ORDER_NAME,
+    intervalDays: 7,
+    effort: "small",
+    minutes: null,
+    weekday: ORDER_WEEKDAY,
+    kind: "order",
+    lastDoneAt: null,
+    createdAt: now,
+  });
+  return true;
+}
+
 // ---------- Storage ----------
 
 type Env = Record<string, string | undefined>;
