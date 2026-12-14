@@ -53,6 +53,7 @@ test("bills: what came this month, what is missing, compared to last month", asy
   // A bill that came opens its expense.
   await rows.nth(1).getByRole("link").click();
   await expect(page).toHaveURL(/\/expenses\/[^/]+/);
+  await expect(page.locator("a.back").first()).toHaveText("→ חשבונות");
 
   // Leave the shared data as it was: other tests count this month's totals.
   for (const back of [0, 1]) await removeBills(page, monthStart(back).slice(0, 7));
