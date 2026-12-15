@@ -41,10 +41,10 @@ test("settings: store and days changes show up under הגדרות", async ({ pag
   await page.getByRole("button", { name: "סינון" }).click();
   const rows = page.getByTestId("audit-row");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("מחק");
+  await expect(rows.nth(0)).toContainText("מחיקה");
   await expect(rows.nth(1)).toContainText("סוג: חנות ← אונליין");
   await expect(rows.nth(1)).toContainText("שולחי מייל: — ← orders@shop-audit.com");
-  await expect(rows.nth(2)).toContainText("הוסיף");
+  await expect(rows.nth(2)).toContainText("הוספה");
 
   // The days change and the reset are in the section too.
   await page.getByLabel("חיפוש").fill("הגדרות מלאי");

@@ -215,7 +215,7 @@ describe("history and full list", () => {
     await updateProject(db, p.id, { name: "סלון", status: "בעבודה" }, new Date("2026-12-05T10:05:00Z"), A);
     const view = await loadHistory(db, { section: "projects" }, "", T0);
     const rows = view.days.flatMap((d) => d.rows);
-    expect(rows.map((r) => r.what)).toEqual(["שינה שלב", "הוסיף"]);
+    expect(rows.map((r) => r.what)).toEqual(["שינוי שלב", "הוספה"]);
     expect(rows[0].changes).toEqual(["שלב: רעיון ← בעבודה"]);
     expect(rows[0].section).toBe("פרויקטים");
   });

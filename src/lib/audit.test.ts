@@ -3,6 +3,7 @@ import { createMemoryDb } from "@/lib/db/memory";
 import type { Db } from "@/lib/db";
 import { addExpense, deleteExpense, updateExpense } from "@/lib/expenses";
 import {
+  ACTION_TEXT,
   BATCH,
   COLLECTION,
   PAGE_SIZE,
@@ -143,7 +144,7 @@ describe("loadHistory", () => {
     await repo.create({ ...at("2026-12-01T08:30:00Z"), action: "delete", label: "ישן", actor: "zed@x.com" });
     const view = await loadHistory(db, {}, "", NOW);
     expect(view.days.map((d) => d.label)).toEqual(["היום", "אתמול", "יום שלישי, 1 בדצמבר"]);
-    expect(view.days[0].rows[0]).toMatchObject({ who: "עדו", what: "שינה", time: "10:30", section: "הוצאות", changes: ["סכום: ₪240 ← ₪204"] });
+    expect(view.days[0].rows[0]).toMatchObject({ who: "עדו", what: "שינוי", time: "10:30", section: "הוצאות", changes: ["סכום: ₪240 ← ₪204"] });
     expect(view.days[1].rows[0].who).toBe("רייזאפ"); // old events were written "RiseUp"
     expect(view.days[2].rows[0].who).toBe("zed");
     expect(view.people).toEqual(["רייזאפ", "עדו"].sort((a, b) => a.localeCompare(b, "he")));
@@ -190,5 +191,15 @@ describe("loadHistory", () => {
     await seed(db, 3, { actor: "b@x.com", at: "2026-01-01T00:00:00Z" });
     const view = await loadHistory(db, { person: "b" }, "", NOW);
     expect(view.days.flatMap((d) => d.rows)).toHaveLength(3);
+  });
+});
+
+describe("ACTION_TEXT", () => {
+  it("uses gender-free nouns, not verbs that assume who acted", () => {
+    expect(ACTION_TEXT.add).toBe("הוספה");
+    expect(ACTION_TEXT.quantity).toBe("שינוי כמות");
+    for (const text of Object.values(ACTION_TEXT)) {
+      expect(text).not.toMatch(/(^| )(הוסיף|שינה|מחק|סימן|חידש|הסיר|ביטל|חיבר|ניתק)( |$)/);
+    }
   });
 });

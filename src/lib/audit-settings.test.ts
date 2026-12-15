@@ -172,6 +172,6 @@ describe("history", () => {
     await logGmail(db, A, true, NOW);
     const view = await loadHistory(db, { section: "settings" }, "", NOW);
     expect(view.filter.section).toBe("settings");
-    expect(view.days[0].rows[0]).toMatchObject({ what: "חיבר", section: "הגדרות", label: "Gmail", changes: ["חיבור: מנותק ← מחובר"] });
+    expect(view.days[0].rows[0]).toMatchObject({ what: "חיבור", section: "הגדרות", label: "Gmail", changes: ["חיבור: מנותק ← מחובר"] });
   });
 });

@@ -50,9 +50,9 @@ test("add, edit and delete an expense: three events and the full list", async ({
   const rows = page.getByTestId("audit-row");
   await expect(rows).toHaveCount(3);
   await expect(page.getByRole("heading", { name: "היום" })).toBeVisible();
-  await expect(rows.nth(0)).toContainText("מחק");
+  await expect(rows.nth(0)).toContainText("מחיקה");
   await expect(rows.nth(1)).toContainText("סכום: ₪240 ← ₪204");
-  await expect(rows.nth(2)).toContainText("הוסיף");
+  await expect(rows.nth(2)).toContainText("הוספה");
   await expect(rows.nth(2)).toContainText("Test");
   await shot(page, "audit-history");
 });
@@ -121,10 +121,10 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await expect(page).toHaveURL(/tab=history.*q=/);
   const rows = page.getByTestId("audit-row");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("מחק");
-  await expect(rows.nth(1)).toContainText("שינה כמות");
+  await expect(rows.nth(0)).toContainText("מחיקה");
+  await expect(rows.nth(1)).toContainText("שינוי כמות");
   await expect(rows.nth(1)).toContainText("כמות: 1 ← 4");
-  await expect(rows.nth(2)).toContainText("הוסיף");
+  await expect(rows.nth(2)).toContainText("הוספה");
   await shot(page, "audit-inventory");
 });
 
