@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { CATEGORIES } from "@/lib/expenses";
@@ -23,6 +24,7 @@ export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormDa
   if (!email) redirect("/login");
   const result = await saveBudgets(getDb(), values, email);
   if (result.ok) {
+    revalidatePath("/", "layout");
     const to = afterSave(formData.get("from"), "/expenses");
     // Only the month screen shows the toast; do not leave it waiting for later.
     if (to === "/expenses" || to.startsWith("/expenses?")) await setFlash(budgetsSavedFlash());
