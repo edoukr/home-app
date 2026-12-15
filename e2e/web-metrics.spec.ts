@@ -35,7 +35,6 @@ test("ניטור shows page speed and browser errors", async ({ page }) => {
   const error = page.getByTestId("error-row").first();
   await expect(error).toContainText("שגיאת בדיקה e2e");
   await expect(error).toContainText("/expenses");
-  await expect(error).toContainText("e2e");
   await page.getByRole("heading", { name: "מהירות באפליקציה" }).scrollIntoViewIfNeeded();
   await shot(page, "monitoring-frontend");
 });

@@ -84,11 +84,6 @@ export default async function MonitoringPage({ searchParams }: Props) {
                 <li key={c.key}><span>{c.label}</span><strong>{c.count}</strong></li>
               ))}
             </ul>
-            <ul className="mon-list" data-testid="usage-people">
-              {usage.byPerson.map((c) => (
-                <li key={c.key}><span>{c.label}</span><strong>{c.count}</strong></li>
-              ))}
-            </ul>
           </>
         )}
 
@@ -109,13 +104,6 @@ export default async function MonitoringPage({ searchParams }: Props) {
             <li key={d.day}><span>{dayHeading(d.day, today)}</span><strong>{d.count}</strong></li>
           ))}
         </ul>
-
-        <h3>נפתח לאחרונה</h3>
-        <ul className="mon-list" data-testid="usage-people-seen">
-          {usage.people.map((p) => (
-            <li key={p.key}><span>{p.label}</span><small>{p.text}</small></li>
-          ))}
-        </ul>
       </section>
 
       <h2 className="section-title">ארבעת המדדים</h2>
@@ -125,8 +113,8 @@ export default async function MonitoringPage({ searchParams }: Props) {
             <h3>{w.label}</h3>
             <ul className="mon-list">
               <li data-testid="measure-opens">
-                <span>פתיחות לאדם</span>
-                <strong>{w.opens.length ? w.opens.map((o) => `${o.user}: ${o.count}`).join(" · ") : "—"}</strong>
+                <span>פתיחות</span>
+                <strong>{w.opens}</strong>
               </li>
               <li data-testid="measure-typed">
                 <span>הוצאות בלי הקלדה ({w.expenses.auto} מתוך {w.expenses.total})</span>
@@ -186,7 +174,7 @@ export default async function MonitoringPage({ searchParams }: Props) {
           {web.errors.map((e) => (
             <li key={e.id} className="mon-row mon-error" data-testid="error-row">
               <strong dir="auto">{e.message}</strong>
-              <span><bdi>{e.page}</bdi> · {e.time} · {e.user}</span>
+              <span><bdi>{e.page}</bdi> · {e.time}</span>
             </li>
           ))}
         </ul>
@@ -199,30 +187,27 @@ export default async function MonitoringPage({ searchParams }: Props) {
 
       <h2 className="section-title">שימוש באפליקציה</h2>
       <section className="mon-usage" data-testid="app-usage">
-        {appUsage.people.length > 0 ? (
-          appUsage.people.map((p) => (
-            <div key={p.user} data-testid="person-usage" data-user={p.user}>
-              <h3>{p.user}</h3>
-              <p className="mon-note" data-testid="person-counts">
-                {p.views} צפיות · {p.taps} לחיצות · {p.backs} חזרות אחורה
-              </p>
-              <ul className="mon-list" data-testid="person-pages">
-                {p.topPages.map((x) => (
-                  <li key={x.page}><bdi className="mon-page">{x.page}</bdi><strong>{x.count}</strong></li>
+        {appUsage.views + appUsage.taps + appUsage.backs > 0 ? (
+          <>
+            <p className="mon-note" data-testid="usage-counts">
+              {appUsage.views} צפיות · {appUsage.taps} לחיצות · {appUsage.backs} חזרות אחורה
+            </p>
+            <ul className="mon-list" data-testid="usage-pages">
+              {appUsage.topPages.map((x) => (
+                <li key={x.page}><bdi className="mon-page">{x.page}</bdi><strong>{x.count}</strong></li>
+              ))}
+            </ul>
+            {appUsage.flows.length > 0 && (
+              <ul className="mon-list" data-testid="usage-flows">
+                {appUsage.flows.map((f) => (
+                  <li key={`${f.from}>${f.to}`}>
+                    <span><bdi>{f.from}</bdi> ← <bdi>{f.to}</bdi></span>
+                    <strong>{f.count}</strong>
+                  </li>
                 ))}
               </ul>
-              {p.flows.length > 0 && (
-                <ul className="mon-list" data-testid="person-flows">
-                  {p.flows.map((f) => (
-                    <li key={`${f.from}>${f.to}`}>
-                      <span><bdi>{f.from}</bdi> ← <bdi>{f.to}</bdi></span>
-                      <strong>{f.count}</strong>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))
+            )}
+          </>
         ) : (
           <div className="empty" data-testid="app-usage-empty">
             <strong>עוד אין נתוני שימוש</strong>

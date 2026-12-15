@@ -50,14 +50,14 @@ describe("buildMeasures", () => {
     expect(weeks[0]).toEqual({
       start: "2026-11-29",
       label: "שבוע מ-29/11/2026",
-      opens: [],
+      opens: 0,
       expenses: { total: 0, auto: 0, percent: null },
       adds: { count: 0, medianMs: null },
       surprises: 0,
     });
   });
 
-  it("1: opens are page loads, per person per week; people with none show 0", () => {
+  it("1: opens are page loads, added up for the house, per week", () => {
     const weeks = buildMeasures(
       {
         batches: [
@@ -69,8 +69,8 @@ describe("buildMeasures", () => {
       },
       NOW,
     );
-    expect(weeks[0].opens).toEqual([{ user: "dana", count: 2 }, { user: "yossi", count: 0 }]);
-    expect(weeks[1].opens).toEqual([{ user: "dana", count: 0 }, { user: "yossi", count: 1 }]);
+    expect(weeks[0].opens).toBe(2);
+    expect(weeks[1].opens).toBe(1);
   });
 
   it("the week changes at Sunday midnight in Jerusalem, not UTC", () => {
@@ -80,8 +80,8 @@ describe("buildMeasures", () => {
       new Date("2026-12-07T10:00:00Z"),
     );
     expect(weeks[0].start).toBe("2026-12-06");
-    expect(weeks[0].opens).toEqual([{ user: "dana", count: 1 }]);
-    expect(weeks[1].opens).toEqual([{ user: "dana", count: 0 }]);
+    expect(weeks[0].opens).toBe(1);
+    expect(weeks[1].opens).toBe(0);
   });
 
   it("2: share of expenses not typed; old ones without a source are manual", () => {
@@ -148,7 +148,7 @@ describe("loadMeasures", () => {
     await db.repo("inventory-uses").create({ itemId: "a", at: "2026-12-02T08:00:00.000Z", kind: "out", surprise: true });
     const weeks = await loadMeasures(db, NOW);
     expect(weeks[0]).toMatchObject({
-      opens: [{ user: "dana", count: 1 }],
+      opens: 1,
       expenses: { total: 1, auto: 1, percent: 100 },
       adds: { count: 1, medianMs: 3000 },
       surprises: 1,

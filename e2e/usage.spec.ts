@@ -38,13 +38,12 @@ test("views, taps and backs are recorded and shown in ניטור", async ({ page
   expect(bad.status()).toBe(400);
 
   await page.goto("/settings/monitoring?period=7d");
-  const person = page.getByTestId("person-usage").filter({ has: page.locator("[data-testid=person-counts]") }).first();
-  await expect(person).toHaveAttribute("data-user", "e2e");
-  await expect(person.getByTestId("person-counts")).toContainText("צפיות");
-  await expect(person.getByTestId("person-counts")).toContainText("חזרות אחורה");
-  await expect(person.getByTestId("person-pages")).toContainText("/e2e-b?day=2026-12-01");
-  await expect(person.getByTestId("person-pages")).not.toContainText("secret");
-  await expect(person.getByTestId("person-flows")).toContainText("/e2e-a");
+  await expect(page.getByTestId("person-usage")).toHaveCount(0);
+  await expect(page.getByTestId("usage-counts")).toContainText("צפיות");
+  await expect(page.getByTestId("usage-counts")).toContainText("חזרות אחורה");
+  await expect(page.getByTestId("usage-pages")).toContainText("/e2e-b?day=2026-12-01");
+  await expect(page.getByTestId("usage-pages")).not.toContainText("secret");
+  await expect(page.getByTestId("usage-flows")).toContainText("/e2e-a");
   await expect(page.getByTestId("quick-backs")).toContainText("/e2e-b?day=2026-12-01".split("?")[0]);
 
   // The real back press from the first step shows too (the beacon is async).

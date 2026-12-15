@@ -34,7 +34,8 @@ test("ניטור shows the 4 measures per week, fed by real use", async ({ page 
 
   const week = thisWeek(page);
   await expect(week).toContainText("שבוע מ-");
-  await expect(week.getByTestId("measure-opens")).toContainText("e2e");
+  await expect(week.getByTestId("measure-opens").locator("strong")).toHaveText(/^\d+$/);
+  await expect(week.getByTestId("measure-opens")).not.toContainText("e2e");
   await expect(week.getByTestId("measure-typed")).toContainText("מתוך");
   await expect(week.getByTestId("measure-time")).not.toContainText("0 הוספות");
   await expect(week.getByTestId("measure-time").locator("strong")).toContainText("שנ׳");
