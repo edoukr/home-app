@@ -220,6 +220,36 @@ test("stores: an old form cannot undo someone else's change", async ({ page, con
   }
 });
 
+test("stores: saving a store the other person deleted says so and keeps the form", async ({ page, context }) => {
+  await signIn(page);
+  const name = `נמחק ${Date.now()}`;
+  const other = await context.newPage();
+  try {
+    await addStore(page, { name, kind: "חנות" });
+    await row(page, name).click();
+    await expect(page).toHaveURL(/\/settings\/stores\/[^/]+/);
+    await expect(page.getByLabel("שם", { exact: true })).toHaveValue(name);
+    const url = page.url();
+
+    await other.goto(url);
+    await other.getByRole("button", { name: "מחיקת מקום קנייה" }).click();
+    await other.getByRole("button", { name: "כן, למחוק" }).click();
+    await expect(other).toHaveURL(/\/settings\/stores$/);
+
+    await page.getByLabel("הערה (לא חובה)").fill("הערה שלא תאבד");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    const gone = page.getByRole("alert").filter({ hasText: "מקום הקנייה הזה נמחק בינתיים" });
+    await expect(gone).toBeVisible();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByLabel("הערה (לא חובה)")).toHaveValue("הערה שלא תאבד");
+    await gone.getByRole("link", { name: "חזרה לרשימה" }).click();
+    await expect(page).toHaveURL(/\/settings\/stores$/);
+  } finally {
+    await other.close();
+    await deleteStore(page, name);
+  }
+});
+
 test("stores: edit sender emails", async ({ page }) => {
   await signIn(page);
   const name = `שולחים ${Date.now()}`;
