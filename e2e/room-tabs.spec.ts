@@ -99,19 +99,29 @@ for (const room of STABLE) {
   test(`${room.name}: the band and the tab row stay in the same place on every tab`, async ({ page }) => {
     await signIn(page);
     await page.goto(room.start);
-    const tops: number[] = [];
-    const bands: number[] = [];
+    const tabs = page.locator(".room-tabs");
+    const header = page.locator(".room-header");
+    const top = async () => Math.round((await tabs.boundingBox())?.y ?? -1);
+    const band = async () => Math.round((await header.boundingBox())?.height ?? -1);
+    await page.evaluate(() => document.fonts.ready);
+    let baseTop: number | undefined;
+    let baseBand: number | undefined;
     for (const tab of room.tabs) {
       const button = page.getByRole("button", { name: tab, exact: true });
       await button.click();
       await expect(button).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator("main:not([aria-busy])")).toBeVisible();
-      const tabs = page.locator(".room-tabs");
       await expect(tabs).toBeVisible();
-      tops.push(Math.round((await tabs.boundingBox())!.y));
-      bands.push(Math.round((await page.locator(".room-header").boundingBox())!.height));
+      if (baseTop === undefined || baseBand === undefined) {
+        // The first tab sets the reference once its layout has settled.
+        await page.waitForLoadState("networkidle");
+        baseTop = await top();
+        baseBand = await band();
+        continue;
+      }
+      // Layout may still be settling after the switch: poll, don't read once.
+      await expect.poll(top).toBe(baseTop);
+      await expect.poll(band).toBe(baseBand);
     }
-    expect(new Set(tops).size).toBe(1);
-    expect(new Set(bands).size).toBe(1);
   });
 }
