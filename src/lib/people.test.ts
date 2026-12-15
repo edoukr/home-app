@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import { saveDisplayName } from "./people";
-import { DISPLAY_NAME_ERROR, type User } from "./users";
+import type { User } from "./users";
 
 describe("saveDisplayName", () => {
   it("saves a short name for a known person", async () => {
@@ -13,7 +13,9 @@ describe("saveDisplayName", () => {
   it("rejects bad names and unknown people", async () => {
     const db = createMemoryDb();
     await db.repo<User>("users").set("a@x.com", { name: "Edo Z" });
-    expect(await saveDisplayName(db, "a@x.com", "a@b.com")).toEqual({ ok: false, error: DISPLAY_NAME_ERROR });
+    for (const [raw, error] of [["a@b.com", "בלי @"], ["", "צריך שם"], ["   ", "צריך שם"], ["x".repeat(21), "עד 20 אותיות"]]) {
+      expect(await saveDisplayName(db, "a@x.com", raw)).toEqual({ ok: false, error });
+    }
     expect(await saveDisplayName(db, "nobody@x.com", "עידו")).toMatchObject({ ok: false });
   });
 });

@@ -199,7 +199,10 @@ test("People: a display name shows on home, in connections and in sync history",
   const mine = people.locator("form").filter({ has: page.locator('input[value="e2e@example.com"]') });
   await mine.getByLabel("שם באפליקציה").fill("a@b.com");
   await mine.getByRole("button", { name: "שמירת שם" }).click();
-  await expect(mine.locator(".field-error")).toHaveText("שם קצר, בלי @");
+  await expect(mine.locator(".field-error")).toHaveText("בלי @");
+  await mine.getByLabel("שם באפליקציה").fill("   ");
+  await mine.getByRole("button", { name: "שמירת שם" }).click();
+  await expect(mine.locator(".field-error")).toHaveText("צריך שם");
   await mine.getByLabel("שם באפליקציה").fill("עידו");
   await mine.getByRole("button", { name: "שמירת שם" }).click();
   await expect(mine.getByRole("status")).toHaveText("נשמר");
