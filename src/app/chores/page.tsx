@@ -5,6 +5,8 @@ import { pauseText } from "@/lib/chore-pause";
 import { getDb } from "@/lib/db";
 import { loadServiceDay } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
+import { withFrom } from "@/lib/nav";
+import { BottomAction } from "../bottom-action";
 import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { OrderDayRow } from "./order-day-row";
@@ -58,7 +60,6 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
           more={live.today.more}
           allClear={live.today.allClear}
           idleText={idleText(live.today)}
-          empty={live.today.empty}
           bonus={live.today.bonus && rowOf(live.today.bonus, live.now)}
         />
       )}
@@ -69,7 +70,8 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
           </Link>
         </div>
       )}
-      {data.kind === "past" && <PastView key={day} day={day} logs={data.logs} choices={data.choices} />}
+      {live?.today.empty && <BottomAction href={withFrom("/chores/new", "/chores")}>+ מטלה</BottomAction>}
+      {data.kind === "past" &&<PastView key={day} day={day} logs={data.logs} choices={data.choices} />}
       {data.kind === "future" && <FutureView expected={data.expected} shabbat={data.shabbat} />}
     </main>
   );

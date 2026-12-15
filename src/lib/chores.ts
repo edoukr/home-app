@@ -386,7 +386,7 @@ export function stableOrder(prev: readonly string[], ids: readonly string[]): st
 export function idleText(today: Pick<Today, "shabbat" | "empty"> & { paused?: boolean }): string {
   if (today.paused) return ""; // the pause banner already says it
   if (today.shabbat) return "שבת. אין מטלות היום";
-  return today.empty ? "אין מטלות עדיין" : "הכול נקי להיום";
+  return today.empty ? "אין מטלות" : "הכול נקי להיום";
 }
 
 /** Live line of the שירות room: why there are no cards. Empty when there are cards (no done counts). */

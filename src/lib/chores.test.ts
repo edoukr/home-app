@@ -345,7 +345,7 @@ describe("pickToday", () => {
     expect(choresText({ ...none, empty: true })).toBe("אין מטלות");
     expect(idleText(none)).toBe("הכול נקי להיום");
     expect(idleText({ ...none, shabbat: true })).toBe("שבת. אין מטלות היום");
-    expect(idleText({ ...none, empty: true })).toBe("אין מטלות עדיין");
+    expect(idleText({ ...none, empty: true })).toBe("אין מטלות");
     expect(pickToday([], [], NOW).empty).toBe(true);
     const cards = [{ chore: chore("x"), done: true }, { chore: chore("y"), done: false }, { chore: chore("z"), done: false }];
     expect(choresText({ ...none, cards, allClear: false })).toBe("");
