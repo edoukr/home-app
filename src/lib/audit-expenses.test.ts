@@ -22,20 +22,22 @@ describe("loadAllExpenses", () => {
   it("lists everything newest first, with no date limit, and totals it", async () => {
     const view = await loadAllExpenses(await setup(), {}, NOW);
     expect(view.rows.map((r) => r.title)).toEqual(["קפה", "חלב ולחם", "בית", "דלק"]);
-    expect(view.rows[0]).toMatchObject({ date: "היום", amount: "₪10", who: "עדו", source: "ידני" });
+    expect(view.rows[0]).toMatchObject({ date: "היום", amount: "₪10", source: "ידני" });
     expect(view.rows[2].date).toBe("אתמול");
-    expect(view.rows[3]).toMatchObject({ date: "02/01/2019", who: "b", source: "רייזאפ" });
+    expect(view.rows[3]).toMatchObject({ date: "02/01/2019", source: "רייזאפ" });
     expect(view.total).toBe("₪1,340.40");
     expect(view.count).toBe(4);
-    expect(view.people).toEqual(["b", "עדו"].sort((a, b) => a.localeCompare(b, "he")));
+    // Rule 4: the payer is never shown or filtered on.
+    expect(view.rows[0]).not.toHaveProperty("who");
+    expect(view).not.toHaveProperty("people");
   });
 
-  it("filters by person, source and category", async () => {
+  it("filters by source and category, and ignores a payer filter", async () => {
     const db = await setup();
-    expect((await loadAllExpenses(db, { person: "b" }, NOW)).count).toBe(1);
+    expect((await loadAllExpenses(db, { person: "b" } as never, NOW)).count).toBe(4);
     expect((await loadAllExpenses(db, { source: "Gmail" }, NOW)).count).toBe(1);
     expect((await loadAllExpenses(db, { category: "רכב" }, NOW)).total).toBe("₪1,234.50");
-    expect((await loadAllExpenses(db, { person: "x", source: "x", category: "x" }, NOW)).count).toBe(4);
+    expect((await loadAllExpenses(db, { source: "x", category: "x" }, NOW)).count).toBe(4);
   });
 
   it("searches note, category and amount", async () => {
