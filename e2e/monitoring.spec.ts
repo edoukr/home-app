@@ -60,11 +60,11 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   await page.goto("/settings/monitoring");
   await expect(page.getByRole("heading", { name: "שימוש", exact: true })).toBeVisible();
   await expect(page.getByTestId("usage-sources")).toContainText("ידני");
-  await expect(page.getByTestId("usage-people")).toContainText("Test");
+  await expect(page.getByTestId("usage-people")).toHaveCount(0);
   await expect(page.getByTestId("usage-syncs")).toContainText("רייזאפ");
   await expect(page.getByTestId("usage-syncs")).toContainText(/(ריצה אחת|\d+ ריצות), (כשל אחד|\d+ כשלים)/);
-  await expect(page.getByTestId("usage-people-seen")).toContainText("Partner");
-  await expect(page.getByTestId("usage-people-seen")).toContainText("Test");
+  await expect(page.getByTestId("usage-people-seen")).toHaveCount(0);
+  await expect(page.getByText("נפתח לאחרונה")).toHaveCount(0);
   await expect(page.getByTestId("usage")).toContainText("קריאות Gemini");
   await page.getByTestId("usage").scrollIntoViewIfNeeded();
   await shot(page, "monitoring-usage");

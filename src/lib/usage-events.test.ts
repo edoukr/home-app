@@ -108,7 +108,7 @@ describe("recordUsage", () => {
 });
 
 describe("buildUsage", () => {
-  it("counts per person, top pages, flows and quick backs", () => {
+  it("counts for the house: totals, top pages, flows and quick backs", () => {
     const s = buildUsage(
       [
         batch("עדו", [view("/a"), view("/b", "/a"), view("/b", "/a"), tap(), tap(), back("/b", 1000), back("/b", 4000), back("/c", 9000)], "1"),
@@ -119,22 +119,25 @@ describe("buildUsage", () => {
       "24h",
       NOW,
     );
-    expect(s.people.map((p) => p.user)).toEqual(["עדו", "דנה"]);
-    const ido = s.people[0];
-    expect(ido).toMatchObject({ views: 4, taps: 2, backs: 3 });
-    expect(ido.topPages).toEqual([{ page: "/a", count: 2 }, { page: "/b", count: 2 }]);
-    expect(ido.flows).toEqual([{ from: "/a", to: "/b", count: 2 }, { from: "/b", to: "/a", count: 1 }]);
+    expect(s).toMatchObject({ views: 5, taps: 2, backs: 4 });
+    expect(s).not.toHaveProperty("people");
+    expect(s.topPages).toEqual([
+      { page: "/a", count: 2 },
+      { page: "/b", count: 2 },
+      { page: "/z", count: 1 },
+    ]);
+    expect(s.flows).toEqual([{ from: "/a", to: "/b", count: 2 }, { from: "/b", to: "/a", count: 1 }]);
     expect(s.quickBacks).toEqual([{ page: "/b", count: 2 }, { page: "/q", count: 1 }]);
   });
-  it("orders people with the same views by name and limits lists", () => {
+  it("limits the lists", () => {
     const events = Array.from({ length: 12 }, (_, i) => view(`/p${String(i).padStart(2, "0")}`, "/start"));
-    const s = buildUsage([batch("b", events, "1"), batch("a", [view("/x")], "2"), batch("c", [view("/y")], "3")], "7d", NOW);
-    expect(s.people.map((p) => p.user)).toEqual(["b", "a", "c"]);
-    expect(s.people[0].topPages).toHaveLength(5);
-    expect(s.people[0].flows).toHaveLength(10);
+    const s = buildUsage([batch("b", events, "1"), batch("a", [view("/x")], "2")], "7d", NOW);
+    expect(s.views).toBe(13);
+    expect(s.topPages).toHaveLength(5);
+    expect(s.flows).toHaveLength(10);
   });
   it("is empty without events", () => {
-    expect(buildUsage([], "24h", NOW)).toEqual({ people: [], quickBacks: [] });
+    expect(buildUsage([], "24h", NOW)).toEqual({ views: 0, taps: 0, backs: 0, topPages: [], flows: [], quickBacks: [] });
   });
 });
 
@@ -145,9 +148,9 @@ describe("loadUsageSummary", () => {
     await repo.create({ user: "עדו", at: NOW.toISOString(), events: [view("/a")] });
     await repo.create({ user: "ישן", at: new Date(MS - 3 * 86_400_000).toISOString(), events: [view("/b")] });
     const s = await loadUsageSummary(db, "24h", NOW);
-    expect(s.people.map((p) => p.user)).toEqual(["עדו"]);
-    expect((await loadUsageSummary(db, "30d", NOW)).people).toHaveLength(2);
-    expect(await loadUsageSummary(createMemoryDb(), "24h")).toEqual({ people: [], quickBacks: [] });
+    expect(s.topPages).toEqual([{ page: "/a", count: 1 }]);
+    expect((await loadUsageSummary(db, "30d", NOW)).views).toBe(2);
+    expect(await loadUsageSummary(createMemoryDb(), "24h")).toMatchObject({ views: 0, quickBacks: [] });
   });
 });
 

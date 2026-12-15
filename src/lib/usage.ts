@@ -3,7 +3,6 @@ import { EXPENSE_SOURCES, todayIso, type Expense, type ExpenseSource } from "@/l
 import { PERIOD_SECONDS, countText, type Period } from "@/lib/monitoring";
 import { SOURCES, type Source } from "@/lib/sync-log";
 import { ageText, isFailure, loadRuns } from "@/lib/sync-history";
-import { loadFirstNames, type User } from "@/lib/users";
 
 export const VERTEX_COLLECTION = "vertex-calls";
 /** Most days listed under the Vertex line. */
@@ -44,15 +43,11 @@ export type SyncLine = {
 
 export type VertexView = { total: number; days: { day: string; count: number }[] };
 
-export type PersonSeen = { key: string; label: string; text: string };
-
 export type UsageView = {
   expenseTotal: number;
   bySource: Count[];
-  byPerson: Count[];
   syncs: SyncLine[];
   vertex: VertexView;
-  people: PersonSeen[];
 };
 
 /** Counts per key, biggest first. Zero rows are dropped. */
@@ -68,14 +63,10 @@ export async function loadUsageView(db: Db, period: Period, now: Date = new Date
   const since = periodStart(period, now);
 
   const expenses = await db.repo<Expense>("expenses").list({ where: [{ field: "createdAt", op: ">=", value: since }] });
-  const users = (await db.repo<User>("users").list()).sort((a, b) => a.id.localeCompare(b.id));
-  const names = await loadFirstNames(db, [...expenses.map((e) => e.paidBy), ...users.map((u) => u.id)]);
   const sources = new Map<string, number>(EXPENSE_SOURCES.map((s) => [s, 0]));
-  const persons = new Map<string, number>();
   for (const e of expenses) {
     const source = EXPENSE_SOURCES.find((s) => s === e.source) ?? "manual";
     sources.set(source, sources.get(source)! + 1);
-    persons.set(e.paidBy, (persons.get(e.paidBy) ?? 0) + 1);
   }
 
   const runs = await loadRuns(db);
@@ -101,19 +92,11 @@ export async function loadUsageView(db: Db, period: Period, now: Date = new Date
     days: calls.slice(0, MAX_VERTEX_DAYS).map((d) => ({ day: d.day, count: d.count })),
   };
 
-  const people = users.map((u): PersonSeen => ({
-    key: u.id,
-    label: names[u.id],
-    text: u.lastSeenAt ? ageText(u.lastSeenAt, now) : "עוד לא נפתח",
-  }));
-
   return {
     expenseTotal: expenses.length,
     bySource: rank(sources, (k) => SOURCE_NAMES[k as ExpenseSource]),
-    byPerson: rank(persons, (k) => names[k]),
     syncs,
     vertex,
-    people,
   };
 }
 

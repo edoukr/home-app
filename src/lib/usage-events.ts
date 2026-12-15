@@ -130,15 +130,14 @@ export async function recordUsage(db: Db, events: UsageEvent[], user: string, no
 
 export type PageCount = { page: string; count: number };
 export type FlowCount = { from: string; to: string; count: number };
-export type PersonUsage = {
-  user: string;
+export type UsageSummary = {
   views: number;
   taps: number;
   backs: number;
   topPages: PageCount[];
   flows: FlowCount[];
+  quickBacks: PageCount[];
 };
-export type UsageSummary = { people: PersonUsage[]; quickBacks: PageCount[] };
 
 type Counted<K> = { key: K; count: number };
 
@@ -155,48 +154,38 @@ function bump<K>(map: Map<string, Counted<K>>, id: string, key: K) {
   else map.set(id, { key, count: 1 });
 }
 
-type Acc = {
-  views: number;
-  taps: number;
-  backs: number;
-  pages: Map<string, Counted<string>>;
-  flows: Map<string, Counted<[string, string]>>;
-};
-
-/** Counts per person for events inside the period, plus the pages people quickly back out of. */
+/** House totals for events inside the period (no split by person), plus the pages people quickly back out of. */
 export function buildUsage(batches: readonly UsageBatch[], period: Period, now: Date): UsageSummary {
   const since = now.getTime() - PERIOD_SECONDS[period].total * 1000;
-  const byUser = new Map<string, Acc>();
+  let views = 0;
+  let taps = 0;
+  let backs = 0;
+  const pages = new Map<string, Counted<string>>();
+  const flows = new Map<string, Counted<[string, string]>>();
   const quick = new Map<string, Counted<string>>();
   for (const batch of batches) {
-    const acc: Acc = byUser.get(batch.user) ?? { views: 0, taps: 0, backs: 0, pages: new Map(), flows: new Map() };
-    byUser.set(batch.user, acc);
     for (const e of batch.events) {
       if (e.at < since) continue;
       if (e.t === "view") {
-        acc.views++;
-        bump(acc.pages, e.path, e.path);
-        if (e.from) bump(acc.flows, `${e.from}\n${e.path}`, [e.from, e.path]);
+        views++;
+        bump(pages, e.path, e.path);
+        if (e.from) bump(flows, `${e.from}\n${e.path}`, [e.from, e.path]);
       } else if (e.t === "tap") {
-        acc.taps++;
+        taps++;
       } else if (e.t === "back") {
-        acc.backs++;
+        backs++;
         if (e.after <= QUICK_BACK_MS) bump(quick, e.from, e.from);
       }
     }
   }
-  const people = [...byUser.entries()]
-    .filter(([, a]) => a.views + a.taps + a.backs > 0)
-    .map(([user, a]): PersonUsage => ({
-      user,
-      views: a.views,
-      taps: a.taps,
-      backs: a.backs,
-      topPages: top(a.pages, TOP_PAGES).map((p) => ({ page: p.key, count: p.count })),
-      flows: top(a.flows, TOP_FLOWS).map((f) => ({ from: f.key[0], to: f.key[1], count: f.count })),
-    }))
-    .sort((a, b) => b.views - a.views || a.user.localeCompare(b.user));
-  return { people, quickBacks: top(quick, TOP_QUICK_BACKS).map((p) => ({ page: p.key, count: p.count })) };
+  return {
+    views,
+    taps,
+    backs,
+    topPages: top(pages, TOP_PAGES).map((p) => ({ page: p.key, count: p.count })),
+    flows: top(flows, TOP_FLOWS).map((f) => ({ from: f.key[0], to: f.key[1], count: f.count })),
+    quickBacks: top(quick, TOP_QUICK_BACKS).map((p) => ({ page: p.key, count: p.count })),
+  };
 }
 
 /** Read the batches of the period (one range filter on `at`, no index) and summarise them. */

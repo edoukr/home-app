@@ -18,8 +18,8 @@ export type WeekMeasures = {
   start: string;
   /** "שבוע מ-07/12/2026". */
   label: string;
-  /** 1. App opens per person (a page load, not a page change). Every person seen in the period is listed. */
-  opens: { user: string; count: number }[];
+  /** 1. App opens by the house (a page load, not a page change). */
+  opens: number;
   /** 2. Expenses added this week and how many came without typing (bank or mail). */
   expenses: { total: number; auto: number; percent: number | null };
   /** 3. Adds with a time, and the median seconds from opening the add screen to saved. */
@@ -60,14 +60,13 @@ const weekOfMs = (ms: number) => weekStartOf(todayIso(new Date(ms)));
 export function buildMeasures(input: MeasureInput, now: Date): WeekMeasures[] {
   const thisWeek = weekStartOf(todayIso(now));
   const starts = Array.from({ length: WEEKS_SHOWN }, (_, i) => shiftDay(thisWeek, -7 * i));
-  const users = [...new Set(input.batches.map((b) => b.user))].sort();
   return starts.map((start) => {
-    const opens = new Map<string, number>(users.map((u) => [u, 0]));
+    let opens = 0;
     const times: number[] = [];
     for (const batch of input.batches) {
       for (const e of batch.events) {
         if (weekOfMs(e.at) !== start) continue;
-        if (e.t === "view" && e.from === "") opens.set(batch.user, opens.get(batch.user)! + 1);
+        if (e.t === "view" && e.from === "") opens++;
         else if (e.t === "add") times.push(e.ms);
       }
     }
@@ -76,7 +75,7 @@ export function buildMeasures(input: MeasureInput, now: Date): WeekMeasures[] {
     return {
       start,
       label: `שבוע מ-${formatDate(start)}`,
-      opens: [...opens].map(([user, count]) => ({ user, count })),
+      opens,
       expenses: { total: week.length, auto, percent: week.length ? Math.round((auto / week.length) * 100) : null },
       adds: { count: times.length, medianMs: median(times) },
       surprises: input.uses.filter((u) => u.kind === "out" && u.surprise === true && weekOfMs(Date.parse(u.at)) === start).length,

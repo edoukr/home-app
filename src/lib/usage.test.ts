@@ -65,13 +65,11 @@ describe("loadUsageView", () => {
     expect(view).toEqual({
       expenseTotal: 0,
       bySource: [],
-      byPerson: [],
       syncs: [
         { key: "riseup", label: "רייזאפ", runs: 0, failures: 0, lastSuccess: "עוד לא הצליח" },
         { key: "gmail", label: "מייל", runs: 0, failures: 0, lastSuccess: "עוד לא הצליח" },
       ],
       vertex: { total: 0, days: [] },
-      people: [],
     });
   });
 
@@ -92,10 +90,7 @@ describe("loadUsageView", () => {
       { key: "riseup", label: "רייזאפ", count: 2 },
       { key: "gmail", label: "מייל", count: 1 },
     ]);
-    expect(view.byPerson).toEqual([
-      { key: "b@x.com", label: "b", count: 3 },
-      { key: "a@x.com", label: "Dana", count: 2 },
-    ]);
+    expect(view).not.toHaveProperty("byPerson");
     expect((await loadUsageView(db, "7d", NOW)).expenseTotal).toBe(6);
   });
 
@@ -125,13 +120,9 @@ describe("loadUsageView", () => {
     expect((await loadUsageView(db, "24h", NOW)).vertex.total).toBe(3);
   });
 
-  it("shows when each person opened the app", async () => {
+  it("does not show who opened the app", async () => {
     const db = createMemoryDb();
     await db.repo<User>("users").set("a@x.com", { name: "Dana Cohen", lastSeenAt: ago(0.5).toISOString() });
-    await db.repo<User>("users").set("b@x.com", { name: "Bob" });
-    expect((await loadUsageView(db, "24h", NOW)).people).toEqual([
-      { key: "a@x.com", label: "Dana", text: "לפני 30 דק׳" },
-      { key: "b@x.com", label: "Bob", text: "עוד לא נפתח" },
-    ]);
+    expect(await loadUsageView(db, "24h", NOW)).not.toHaveProperty("people");
   });
 });

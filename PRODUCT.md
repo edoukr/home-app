@@ -96,7 +96,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **בית חכם** (lilac): devices and scenes. One page, no tabs. Its plan tile shows how many
   devices are on; with Home Assistant unreachable it shows no live line.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
-  Open to both.
+  Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
+  errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
 
 ## Smart home page (Edo, 2026-12-12)
 - Band: "בית חכם", the outside temperature small, "⋯". No subtitle, no voice capture, no "פועל עכשיו"

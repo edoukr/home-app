@@ -49,6 +49,6 @@ describe("recordAdd", () => {
   it("clients cannot post add events, and the usage summary skips them", () => {
     expect(parseEvent({ t: "add", kind: "item", ms: 5 }, MS)).toBeUndefined();
     const batch: UsageBatch = { id: "1", user: "dana", at: NOW.toISOString(), events: [{ t: "add", kind: "item", ms: 5, at: MS }] };
-    expect(buildUsage([batch], "7d", NOW).people).toEqual([]);
+    expect(buildUsage([batch], "7d", NOW)).toMatchObject({ views: 0, taps: 0, backs: 0 });
   });
 });
