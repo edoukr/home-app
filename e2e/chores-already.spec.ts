@@ -36,3 +36,26 @@ test("chores: a chore the partner already did says so, and has no undo", async (
   await expect(circle).toHaveAttribute("aria-pressed", "false");
   await other.close();
 });
+
+test("chores: a fast double tap counts once, and the toast matches the card", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chores/all");
+  const circle = page.getByRole("button", { name: "סימון כבוצע: זבל ומחזור" });
+  const settle = () => page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
+  if ((await circle.getAttribute("aria-pressed")) === "true") {
+    const reset = settle();
+    await circle.click();
+    await reset;
+    await page.reload();
+  }
+  await circle.dblclick();
+  await expect(circle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toContainText("✓");
+  await page.reload();
+  await expect(circle).toHaveAttribute("aria-pressed", "true");
+  const back = settle();
+  await circle.click();
+  await back;
+  await page.reload();
+  await expect(circle).toHaveAttribute("aria-pressed", "false");
+});
