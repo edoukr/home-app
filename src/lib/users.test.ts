@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { SEEN_EVERY_MINUTES, allowedPayer, cleanDisplayName, firstName, loadFirstNames, loadMyName, loadOtherUsers, loadPeople, recordSignIn, resolvePayer, touchLastSeen, userName, type User } from "./users";
+import { SEEN_EVERY_MINUTES, allowedPayer, cleanDisplayName, displayNameError, firstName, loadFirstNames, loadMyName, loadOtherUsers, loadPeople, recordSignIn, resolvePayer, touchLastSeen, userName, type User } from "./users";
 
 describe("firstName", () => {
   it("takes the first word", () => expect(firstName("  דנה  כהן ", "d@x.com")).toBe("דנה"));
@@ -129,6 +129,14 @@ describe("display name", () => {
     expect(await loadMyName(db, "b@x.com", "Dana K")).toBe("Dana");
     expect(await loadMyName(db, "b@x.com", undefined)).toBe("Dana");
     expect(await loadMyName(db, "new@x.com", undefined)).toBe("new");
+  });
+  it("displayNameError: one message per case", () => {
+    expect(displayNameError("עידו")).toBeUndefined();
+    expect(displayNameError("x".repeat(20))).toBeUndefined();
+    expect(displayNameError("")).toBe("צריך שם");
+    expect(displayNameError("  ")).toBe("צריך שם");
+    expect(displayNameError("x".repeat(21))).toBe("עד 20 אותיות");
+    expect(displayNameError("a@b.com")).toBe("בלי @");
   });
   it("cleanDisplayName: short, not empty, no @", () => {
     expect(cleanDisplayName("  עידו ")).toBe("עידו");

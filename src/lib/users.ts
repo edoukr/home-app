@@ -90,11 +90,18 @@ export function resolvePayer(me: string, requested: string, others: Payer[]): st
   return others.some((o) => o.email === requested) ? requested : me;
 }
 
-export const DISPLAY_NAME_ERROR = "שם קצר, בלי @";
 export const DISPLAY_NAME_MAX = 20;
+
+/** What is wrong with a typed name, or undefined when it is fine. */
+export function displayNameError(raw: string): string | undefined {
+  const name = raw.trim();
+  if (!name) return "צריך שם";
+  if (name.length > DISPLAY_NAME_MAX) return `עד ${DISPLAY_NAME_MAX} אותיות`;
+  if (name.includes("@")) return "בלי @";
+  return undefined;
+}
 
 /** A short name, not empty, no email. */
 export function cleanDisplayName(raw: string): string | undefined {
-  const name = raw.trim();
-  return !name || name.length > DISPLAY_NAME_MAX || name.includes("@") ? undefined : name;
+  return displayNameError(raw) ? undefined : raw.trim();
 }
