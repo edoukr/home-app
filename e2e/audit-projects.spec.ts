@@ -56,12 +56,12 @@ test("projects: create, rename, change stage, task, delete: events and the full 
   await page.getByRole("button", { name: "סינון" }).click();
   const rows = page.getByTestId("audit-row");
   await expect(rows).toHaveCount(6);
-  await expect(rows.nth(0)).toContainText("מחק");
+  await expect(rows.nth(0)).toContainText("מחיקה");
   // The rename and the stage change come from one save, so their order is not fixed.
-  await expect(rows.filter({ hasText: "שינה שלב" })).toContainText("שלב: רעיון ← בעבודה");
+  await expect(rows.filter({ hasText: "שינוי שלב" })).toContainText("שלב: רעיון ← בעבודה");
   await expect(rows.filter({ hasText: `שם: ${name} ← ${renamed}` })).toHaveCount(1);
-  await expect(rows.nth(3)).toContainText("סימן כבוצע");
+  await expect(rows.nth(3)).toContainText("סימון כבוצע");
   await expect(rows.nth(4)).toContainText("משימה: לצבוע");
-  await expect(rows.nth(5)).toContainText("הוסיף");
+  await expect(rows.nth(5)).toContainText("הוספה");
   await shot(page, "audit-projects");
 });

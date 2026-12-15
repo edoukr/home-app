@@ -38,21 +38,21 @@ export type Action =
   | "connect"
   | "disconnect";
 export const ACTION_TEXT: Record<Action, string> = {
-  add: "הוסיף",
-  edit: "שינה",
-  delete: "מחק",
-  quantity: "שינה כמות",
-  low: "סימן כחסר",
-  restock: "חידש מלאי",
-  list: "הוסיף לרשימת קניות",
-  unlist: "הסיר מרשימת קניות",
-  tick: "סימן בקניות",
-  untick: "ביטל סימון בקניות",
-  done: "סימן כבוצע",
-  undone: "ביטל ביצוע",
-  stage: "שינה שלב",
-  connect: "חיבר",
-  disconnect: "ניתק",
+  add: "הוספה",
+  edit: "שינוי",
+  delete: "מחיקה",
+  quantity: "שינוי כמות",
+  low: "סימון כחסר",
+  restock: "חידוש מלאי",
+  list: "הוספה לרשימת קניות",
+  unlist: "הסרה מרשימת קניות",
+  tick: "סימון בקניות",
+  untick: "ביטול סימון בקניות",
+  done: "סימון כבוצע",
+  undone: "ביטול ביצוע",
+  stage: "שינוי שלב",
+  connect: "חיבור",
+  disconnect: "ניתוק",
 };
 /** What an item looked like when it was deleted, so the full list can still show it. */
 export type Snapshot = Record<string, string>;

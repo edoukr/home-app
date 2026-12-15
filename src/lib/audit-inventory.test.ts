@@ -366,7 +366,7 @@ describe("history and the full list", () => {
     });
 
     const history = await loadHistory(db, { section: "inventory" }, "", at(100));
-    expect(history.days[0].rows.map((r) => `${r.what}:${r.label}`)).toContain("מחק:גבינה");
+    expect(history.days[0].rows.map((r) => `${r.what}:${r.label}`)).toContain("מחיקה:גבינה");
     expect(history.days[0].rows[history.days[0].rows.length - 1].section).toBe("מלאי וקניות");
 
     const all = await loadAllItems(db);
