@@ -115,7 +115,6 @@ export function TodayView({
   more,
   allClear,
   idleText,
-  empty,
   bonus,
 }: {
   cards: TodayCard[];
@@ -124,8 +123,6 @@ export function TodayView({
   allClear: boolean;
   /** The line when there are no cards (Shabbat, no chores, or clean). */
   idleText: string;
-  /** There are no chores at all. */
-  empty: boolean;
   bonus?: ChoreRow;
 }) {
   const { overrides, hidden, done, skip, undone, reset, toastView } = useDone(allCards.map((c) => c.id).join(","));
@@ -168,11 +165,6 @@ export function TodayView({
         <p className="chore-clear" data-testid="chore-clear">
           {cards.length === 0 ? idleText : more > 0 ? "סיימתם את של היום" : "הכול נקי להיום"}
         </p>
-      )}
-      {cards.length === 0 && empty && (
-        <Link href={withFrom("/chores/new", "/chores")} className="button" data-testid="chore-new">
-          + מטלה חדשה
-        </Link>
       )}
 
       {clear && cards.length > 0 && bonus && !overrides[bonus.id] && (
