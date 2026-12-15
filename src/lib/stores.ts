@@ -76,6 +76,8 @@ export function storeVersion(store: Pick<Store, "createdAt" | "updatedAt">): str
   return store.updatedAt ?? store.createdAt;
 }
 
+export const DELETED_MESSAGE = "מקום הקנייה הזה נמחק בינתיים";
+
 export const STALE_MESSAGE = "מישהו שינה את זה בינתיים. טענו מחדש ונסו שוב";
 
 /** "example.com" -> "https://example.com/". undefined when it is not a web address. */

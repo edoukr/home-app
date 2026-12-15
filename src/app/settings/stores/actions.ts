@@ -5,12 +5,14 @@ import { redirect, RedirectType } from "next/navigation";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import { afterSave } from "@/lib/nav";
-import { addStore, deleteStore, STALE_MESSAGE, updateStore, type StoreField, type StoreInput } from "@/lib/stores";
+import { addStore, DELETED_MESSAGE, deleteStore, STALE_MESSAGE, updateStore, type StoreField, type StoreInput } from "@/lib/stores";
 
 export type StoreFormState = {
   errors?: Partial<Record<StoreField, string>>;
   /** Set when someone else saved this store since the form was opened. */
   message?: string;
+  /** The store was deleted since the form was opened: offer the list instead of a reload. */
+  deleted?: boolean;
   /** Echoed back so a failed submit keeps what was typed. */
   input?: StoreInput;
 };
@@ -33,7 +35,8 @@ export async function saveStore(_prev: StoreFormState, formData: FormData): Prom
   const db = getDb();
   const result = id ? await updateStore(db, id, input, actor, undefined, formData.has("version") ? text(formData, "version") : undefined) : await addStore(db, input, undefined, actor);
   if (!result.ok && "stale" in result) return { message: STALE_MESSAGE, input };
-  if (result.ok || "notFound" in result) {
+  if (!result.ok && "notFound" in result) return { message: DELETED_MESSAGE, deleted: true, input };
+  if (result.ok) {
     revalidatePath("/", "layout");
     redirect(afterSave(formData.get("from"), "/settings/stores"), RedirectType.replace);
   }

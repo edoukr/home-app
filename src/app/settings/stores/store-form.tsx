@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BackLink } from "@/app/back-link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { saveStore, type StoreFormState } from "./actions";
@@ -59,7 +60,11 @@ export function StoreForm({
       {state.message && (
         <p ref={messageRef} tabIndex={-1} className="field-error" role="alert">
           {state.message}{" "}
-          <button type="button" className="text-button" onClick={() => window.location.reload()}>טעינה מחדש</button>
+          {state.deleted ? (
+            <Link href="/settings/stores" className="text-button">חזרה לרשימה</Link>
+          ) : (
+            <button type="button" className="text-button" onClick={() => window.location.reload()}>טעינה מחדש</button>
+          )}
         </p>
       )}
       {/* Submitted from state, not from the checkboxes: React resets the DOM after an action. */}
