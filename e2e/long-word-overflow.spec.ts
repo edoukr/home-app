@@ -5,9 +5,10 @@ const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("a 20-letter one-word name does not make the home screen scroll sideways", async ({ page }) => {
-  await signIn(page);
+  // The partner user, so no other spec sees the renamed e2e user.
+  await signIn(page, "partner@example.com");
   await page.goto("/settings");
-  const mine = page.getByTestId("people").locator("form").filter({ has: page.locator('input[value="e2e@example.com"]') });
+  const mine = page.getByTestId("people").locator("form").filter({ has: page.locator('input[value="partner@example.com"]') });
   try {
     await mine.getByLabel("שם באפליקציה").fill("א".repeat(20));
     await mine.getByRole("button", { name: "שמירת שם" }).click();
