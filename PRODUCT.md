@@ -95,6 +95,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
 - **בית חכם** (lilac): devices and scenes. One page, no tabs. Its plan tile shows how many
   devices are on; with Home Assistant unreachable it shows no live line.
+- **רייזאפ page** (Edo, 2026-12-16, #754): "של מי החשבון" and "של מי כל כרטיס" are chips, saved on tap with
+  "נשמר"; no "שמירה" button, no select. Headings use the ניהול section-title size. The never-synced state
+  says "עוד לא עודכן" everywhere.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
