@@ -1,0 +1,39 @@
+import { expect, test } from "@playwright/test";
+import { signIn, uid } from "./helpers";
+
+// After a delete the page of the deleted thing must not stay in history: back goes to the screen before the list.
+
+test("kitchen: back after deleting an item skips the list shown twice, and the undo toast shows", async ({ page }) => {
+  await signIn(page);
+  const name = `טונה ${uid()}`;
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(name);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio").first().check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await page.goto("/");
+  await page.getByRole("link", { name: "מטבח", exact: true }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await page.getByRole("link", { name, exact: true }).first().click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await expect(page).toHaveURL(/\/inventory\?undo=/);
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("kitchen: back after deleting a meal skips the list shown twice", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "מטבח", exact: true }).click();
+  await page.goto("/meals");
+  await page.goto("/meals/new");
+  await page.getByLabel("שם").first().fill(`ארוחה ${uid()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/(?!new)[^/?]+/);
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/meals$/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/meals$/);
+});

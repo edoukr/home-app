@@ -156,16 +156,20 @@ export async function undoBoughtAction(undoId: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-export async function deleteItemAction(formData: FormData) {
+/** `done`: where to go next (the client picks back or replace, so back skips the deleted item's page). */
+export type DeleteItemState = { done?: string };
+
+export async function deleteItemAction(_prev: DeleteItemState, formData: FormData): Promise<DeleteItemState> {
   if (!(await signedIn())) redirect("/login");
   const me = await emailOf();
   const result = await deleteItemsWithUndo(getDb(), [String(formData.get("id") ?? "")], me, me);
-  revalidatePath("/", "layout");
+  // No revalidate here: it would re-render the item page as "not found" before the client leaves it.
+  // The client loads the list fresh instead.
   // The list shows the undo toast from these two query values.
   const back = afterSave(formData.get("from"), "/inventory");
   const to = back.startsWith("/inventory") && !back.startsWith("/inventory/") ? back : "/inventory";
   const flag = result.undoId ? `${to.includes("?") ? "&" : "?"}undo=${result.undoId}&gone=${encodeURIComponent(result.text)}` : "";
-  redirect(`${to}${flag}`, RedirectType.replace);
+  return { done: `${to}${flag}` };
 }
 
 /** Delete the rows picked in select mode. Stays on the list and returns what the undo toast needs. */

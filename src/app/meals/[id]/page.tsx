@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
-import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { getDb } from "@/lib/db";
 import { loadMealPage, onListText, statusText } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
@@ -11,7 +10,6 @@ import {
   addDishPrepAction,
   addHouseDefaultsAction,
   addTaskAction,
-  deleteMealAction,
   removeDishAction,
   removeTaskAction,
   toggleIngredientAction,
@@ -20,6 +18,7 @@ import {
 import { CostForm } from "../cost-form";
 import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
+import { DeleteMeal } from "../delete-meal";
 
 /** Prep or house tasks: ticks, a small add form, and what the section needs on top. */
 function TaskSection({
@@ -201,7 +200,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
       )}
 
       <div className="field">
-        <ConfirmDelete action={deleteMealAction} fields={{ id }} label="מחיקת הארוחה" question="למחוק את הארוחה?" />
+        <DeleteMeal id={id} />
       </div>
     </main>
   );

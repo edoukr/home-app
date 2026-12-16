@@ -51,11 +51,12 @@ export async function saveMeal(_prev: MealFormState, formData: FormData): Promis
   return { errors: added.errors, values };
 }
 
-export async function deleteMealAction(formData: FormData) {
+export async function deleteMealAction(_prev: MealFormState, formData: FormData): Promise<MealFormState> {
   await signedIn();
   await deleteMeal(getDb(), text(formData, "id"));
-  revalidatePath("/", "layout");
-  redirect("/meals", RedirectType.replace);
+  // No revalidate here: it would re-render the meal page as "not found" before the client leaves it.
+  // The client loads the list fresh instead.
+  return { done: "/meals" };
 }
 
 export async function addDishAction(_prev: DishFormState, formData: FormData): Promise<DishFormState> {

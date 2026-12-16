@@ -130,6 +130,7 @@ test("meals say 'tomorrow', the form shows the weekday, and home shows the next 
   await page.getByRole("link", { name: /ארוחת ערב/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/meals$/);
   await page.goto("/");
   await expect(page.getByTestId("home-meal")).toHaveCount(0);
 });
@@ -205,6 +206,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   // Clean up.
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/meals$/);
   await page.goto("/inventory");
   await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
@@ -302,6 +304,7 @@ test("amounts written after the name or in words reach the list as amounts", asy
   await page.getByRole("link", { name: new RegExp(meal) }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/meals$/);
 });
 
 test("copying dishes twice does not duplicate them", async ({ page }) => {
