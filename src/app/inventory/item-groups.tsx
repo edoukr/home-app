@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { bulkDeleteQuestion, needsBulkConfirm, selectedText } from "@/lib/inventory";
 import { matchesSearch } from "@/lib/inventory-search";
 import { deleteItemsAction } from "./actions";
+import { addStatusText } from "@/lib/shopping";
 import { addLineAction } from "./shopping/actions";
 import { ItemRow, type RowData } from "./item-row";
 
@@ -74,7 +75,7 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
                 onClick={() =>
                   startTransition(async () => {
                     const result = await addLineAction(typed);
-                    setStatus(result.ok ? "נוסף לרשימה" : result.error);
+                    setStatus(!result.ok ? result.error : result.already ? addStatusText(result) : "נוסף לרשימה");
                   })
                 }
               >

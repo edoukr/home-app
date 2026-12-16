@@ -38,6 +38,9 @@ test("search filters the pantry, and נגמר puts the item on the list with und
   await shot(page, "pantry-search-none");
   await page.getByRole("button", { name: `הוספה לרשימת הקניות: ${missing}` }).click();
   await expect(page.getByTestId("add-status")).toHaveText("נוסף לרשימה");
+  // The same tap again changes nothing, and says so (#1054).
+  await page.getByRole("button", { name: `הוספה לרשימת הקניות: ${missing}` }).click();
+  await expect(page.getByTestId("add-status")).toHaveText(`${missing} כבר ברשימה`);
   await page.getByRole("link", { name: `פריט חדש במלאי: ${missing}` }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?name=/);
   await expect(page.getByLabel("שם")).toHaveValue(missing);
