@@ -1877,3 +1877,6 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 body:has(.bottom-action) { padding-bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
 body:has(.bottom-action) .toast { bottom: calc(88px + var(--nav-h) + env(safe-area-inset-bottom)); }
 main:not([aria-busy="true"]) > .bottom-action { animation: none; }
+/* Select mode: the select bar takes the action's place, so it is never drawn under "+ פריט". */
+body:has(.inv-select-bar) .bottom-action { display: none; }
+body:has(.inv-select-bar) { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
