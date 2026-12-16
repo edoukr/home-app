@@ -253,10 +253,10 @@ export function pantryMealNames(meals: readonly Meal[], items: readonly Item[], 
   return out;
 }
 
-/** The chip of an ingredient: "יש במזווה", "נקנה" (done, but not from the pantry) or "לקנות". */
+/** The chip of an ingredient: "יש" (true for every place), "נקנה" (done, but not from the pantry) or "לקנות". */
 export function statusText(row: Pick<IngredientRow, "status" | "inPantry"> & Partial<Pick<IngredientRow, "need" | "missing">>): string {
   if (row.status === "buy") return row.need ? `לקנות ${qtyLabel(row.missing || row.need.qty, row.need.unit)}` : "לקנות";
-  return row.inPantry ? "יש במזווה" : "נקנה";
+  return row.inPantry ? "יש" : "נקנה";
 }
 
 /** The chip on a row: "3 לקנות", "הכול מוכן", or "אין מנות" before any dish. */
