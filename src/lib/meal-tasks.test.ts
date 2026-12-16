@@ -322,6 +322,16 @@ describe("cost", () => {
     expect((await loadMealList(db(), AFTER)).past[0].cost).toBe("₪450.50");
   });
 
+  it("dates the expense on the meal day, even when the amount is typed days later", async () => {
+    const meal = await newMeal();
+    const later = new Date("2026-12-14T10:00:00Z");
+    await saveCost(db(), meal.id, "a@x.com", "300", later);
+    expect(await expenses()).toMatchObject([{ date: meal.date }]);
+    await db().repo<Expense>("expenses").update((await getMeal(db(), meal.id))!.expenseId!, { date: "2026-12-14" });
+    await saveCost(db(), meal.id, "a@x.com", "310", later);
+    expect(await expenses()).toMatchObject([{ amount: 31000, date: meal.date }]);
+  });
+
   it("changes the same expense when saved again, and makes a new one if it was deleted", async () => {
     const meal = await newMeal();
     await saveCost(db(), meal.id, "a@x.com", "300", AFTER);
