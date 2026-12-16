@@ -788,3 +788,18 @@ test("a count at or above 'צריך' takes a hand-marked item off the shopping l
   await expect(page.getByTestId("shopping-list")).not.toContainText(eggs);
   await removeItem(page, eggs);
 });
+
+test("320px: the קניתי amount box stays inside the 20px page margin", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const name = `אורז ארוך ${uid()}`;
+  await addItem(page, { name, place: "מזווה", unit: "ק״ג", amount: "0", want: "1" });
+  await page.goto("/inventory?mode=bought");
+  const qty = page.getByTestId("bought-list").getByLabel(`כמה קניתי: ${name}`, { exact: true });
+  await expect(qty).toBeVisible();
+  const box = await qty.locator("xpath=ancestor::label").boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(19);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(301);
+  await shot(page, "kitchen-bought-320");
+  await removeItem(page, name);
+});
