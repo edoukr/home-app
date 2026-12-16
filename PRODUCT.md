@@ -143,6 +143,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - היום shows each done chore once (Edo, 2026-12-16, #737): the ticked card is the only place it shows.
   "נעשה היום" lists only chores ticked outside the cards (from "כל המטלות", or the bonus) and is hidden when
   empty. No "סיימתם את של היום" line; when more is due under "עוד N", there is no status line at all.
+- Deleting a chore (Edo, 2026-12-16, #738): one tap on "מחיקת מטלה", no "למחוק?" question. It goes back to the
+  list with "<name> נמחקה · בטל". The chore is only hidden (`deletedAt`), with its history; "בטל" brings it back
+  with its last-done time and week dots. Hidden chores are purged after 7 days.
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 

@@ -1,5 +1,4 @@
 import { BackLink } from "@/app/back-link";
-import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { daysOf, getChore, isFixed } from "@/lib/chores";
@@ -34,12 +33,10 @@ export default async function EditChorePage({ params, searchParams }: PageProps<
         }}
       />
       <div className="chore-delete">
-        <ConfirmDelete
-          action={deleteChoreAction}
-          fields={{ id: chore.id, ...(from ? { from } : {}) }}
-          label="מחיקת מטלה"
-          question="למחוק את המטלה?"
-        />
+        <form action={deleteChoreAction}>
+          <input type="hidden" name="id" value={chore.id} />
+          <button type="submit" className="text-button text-button-danger">מחיקת מטלה</button>
+        </form>
       </div>
     </main>
   );
