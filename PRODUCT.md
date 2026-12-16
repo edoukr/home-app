@@ -98,6 +98,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
+- **Bank items waiting say it once** (Edo, 2026-12-16, #753, decision deck): the strip above the rooms,
+  for both people, with one wording: "3 תנועות מהבנק לאישור" ("תנועה אחת מהבנק לאישור" for one).
+  No pill for it next to "ניהול" on home. The pill stays for broken connections only.
 
 ## Smart home page (Edo, 2026-12-12)
 - Band: "בית חכם", the outside temperature small, "⋯". No subtitle, no voice capture, no "פועל עכשיו"

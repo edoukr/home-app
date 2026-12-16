@@ -81,7 +81,7 @@ describe("pure messages", () => {
   it("bank: says the total, once per new transaction and once a day", () => {
     expect(bankMessage(["t1", "t2"], new Set(["bank:t1"]), "2026-12-02")).toMatchObject({
       type: "bank",
-      body: "2 לאישור מהבנק",
+      body: "2 תנועות מהבנק לאישור",
       url: "/expenses/inbox",
       keys: ["bank:t2", "bank-day:2026-12-02"],
     });
@@ -127,7 +127,7 @@ describe("runNotifications", () => {
     await tx("t1");
     await tx("t2", { status: "approved" });
     expect(await runNotifications(db, send, env, EVENING)).toEqual({ sent: 1 });
-    expect(payloads()).toEqual([{ title: "תנועות מהבנק", body: "1 לאישור מהבנק", url: "/expenses/inbox", tag: "bank" }]);
+    expect(payloads()).toEqual([{ title: "תנועות מהבנק", body: "תנועה אחת מהבנק לאישור", url: "/expenses/inbox", tag: "bank" }]);
     // Same transactions: no repeat, now or tomorrow.
     await runNotifications(db, send, env, new Date(EVENING.getTime() + 600_000));
     await runNotifications(db, send, env, new Date(EVENING.getTime() + 86_400_000));
@@ -137,7 +137,7 @@ describe("runNotifications", () => {
     await runNotifications(db, send, env, new Date(EVENING.getTime() + 600_000));
     expect(send).toHaveBeenCalledTimes(1);
     await runNotifications(db, send, env, new Date(EVENING.getTime() + 86_400_000));
-    expect(payloads()[1].body).toBe("2 לאישור מהבנק");
+    expect(payloads()[1].body).toBe("2 תנועות מהבנק לאישור");
   });
 
   it("tells about something running out, once", async () => {

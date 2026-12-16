@@ -1,7 +1,4 @@
 import type { Db } from "@/lib/db";
-import { countPending } from "@/lib/bank-inbox";
-import { pendingLine } from "@/lib/manage";
-import { withFrom } from "@/lib/nav";
 import { buildConnections, loadRuns, type ConnectionLine } from "@/lib/sync-history";
 import { accountLabel } from "@/lib/sync-log";
 
@@ -24,12 +21,11 @@ export function failingBadge(c: ConnectionLine, me = ""): BadgePart {
   return expired ? { text: "חיבור המייל פג", href: "/settings/gmail" } : { text: "עדכון המייל נכשל", href: "/settings/syncs" };
 }
 
-/** What home shows next to ניהול: broken connections first, then bank items waiting. [] = nothing. */
+/** What home shows next to ניהול: broken connections only. Bank items waiting show once, in the strip above the rooms. [] = nothing. */
 export async function loadAdminBadge(db: Db, me = "", now: Date = new Date()): Promise<BadgePart[]> {
-  const [runs, pending] = await Promise.all([loadRuns(db), countPending(db)]);
+  const runs = await loadRuns(db);
   const parts = buildConnections(runs, now)
     .filter((c) => c.streak)
     .map((c) => failingBadge(c, me));
-  if (pending > 0) parts.push({ text: pendingLine(pending), href: withFrom("/expenses/inbox", "/") });
   return [...new Map(parts.map((p) => [p.text, p])).values()].slice(0, 2);
 }
