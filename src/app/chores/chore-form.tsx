@@ -152,7 +152,7 @@ export function ChoreForm({
             <input type="checkbox" name="heavy" defaultChecked={heavy} />
             <span>משימה גדולה</span>
           </label>
-          <small className="chore-sub">לא יותר ממשימה גדולה אחת ביום</small>
+          <small className="chore-sub chore-sub-block">לא יותר ממשימה גדולה אחת ביום</small>
         </div>
       )}
 
