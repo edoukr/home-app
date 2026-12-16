@@ -19,16 +19,19 @@ export type CountGroup = { key: string; rows: CountRow[] };
 
 /** One amount box. Saves on Enter (then the next box) or when leaving it, only when it changed. */
 function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputElement) => void }) {
-  const [saved, setSaved] = useState(row.amount);
+  // The last value sent (not the last one answered), so a quick change back is not skipped as "unchanged".
+  const sent = useRef(row.amount);
   const [error, setError] = useState("");
   const [, startTransition] = useTransition();
   const save = (el: HTMLInputElement) => {
     const value = el.value.trim();
-    if (value === saved) return;
+    if (value === sent.current) return;
+    const before = sent.current;
+    sent.current = value;
     startTransition(async () => {
       const result = await rowAction(row.id, { kind: "amount", value });
       setError(result.error ?? "");
-      if (!result.error) setSaved(value);
+      if (result.error && sent.current === value) sent.current = before;
     });
   };
   return (
