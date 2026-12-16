@@ -14,7 +14,7 @@ export function DishForm({ mealId, open }: { mealId: string; open: boolean }) {
   return (
     <details className="add-more" open={open || undefined}>
     <summary>+ מנה</summary>
-    <form ref={form} action={action} className="expense-form" aria-label="מנה חדשה">
+    <form ref={form} action={action} noValidate className="expense-form" aria-label="מנה חדשה">
       <input type="hidden" name="mealId" value={mealId} />
       <label className="field">
         <span>שם המנה</span>
