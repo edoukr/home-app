@@ -243,6 +243,10 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.getByTestId("chore-row").filter({ hasText: "שואב אבק" }).getByRole("link").click();
   await expect(page.getByLabel("משימה גדולה")).toBeChecked();
   await expect(page.getByText("לא יותר ממשימה גדולה אחת ביום")).toBeVisible();
+  // The hint sits on its own line under the chip, 4px below it.
+  const chipBox = await page.locator("label.chip", { hasText: "משימה גדולה" }).boundingBox();
+  const hintBox = await page.getByText("לא יותר ממשימה גדולה אחת ביום").boundingBox();
+  expect(hintBox!.y - (chipBox!.y + chipBox!.height)).toBeGreaterThanOrEqual(4);
   await page.getByRole("link", { name: "ביטול" }).click();
 
   // Delete the extra one. The other phone deletes it first: saving a rename says so, instead of looking saved.
