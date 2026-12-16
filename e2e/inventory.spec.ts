@@ -788,3 +788,33 @@ test("a count at or above 'צריך' takes a hand-marked item off the shopping l
   await expect(page.getByTestId("shopping-list")).not.toContainText(eggs);
   await removeItem(page, eggs);
 });
+
+test("an old open item form keeps the other phone's count and note (#1025)", async ({ page, context }) => {
+  await signIn(page);
+  const milk = `חלב ${uid()}`;
+  await addItem(page, { name: milk, place: "מקרר", amount: "3", want: "2" });
+  await page.getByRole("link", { name: milk, exact: true }).first().click();
+  await expect(page.getByLabel("יש עכשיו", { exact: true })).toHaveValue("3");
+  const url = page.url();
+
+  // The other phone: a note, then a count of 0.
+  const other = await context.newPage();
+  await other.goto(url);
+  await other.getByLabel("הערה (מותג, אחוזים… לא חובה)").fill("תנובה 3%");
+  await other.getByRole("button", { name: "שמירה" }).click();
+  await expect(other).toHaveURL(/\/inventory(\?|$)/);
+  await setCount(other, milk, "0");
+  await other.close();
+
+  // The old form only gets a price.
+  await page.getByLabel("מחיר (₪, לא חובה)").fill("7.2");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory(\?|$)/);
+
+  await page.goto(url);
+  await expect(page.getByLabel("יש עכשיו", { exact: true })).toHaveValue("0");
+  await expect(page.getByLabel("הערה (מותג, אחוזים… לא חובה)")).toHaveValue("תנובה 3%");
+  await expect(page.getByLabel("מחיר (₪, לא חובה)")).toHaveValue("7.2");
+  await shot(page, "kitchen-stale-edit");
+  await removeItem(page, milk);
+});
