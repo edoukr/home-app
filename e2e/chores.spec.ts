@@ -46,8 +46,8 @@ async function remove(page: Page, path: string, link: string, button: string) {
   if ((await target.count()) === 0) return;
   await target.click();
   await page.getByRole("button", { name: button }).click();
-  // Pantry items delete at once (with an undo toast); the rest still ask.
-  if (button !== "מחיקת פריט") await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Pantry items and chores delete at once (with an undo toast); the rest still ask.
+  if (button !== "מחיקת פריט" && button !== "מחיקת מטלה") await page.getByRole("button", { name: "כן, למחוק" }).click();
   // Leaving the deleted page takes a moment (back or replace): don't navigate away in the middle of it.
   await page.waitForURL((u) => !/^\/(inventory|meals)\/[^/]+$/.test(u.pathname));
 }
@@ -251,7 +251,6 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   const other = await page.context().newPage();
   await other.goto(page.url());
   await other.getByRole("button", { name: "מחיקת מטלה" }).click();
-  await other.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(other).toHaveURL(/\/chores\/all$/);
   await other.close();
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -274,9 +273,9 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   await rows.filter({ hasText: u }).getByRole("link").click();
   await page.getByRole("button", { name: "מחיקת מטלה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/chores\/all$/);
+  await expect(page).toHaveURL(/\/chores\/all/);
   await expect(rows.filter({ hasText: u })).toHaveCount(0);
+  await expect(page.getByTestId("deleted-toast")).toContainText(`מדיחה ${u} נמחקה`);
   await expect(rows).toHaveCount(base);
 });
 

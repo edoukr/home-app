@@ -1,5 +1,5 @@
 import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
-import type { Db, Doc } from "@/lib/db";
+import type { Db, Doc, Repo } from "@/lib/db";
 import { formatDate, shiftDay } from "@/lib/dates";
 import { deleteExpense, todayIso } from "@/lib/expenses";
 
@@ -26,6 +26,8 @@ export type Chore = {
   /** For a meal task shown as a card: the meal it belongs to (the card's small line). */
   mealName?: string;
   createdAt: number;
+  /** ISO time the chore was deleted ("" or missing: not deleted). Deleted chores are hidden and can be restored for PURGE_DAYS. */
+  deletedAt?: string;
 };
 
 /** One tap on "done". Kept for history and the week row. Never shown as a score. */
@@ -612,7 +614,7 @@ export async function ensureOrderChore(db: Db, now: number): Promise<void> {
 
 /** The order chore was deleted (it is never added again by itself). */
 export async function orderChoreMissing(db: Db): Promise<boolean> {
-  return !(await db.repo<Chore>("chores").get(ORDER_ID));
+  return !(await choreRepo(db).get(ORDER_ID));
 }
 
 /** "יום הזמנת סופר" back on, after a delete. Does nothing when it is already there. */
@@ -644,7 +646,24 @@ export function clock(env: Env = process.env): number {
   return Number.isFinite(pinned) && pinned > 0 ? pinned : Date.now();
 }
 
-const choreRepo = (db: Db) => db.repo<Chore>("chores");
+const rawChoreRepo = (db: Db) => db.repo<Chore>("chores");
+
+/** The chores repo as the app sees it: deleted chores (soft delete, kept for the undo) are not there. */
+export function choreRepo(db: Db): Repo<Chore> {
+  const repo = rawChoreRepo(db);
+  return {
+    ...repo,
+    list: async (options) => (await repo.list(options)).filter((c) => !c.deletedAt),
+    get: async (id) => {
+      const c = await repo.get(id);
+      return c && !c.deletedAt ? c : undefined;
+    },
+    mutate: async (id, change) => {
+      const c = await repo.mutate(id, (doc) => (doc.deletedAt ? undefined : change(doc)));
+      return c && !c.deletedAt ? c : undefined;
+    },
+  };
+}
 const logRepo = (db: Db) => db.repo<ChoreLog>("chore-log");
 
 export type ChoresData = { now: number; chores: Chore[]; today: Today; dots: Dot[]; dateText: string };
@@ -856,10 +875,43 @@ export async function unskip(db: Db, id: string): Promise<void> {
   await choreRepo(db).mutate(id, (c) => (c.skippedOn ? { skippedOn: "" } : undefined));
 }
 
-export async function deleteChore(db: Db, id: string, actor = ""): Promise<void> {
-  const before = actor ? await choreRepo(db).get(id) : undefined;
-  await choreRepo(db).delete(id);
-  if (before) await logEvent(db, actor, "delete", choreEntity(before));
+/** A deleted chore can be restored for this long, then it is purged with its logs. */
+export const PURGE_DAYS = 7;
+
+/** Hides the chore (soft delete) so the undo brings it back with its history. Purges chores deleted long ago. */
+export async function deleteChore(db: Db, id: string, actor = "", now: number = Date.now()): Promise<void> {
+  const before = await choreRepo(db).get(id);
+  if (before) {
+    await rawChoreRepo(db).update(id, { deletedAt: new Date(now).toISOString() });
+    if (actor) await logEvent(db, actor, "delete", choreEntity(before));
+  }
+  await purgeDeletedChores(db, now);
+}
+
+/** Brings a deleted chore back, with its last-done time and logs. False when it is not deleted. */
+export async function restoreChore(db: Db, id: string, actor = ""): Promise<boolean> {
+  const stored = await rawChoreRepo(db).get(id);
+  if (!stored?.deletedAt) return false;
+  await rawChoreRepo(db).update(id, { deletedAt: "" });
+  if (actor) await logEvent(db, actor, "add", choreEntity(stored));
+  return true;
+}
+
+/** Name of a chore that is deleted (and can still be restored), for the undo message. */
+export async function deletedChoreName(db: Db, id: string): Promise<string | undefined> {
+  const stored = await rawChoreRepo(db).get(id);
+  return stored?.deletedAt ? stored.name : undefined;
+}
+
+/** Removes chores deleted more than PURGE_DAYS ago, with their logs. */
+export async function purgeDeletedChores(db: Db, now: number = Date.now()): Promise<void> {
+  const limit = new Date(now - PURGE_DAYS * DAY_MS).toISOString();
+  const old = (await rawChoreRepo(db).list()).filter((c) => c.deletedAt && c.deletedAt < limit);
+  for (const c of old) {
+    const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: c.id }] });
+    await Promise.all(logs.map((l) => logRepo(db).delete(l.id)));
+    await rawChoreRepo(db).delete(c.id);
+  }
 }
 
 export async function getChore(db: Db, id: string): Promise<Chore | undefined> {

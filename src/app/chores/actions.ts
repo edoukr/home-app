@@ -8,6 +8,7 @@ import {
   addChore,
   clock,
   deleteChore,
+  restoreChore,
   markDone,
   markDoneOn,
   parseLastDone,
@@ -168,7 +169,17 @@ export async function restoreOrderAction(): Promise<void> {
 
 export async function deleteChoreAction(formData: FormData): Promise<void> {
   if (!(await email())) redirect("/login");
-  await deleteChore(getDb(), text(formData, "id"), (await email()) ?? "");
+  const id = text(formData, "id");
+  await deleteChore(getDb(), id, (await email()) ?? "");
   revalidatePath("/", "layout");
-  redirect(afterSave(text(formData, "from"), "/chores/all"), RedirectType.replace);
+  // The list shows "<name> נמחקה · בטל".
+  redirect(`/chores/all?deleted=${encodeURIComponent(id)}`, RedirectType.replace);
+}
+
+/** "בטל" on the delete toast: the chore comes back with its history. */
+export async function restoreChoreAction(formData: FormData): Promise<void> {
+  if (!(await email())) redirect("/login");
+  await restoreChore(getDb(), text(formData, "id"), (await email()) ?? "");
+  revalidatePath("/", "layout");
+  redirect("/chores/all", RedirectType.replace);
 }

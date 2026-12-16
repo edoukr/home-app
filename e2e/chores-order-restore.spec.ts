@@ -8,7 +8,6 @@ test("chores: after deleting הזמנת סופר, the ⋯ sheet brings the order
   await page.goto("/chores/all");
   await page.getByRole("link", { name: /הזמנת סופר/ }).first().click();
   await page.getByRole("button", { name: "מחיקת מטלה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page).toHaveURL(/\/chores\/all/);
   await expect(page.getByText("הזמנת סופר")).toHaveCount(0);
 

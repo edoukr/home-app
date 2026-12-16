@@ -1,6 +1,6 @@
 import { formatDate, shiftDay } from "@/lib/dates";
 import type { Db, Doc } from "@/lib/db";
-import { clock, dayOf, META, pauseShift, type Chore, type Pause } from "@/lib/chores";
+import { choreRepo, clock, dayOf, META, pauseShift, type Pause } from "@/lib/chores";
 import { parseDisplayDate } from "@/lib/projects";
 
 const PAUSE_ID = "pause";
@@ -55,10 +55,10 @@ export function pauseEndLabel(pause: Pause, today: string): string {
 
 /** Chores done before the pause (or during it) are due later by the days the pause covered. Then the pause is gone. */
 async function settle(db: Db, pause: Pause): Promise<void> {
-  const chores = await db.repo<Chore>("chores").list();
+  const chores = await choreRepo(db).list();
   await Promise.all(
     chores.map((c) =>
-      db.repo<Chore>("chores").mutate(c.id, (now) => {
+      choreRepo(db).mutate(c.id, (now) => {
         if (now.lastDoneAt === null) return undefined;
         const shift = pauseShift(now.lastDoneAt, pause);
         return shift > 0 ? { lastDoneAt: now.lastDoneAt + shift } : undefined;

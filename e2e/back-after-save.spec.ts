@@ -30,8 +30,7 @@ test("chore: save lands where the form was opened from (today), like ביטול"
   await page.goto("/chores/all");
   await page.getByTestId("chore-row").filter({ hasText: name }).getByRole("link").click();
   await page.getByRole("button", { name: "מחיקת מטלה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/chores\/all$/);
+  await expect(page).toHaveURL(/\/chores\/all/);
   await expect(page.getByTestId("chore-row").filter({ hasText: name })).toHaveCount(0);
 });
 

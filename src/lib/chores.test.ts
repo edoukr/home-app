@@ -13,6 +13,8 @@ import {
   clock,
   DAY_MS,
   deleteChore,
+  deletedChoreName,
+  restoreChore,
   whenText,
   fillOf,
   getChore,
@@ -542,11 +544,49 @@ describe("storage", () => {
     expect(await updateChore(db, added.chore.id, { name: "" })).toMatchObject({ ok: false, errors: expect.any(Object) });
   });
 
-  it("delete removes it", async () => {
+  it("delete hides it, undo brings it back with its history", async () => {
     const db = getDb();
     const added = (await addChore(db, { name: "x", intervalDays: "2", effort: "tiny" }, NOW)) as { ok: true; chore: Chore };
-    await deleteChore(db, added.chore.id);
+    const id = added.chore.id;
+    await markDone(db, id, "a@x.com", NOW);
+    await deleteChore(db, id, "a@x.com", NOW);
+    expect(await getChore(db, id)).toBeUndefined();
+    expect((await loadChores(db, NOW)).chores.map((c) => c.id)).not.toContain(id);
+    expect(await deletedChoreName(db, id)).toBe("x");
+    // A deleted chore cannot be changed.
+    expect(await updateChore(db, id, { name: "y", intervalDays: "2", effort: "tiny" })).toEqual({ ok: false, notFound: true });
+
+    expect(await restoreChore(db, id, "a@x.com")).toBe(true);
+    expect(await deletedChoreName(db, id)).toBeUndefined();
+    expect(await getChore(db, id)).toMatchObject({ name: "x", lastDoneAt: NOW });
+    expect((await loadChores(db, NOW)).dots.length).toBeGreaterThan(0);
+    // Not deleted any more: nothing to restore.
+    expect(await restoreChore(db, id)).toBe(false);
+    expect(await restoreChore(db, "nope")).toBe(false);
+  });
+
+  it("delete of a missing chore does nothing; deleting without an actor writes no audit line", async () => {
+    const db = getDb();
+    await deleteChore(db, "nope", "a@x.com", NOW);
+    const added = (await addChore(db, { name: "z", intervalDays: "2", effort: "tiny" }, NOW)) as { ok: true; chore: Chore };
+    await deleteChore(db, added.chore.id, "", NOW);
     expect(await getChore(db, added.chore.id)).toBeUndefined();
+    expect(await restoreChore(db, added.chore.id)).toBe(true);
+    expect(await getChore(db, added.chore.id)).toMatchObject({ name: "z" });
+  });
+
+  it("a chore deleted more than a week ago is purged with its logs", async () => {
+    const db = getDb();
+    const added = (await addChore(db, { name: "old", intervalDays: "2", effort: "tiny" }, NOW)) as { ok: true; chore: Chore };
+    const id = added.chore.id;
+    await markDone(db, id, "a@x.com", NOW);
+    await deleteChore(db, id, "", NOW);
+    await deleteChore(db, "other", "", NOW + 6 * DAY_MS);
+    expect(await deletedChoreName(db, id)).toBe("old");
+    await deleteChore(db, "other", "", NOW + 8 * DAY_MS);
+    expect(await deletedChoreName(db, id)).toBeUndefined();
+    expect(await restoreChore(db, id)).toBe(false);
+    expect(await db.repo("chore-log").list({ where: [{ field: "choreId", op: "==", value: id }] })).toHaveLength(0);
   });
 
   it("room line shows no done counts", async () => {

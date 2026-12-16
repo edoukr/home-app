@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   buildChores,
   buildDay,
+  choreRepo,
   clock,
   dayOf,
   ensureSeeded,
@@ -191,7 +192,7 @@ const logRepo = (db: Db) => db.repo<ChoreLog>("chore-log");
 /** A house task that has the name of a real chore ticks that chore too. */
 async function matchingChore(db: Db, name: string): Promise<Chore | undefined> {
   const key = normalizeName(name);
-  return (await db.repo<Chore>("chores").list()).find((c) => !c.kind && !isFixed(c) && normalizeName(c.name) === key);
+  return (await choreRepo(db).list()).find((c) => !c.kind && !isFixed(c) && normalizeName(c.name) === key);
 }
 
 async function setTask(db: Db, mealId: string, taskId: string, patch: Partial<MealTask>): Promise<void> {
@@ -274,7 +275,7 @@ export async function loadServiceDay(
   const [, pause] = await Promise.all([ensureSeeded(db, now), loadPause(db, now)]);
   const range = weekLogRange(day);
   const [chores, logs, meals] = await Promise.all([
-    db.repo<Chore>("chores").list(),
+    choreRepo(db).list(),
     logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: Math.min(range.from, now - LOG_WINDOW_MS) }] }),
     mealRepo(db).list(),
   ]);
