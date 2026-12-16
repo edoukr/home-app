@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { NAV_TABS, activeTab } from "@/lib/nav";
 import { TabIcon } from "./bottom-nav-icons";
 
@@ -13,6 +13,7 @@ import { TabIcon } from "./bottom-nav-icons";
  */
 export function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   // The tab tapped on this page. It counts only while we are still on that page.
   const [tapped, setTapped] = useState<{ href: string; on: string } | null>(null);
   const current = tapped && tapped.on === pathname ? tapped.href : activeTab(pathname);
@@ -25,9 +26,12 @@ export function BottomNav() {
           <Link
             key={t.href}
             href={t.href}
-            // Home in full (data too): it opens with its numbers, not an empty floor plan.
+            // Home is fetched in full (data too) only when a finger touches its tab, so it opens
+            // with its numbers. Not on every render: that cost a home render per action (#707).
             // The rooms keep the light prefetch (their loading band), to keep the server free.
-            prefetch={t.href === "/" ? true : undefined}
+            prefetch={t.href === "/" ? false : undefined}
+            onPointerDown={t.href === "/" ? () => router.prefetch("/", { kind: "full" }) : undefined}
+            onFocus={t.href === "/" ? () => router.prefetch("/", { kind: "full" }) : undefined}
             aria-current={active ? "page" : undefined}
             data-active={active ? "true" : "false"}
             onClick={(e) => {

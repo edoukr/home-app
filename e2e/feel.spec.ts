@@ -57,8 +57,13 @@ test("home opens at once from a room, rooms and numbers already there", async ({
   await signIn(page);
   await page.goto("/projects");
   await page.waitForLoadState("networkidle");
+  const home = page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "בית", exact: true });
+  // Home loads in full when a finger touches its tab (#707), not in the background before.
+  await home.dispatchEvent("pointerdown");
+  await page.waitForTimeout(1500);
+  await page.waitForLoadState("networkidle");
   await hold(page, /localhost:\d+\/(\?|$)/);
-  await page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "בית", exact: true }).click();
+  await home.click();
   await expect(page.getByTestId("home-date")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("route-loading")).toHaveCount(0);
 });

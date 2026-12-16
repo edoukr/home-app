@@ -161,6 +161,12 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
   "+ פריט" at the bottom. (2026-12-12)
 
+## Background loading (Edo, 2026-12-16, #707)
+- The home tab loads the home screen in full (with its numbers) only when a finger touches the tab,
+  not in the background on every screen.
+- An action (tick a task, a chore, a pantry item) refreshes only the page the person is on. Other pages
+  load fresh when opened. Saves phone data and Firestore reads.
+
 ## Priorities (2026-12-07; voice input dropped 2026-12-12)
 Now: smart home; notifications (no Friday summary);
 house book (warranties, technicians, maintenance); bills; settings both can do.
