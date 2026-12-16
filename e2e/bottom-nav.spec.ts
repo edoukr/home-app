@@ -44,6 +44,10 @@ for (const width of [320, 412]) {
       els.map((el) => ({ h: el.getBoundingClientRect().height, clipped: el.scrollWidth > el.clientWidth })),
     );
     expect(labels).toHaveLength(5);
+    // Every tab has an icon above its label, and the five cells are the same width.
+    await expect(nav.locator("a > svg")).toHaveCount(5);
+    const widths = await nav.getByRole("link").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     for (const l of labels) {
       expect(l.clipped).toBe(false);
       expect(l.h).toBeLessThan(20);

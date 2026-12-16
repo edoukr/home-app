@@ -1684,6 +1684,7 @@ a, button, summary, label, select, [role="button"] { touch-action: manipulation;
 .bottom-nav-mark[data-tab="/expenses"] { background: var(--ochre); }
 .bottom-nav-mark[data-tab="/projects"] { background: var(--sky); }
 .bottom-nav-mark[data-tab="/chores"] { background: var(--rose); }
+.bottom-nav-mark[data-tab="/smart-home"] { background: var(--lilac); }
 .bottom-nav-mark[data-tab="none"] { opacity: 0; }
 .bottom-nav a[data-active="true"] svg { transform: translateY(-1px); }
 
