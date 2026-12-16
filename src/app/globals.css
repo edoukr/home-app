@@ -1207,6 +1207,12 @@ details.sync-details > summary { flex-wrap: wrap; }
 .room-tabs[data-paint="sky"] .room-tab[aria-pressed="true"] { background: var(--sky); }
 .room-tabs[data-paint="rose"] .room-tab[aria-pressed="true"] { background: var(--rose); }
 .room-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* Narrow phones (320px): four tabs share one row, so smaller gap and type; every label stays on one line. */
+.room-tab { white-space: nowrap; }
+@media (max-width: 360px) {
+  .room-tabs { gap: 4px; }
+  .room-tab { padding-inline: 2px; font-size: 0.8125rem; }
+}
 
 /* ---------- Expenses: trends ---------- */
 
