@@ -382,3 +382,32 @@ test("shopping: opening finish on a stale page re-reads the list", async ({ page
   await expect(line(page, name)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /סיימנו קניות/ })).toHaveCount(0);
 });
+
+test("shopping: ticking for the next store closes the last trip's undo toast (#1038)", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const storeA = `שופרסל ${id}`;
+  const storeB = `סופר-פארם ${id}`;
+  const a = `חלב ${id}`;
+  const b = `סבון ${id}`;
+  try {
+    await addStore(page, storeA);
+    await addStore(page, storeB);
+    await addItem(page, { name: a, store: storeA, want: "1" });
+    await addItem(page, { name: b, store: storeB, want: "1" });
+    await page.goto("/inventory/shopping");
+    await line(page, `${a} ×1`).click();
+    await page.getByTestId(`store-${storeA}`).getByRole("button", { name: /סיימנו קניות/ }).click();
+    await page.getByRole("button", { name: "שמירה" }).click();
+    const toast = page.getByRole("status").filter({ hasText: "הקנייה נשמרה" });
+    await expect(toast).toBeVisible();
+    await line(page, `${b} ×1`).click();
+    await expect(toast).toBeHidden();
+    await page.getByTestId(`store-${storeB}`).getByRole("button", { name: /סיימנו קניות/ }).click();
+    await expect(page.getByRole("button", { name: "שמירה" })).toBeVisible();
+    await shot(page, "shopping-two-stores");
+  } finally {
+    await cleanup(page, { items: [a, b], store: storeA });
+    await cleanup(page, { items: [], store: storeB });
+  }
+});
