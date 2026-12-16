@@ -23,6 +23,7 @@ import {
   onListText,
   parseDateInput,
   parseIngredients,
+  pantryFor,
   pantryMealNames,
   pantryText,
   parseTimeInput,
@@ -233,6 +234,44 @@ describe("pantry matching", () => {
     ];
     const items = [item("ביצים", { amount: 1, want: 12 }), item("מלח")];
     expect([...pantryMealNames(meals, items, now)]).toEqual([["id-ביצים", ["ארוחת שישי", "ארוחת שבת"]]]);
+  });
+  it("upcoming meals share the pantry: the earliest uses the stock first (#1026)", () => {
+    const now = new Date("2026-12-04T10:00:00Z");
+    const dish = (ing: string[]) => [{ id: "d", name: "x", ingredients: ing }];
+    const fri = meal("fri", "2026-12-18", "20:00", { name: "ארוחת שישי", dishes: dish(["0.8 ק״ג חזה עוף", "1 לימון", "מלח", "2 קמח"]) });
+    const thu = meal("thu", "2026-12-17", "20:00", { name: "ערב פסטה", dishes: dish(["1.1 ק״ג חזה עוף", "2 לימון", "מלח", "2 קמח"]) });
+    const old = meal("old", "2026-11-01", "13:00", { dishes: dish(["1 ק״ג חזה עוף"]) });
+    const items = [
+      item("חזה עוף", { amount: 1, unit: "ק״ג" }),
+      item("לימון", { amount: 1 }),
+      item("מלח", { counted: false, state: "have" }),
+      item("קמח", { amount: 500, unit: "גרם" }),
+    ];
+    const meals = [fri, thu, old];
+    const missing = (m: Meal) => ingredientRows(m, pantryFor(m, meals, items, now)).map((r) => [r.name, r.missing]);
+    expect(missing(thu)).toEqual([["חזה עוף", 0.1], ["לימון", 1], ["מלח", null], ["קמח", 0]]);
+    expect(missing(fri)).toEqual([["חזה עוף", 0.8], ["לימון", 1], ["מלח", null], ["קמח", 0]]);
+    // The first meal sees the whole pantry, a meal that is over does too.
+    expect(pantryFor(thu, meals, items, now)).toEqual(items);
+    expect(pantryFor(old, meals, items, now)).toEqual(items);
+    // The pantry itself is not changed.
+    expect(items[0].amount).toBe(1);
+    expect([...pantryMealNames(meals, [item("חזה עוף", { amount: 1, unit: "ק״ג", want: 2 })], now)]).toEqual([["id-חזה עוף", ["ערב פסטה", "ארוחת שישי"]]]);
+  });
+  it("a list line adds up across meals and follows an edit of the earlier meal (#1026)", async () => {
+    const db = getDb();
+    await addItem(db, { name: "חזה עוף", place: "מזווה", category: "אחר", amount: "1", want: "1", unit: "ק״ג" });
+    const a = await newMeal({ name: "ארוחת שישי", date: "18/12/2026" });
+    const b = await newMeal({ name: "ערב פסטה", date: "17/12/2026" });
+    await addDish(db, a.id, "עוף", "0.8 ק״ג חזה עוף");
+    const lines = async () => (await oneOffs()).map((o) => [o.mealId === a.id ? "a" : "b", o.name, o.amount]);
+    expect(await lines()).toEqual([]);
+    await addDish(db, b.id, "עוף", "1.1 ק״ג חזה עוף");
+    expect((await lines()).sort()).toEqual([["a", "חזה עוף", 0.8], ["b", "חזה עוף", 0.1]]);
+    const page = await loadMealPage(db, a.id, new Date("2026-12-04T10:00:00Z"));
+    expect(page!.rows[0]).toMatchObject({ status: "buy", missing: 0.8 });
+    await removeDish(db, b.id, (await getMeal(db, b.id))!.dishes[0].id);
+    expect(await lines()).toEqual([]);
   });
   it("chip", () => {
     expect(chipText(meal("m", "d", "t"), [])).toEqual({ text: "אין מנות", ready: false });
