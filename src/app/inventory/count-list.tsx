@@ -93,7 +93,6 @@ export function CountList({ groups }: { groups: CountGroup[] }) {
   };
   return (
     <div ref={list} data-testid="count-list">
-      <p className="field-hint">כותבים כמה יש עכשיו. Enter עובר לפריט הבא. נשמר לבד.</p>
       {groups.map((g) => (
         <section key={g.key} aria-labelledby={`count-${g.key}`}>
           <h2 id={`count-${g.key}`} className="section-title">{g.key} ({g.rows.length})</h2>

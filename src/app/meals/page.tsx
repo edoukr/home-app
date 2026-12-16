@@ -34,7 +34,6 @@ export default async function MealsPage() {
       {upcoming.length === 0 ? (
         <div className="empty">
           <strong>עוד לא תכננתם ארוחה</strong>
-          לחצו על ״+ ארוחה״ כדי להתחיל.
         </div>
       ) : (
         <ul className="inv-list" data-testid="meals-upcoming">
