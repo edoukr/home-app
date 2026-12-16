@@ -77,6 +77,12 @@ export function hasHouseDefaults(tasks: readonly { name: string }[]): boolean {
   return tasks.some((t) => names.has(t.name));
 }
 
+/** True when every house default is already on the meal's house list. */
+export function hasAllHouseDefaults(tasks: readonly { name: string }[]): boolean {
+  const names = new Set(tasks.map((t) => t.name));
+  return HOUSE_DEFAULTS.every((d) => names.has(d.name));
+}
+
 export function isWhen(value: string): value is When {
   return (WHENS as readonly string[]).includes(value);
 }

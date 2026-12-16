@@ -379,6 +379,8 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(page.getByText("הכנה למנה:")).toHaveCount(0);
   await page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ }).click();
   await expect(page.getByTestId("tasks-house").getByRole("listitem")).toHaveCount(4);
+  // All four are on the meal: the button and its line are gone.
+  await expect(page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ })).toHaveCount(0);
   await expect(page.getByTestId("tasks-house")).toContainText("שירותים");
   await expect(page.getByTestId("tasks-house")).toContainText("יום לפני · היום");
   await expect(page.getByTestId("tasks-house")).toContainText("בבוקר · מחר");
