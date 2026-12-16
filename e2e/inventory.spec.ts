@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pickCategory, shot, signIn, fillNeed, needTick, setCount, pickState } from "./helpers";
+import { pickCategory, shot, signIn, uid, fillNeed, needTick, setCount, pickState } from "./helpers";
 
 async function addItem(page: Page, f: { name: string; place: string; category?: string; amount?: string; unit?: string; want?: string; counted?: boolean; price?: string }) {
   await page.goto("/inventory/new");
@@ -360,6 +360,34 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("מספר בין 0");
   await expect(page.getByLabel("שם")).toHaveValue("מלח");
+});
+
+test("a failed save keeps the picked place, unit and category, and saves them", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/new");
+  const name = `יוגורט ${uid()}`;
+  await page.getByLabel("שם").fill(name);
+  await pickCategory(page, "מוצרי חלב וביצים");
+  const place = page.getByRole("group", { name: "מקום" });
+  await place.getByRole("radio", { name: "מקרר" }).check();
+  await page.getByText("עוד פרטים").click();
+  await page.getByRole("radio", { name: "גרם" }).check();
+  await page.getByRole("group", { name: "לספור כמויות?" }).getByRole("radio", { name: "כן" }).check();
+  await page.getByLabel("מחיר (₪, לא חובה)").fill("abc");
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("500");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error").first()).toBeVisible();
+  await expect(place.getByRole("radio", { name: "מקרר" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "גרם" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "מוצרי חלב וביצים" })).toBeChecked();
+  await page.getByLabel("מחיר (₪, לא חובה)").fill("7");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/added=/);
+  await page.goto("/inventory");
+  await page.getByText(name).first().click();
+  await expect(page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מקרר" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "גרם" })).toBeChecked();
+  await expect(page.getByRole("group", { name: "קטגוריה" }).getByText("קטגוריה: מוצרי חלב וביצים")).toBeVisible();
 });
 
 test("the form: counting follows the unit until you choose, and hides the amounts", async ({ page }) => {

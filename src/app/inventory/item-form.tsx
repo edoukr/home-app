@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { BackLink } from "@/app/back-link";
 import { OpenTimer } from "@/app/open-timer";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { guessCategory } from "@/lib/inventory-category";
 import { duplicateText, suggestPlace } from "@/lib/inventory-add";
 import { useSaveExit } from "@/app/use-save-exit";
@@ -51,10 +51,17 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
     const g = guessCategory(name);
     if (!picked && g) follow(g);
   };
+  // Submit by hand: a function `action` makes React 19 reset the form after it returns, which put
+  // the chips back to their first render while the state still held the pick (#1022).
+  const submit = (ev: FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const data = new FormData(ev.currentTarget, (ev.nativeEvent as SubmitEvent).submitter);
+    startTransition(() => action(data));
+  };
   const moreErrors = (["unit", "counted", "amount", "want", "min", "storeId", "price", "note"] as const).some((k) => e[k]);
 
   return (
-    <form action={action} className="expense-form">
+    <form onSubmit={submit} className="expense-form">
       {!id && <OpenTimer />}
       {state.gone && (
         <div className="confirm" role="alert" data-testid="gone">
