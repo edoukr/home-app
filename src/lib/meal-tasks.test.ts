@@ -13,6 +13,7 @@ import {
   dishesWithoutPrep,
   dueDate,
   HOUSE_DEFAULTS,
+  hasAllHouseDefaults,
   hasHouseDefaults,
   isGroup,
   isOver,
@@ -357,6 +358,17 @@ describe("dishesWithoutPrep", () => {
     ["all dishes have prep", [task("חומוס", "prep"), task("סלט", "prep")], []],
   ])("%s", (_n, tasks, names) => {
     expect(dishesWithoutPrep({ dishes, tasks }).map((d) => d.name)).toEqual(names);
+  });
+});
+
+describe("hasAllHouseDefaults", () => {
+  it.each([
+    ["none", [], false],
+    ["one default", [{ name: "שואב אבק" }], false],
+    ["all defaults", HOUSE_DEFAULTS.map((d) => ({ name: d.name })), true],
+    ["all plus a custom task", [...HOUSE_DEFAULTS.map((d) => ({ name: d.name })), { name: "מרפסת" }], true],
+  ])("%s", (_n, tasks, expected) => {
+    expect(hasAllHouseDefaults(tasks)).toBe(expected);
   });
 });
 
