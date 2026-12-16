@@ -181,6 +181,8 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
 
   const tick = (line: Line) =>
     startTransition(async () => {
+      // Starting the next trip closes the last trip's undo toast: it would sit on the finish button (#1038).
+      setUndo(null);
       tickNow(line.key);
       await checkLineAction(line.key, !line.checked);
     });
@@ -254,7 +256,10 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
               ) : (
                 ticked > 0 && (
                   <div className="shop-finish">
-                    <button type="button" className="button" onClick={() => setOpenStore(s.storeId)}>
+                    <button type="button" className="button" onClick={() => {
+                        setUndo(null);
+                        setOpenStore(s.storeId);
+                      }}>
                       {headings ? `סיימנו קניות · ${s.title} (${ticked})` : `סיימנו קניות (${ticked})`}
                     </button>
                   </div>
