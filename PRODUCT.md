@@ -98,6 +98,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
+  ניהול → אנשים (Edo, 2026-12-16, #752, decision deck): one row per person, the viewer first. Label "השם שלי",
+  the other "השם של <name>", the email small under the field. Saves on Enter or leaving the field, with "נשמר";
+  no save button. An empty name goes back to the Google first name.
 
 ## Smart home page (Edo, 2026-12-12)
 - Band: "בית חכם", the outside temperature small, "⋯". No subtitle, no voice capture, no "פועל עכשיו"

@@ -195,17 +195,17 @@ test("People: a display name shows on home, in connections and in sync history",
 
   await page.goto("/settings");
   const people = page.getByTestId("people");
-  await expect(people.getByLabel("שם באפליקציה")).toHaveCount(2);
-  const mine = people.locator("form").filter({ has: page.locator('input[value="e2e@example.com"]') });
-  await mine.getByLabel("שם באפליקציה").fill("a@b.com");
-  await mine.getByRole("button", { name: "שמירת שם" }).click();
+  await expect(people.locator("li").first().locator("label")).toHaveText("השם שלי");
+  await expect(people.locator("li").nth(1).locator("label")).toContainText("השם של");
+  const mine = people.locator("li").first();
+  await expect(mine).toContainText("e2e@example.com");
+  await mine.getByLabel("השם שלי").fill("a@b.com");
+  await mine.getByLabel("השם שלי").press("Enter");
   await expect(mine.locator(".field-error")).toHaveText("בלי @");
-  await mine.getByLabel("שם באפליקציה").fill("   ");
-  await mine.getByRole("button", { name: "שמירת שם" }).click();
-  await expect(mine.locator(".field-error")).toHaveText("צריך שם");
-  await mine.getByLabel("שם באפליקציה").fill("עידו");
-  await mine.getByRole("button", { name: "שמירת שם" }).click();
+  await mine.getByLabel("השם שלי").fill("עידו");
+  await mine.getByLabel("השם שלי").blur();
   await expect(mine.getByRole("status")).toHaveText("נשמר");
+  await expect(mine.locator(".field-error")).toHaveCount(0);
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("היי עידו");
@@ -226,9 +226,10 @@ test("People: a display name shows on home, in connections and in sync history",
 
   // Back to the Google name, so other tests see "Test".
   await page.goto("/settings");
-  await mine.getByLabel("שם באפליקציה").fill("Test");
-  await mine.getByRole("button", { name: "שמירת שם" }).click();
+  await mine.getByLabel("השם שלי").fill("");
+  await mine.getByLabel("השם שלי").press("Enter");
   await expect(mine.getByRole("status")).toHaveText("נשמר");
+  await expect(mine.getByLabel("השם שלי")).toHaveValue("Test");
 });
 
 test("The Hebrew spelling is רייזאפ everywhere", async ({ page }) => {

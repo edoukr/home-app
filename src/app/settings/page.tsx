@@ -10,6 +10,7 @@ import { loadFirstNames, loadPeople } from "@/lib/users";
 import { loadHiddenActions } from "@/lib/home-actions";
 import { ManageRow } from "./manage-row";
 import { HomeActionsForm } from "./home-actions-form";
+import { personRows } from "@/lib/people";
 import { PersonForm } from "./person-form";
 
 export default async function SettingsPage() {
@@ -43,9 +44,9 @@ export default async function SettingsPage() {
       <section aria-labelledby="people-title" data-testid="people">
         <h2 id="people-title" className="section-title">אנשים</h2>
         <ul className="manage-list">
-          {people.map((p) => (
+          {personRows(people, email).map((p) => (
             <li key={p.email} className="manage-row">
-              <PersonForm email={p.email} name={p.name} />
+              <PersonForm email={p.email} name={p.name} label={p.label} />
             </li>
           ))}
         </ul>
