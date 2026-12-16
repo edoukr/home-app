@@ -14,7 +14,6 @@ export default async function StoresPage() {
       <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
         <h1>מקומות קנייה</h1>
-        <p>איפה קונים מה</p>
       </header>
 
       <p>
