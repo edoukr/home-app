@@ -77,7 +77,13 @@ describe("words and days", () => {
     expect(dueDate({ date: "2026-12-11" }, "dayBefore")).toBe("2026-12-10");
     expect(dueDate({ date: "2026-12-11" }, "morning")).toBe("2026-12-11");
     expect(dueDate({ date: "2026-12-11" }, "hourBefore")).toBe("2026-12-11");
-    expect(taskLine({ date: "2026-12-11" }, { when: "dayBefore" })).toBe("יום לפני · 10/12");
+    expect(taskLine({ date: "2026-12-11" }, { when: "dayBefore" }, "2026-12-01")).toBe("יום לפני · 10/12");
+    const d = { date: "2026-12-18" };
+    expect(taskLine(d, { when: "twoDays" }, "2026-12-16")).toBe("יומיים לפני · היום");
+    expect(taskLine(d, { when: "dayBefore" }, "2026-12-16")).toBe("יום לפני · מחר");
+    expect(taskLine(d, { when: "morning" }, "2026-12-16")).toBe("בבוקר · יום שישי");
+    expect(taskLine(d, { when: "morning" }, "2026-12-19")).toBe("בבוקר · אתמול");
+    expect(taskLine(d, { when: "morning" }, "2026-12-30")).toBe("בבוקר · 18/12");
   });
 
   it("builds and reads card ids", () => {
@@ -94,7 +100,7 @@ describe("words and days", () => {
       { ...base, id: "b", name: "ב", when: "twoDays" as const, doneAt: 5 },
       { ...base, id: "c", name: "ג", when: "dayBefore" as const, group: "house" as const },
     ];
-    expect(taskViews({ date: "2026-12-11", tasks }, "prep")).toEqual([
+    expect(taskViews({ date: "2026-12-11", tasks }, "prep", "2026-12-01")).toEqual([
       { id: "b", name: "ב", line: "יומיים לפני · 09/12", done: true, group: "prep" },
       { id: "a", name: "א", line: "בבוקר · 11/12", done: false, group: "prep" },
     ]);

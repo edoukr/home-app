@@ -378,7 +378,9 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ }).click();
   await expect(page.getByTestId("tasks-house").getByRole("listitem")).toHaveCount(4);
   await expect(page.getByTestId("tasks-house")).toContainText("שירותים");
-  await expect(page.getByTestId("tasks-house")).toContainText("יום לפני · 02/12");
+  await expect(page.getByTestId("tasks-house")).toContainText("יום לפני · היום");
+  await expect(page.getByTestId("tasks-house")).toContainText("בבוקר · מחר");
+  await shot(page, "meal-task-days");
 
   // In שירות the two day-before tasks come first, with the meal name on the card.
   await page.goto("/chores");
