@@ -157,6 +157,33 @@ test("ספירה: type amounts, Enter moves on, a bad number says so", async ({ 
   for (const name of [oil, flour]) await removeItem(page, name);
 });
 
+test("ספירה: a typed amount saves without leaving the box, and when the page is hidden", async ({ page }) => {
+  await signIn(page);
+  const id = Date.now();
+  const rice = `אורז ${id}`;
+  const salt = `מלח ${id}`;
+  await addItem(page, { name: rice, place: "מזווה", amount: "1" });
+  await addItem(page, { name: salt, place: "מזווה", amount: "1" });
+  await page.goto("/inventory?mode=count");
+  // Typing only: no Enter, no blur. The pause after typing saves it.
+  const riceBox = page.getByLabel(`כמה יש: ${rice}`, { exact: true });
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/inventory"),
+    riceBox.fill("5"),
+  ]);
+  // A phone back gesture or app switch fires pagehide, not blur.
+  const saltBox = page.getByLabel(`כמה יש: ${salt}`, { exact: true });
+  await saltBox.fill("4");
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/inventory"),
+    page.evaluate(() => window.dispatchEvent(new Event("pagehide"))),
+  ]);
+  await page.goto("/inventory");
+  await expect(chip(page, rice)).toHaveText("5 יח׳");
+  await expect(chip(page, salt)).toHaveText("4 יח׳");
+  for (const name of [rice, salt]) await removeItem(page, name);
+});
+
 test("menu: 'צריך לקנות' puts an item on the list; unticking a low one holds until it changes", async ({ page }) => {
   await signIn(page);
   const id = Date.now();
