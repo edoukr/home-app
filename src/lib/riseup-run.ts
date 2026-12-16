@@ -140,7 +140,7 @@ export async function loadRiseupView(db: Db, env: Env = process.env, now: Date =
   return {
     configured: true,
     expired,
-    statusText: expired ? expiredText : state ? "הטוקן תקין" : "עוד לא סונכרן",
+    statusText: expired ? expiredText : state ? "הטוקן תקין" : "עוד לא עודכן",
     lastOk: okTime ? (expired ? `עדכון אחרון שהצליח: ${okTime}` : `עודכן ${okTime}`) : "",
     owner: (await loadRiseupAccount(db)).owner,
     people: await loadPeople(db),

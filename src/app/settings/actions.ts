@@ -38,30 +38,25 @@ export async function resetSettingsAction(): Promise<SettingsFormState> {
   return { reset: true };
 }
 
-export type AccountFormState = { error?: string; saved?: boolean; value?: string };
-
-export async function saveRiseupAccountAction(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
+/** Save whose RiseUp account it is. Returns an error text, or "" when saved. */
+export async function saveRiseupAccountAction(value: string): Promise<string> {
   const email = await requireAdmin();
-  const value = String(formData.get("account") ?? "");
   const result = await saveRiseupOwner(getDb(), value, email);
-  if (!result.ok) return { error: result.error, value };
+  if (!result.ok) return result.error;
   revalidatePath("/", "layout");
-  return { saved: true, value: result.owner };
+  return "";
 }
 
-export type CardOwnersState = { saved?: boolean };
-
-/** Who owns each card/account, so its bank items default to the right payer. */
-export async function saveCardOwnersAction(_prev: CardOwnersState, formData: FormData): Promise<CardOwnersState> {
+/** Who owns each card/account (the whole list, in row order), so its bank items default to the right payer. */
+export async function saveCardOwnersAction(owners: string[]): Promise<void> {
   await requireAdmin();
   const db = getDb();
   const choices = (await listAccountRows(db)).map(({ account }, i) => ({
     account,
-    paidBy: String(formData.get(`owner-${i}`) ?? ""),
+    paidBy: String(owners[i] ?? ""),
   }));
   await saveAccountPayers(db, choices, (await loadPeople(db)).map((p) => p.email));
   revalidatePath("/", "layout");
-  return { saved: true };
 }
 
 export type NameFormState = { error?: string; saved?: boolean; value?: string };
