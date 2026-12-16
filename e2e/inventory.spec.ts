@@ -149,6 +149,10 @@ test("ספירה: type amounts, Enter moves on, a bad number says so", async ({ 
   await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).fill("abc");
   await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).press("Enter");
   await expect(page.locator(".inv-qty-wrap .field-error")).toContainText("כמות בין 0");
+  // Typing the saved amount back clears the error (#1051).
+  await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).fill("2");
+  await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).press("Enter");
+  await expect(page.locator(".inv-qty-wrap .field-error")).toHaveCount(0);
 
   await page.goto("/inventory");
   await expect(chip(page, oil)).toHaveText("2");

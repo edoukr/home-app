@@ -24,7 +24,10 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
   const [, startTransition] = useTransition();
   const save = (el: HTMLInputElement) => {
     const value = el.value.trim();
-    if (value === saved) return;
+    if (value === saved) {
+      setError("");
+      return;
+    }
     startTransition(async () => {
       const result = await rowAction(row.id, { kind: "amount", value });
       setError(result.error ?? "");
