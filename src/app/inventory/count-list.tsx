@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { STATE_LABELS, STOCK_STATES, type StockState } from "@/lib/inventory";
 import { rowAction } from "./actions";
 
@@ -17,20 +17,37 @@ export type CountRow = {
 };
 export type CountGroup = { key: string; rows: CountRow[] };
 
-/** One amount box. Saves on Enter (then the next box) or when leaving it, only when it changed. */
+/** One amount box. Saves 0.5s after typing stops, on Enter (then the next box), on blur, and when the page is hidden or left. Only when it changed. */
 function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputElement) => void }) {
-  const [saved, setSaved] = useState(row.amount);
+  const saved = useRef(row.amount);
+  const typed = useRef(row.amount);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [error, setError] = useState("");
   const [, startTransition] = useTransition();
-  const save = (el: HTMLInputElement) => {
-    const value = el.value.trim();
-    if (value === saved) return;
+  const save = useCallback(() => {
+    clearTimeout(timer.current);
+    const value = typed.current.trim();
+    if (value === saved.current) return;
+    const before = saved.current;
+    saved.current = value;
     startTransition(async () => {
       const result = await rowAction(row.id, { kind: "amount", value });
       setError(result.error ?? "");
-      if (!result.error) setSaved(value);
+      if (result.error && saved.current === value) saved.current = before;
     });
-  };
+  }, [row.id]);
+  // A phone back gesture, app switch or lock skips blur: save what was typed on those too.
+  useEffect(() => {
+    const run = save;
+    const hidden = () => document.visibilityState === "hidden" && run();
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", run);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", run);
+      run();
+    };
+  }, [save]);
   return (
     <span className="inv-qty-wrap">
       <label className="inv-qty">
@@ -43,7 +60,12 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
           aria-label={`כמה יש: ${row.name}`}
           aria-invalid={!!error}
           onFocus={(e) => e.currentTarget.select()}
-          onBlur={(e) => save(e.currentTarget)}
+          onChange={(e) => {
+            typed.current = e.currentTarget.value;
+            clearTimeout(timer.current);
+            timer.current = setTimeout(save, 500);
+          }}
+          onBlur={save}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
