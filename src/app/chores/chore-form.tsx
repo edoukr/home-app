@@ -8,6 +8,12 @@ import { saveChore, type ChoreFormState } from "./actions";
 /** `weekday` is set (even as "") only for a chore with its own days: a list like "0,3". */
 export type ChoreFormValues = { name: string; intervalDays: string; effort: string; minutes: string; weekday?: string };
 
+const LAST_CHIPS = [
+  ["today", "היום"],
+  ["week", "לפני שבוע"],
+  ["never", "מזמן"],
+] as const;
+
 export function ChoreForm({
   initial,
   id,
@@ -22,6 +28,7 @@ export function ChoreForm({
   const [state, action, pending] = useActionState<ChoreFormState, FormData>(saveChore, {});
   const v = state.values ?? initial;
   const e = state.errors ?? {};
+  const [last, setLast] = useState("never");
   const [days, setDays] = useState(v.intervalDays);
   const [fixed, setFixed] = useState(v.weekday !== undefined);
   const [other, setOther] = useState(v.weekday === undefined && v.intervalDays !== "" && !isPreset(v.intervalDays));
@@ -124,6 +131,20 @@ export function ChoreForm({
         )}
         {e.intervalDays && <small className="field-error" role="alert">{e.intervalDays}</small>}
       </fieldset>
+
+      {!id && (
+        <fieldset className="field">
+          <legend>מתי נעשתה לאחרונה?</legend>
+          <input type="hidden" name="last" value={last} />
+          <div className="chips">
+            {LAST_CHIPS.map(([key, label]) => (
+              <button key={key} type="button" className="chip-btn" aria-pressed={last === key} onClick={() => setLast(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {id && (
         <div>

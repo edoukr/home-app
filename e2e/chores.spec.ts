@@ -802,3 +802,29 @@ test("chores: an overlong name is kept and rejected with a visible error", async
   await expect(page.locator(".field-error")).toContainText("60");
   await expect(page.getByLabel("שם המטלה")).toHaveValue(longName);
 });
+
+test("chores: a new chore asks when it was last done", async ({ page }) => {
+  await signIn(page);
+  const never = `תנור ${uid()}`;
+  const today = `חלונות ${uid()}`;
+  const week = `מקרר ${uid()}`;
+  async function add(name: string, chip?: string) {
+    await page.goto("/chores/new");
+    await page.getByLabel("שם המטלה").fill(name);
+    await expect(page.getByRole("button", { name: "מזמן" })).toHaveAttribute("aria-pressed", "true");
+    if (chip) await page.getByRole("button", { name: chip, exact: true }).click();
+    if (name === never) await shot(page, "chore-new-last-done");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/chores\/all$/);
+  }
+  await add(never);
+  await add(today, "היום");
+  await add(week, "לפני שבוע");
+  await expect(page.getByTestId("chore-row").filter({ hasText: never })).toContainText("עוד לא נעשה");
+  await expect(page.getByTestId("chore-row").filter({ hasText: today })).not.toContainText("עוד לא נעשה");
+  await expect(page.getByTestId("chore-row").filter({ hasText: week })).not.toContainText("עוד לא נעשה");
+
+  // Not on the edit form.
+  await page.getByTestId("chore-row").filter({ hasText: never }).getByRole("link").click();
+  await expect(page.getByText("מתי נעשתה לאחרונה?")).toHaveCount(0);
+});

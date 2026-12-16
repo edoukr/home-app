@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import {
   addChore,
+  parseLastDone,
   CHORE_ERRORS,
   choreSub,
   doneToday,
@@ -641,5 +642,39 @@ describe("a missing interval", () => {
     expect(validateChore({ ...base, intervalDays: "" })).toEqual({ ok: false, errors: { intervalDays: INTERVAL_MISSING } });
     expect(validateChore({ ...base })).toEqual({ ok: false, errors: { intervalDays: INTERVAL_MISSING } });
     expect(validateChore({ ...base, intervalDays: "0" })).toEqual({ ok: false, errors: { intervalDays: CHORE_ERRORS.intervalDays } });
+  });
+});
+
+describe("last done on a new chore", () => {
+  const input = { name: "תנור", intervalDays: "30", effort: "small", minutes: "" };
+  const logs = () => getDb().repo<{ id: string; choreId: string }>("chore-log").list();
+
+  it("parseLastDone: known values pass, anything else is מזמן", () => {
+    const table: [unknown, string][] = [["today", "today"], ["week", "week"], ["never", "never"], ["", "never"], ["x", "never"], [null, "never"], [undefined, "never"], [7, "never"]];
+    for (const [v, want] of table) expect(parseLastDone(v)).toBe(want);
+  });
+
+  it("מזמן: never done, no log", async () => {
+    const r = (await addChore(getDb(), input, NOW, "a", "never")) as { ok: true; chore: Chore };
+    expect(r.chore.lastDoneAt).toBeNull();
+    expect((await logs()).filter((l) => l.choreId === r.chore.id)).toHaveLength(0);
+  });
+
+  it("היום: done now, with a log line", async () => {
+    const r = (await addChore(getDb(), input, NOW, "a", "today")) as { ok: true; chore: Chore };
+    expect(r.chore.lastDoneAt).toBe(NOW);
+    expect((await logs()).filter((l) => l.choreId === r.chore.id)).toHaveLength(1);
+  });
+
+  it("לפני שבוע: seven days ago, no log", async () => {
+    const r = (await addChore(getDb(), input, NOW, "a", "week")) as { ok: true; chore: Chore };
+    expect(r.chore.lastDoneAt).toBe(NOW - 7 * 86_400_000);
+    expect((await logs()).filter((l) => l.choreId === r.chore.id)).toHaveLength(0);
+  });
+
+  it("a bad chore writes no log", async () => {
+    const before = (await logs()).length;
+    expect(await addChore(getDb(), { name: "" }, NOW, "a", "today")).toMatchObject({ ok: false });
+    expect((await logs()).length).toBe(before);
   });
 });
