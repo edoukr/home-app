@@ -149,7 +149,7 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   Three modes: **מה יש** (check), **ספירה** (type what we have now), **קניתי** (add what was bought).
 - Counted items have three amounts: **יש עכשיו**, **צריך** (below it the item goes on the shopping
   list) and **משלימים עד** (how much we buy up to). They are edited on the item page only, never with
-  +/- on the list. Rows always show the amount with its unit, יח׳ included ("1 יח׳", not "1"). (#1057, 2026-12-16)
+  +/- on the list. Rows always show the amount with its unit, יח׳ included ("1 יח׳", not "1"). Same on the meal page and its scale preview ("יש 1 יח׳", "6 יח׳ ← 3 יח׳"); the shopping list keeps "×N". (#1057, #1085, 2026-12-16)
 - Rose chip = on the shopping list. Items we do not count show their state in color (יש sage,
   נגמר בקרוב ochre, נגמר rose). A tap never cycles a state: it is picked.
 - A row has no buy/out buttons. Its "⋯" menu has a "צריך לקנות" checkbox (on/off the list; taking a low

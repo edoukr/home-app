@@ -1,4 +1,4 @@
-import { DEFAULT_UNIT, formatAmount, round2, type Unit } from "@/lib/units";
+import { DEFAULT_UNIT, formatAmount, formatAmountWithUnit, round2, type Unit } from "@/lib/units";
 
 /** An ingredient line split into an optional amount and the name: "1 ק״ג עגבניות", "שמן ליטר". */
 export type ParsedLine = { name: string; qty: number | null; unit: Unit };
@@ -122,9 +122,9 @@ export function lineText(p: ParsedLine): string {
   return `${plain(p.qty)} ${p.unit === DEFAULT_UNIT ? "" : `${p.unit} `}${p.name}`;
 }
 
-/** The amount alone, for showing: "6", "1.5 ק״ג". */
+/** The amount alone, for showing, always with its unit: "6 יח׳", "1.5 ק״ג". */
 export function qtyLabel(qty: number, unit: Unit): string {
-  return formatAmount(qty, unit);
+  return formatAmountWithUnit(qty, unit);
 }
 
 /** Round to what you can buy: count items up to whole, grams and ml to 10, kg and liters to 0.1. Never to zero. */

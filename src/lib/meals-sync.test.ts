@@ -105,7 +105,7 @@ describe("meals and the list stay in sync", () => {
     ]);
     expect((await loadMealPage(db, m.id))!.rows.map((r) => [r.name, r.pantry, r.status])).toEqual([
       ["פלפל", "נגמר", "buy"],
-      ["ביצים", "יש 1", "buy"],
+      ["ביצים", "יש 1 יח׳", "buy"],
     ]);
   });
 

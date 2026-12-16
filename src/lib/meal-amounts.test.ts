@@ -86,7 +86,7 @@ describe("lineText and labels", () => {
     expect(lineText({ name: "קמח", qty: 1000, unit: "גרם" })).toBe("1000 גרם קמח");
   });
   it("labels", () => {
-    expect(qtyLabel(6, "יח׳")).toBe("6");
+    expect(qtyLabel(6, "יח׳")).toBe("6 יח׳");
     expect(qtyLabel(1.5, "ק״ג")).toBe("1.5 ק״ג");
     expect(buyLabel(5, "יח׳")).toBe("×5");
     expect(buyLabel(2, "ק״ג")).toBe("2 ק״ג");
@@ -117,7 +117,7 @@ describe("scaling", () => {
   });
   it("scalePreview lists old and new amounts", () => {
     expect(scalePreview(["6 ביצים", "מלפפון", "1 ק״ג עגבניות"], 6, 8)).toEqual([
-      { name: "ביצים", from: "6", to: "8" },
+      { name: "ביצים", from: "6 יח׳", to: "8 יח׳" },
       { name: "עגבניות", from: "1 ק״ג", to: "1.3 ק״ג" },
     ]);
     expect(scalePreview(["מלפפון"], 6, 8)).toEqual([]);

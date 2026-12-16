@@ -185,8 +185,8 @@ describe("pantry matching", () => {
     });
     const items = [item("עגבניות"), item("שמן זית"), item("בצל", { amount: 0 }), item("מלח", { amount: 0 })];
     expect(ingredientRows(m, items)).toEqual([
-      { key: "עגבניות", name: "עגבניות", inPantry: true, pantry: "יש 1", itemId: "id-עגבניות", status: "buy", need: null, missing: null },
-      { key: "שמן זית", name: "שמן זית", inPantry: true, pantry: "יש 1", itemId: "id-שמן זית", status: "have", need: null, missing: null },
+      { key: "עגבניות", name: "עגבניות", inPantry: true, pantry: "יש 1 יח׳", itemId: "id-עגבניות", status: "buy", need: null, missing: null },
+      { key: "שמן זית", name: "שמן זית", inPantry: true, pantry: "יש 1 יח׳", itemId: "id-שמן זית", status: "have", need: null, missing: null },
       { key: "בצל", name: "בצל", inPantry: false, pantry: "נגמר", itemId: "id-בצל", status: "buy", need: null, missing: null },
       { key: "מלח", name: "מלח", inPantry: false, pantry: "נגמר", itemId: "id-מלח", status: "have", need: null, missing: null },
     ]);
@@ -208,27 +208,27 @@ describe("pantry matching", () => {
     ];
     const rows = ingredientRows(m, items);
     expect(rows.map((r) => [r.name, r.pantry, r.status, r.missing, r.need])).toEqual([
-      ["ביצים", "צריך 8 · יש 1", "buy", 7, { qty: 8, unit: "יח׳" }],
+      ["ביצים", "צריך 8 יח׳ · יש 1 יח׳", "buy", 7, { qty: 8, unit: "יח׳" }],
       ["עגבניות", "צריך 1 ק״ג · יש 1,500 גרם", "have", 0, { qty: 1, unit: "ק״ג" }],
-      ["בצל", "צריך 2 · יש 5", "have", 0, { qty: 2, unit: "יח׳" }],
-      ["מלח", "צריך 3 · יש", "have", 0, { qty: 3, unit: "יח׳" }],
+      ["בצל", "צריך 2 יח׳ · יש 5 יח׳", "have", 0, { qty: 2, unit: "יח׳" }],
+      ["מלח", "צריך 3 יח׳ · יש", "have", 0, { qty: 3, unit: "יח׳" }],
       ["קמח", "", "buy", null, null],
       ["סוכר", "צריך 500 גרם · יש 2 ליטר", "have", 0, { qty: 500, unit: "גרם" }],
-      ["שום", "צריך 4 · יש 4", "have", 0, { qty: 4, unit: "יח׳" }],
+      ["שום", "צריך 4 יח׳ · יש 4 יח׳", "have", 0, { qty: 4, unit: "יח׳" }],
     ]);
-    expect(statusText(rows[0])).toBe("לקנות 7");
+    expect(statusText(rows[0])).toBe("לקנות 7 יח׳");
     expect(statusText(rows[1])).toBe("יש");
     expect(statusText({ ...rows[1], status: "buy" })).toBe("לקנות 1 ק״ג");
     expect(statusText(rows[4])).toBe("לקנות");
     // Not in the pantry at all: need it all.
-    expect(ingredientRows(m, [])[0]).toMatchObject({ pantry: "צריך 8", missing: 8 });
+    expect(ingredientRows(m, [])[0]).toMatchObject({ pantry: "צריך 8 יח׳", missing: 8 });
   });
   it("an amount after the name still finds the pantry item: 'שמן ליטר' is שמן", () => {
     const m = meal("m", "2026-12-11", "20:00", { dishes: [{ id: "1", name: "נרות", ingredients: ["שמן ליטר", "ביצים 6"] }] });
     const rows = ingredientRows(m, [item("שמן", { amount: 0.5, unit: "ליטר" }), item("ביצים", { amount: 2 })]);
     expect(rows.map((r) => [r.name, r.pantry, r.status, r.missing])).toEqual([
       ["שמן", "צריך 1 ליטר · יש 0.5 ליטר", "buy", 0.5],
-      ["ביצים", "צריך 6 · יש 2", "buy", 4],
+      ["ביצים", "צריך 6 יח׳ · יש 2 יח׳", "buy", 4],
     ]);
   });
   it("shows how much the pantry has, and a low item defaults to לקנות (#370)", () => {
@@ -241,7 +241,7 @@ describe("pantry matching", () => {
       item("קמח", { amount: 2, unit: "ק״ג" }),
     ];
     expect(ingredientRows(m, items).map((r) => [r.name, r.pantry, r.status, r.inPantry])).toEqual([
-      ["ביצים", "יש 1", "buy", false],
+      ["ביצים", "יש 1 יח׳", "buy", false],
       ["שמן", "נגמר בקרוב", "buy", false],
       ["מלח", "יש", "have", true],
       ["פלפל", "נגמר", "buy", false],
