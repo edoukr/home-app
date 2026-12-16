@@ -61,7 +61,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const moreErrors = (["unit", "counted", "amount", "want", "min", "storeId", "price", "note"] as const).some((k) => e[k]);
 
   return (
-    <form onSubmit={submit} className="expense-form">
+    <form onSubmit={submit} noValidate className="expense-form">
       {!id && <OpenTimer />}
       {state.gone && (
         <div className="confirm" role="alert" data-testid="gone">

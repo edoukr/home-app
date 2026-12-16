@@ -39,7 +39,7 @@ export function MealForm({
   const changes = id && guests !== startGuests ? scalePreview(amountLines, startGuests, guests) : [];
 
   return (
-    <form action={action} className="expense-form">
+    <form action={action} noValidate className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
 
