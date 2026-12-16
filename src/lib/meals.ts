@@ -5,7 +5,7 @@ import { formatShekel } from "@/lib/expense-month";
 import { isValidDate, todayIso } from "@/lib/expenses";
 import { chipLow, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, type Item } from "@/lib/inventory";
 import { convertQty, parseLine, qtyLabel, scaleLine, sumQty } from "@/lib/meal-amounts";
-import { formatAmount, round2, type Unit } from "@/lib/units";
+import { formatAmountWithUnit, round2, type Unit } from "@/lib/units";
 import type { MealTask } from "@/lib/meal-tasks";
 import { loadSections, ONE_OFFS, type OneOff, type Section } from "@/lib/shopping";
 
@@ -188,7 +188,7 @@ export type IngredientRow = {
 /** What the pantry has of an item: "יש 3" (counted), "יש", "נגמר בקרוב" or "נגמר". */
 export function pantryText(item: Item): string {
   if (!item.counted) return STATE_LABELS[item.state];
-  return item.amount > 0 ? `יש ${formatAmount(item.amount, item.unit)}` : "נגמר";
+  return item.amount > 0 ? `יש ${formatAmountWithUnit(item.amount, item.unit)}` : "נגמר";
 }
 
 /**

@@ -168,8 +168,8 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   };
   await addDish("שקשוקה", "4 ביצים, 1 ק״ג עגבניות, מלפפון");
   await addDish("עוגת שוקולד", "2 ביצים");
-  await expect(page.getByTestId("pantry-ביצים")).toContainText("צריך 6 · יש 1");
-  await expect(page.getByRole("button", { name: "ביצים: לקנות 5" })).toBeVisible();
+  await expect(page.getByTestId("pantry-ביצים")).toContainText("צריך 6 יח׳ · יש 1 יח׳");
+  await expect(page.getByRole("button", { name: "ביצים: לקנות 5 יח׳" })).toBeVisible();
   await expect(page.getByRole("button", { name: "עגבניות: לקנות 1 ק״ג" })).toBeVisible();
   await expect(page.getByRole("button", { name: "מלפפון: לקנות", exact: true })).toBeVisible();
   await shot(page, "meal-amounts");
@@ -188,7 +188,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await page.getByRole("button", { name: "עוד אדם" }).click();
   const ask = page.getByTestId("scale-ask");
   await expect(ask).toContainText("לעדכן כמויות ל-8 אנשים?");
-  await expect(ask).toContainText("4 ← 6");
+  await expect(ask).toContainText("4 יח׳ ← 6 יח׳");
   await expect(ask).toContainText("1 ק״ג ← 1.3 ק״ג");
   await ask.getByRole("button", { name: "להשאיר" }).click();
   await expect(page.getByText(/8 אנשים/)).toBeVisible();
@@ -245,12 +245,12 @@ test("two meals share the pantry: the earlier one uses the stock first (#1026)",
   await meal(friday, "02/01/2036", `2 ${lemon}`);
   await expect(page.getByRole("button", { name: `${lemon}: יש`})).toBeVisible();
   await meal(pasta, "01/01/2036", `3 ${lemon}`);
-  await expect(page.getByRole("button", { name: `${lemon}: לקנות 1` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${lemon}: לקנות 1 יח׳` })).toBeVisible();
 
   // Friday sees what the pasta dinner left: nothing.
   await page.goto("/meals");
   await page.getByRole("link", { name: new RegExp(friday) }).click();
-  await expect(page.getByRole("button", { name: `${lemon}: לקנות 2` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${lemon}: לקנות 2 יח׳` })).toBeVisible();
   await shot(page, "meal-shared-pantry");
 
   await page.goto("/inventory/shopping");
@@ -290,9 +290,9 @@ test("amounts written after the name or in words reach the list as amounts", asy
   await page.getByLabel(/מרכיבים/).fill(`${oil} ליטר, ${eggs} x6, חצי קילו ${meat}, 2 חבילות ${pasta}`);
   await page.getByRole("button", { name: "הוספה", exact: true }).click();
   await expect(page.getByRole("button", { name: `${oil}: לקנות 1 ליטר` })).toBeVisible();
-  await expect(page.getByRole("button", { name: `${eggs}: לקנות 6` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${eggs}: לקנות 6 יח׳` })).toBeVisible();
   await expect(page.getByRole("button", { name: `${meat}: לקנות 0.5 ק״ג` })).toBeVisible();
-  await expect(page.getByRole("button", { name: `${pasta}: לקנות 2` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${pasta}: לקנות 2 יח׳` })).toBeVisible();
   await shot(page, "meal-amounts-any-order");
 
   await page.goto("/inventory/shopping");
