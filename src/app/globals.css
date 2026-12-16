@@ -1498,6 +1498,13 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .add-more > summary { min-height: 44px; font-weight: 700; }
 .add-more[open] > .expense-form { margin-top: 8px; }
 .meal-ing-row .inv-chip { min-inline-size: 8rem; }
+.meal-name .inv-sub { display: block; white-space: normal; }
+.inv-row:has(> .inv-qty-wrap) > .inv-info { min-inline-size: 0; }
+@media (max-width: 360px) {
+  .meal-ing-row .inv-chip { min-inline-size: 0; padding-inline: 10px; }
+  .inv-qty input { width: 3.5em; min-inline-size: 0; }
+  .inv-qty span { padding-inline: 2px 8px; }
+}
 .remove-x { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 1.5rem; cursor: pointer; }
 
 /* Tapped link whose page is still loading: dimmed at once (see PendingLink). */
