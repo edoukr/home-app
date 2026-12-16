@@ -105,7 +105,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         <h1>{meal.name}</h1>
         <p className="meal-band">
           <span>{page.line}</span>
-          <Link href={withFrom(`${here}/edit`, from ? withFrom(here, from) : here)} className="text-button">עריכה ←</Link>
+          <Link href={withFrom(`${here}/edit`, from ? withFrom(here, from) : here)} className="text-button">עריכה&nbsp;←</Link>
         </p>
       </header>
 

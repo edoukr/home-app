@@ -334,3 +334,24 @@ test("copying dishes twice does not duplicate them", async ({ page }) => {
   await copy.click();
   await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);
 });
+
+test("meal form: date label is bold like the others, and the forward arrow stays with its word at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await signIn(page);
+  await page.goto("/meals/new");
+  const weight = (label: string) =>
+    page.getByText(label, { exact: true }).first().evaluate((el) => getComputedStyle(el).fontWeight);
+  expect(await weight("תאריך")).toBe(await weight("שם הארוחה"));
+
+  await page.getByLabel("שם הארוחה").fill(`ארוחה ${uid()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+  const edit = page.getByRole("link", { name: "עריכה ←" });
+  await expect(edit).toBeVisible();
+  const lines = await edit.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return new Set(Array.from(r.getClientRects()).map((q) => Math.round(q.top))).size;
+  });
+  expect(lines).toBe(1);
+});
