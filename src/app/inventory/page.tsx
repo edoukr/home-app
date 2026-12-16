@@ -19,7 +19,7 @@ import {
 } from "@/lib/inventory";
 import { daysLeft, daysLeftText, loadRates } from "@/lib/inventory-usage";
 import { groupByStore, listStores } from "@/lib/stores";
-import { formatAmount, formatQuantity, stepFor } from "@/lib/units";
+import { formatAmountWithUnit, formatQuantity, stepFor } from "@/lib/units";
 import { STARTER_TITLE } from "@/lib/starter-pantry";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
@@ -51,7 +51,7 @@ function countRow(item: Item): CountRow {
     amount: String(item.amount),
     unit: item.unit,
     state: item.state,
-    sub: item.counted ? `צריך ${formatAmount(item.min, item.unit)}` : "",
+    sub: item.counted ? `צריך ${formatAmountWithUnit(item.min, item.unit)}` : "",
   };
 }
 
@@ -63,7 +63,7 @@ function boughtRow(item: Item, listed: boolean): BoughtRow {
     counted: item.counted,
     unit: item.unit,
     qty: formatQuantity(listed ? buyAmount(item) : stepFor(item.unit)).replace(/,/g, ""),
-    sub: item.counted ? `יש ${formatAmount(item.amount, item.unit)}` : STATE_LABELS[item.state],
+    sub: item.counted ? `יש ${formatAmountWithUnit(item.amount, item.unit)}` : STATE_LABELS[item.state],
   };
 }
 

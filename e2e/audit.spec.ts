@@ -93,7 +93,7 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   // A count: one event.
   await setCount(page, name, "4");
   await page.goto("/inventory");
-  await expect(stockChip(page, name)).toHaveText("4");
+  await expect(stockChip(page, name)).toHaveText("4 יח׳");
 
   // The full list has it, with the current quantity.
   await page.goto("/settings/audit?tab=items");

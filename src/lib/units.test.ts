@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, UNITS, withUnit } from "./units";
+import { DEFAULT_UNIT, formatAmount, formatAmountWithUnit,formatQuantity, isUnit, round2, stepFor, UNITS, withUnit } from "./units";
 
 describe("units", () => {
   it("knows units", () => {
@@ -27,5 +27,14 @@ describe("units", () => {
     expect(formatAmount(1.5, "ק״ג")).toBe("1.5 ק״ג");
     expect(formatAmount(750, "גרם")).toBe("750 גרם");
     expect(formatAmount(3, "יח׳")).toBe("3");
+  });
+  it.each([
+    [1, "יח׳", "1 יח׳"],
+    [12, "יח׳", "12 יח׳"],
+    [1.5, "ק״ג", "1.5 ק״ג"],
+    [1000, "גרם", "1,000 גרם"],
+    [0, "ליטר", "0 ליטר"],
+  ] as const)("formatAmountWithUnit %s %s", (n, unit, out) => {
+    expect(formatAmountWithUnit(n, unit)).toBe(out);
   });
 });

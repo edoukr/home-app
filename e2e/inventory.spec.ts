@@ -65,11 +65,11 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
   await addItem(page, { name: soap, place: "ניקיון", category: "ניקיון", amount: "4", want: "2" });
 
   // Every row shows its amount and what we need; nothing to buy yet. No buttons that change amounts on the row.
-  await expect(chip(page, milk)).toHaveText("1");
+  await expect(chip(page, milk)).toHaveText("1 יח׳");
   await expect(chip(page, milk)).not.toHaveClass(/inv-chip-low/);
   // No small line under the name: the chip says it.
   await expect(row(page, milk).locator(".inv-sub")).toHaveCount(0);
-  await expect(chip(page, soap)).toHaveText("4");
+  await expect(chip(page, soap)).toHaveText("4 יח׳");
   await expect(row(page, milk).getByRole("button", { name: /^(קניתי|נגמר|עוד|פחות)/ })).toHaveCount(0);
 
   // Other specs' items share the store, so only check the room shows a stock line.
@@ -78,7 +78,7 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
 
   await setCount(page, milk, "0");
   await page.goto("/inventory");
-  await expect(chip(page, milk)).toHaveText("0");
+  await expect(chip(page, milk)).toHaveText("0 יח׳");
   await expect(chip(page, milk)).toHaveClass(/inv-chip-low/);
   await shot(page, "kitchen-ran-out");
   // No separate "to buy" section and no summary tile: the item stays in its group, the קניות tab has the list.
@@ -98,11 +98,11 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
   await shot(page, "kitchen-bought");
   await buy(page, { [milk]: "2" });
   await expect(page.getByTestId("bought-toast")).toContainText("פריט אחד עודכן במלאי");
-  await expect(chip(page, milk)).toHaveText("2");
+  await expect(chip(page, milk)).toHaveText("2 יח׳");
   await expect(chip(page, milk)).not.toHaveClass(/inv-chip-low/);
   // Undo puts it back.
   await page.getByTestId("bought-toast").getByRole("button", { name: "ביטול" }).click();
-  await expect(chip(page, milk)).toHaveText("0");
+  await expect(chip(page, milk)).toHaveText("0 יח׳");
 
   for (const name of [rice, milk, soap]) await removeItem(page, name);
 });
@@ -151,7 +151,7 @@ test("ספירה: type amounts, Enter moves on, a bad number says so", async ({ 
   await expect(page.locator(".inv-qty-wrap .field-error")).toContainText("כמות בין 0");
 
   await page.goto("/inventory");
-  await expect(chip(page, oil)).toHaveText("2");
+  await expect(chip(page, oil)).toHaveText("2 יח׳");
   await expect(chip(page, oil)).not.toHaveClass(/inv-chip-low/);
   await expect(chip(page, flour)).toHaveText("1.5 ק״ג");
   for (const name of [oil, flour]) await removeItem(page, name);

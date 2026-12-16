@@ -647,7 +647,7 @@ describe("new item fields", () => {
     expect(needsBuying(item("1", { needNow: true, offList: true }))).toBe(true);
   });
   it("missingText, buyAmount, chipText, chipLow", () => {
-    expect(missingText(item("1", { amount: 0, want: 2 }))).toBe("לקנות\u00a02");
+    expect(missingText(item("1", { amount: 0, want: 2 }))).toBe("לקנות\u00a02" + " יח׳");
     expect(missingText(item("1", { amount: 1, min: 2, want: 4, unit: "ק״ג" }))).toBe("לקנות\u00a03\u00a0ק״ג");
     expect(missingText(item("1"))).toBe("");
     expect(missingText(item("1", { counted: false, state: "out" }))).toBe("");
@@ -664,7 +664,8 @@ describe("new item fields", () => {
     expect(chipLow(item("1", { counted: false }))).toBe(false);
   });
   it("rowChipText: the amount with its unit, or the state", () => {
-    expect(rowChipText(item("1", { amount: 1, want: 1 }))).toBe("1");
+    expect(rowChipText(item("1", { amount: 1, want: 1 }))).toBe("1 יח׳");
+    expect(rowChipText(item("1", { amount: 12 }))).toBe("12 יח׳");
     expect(rowChipText(item("1", { amount: 1500, unit: "גרם" }))).toBe("1,500 גרם");
     expect(rowChipText(item("1", { amount: 0, want: 2, unit: "ק״ג" }))).toBe("0 ק״ג");
     expect(rowChipText(item("1", { counted: false, state: "soon" }))).toBe("נגמר בקרוב");
@@ -684,9 +685,9 @@ describe("new item fields", () => {
     expect(EMPTY_PANTRY_TEXT).toBe("להוסיף מה יש במטבח");
   });
   it("subText: place, on the list or what we need, days left", () => {
-    expect(subText(item("1"), undefined)).toBe("מקרר · צריך\u00a01");
-    expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · ברשימה · לקנות\u00a01");
-    expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · צריך\u00a01 · ייגמר בעוד ~2 ימים");
+    expect(subText(item("1"), undefined)).toBe("מקרר · צריך\u00a01" + " יח׳");
+    expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · ברשימה · לקנות\u00a01" + " יח׳");
+    expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · צריך\u00a01 יח׳ · ייגמר בעוד ~2 ימים");
     expect(subText(item("1", { counted: false }), 1)).toBe("מקרר");
     expect(subText(item("1", { counted: false, state: "out" }), 1)).toBe("מקרר · ברשימה");
   });

@@ -1,6 +1,6 @@
 import type { Db } from "@/lib/db";
 import { parseAmountToAgorot } from "@/lib/expenses";
-import { DEFAULT_UNIT, formatAmount, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
+import { DEFAULT_UNIT, formatAmount, formatAmountWithUnit, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
 import { listStores, storeLabel } from "@/lib/stores";
 import { findDuplicate } from "@/lib/inventory-add";
@@ -230,7 +230,7 @@ const keep = (text: string) => text.replace(/ /g, " ");
 /** Why a counted item is on the list: "לקנות 1". Empty when it is not on the list. */
 export function missingText(item: Item): string {
   if (!item.counted || !needsBuying(item)) return "";
-  return keep(`לקנות ${formatAmount(buyAmount(item), item.unit)}`);
+  return keep(`לקנות ${formatAmountWithUnit(buyAmount(item), item.unit)}`);
 }
 
 /** The small line under the name: place, on the list ("ברשימה · לקנות 2") or what we need ("צריך 2"), and how fast it runs out. */
@@ -241,7 +241,7 @@ export function subText(item: Item, rate: number | undefined): string {
     const missing = missingText(item);
     if (missing) parts.push(missing);
   } else if (item.counted) {
-    parts.push(keep(`צריך ${formatAmount(item.min, item.unit)}`));
+    parts.push(keep(`צריך ${formatAmountWithUnit(item.min, item.unit)}`));
   }
   if (item.counted && rate !== undefined) parts.push(daysLeftText(daysLeft(item, rate)));
   return parts.join(" · ");
@@ -256,7 +256,7 @@ export function chipText(item: Item): string {
 /** The row chip: "3" or "250 גרם" for items we count, the state for the rest. */
 export function rowChipText(item: Item): string {
   if (!item.counted) return STATE_LABELS[item.state];
-  return formatAmount(item.amount, item.unit);
+  return formatAmountWithUnit(item.amount, item.unit);
 }
 
 /** Paint of the row chip: rose when on the shopping list; items we do not count show their state (יש sage, נגמר בקרוב ochre). */
