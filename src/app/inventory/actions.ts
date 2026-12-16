@@ -19,6 +19,7 @@ import {
   type BoughtResult,
   type DeleteResult,
   dismissSuggestion,
+  getItem,
   isStockState,
   parseQuantity,
   QTY_ERROR,
@@ -30,6 +31,8 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
+import { itemFormValues, mergeItemEdit } from "@/lib/inventory-merge";
+import { listStores } from "@/lib/stores";
 import { promoteOneOff, takeOverOneOff } from "@/lib/shopping";
 import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
@@ -67,13 +70,20 @@ async function emailOf(): Promise<string> {
 
 /** Add (no `id` field) or edit (with `id`). Goes back to the list when saved. */
 export async function saveItem(_prev: ItemFormState, formData: FormData): Promise<ItemFormState> {
-  const values = Object.fromEntries(FIELDS.map((k) => [k, String(formData.get(k) ?? "")]));
-  if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values };
+  const typed = Object.fromEntries(FIELDS.map((k) => [k, String(formData.get(k) ?? "")]));
+  if (!(await signedIn())) return { errors: { name: "צריך להתחבר מחדש" }, values: typed };
   // "Add it again" after the item was deleted: same form, without the id.
   const asNew = !!formData.get("asNew");
   const id = asNew ? "" : String(formData.get("id") ?? "");
   const db = getDb();
   const actor = await emailOf();
+  // Editing: keep what someone else saved since the form opened in every field this person left alone (#1025).
+  let values = typed;
+  const current = id ? await getItem(db, id) : undefined;
+  if (current && formData.has("base_name")) {
+    const base = Object.fromEntries(FIELDS.map((k) => [k, String(formData.get(`base_${k}`) ?? "")]));
+    values = { ...typed, ...mergeItemEdit(base, typed, itemFormValues(current, await listStores(db))) };
+  }
   // Adding or renaming: the name must not be taken by another item.
   const duplicate = await duplicateOf(db, values.name, id);
   if (duplicate) return { duplicate, values };

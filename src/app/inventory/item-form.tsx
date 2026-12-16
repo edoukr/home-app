@@ -72,6 +72,8 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         </div>
       )}
       {id && <input type="hidden" name="id" value={id} />}
+      {/* What the form opened with: the server changes only the fields that differ from it. */}
+      {id && Object.entries(initial).map(([k, val]) => <input key={k} type="hidden" name={`base_${k}`} value={val} />)}
       {from && <input type="hidden" name="from" value={from} />}
       {oneOff && <input type="hidden" name="oneOff" value={oneOff} />}
 
