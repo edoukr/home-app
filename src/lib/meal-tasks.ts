@@ -21,7 +21,7 @@ import {
 } from "@/lib/chores";
 import { isPaused, loadPause } from "@/lib/chore-pause";
 import type { Db, Doc } from "@/lib/db";
-import { shiftDay } from "@/lib/dates";
+import { dayWhen, daysBetween, shiftDay, weekdayName } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
 import { isCategory, validateExpense, ERRORS as EXPENSE_ERRORS, type Expense } from "@/lib/expenses";
 import { MAX_NAME_LENGTH } from "@/lib/inventory";
@@ -107,19 +107,21 @@ export function parseCardId(id: string): { mealId: string; taskId: string } | un
 
 export type TaskView = { id: string; name: string; line: string; done: boolean; group: Group };
 
-/** "יום לפני · 10/12", for the row. */
-export function taskLine(meal: Pick<Meal, "date">, task: Pick<MealTask, "when">): string {
-  const [, m, d] = dueDate(meal, task.when).split("-");
-  return `${WHEN_LABELS[task.when]} · ${d}/${m}`;
+/** "יום לפני · מחר" / "בבוקר · יום שישי" / "יום לפני · 10/12", for the row. "today" is Asia/Jerusalem. */
+export function taskLine(meal: Pick<Meal, "date">, task: Pick<MealTask, "when">, today: string = dayOf(clock())): string {
+  const day = dueDate(meal, task.when);
+  const diff = daysBetween(today, day);
+  const when = diff >= 2 && diff <= 7 ? `יום ${weekdayName(day)}` : dayWhen(day, today).split(", ").pop()!;
+  return `${WHEN_LABELS[task.when]} · ${when}`;
 }
 
 /** Tasks of one group, earliest day first (the order added inside a day). */
-export function taskViews(meal: Pick<Meal, "date" | "tasks">, group: Group): TaskView[] {
+export function taskViews(meal: Pick<Meal, "date" | "tasks">, group: Group, today: string = dayOf(clock())): TaskView[] {
   return tasksOf(meal)
     .filter((t) => t.group === group)
     .map((t) => ({ t, day: dueDate(meal, t.when) }))
     .sort((a, b) => a.day.localeCompare(b.day))
-    .map(({ t }) => ({ id: t.id, name: t.name, line: taskLine(meal, t), done: t.doneAt !== null, group: t.group }));
+    .map(({ t }) => ({ id: t.id, name: t.name, line: taskLine(meal, t, today), done: t.doneAt !== null, group: t.group }));
 }
 
 /** Dishes with no prep task yet (a dish's prep task is named like the dish). */
