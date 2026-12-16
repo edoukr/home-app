@@ -632,6 +632,17 @@ test("select mode: pick several items and delete them together (at once, with un
   await page.getByRole("checkbox", { name: `בחירה: ${names[0]}` }).check();
   await page.getByRole("checkbox", { name: `בחירה: ${names[1]}` }).check();
   await expect(page.getByTestId("picked-count")).toHaveText("נבחרו 2 פריטים");
+  // The select bar is not covered by "+ פריט".
+  await expect(page.getByTestId("bottom-action")).toBeHidden();
+  for (const name of ["מחיקה", "בחירת הכול"]) {
+    const btn = page.getByRole("button", { name, exact: true });
+    const b = (await btn.boundingBox())!;
+    const top = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.textContent ?? "",
+      [b.x + b.width / 2, b.y + b.height / 2],
+    );
+    expect(top).toContain(name);
+  }
   await shot(page, "inventory-select");
 
   // Up to 5 items delete at once, with an undo toast.
