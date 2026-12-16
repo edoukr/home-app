@@ -43,7 +43,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await addDish("חומוס", "חומוס יבש, טחינה");
 
   // Pantry matches: tahini is in stock, the rest need buying.
-  await expect(page.getByRole("button", { name: "טחינה: יש במזווה" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "טחינה: יש" })).toBeVisible();
   // The pantry amount is shown next to the ingredient (#370).
   await expect(page.getByTestId("pantry-טחינה")).toContainText("יש 2");
   await expect(page.getByRole("button", { name: "מלפפון: לקנות" })).toBeVisible();
@@ -52,7 +52,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await expect(page.getByRole("link", { name: "3 נכנסו לרשימת הקניות ←" })).toBeVisible();
 
   // A tap flips it and the list follows.
-  await page.getByRole("button", { name: "טחינה: יש במזווה" }).click();
+  await page.getByRole("button", { name: "טחינה: יש" }).click();
   await expect(page.getByRole("link", { name: "4 נכנסו לרשימת הקניות ←" })).toBeVisible();
   await page.getByRole("button", { name: "טחינה: לקנות" }).click();
   await expect(page.getByRole("link", { name: "3 נכנסו לרשימת הקניות ←" })).toBeVisible();
@@ -243,7 +243,7 @@ test("two meals share the pantry: the earlier one uses the stock first (#1026)",
   const friday = `ארוחת שישי ${tag}`;
   const pasta = `ערב פסטה ${tag}`;
   await meal(friday, "02/01/2036", `2 ${lemon}`);
-  await expect(page.getByRole("button", { name: `${lemon}: יש במזווה` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${lemon}: יש`})).toBeVisible();
   await meal(pasta, "01/01/2036", `3 ${lemon}`);
   await expect(page.getByRole("button", { name: `${lemon}: לקנות 1` })).toBeVisible();
 

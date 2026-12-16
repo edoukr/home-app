@@ -147,7 +147,7 @@ describe("meals and the list stay in sync", () => {
 
 it("statusText", () => {
   expect(statusText({ status: "buy", inPantry: false })).toBe("לקנות");
-  expect(statusText({ status: "have", inPantry: true })).toBe("יש במזווה");
+  expect(statusText({ status: "have", inPantry: true })).toBe("יש");
   expect(statusText({ status: "have", inPantry: false })).toBe("נקנה");
 });
 

@@ -190,7 +190,7 @@ describe("pantry matching", () => {
       ["שום", "צריך 4 · יש 4", "have", 0, { qty: 4, unit: "יח׳" }],
     ]);
     expect(statusText(rows[0])).toBe("לקנות 7");
-    expect(statusText(rows[1])).toBe("יש במזווה");
+    expect(statusText(rows[1])).toBe("יש");
     expect(statusText({ ...rows[1], status: "buy" })).toBe("לקנות 1 ק״ג");
     expect(statusText(rows[4])).toBe("לקנות");
     // Not in the pantry at all: need it all.
