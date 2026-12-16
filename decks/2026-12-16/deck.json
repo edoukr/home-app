@@ -1,8 +1,8 @@
 {
   "version": 1,
   "id": "2026-12-16",
-  "createdAt": "2026-12-16T00:58:58.029Z",
-  "waiting": 7,
+  "createdAt": "2026-12-16T15:52:28.682Z",
+  "waiting": 2,
   "sections": [
     {
       "issue": 703,
@@ -1881,6 +1881,477 @@
       "route": "/expenses/new",
       "today": "1021-today.png",
       "mock": "1021-mock.png"
+    },
+    {
+      "issue": 1031,
+      "title": "כפתור התחתון מתחלף לפי המצב במלאי",
+      "url": "https://github.com/edoukr/home-app/issues/1031",
+      "why": "במצב \"קניתי\" יש שני כפתורים כהים ברוחב מלא, \"עדכון המלאי\" ו\"+ פריט\", ולא ברור איזה מסיים. ברשימה ארוכה \"עדכון המלאי\" מוסתר מתחת ל\"+ פריט\".",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material 3: Bottom app bar: הפעולות בתחתית משתנות לפי ההקשר במסך",
+          "url": "https://m3.material.io/components/bottom-app-bar/guidelines"
+        },
+        {
+          "text": "Apple HIG: Toolbars: במצב עריכה הסרגל מחליף פעולות (למשל מחיקה)",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/toolbars"
+        },
+        {
+          "text": "AnyList: adding items: במצב בחירה פס ההוספה מתחלף בפעולות על הנבחרים",
+          "url": "https://help.anylist.com/articles/feature-overview-adding-items"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "בתחתית תמיד כפתור אחד: \"+ פריט\" במה יש ובספירה, \"עדכון המלאי (n)\" בקניתי, \"מחיקה (n)\" במצב בחירה",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר \"+ פריט\", ורק להפוך את \"עדכון המלאי\" לדביק מעליו",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בקניתי יש כפתור כהה אחד בלבד, תמיד גלוי מעל סרגל החדרים; אף אחד לא לוחץ \"+ פריט\" בטעות אחרי קנייה.",
+      "route": "/inventory",
+      "today": "1031-today.png",
+      "mock": "1031-mock.png"
+    },
+    {
+      "issue": 1032,
+      "title": "עריכת מנה, וביטול במקום מחיקה סופית",
+      "url": "https://github.com/edoukr/home-app/issues/1032",
+      "why": "אי אפשר לתקן מרכיב במנה, רק למחוק ולכתוב מחדש. \"הסרה\" מוחקת מנה מיד בלי דרך לחזור, ומחיקת ארוחה סופית אחרי שאלה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Mealime community: Editing recipes: אין עריכת מרכיבים, והמשתמשים מבקשים את זה שוב ושוב",
+          "url": "https://community.mealime.com/t/editing-recipes/380"
+        },
+        {
+          "text": "Paprika: מתכון ומרכיביו ניתנים לעריכה, ורשימת הקניות מתעדכנת",
+          "url": "https://paprikaapp.com/"
+        },
+        {
+          "text": "AnyList: restore crossed off item: אפשר להחזיר פריט שנמחק, עם פס \"ביטול\"",
+          "url": "https://help.anylist.com/articles/restore-crossed-off-item"
+        },
+        {
+          "text": "Material 3: Snackbar: ביטול לפעולה הרסנית במקום חלון אישור",
+          "url": "https://m3.material.io/components/snackbar/guidelines"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "לחיצה על מנה פותחת אותה לעריכה במקום; הסרת מנה ומחיקת ארוחה עם הודעה כהה \"ביטול\" ל-10 שניות, כמו במלאי",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק עריכת מנה, המחיקה נשארת כמו היום",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אף אחד לא מוחק מנה כדי לתקן מילה; מחיקה בטעות חוזרת בלחיצה אחת, כמו במלאי.",
+      "route": "/meals",
+      "today": "1032-today.png",
+      "mock": "1032-mock.png"
+    },
+    {
+      "issue": 1033,
+      "title": "\"קניתי\" מוסיף גם פריט חדש",
+      "url": "https://github.com/edoukr/home-app/issues/1033",
+      "why": "אחרי קנייה, מוצר חדש (למשל אבוקדו) נתקע בהודעה \"אין פריט כזה במלאי\". צריך לצאת לטופס \"+ פריט\" ולאבד את הכמויות שהוקלדו.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Bring!: items and lists: מה שלא בקטלוג נוסף כפריט שלך מיד",
+          "url": "https://getbring.com/help-center-main-categories/items-lists"
+        },
+        {
+          "text": "AnyList: adding items: מקלידים שם חדש והוא נוסף, הקטגוריה מנוחשת",
+          "url": "https://help.anylist.com/articles/feature-overview-adding-items"
+        },
+        {
+          "text": "OurGroceries: user guide: הוספת פריט חדש היא רק הקלדת השם",
+          "url": "https://ourgroceries.com/user-guide"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "שם שלא קיים נוסף לרשימת \"קניתי\" כשורה חדשה עם כמות, ונשמר כפריט חדש ב\"עדכון המלאי\" (קטגוריה ומקום לפי ניחוש)",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "במקום השגיאה, קישור \"פריט חדש: אבוקדו ←\" לטופס המלא, שחוזר לקניתי בלי לאבד כמויות",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מוצרים חדשים נכנסים למלאי מתוך \"קניתי\"; ההודעה \"אין פריט כזה במלאי\" לא מופיעה יותר.",
+      "route": "/inventory",
+      "today": "1033-today.png",
+      "mock": "1033-mock.png"
+    },
+    {
+      "issue": 1034,
+      "title": "לחיצות בדף ארוחה מגיבות מיד",
+      "url": "https://github.com/edoukr/home-app/issues/1034",
+      "why": "בדף ארוחה כל סימון מחכה לשרת בלי סימן שמשהו קורה. לחיצה כפולה מחזירה את המצב לקודם, וכל לחיצה טוענת 19 דפים ברקע.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "React: useOptimistic: מציגים את המצב החדש מיד, והשרת מאשר אחר כך",
+          "url": "https://react.dev/reference/react/useOptimistic"
+        },
+        {
+          "text": "Next.js: revalidating: רענון רק של הדפים שהשתנו",
+          "url": "https://nextjs.org/docs/app/getting-started/revalidating"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "סימון מיידי (כמו בשורות המלאי) ורענון רק של הארוחה, הרשימה ודף הבית",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק לנעול את הכפתור עד שהשרת עונה (\"שומר…\")",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בדיקת e2e: לחיצה על \"לקנות\" משנה את הצ׳יפ לפני תשובת השרת, ולחיצה אחת מביאה לכל היותר 5 בקשות GET ברקע (היום 19)."
+    },
+    {
+      "issue": 1035,
+      "title": "ברשימת ההתחלה, מה שכבר במלאי מסומן",
+      "url": "https://github.com/edoukr/home-app/issues/1035",
+      "why": "רשימת מוצרי הבסיס מציעה גם מה שכבר יש במלאי. מסמנים, ורק אחרי השמירה מתברר שלא נוסף כלום (\"כבר במלאי\").",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "AnyList: autocomplete icons: פריט שכבר ברשימה מסומן, ולחיצה לא יוצרת כפילות",
+          "url": "https://help.anylist.com/articles/autocomplete-icons"
+        },
+        {
+          "text": "Bring!: items and lists: פריטים שכבר ברשימה מודגשים בקטלוג",
+          "url": "https://getbring.com/help-center-main-categories/items-lists"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "מה שכבר במלאי מופיע מסומן בירוק עם \"במלאי\" ולא ניתן לבחירה; הכפתור סופר רק חדשים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להסתיר מהרשימה את מה שכבר במלאי",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אחרי שמירה ברשימת ההתחלה לא מופיע יותר \"(N כבר במלאי)\".",
+      "route": "/inventory/starter",
+      "today": "1035-today.png",
+      "mock": "1035-mock.png"
+    },
+    {
+      "issue": 1061,
+      "title": "\"קנינו לאחרונה\" רק כשמקלידים",
+      "url": "https://github.com/edoukr/home-app/issues/1061",
+      "why": "בסופר רוצים לראות את הרשימה מיד. היום שתי שורות של \"קנינו לאחרונה\" דוחפות את הרשימה למטה, גם כשלא מוסיפים כלום.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "AnyList: recent items: הפריטים האחרונים מאחורי כפתור שעון, ומופיעים כהצעות בזמן הקלדה, לא על מסך הרשימה",
+          "url": "https://help.anylist.com/articles/recent-items/"
+        },
+        {
+          "text": "AnyList: autocomplete: הצעות מהאחרונים מופיעות כשמקלידים בשדה ההוספה",
+          "url": "https://help.anylist.com/articles/feature-overview-adding-items"
+        },
+        {
+          "text": "Material search: suggestions on focus: הצעות מההיסטוריה מופיעות מתחת לשדה כשהוא בפוקוס",
+          "url": "https://m2.material.io/design/navigation/search.html"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "הצ'יפים מופיעים רק כשנוגעים בשדה ההוספה (וגם כשהרשימה ריקה). הרשימה מתחילה מיד מתחת לשדה.",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "הצ'יפים עוברים לסוף הרשימה, מעל \"העתקה כטקסט\".",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בסופר, השורה הראשונה ברשימה נראית בלי לגלול; ועדיין מחזירים פריטים מ\"קנינו לאחרונה\" (נגיעה בשדה ואז בצ'יפ).",
+      "route": "/inventory/shopping",
+      "today": "1061-today.png",
+      "mock": "1061-mock.png"
+    },
+    {
+      "issue": 1062,
+      "title": "ארוחה שעברה: קודם כמה עלתה, בלי טופסי תכנון",
+      "url": "https://github.com/edoukr/home-app/issues/1062",
+      "why": "אחרי הארוחה נשאר רק לרשום כמה עלתה. היום זה בתחתית, אחרי ארבעה טפסי תכנון (\"יומיים לפני\") שכבר לא רלוונטיים.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Plan to Eat: recipe history: ארוחות שעברו הן היסטוריה לקריאה, לא טופס תכנון",
+          "url": "https://learn.plantoeat.com/help/view-recipe-history"
+        },
+        {
+          "text": "BigOven: previous dates in Meal Planner: חוזרים לתאריך קודם כדי לראות מה בישלנו",
+          "url": "https://support.bigoven.com/hc/en-us/articles/115000810303-How-do-I-revisit-previous-dates-in-Meal-Planner"
+        },
+        {
+          "text": "WCAG 2.2: 3.2.4 consistent, 2.4.6 headings: הפעולה הבאה ראשונה, בלי שדות שאין להם שימוש",
+          "url": "https://www.w3.org/TR/WCAG22/"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "ארוחה שעברה מציגה \"כמה עלתה\" למעלה, את המנות כטקסט, ומסתירה את טופסי ההכנות, הבית והקניות. \"עריכה\" נשאר.",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק להזיז את \"כמה עלתה\" לראש העמוד, הכול השאר נשאר.",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אחרי ארוחה, רושמים את העלות בלי לגלול; אף אחד לא מוסיף \"הכנה\" לארוחה שכבר הייתה.",
+      "route": "/meals",
+      "today": "1062-today.png",
+      "mock": "1062-mock.png"
+    },
+    {
+      "issue": 1063,
+      "title": "צ'יפ שנבחר בצבע של החדר",
+      "url": "https://github.com/edoukr/home-app/issues/1063",
+      "why": "בטופס פריט במטבח הפס והלשונית ירוקים, אבל כל צ'יפ שנבחר צהוב, הצבע של משרד. באותו מסך \"נבחר\" מופיע בשני צבעים.",
+      "gains": "dafna",
+      "basedOn": [
+        {
+          "text": "Material 3: color roles: רכיבים נבחרים משתמשים בצבעי הסכמה של המסך הנוכחי (secondary container)",
+          "url": "https://m3.material.io/styles/color/roles"
+        },
+        {
+          "text": "Material 3: chips: צ'יפ נבחר מקבל את צבע המילוי של הסכמה",
+          "url": "https://m3.material.io/components/chips/guidelines"
+        },
+        {
+          "text": "Apple HIG: color: צבע הדגשה אחד לכל אזור באפליקציה, לרכיבים פעילים ונבחרים",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/color"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "צ'יפ נבחר בצבע החדר (מטבח ירוק, שירות ורוד, משרד צהוב, בית חכם סגול). כמו הלשונית הנבחרת.",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "צ'יפ נבחר בדיו (כהה, טקסט בהיר) בכל החדרים, כמו מתג המצבים \"מה יש / ספירה / קניתי\".",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "במטבח אין יותר צהוב; צהוב מופיע רק במשרד. דפנה לא מעירה על צבעים בטפסים.",
+      "route": "/inventory/new",
+      "today": "1063-today.png",
+      "mock": "1063-mock.png"
+    },
+    {
+      "issue": 1064,
+      "title": "משימת ארוחה בשירות פותחת את הארוחה",
+      "url": "https://github.com/edoukr/home-app/issues/1064",
+      "why": "\"להפשיר עוף\" מופיע בהיום עם שם הארוחה, אבל אי אפשר ללחוץ עליו. כדי לראות מה עוד צריך לארוחה עוברים למטבח ומחפשים אותה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Todoist: task view: ממשימה ברשימת היום, נגיעה בשם הפרויקט פותחת את הפרויקט שלה",
+          "url": "https://todoist.com/help/articles/use-the-task-view-to-manage-tasks-in-todoist-eDeRDO0C"
+        },
+        {
+          "text": "Apple HIG: navigation: קישור ישיר לתוכן קשור, וחזרה למקום שממנו באת",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/navigation-and-search"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "השורה הקטנה \"ארוחת שישי עם ההורים ←\" היא קישור לארוחה; חזרה מחזירה להיום.",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "נגיעה בכל הכרטיס (לא בכפתור הסימון) פותחת את הארוחה.",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מהיום מגיעים לארוחה בנגיעה אחת, וחוזרים להיום עם \"חזרה\".",
+      "route": "/chores",
+      "today": "1064-today.png",
+      "mock": "1064-mock.png"
+    },
+    {
+      "issue": 1065,
+      "title": "שמירה במלאי מרעננת רק את המטבח",
+      "url": "https://github.com/edoukr/home-app/issues/1065",
+      "why": "אחרי כל שמירה של פריט, הרשימה נטענת מחדש מאפס: הבזק ריק וקפיצה לראש הרשימה. הסיבה: כל שמירה מוחקת את הזיכרון של כל האפליקציה, לא רק של המטבח.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Next.js: revalidatePath: אפשר לרענן נתיב מסוים במקום את כל ה-layout",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/revalidatePath"
+        },
+        {
+          "text": "NN/g: saving scroll position: משתמשים מאבדים הקשר כשרשימה קופצת לראש אחרי עריכה",
+          "url": "https://www.nngroup.com/articles/saving-scroll-position/"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "פעולות המלאי מרעננות רק את דפי המטבח והבית (כמו שסימון \"צריך לקנות\" כבר עושה).",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר את הרענון המלא, ורק לתקן את הגלילה בצד הלקוח (#1049).",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אחרי שמירת פריט חוזרים לאותה שורה בלי הבזק ריק; בלשונית Network רואים פחות בקשות אחרי שמירה."
+    },
+    {
+      "issue": 1082,
+      "title": "רשימת קניות ריקה: כפתור \"להתחיל ממלאי בסיסי\"",
+      "url": "https://github.com/edoukr/home-app/issues/1082",
+      "why": "במסך קניות ריק כתוב \"המלאי ריק\" ואין מה ללחוץ. הרשימה ההתחלתית מוסתרת בתפריט \"⋯\" של מלאי, אז ביום הראשון נתקעים.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material Design: empty states: an empty state should offer the one action that fills it",
+          "url": "https://m3.material.io/foundations/content-design/empty-states"
+        },
+        {
+          "text": "NN/g: empty-state design: use the empty screen to get the user started",
+          "url": "https://www.nngroup.com/articles/empty-state-interface-design/"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "when the pantry is empty, the empty box on קניות and on מלאי has one button \"להתחיל ממלאי בסיסי\" that opens the starter list",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "only on קניות",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "leave it as it is",
+          "recommended": false
+        }
+      ],
+      "howToTell": "a new house reaches the starter list in one tap from the empty קניות screen.",
+      "route": "/inventory/shopping",
+      "today": "1082-today.png",
+      "mock": "1082-mock.png"
+    },
+    {
+      "issue": 1083,
+      "title": "לעדכן את PLAN.md: שלב 4 הסתיים, מה השלב הבא?",
+      "url": "https://github.com/edoukr/home-app/issues/1083",
+      "why": "ב-PLAN.md כתוב שהשלב הבא הוא רשימת מלאי התחלתית, והיא כבר חיה. אין מטרה עדכנית שלפיה מסדרים את ההצעות.",
+      "gains": "edo",
+      "basedOn": [
+        {
+          "text": "Shape Up: betting table: a short list of the next bets, decided by the owner",
+          "url": "https://basecamp.com/shapeup/2.2-chapter-08"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "Edo picks the next stage goal (suggested: \"daily use\": expense log in 2 taps, shopping list that restocks, one clear home screen), and the plan is rewritten around it",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "just mark stage 4 done and drop the \"NEXT\" label",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "leave it as it is",
+          "recommended": false
+        }
+      ],
+      "howToTell": "PLAN.md names one current goal, and each new proposal says which goal it serves."
     }
   ]
 }
