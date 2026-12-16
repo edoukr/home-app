@@ -82,14 +82,30 @@ export function parseTimeInput(text: string): string {
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
 }
 
+const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+
+/** Why a typed date is wrong: "אין 31 בפברואר" when it has the date shape but does not exist, else the format example. */
+export function dateError(text: string): string {
+  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(text);
+  if (!m) return ERRORS.date;
+  const [day, month] = [Number(m[1]), Number(m[2])];
+  return month >= 1 && month <= 12 && day >= 1 ? `אין ${day} ב${MONTHS[month - 1]}` : "התאריך לא קיים";
+}
+
+/** Why a typed time is wrong: "אין שעה 25:00" when it has the time shape but does not exist, else the format example. */
+export function timeError(text: string): string {
+  const m = /^\s*(\d{1,2}):?(\d{2})\s*$/.exec(text);
+  return m ? `אין שעה ${m[1].padStart(2, "0")}:${m[2]}` : ERRORS.time;
+}
+
 export function validateMeal(input: MealInput): { ok: true; value: ValidMeal } | { ok: false; errors: MealErrors } {
   const errors: MealErrors = {};
   const name = squash(input.name);
   if (!name || name.length > MAX_NAME_LENGTH) errors.name = ERRORS.name;
   const date = parseDateInput(input.date);
-  if (!date) errors.date = ERRORS.date;
+  if (!date) errors.date = dateError(input.date);
   const time = parseTimeInput(input.time);
-  if (!time) errors.time = ERRORS.time;
+  if (!time) errors.time = timeError(input.time);
   const guests = /^\d{1,3}$/.test(input.guests.trim()) ? Number(input.guests) : 0;
   if (guests < 1 || guests > MAX_GUESTS) errors.guests = ERRORS.guests;
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value: { name, date, time, guests } };

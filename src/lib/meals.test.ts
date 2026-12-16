@@ -35,6 +35,8 @@ import {
   toggleIngredient,
   updateMeal,
   validateMeal,
+  dateError,
+  timeError,
   type Meal,
 } from "./meals";
 
@@ -87,6 +89,28 @@ describe("parsing", () => {
   });
 });
 
+describe("date and time errors", () => {
+  it.each([
+    ["31/02/2026", "אין 31 בפברואר"],
+    ["31.4.26", "אין 31 באפריל"],
+    ["0/5/2026", "התאריך לא קיים"],
+    ["5/13/2026", "התאריך לא קיים"],
+    ["32/12/2026", "אין 32 בדצמבר"],
+    ["מחר", ERRORS.date],
+    ["", ERRORS.date],
+    ["2026-12-11", ERRORS.date],
+  ])("date %s", (text, msg) => expect(dateError(text)).toBe(msg));
+  it.each([
+    ["25:00", "אין שעה 25:00"],
+    ["2575", "אין שעה 25:75"],
+    ["8:75", "אין שעה 08:75"],
+    ["20:60", "אין שעה 20:60"],
+    ["8", ERRORS.time],
+    ["ערב", ERRORS.time],
+    ["", ERRORS.time],
+  ])("time %s", (text, msg) => expect(timeError(text)).toBe(msg));
+});
+
 describe("validateMeal", () => {
   it("accepts a good meal", () => {
     expect(validateMeal({ ...input, name: "  ארוחת   שישי " })).toEqual({
@@ -100,6 +124,9 @@ describe("validateMeal", () => {
       errors: { name: ERRORS.name, date: ERRORS.date, time: ERRORS.time, guests: ERRORS.guests },
     });
     expect(validateMeal({ ...input, name: "א".repeat(81), guests: "100" })).toMatchObject({ ok: false, errors: { name: ERRORS.name, guests: ERRORS.guests } });
+    expect(validateMeal({ ...input, date: "31/02/2026", time: "25:00" })).toMatchObject({
+      errors: { date: "אין 31 בפברואר", time: "אין שעה 25:00" },
+    });
     expect(validateMeal({ ...input, guests: "abc" })).toMatchObject({ ok: false, errors: { guests: ERRORS.guests } });
   });
 });
