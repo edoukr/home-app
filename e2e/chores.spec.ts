@@ -48,6 +48,8 @@ async function remove(page: Page, path: string, link: string, button: string) {
   await page.getByRole("button", { name: button }).click();
   // Pantry items delete at once (with an undo toast); the rest still ask.
   if (button !== "מחיקת פריט") await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Leaving the deleted page takes a moment (back or replace): don't navigate away in the middle of it.
+  await page.waitForURL((u) => !/^\/(inventory|meals)\/[^/]+$/.test(u.pathname));
 }
 
 // Chore ticks are shared state: another spec, or the first attempt, may have left some done.
