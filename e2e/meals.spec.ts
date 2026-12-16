@@ -211,6 +211,65 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
+test("two meals share the pantry: the earlier one uses the stock first (#1026)", async ({ page }) => {
+  await signIn(page);
+  // Letters only: a number in the name would be read as an amount.
+  const tag = String(Date.now()).slice(-5).split("").map((d) => "אבגדהוזחטי"[Number(d)]).join("");
+  const lemon = `לימון ${tag}`;
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(lemon);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await pickCategory(page, "אחר");
+  await page.getByText("עוד פרטים").click();
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+
+  const meal = async (name: string, date: string, ingredients: string) => {
+    await page.goto("/meals/new");
+    await page.getByLabel("שם הארוחה").fill(name);
+    await page.getByLabel("תאריך", { exact: true }).fill(date);
+    await page.getByLabel("שעה").fill("20:00");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+    await openAdd(page, "+ מנה");
+    await page.getByLabel("שם המנה").fill("מנה");
+    await page.getByLabel(/מרכיבים/).fill(ingredients);
+    await page.getByRole("button", { name: "הוספה", exact: true }).click();
+    await expect(page.getByTestId("dishes").getByRole("heading", { name: "מנה" })).toBeVisible();
+  };
+  const friday = `ארוחת שישי ${tag}`;
+  const pasta = `ערב פסטה ${tag}`;
+  await meal(friday, "02/01/2036", `2 ${lemon}`);
+  await expect(page.getByRole("button", { name: `${lemon}: יש במזווה` })).toBeVisible();
+  await meal(pasta, "01/01/2036", `3 ${lemon}`);
+  await expect(page.getByRole("button", { name: `${lemon}: לקנות 1` })).toBeVisible();
+
+  // Friday sees what the pasta dinner left: nothing.
+  await page.goto("/meals");
+  await page.getByRole("link", { name: new RegExp(friday) }).click();
+  await expect(page.getByRole("button", { name: `${lemon}: לקנות 2` })).toBeVisible();
+  await shot(page, "meal-shared-pantry");
+
+  await page.goto("/inventory/shopping");
+  // 3 needed in all (5 for both meals, 2 at home), on one line that names both meals.
+  await expect(page.getByRole("checkbox", { name: `${lemon} ×3` })).toBeVisible();
+  await expect(page.getByText("2 ארוחות").first()).toBeVisible();
+
+  // Clean up.
+  await page.goto("/meals");
+  for (const name of [friday, pasta]) {
+    await page.getByRole("link", { name: new RegExp(name) }).click();
+    await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+    await page.getByRole("button", { name: "כן, למחוק" }).click();
+    await expect(page).toHaveURL(/\/meals$/);
+  }
+  await page.goto("/inventory");
+  await page.getByRole("link", { name: lemon, exact: true }).first().click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
+});
+
 test("amounts written after the name or in words reach the list as amounts", async ({ page }) => {
   await signIn(page);
   // Letters only: a number in the name would be read as an amount.
