@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import { failingBadge, loadAdminBadge } from "./admin";
-import { pendingLine } from "./manage";
 import { buildConnections } from "./sync-history";
 import type { SyncRun } from "./sync-log";
 
@@ -21,12 +20,6 @@ const run = (over: Partial<SyncRun>): SyncRun => ({
 const line = (over: Partial<SyncRun>) => buildConnections([run(over)], NOW)[0];
 
 describe("badge text", () => {
-  it("pending count is worded like the ניהול row", async () => {
-    const db = createMemoryDb();
-    for (const id of ["a", "b"]) await db.repo("bank-transactions").set(id, { status: "pending", date: "2026-12-01" } as never);
-    const [badge] = await loadAdminBadge(db, "", NOW);
-    expect(badge.text).toBe(pendingLine(2));
-  });
   it("failing connections open the screen that fixes them", () => {
     expect(failingBadge(line({ result: "expired" }))).toEqual({ text: "חיבור רייזאפ פג", href: "/settings/riseup" });
     expect(failingBadge(line({ result: "rate-limited" }))).toEqual({ text: "עדכון רייזאפ נכשל", href: "/settings/riseup" });
@@ -52,7 +45,7 @@ describe("loadAdminBadge", () => {
     await runs.set("b", run({ id: "b", account: "דפנה", result: "expired" }));
     expect(await loadAdminBadge(db, "עדו", NOW)).toHaveLength(1);
   });
-  it("connection first, then pending, at most two", async () => {
+  it("at most two, and waiting bank items never add a pill", async () => {
     const db = createMemoryDb();
     const runs = db.repo<SyncRun>("sync-runs");
     await runs.set("a", run({ id: "a", result: "expired" }));
@@ -61,9 +54,9 @@ describe("loadAdminBadge", () => {
     const badge = await loadAdminBadge(db, "עדו", NOW);
     expect(badge.map((b) => b.text).sort()).toEqual(["המייל של דפנה מנותק", "חיבור רייזאפ פג"]);
   });
-  it("pending only, opens the inbox", async () => {
+  it("pending only: no pill (the strip above the rooms says it)", async () => {
     const db = createMemoryDb();
     await db.repo("bank-transactions").set("t1", { status: "pending", date: "2026-12-01" });
-    expect(await loadAdminBadge(db, "", NOW)).toEqual([{ text: "תנועה אחת מהבנק לאישור", href: "/expenses/inbox?from=%2F" }]);
+    expect(await loadAdminBadge(db, "", NOW)).toEqual([]);
   });
 });

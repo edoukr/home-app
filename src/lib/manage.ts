@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/db";
-import { countPending } from "@/lib/bank-inbox";
+import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets, totalBudget } from "@/lib/budgets";
 import { formatShekel } from "@/lib/expense-month";
 import { withFrom } from "@/lib/nav";
@@ -32,9 +32,7 @@ export type ManageView = {
   logs: Line[];
 };
 
-export function pendingLine(count: number): string {
-  return count === 1 ? "תנועה אחת מהבנק לאישור" : `${count} תנועות מהבנק לאישור`;
-}
+export const pendingLine = pendingText;
 
 /** "₪3,800", or "לא הוגדר" when no category has a budget. */
 export function budgetText(totalAgorot: number): string {
