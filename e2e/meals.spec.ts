@@ -337,3 +337,21 @@ test("copying dishes twice does not duplicate them", async ({ page }) => {
   await copy.click();
   await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);
 });
+
+test("a meal that is over has no shopping section", async ({ page }) => {
+  await signIn(page);
+  const tag = uid();
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill(`ערב ישן ${tag}`);
+  await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+  await openAdd(page, "+ מנה");
+  await page.getByLabel("שם המנה").fill("מנה");
+  await page.getByLabel(/מרכיבים/).fill(`עגבניה ${tag}`);
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
+  await expect(page.getByTestId("dishes")).toContainText(`עגבניה ${tag}`);
+  await expect(page.getByRole("heading", { name: "קניות" })).toHaveCount(0);
+  await expect(page.getByTestId("ingredients")).toHaveCount(0);
+});

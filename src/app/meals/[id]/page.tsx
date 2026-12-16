@@ -133,7 +133,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         )}
       </section>
 
-      {rows.length > 0 && (
+      {rows.length > 0 && !over && (
         <section aria-labelledby="meal-shopping">
           <h2 id="meal-shopping" className="section-title">קניות</h2>
           <ul className="inv-list" data-testid="ingredients">
