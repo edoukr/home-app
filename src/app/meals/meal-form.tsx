@@ -50,7 +50,7 @@ export function MealForm({
       </label>
 
       <div className="field">
-        <label htmlFor="meal-date">תאריך</label>
+        <label htmlFor="meal-date" className="field-label">תאריך</label>
         <div className="meal-date">
           <input
             id="meal-date"

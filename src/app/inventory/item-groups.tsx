@@ -81,7 +81,7 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
                 הוספה לרשימת הקניות: {typed}
               </button>
               <Link className="button button-quiet" href={`/inventory/new?name=${encodeURIComponent(typed)}&from=${encodeURIComponent("/inventory")}`}>
-                פריט חדש במלאי: {typed} ←
+                פריט חדש במלאי: {typed}&nbsp;←
               </Link>
             </div>
           )}
