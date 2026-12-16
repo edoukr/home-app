@@ -136,6 +136,12 @@ export function TodayView({
   const cards = nextOrder.map((id) => byId.get(id)!).filter((c) => !hidden[c.id]);
   const clear = allClear || cards.every(isDone);
 
+  const statusLine = cards.length === 0 ? idleText : more === 0 ? "הכול נקי להיום" : "";
+  // A chore ticked on a card shows once, on the card. The list is only for ticks from elsewhere.
+  // The order card has no undo of its own (it records expenses), so its log keeps the list's "ביטול".
+  const onCard = new Set(allCards.filter((c) => !c.order).map((c) => c.id));
+  const offCard = doneToday.filter((l) => !onCard.has(l.choreId));
+
   function tap(id: string, name: string) {
     done(id, name);
   }
@@ -161,9 +167,10 @@ export function TodayView({
         </ul>
       )}
 
-      {clear && (cards.length > 0 || idleText) && (
+      {/* One status line. With more due under "עוד N", the ticked cards speak for themselves. */}
+      {clear && statusLine && (
         <p className="chore-clear" data-testid="chore-clear">
-          {cards.length === 0 ? idleText : more > 0 ? "סיימתם את של היום" : "הכול נקי להיום"}
+          {statusLine}
         </p>
       )}
 
@@ -176,7 +183,7 @@ export function TodayView({
         </section>
       )}
 
-      <DayLogList logs={doneToday} title="נעשה היום" onUndo={(l) => reset(l.choreId)} />
+      <DayLogList logs={offCard} title="נעשה היום" onUndo={(l) => reset(l.choreId)} />
 
       {more > 0 && (
         <div className="chore-more">
