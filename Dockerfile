@@ -1,9 +1,9 @@
-FROM node:24-alpine AS deps
+FROM mirror.gcr.io/library/node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:24-alpine AS build
+FROM mirror.gcr.io/library/node:24-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -12,7 +12,7 @@ ARG APP_VERSION=dev
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_DEPLOYMENT_ID=$APP_VERSION
 RUN npm run build
 
-FROM node:24-alpine AS run
+FROM mirror.gcr.io/library/node:24-alpine AS run
 ARG APP_VERSION=dev
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 APP_VERSION=$APP_VERSION
