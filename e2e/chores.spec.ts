@@ -149,7 +149,9 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
     await expect(page.getByRole("button", { name: `סימון כבוצע: ${name}` })).toHaveAttribute("aria-pressed", "true");
   }
   // More chores are due, so it does not claim the house is clean.
-  await expect(page.getByTestId("chore-clear")).toHaveText("סיימתם את של היום");
+  // The ticked cards speak for themselves: no second "done" line, no repeated list.
+  await expect(page.getByTestId("chore-clear")).toHaveCount(0);
+  await expect(page.getByTestId("day-log")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /עוד \d+ ←/ })).toBeVisible();
   await expect(cards).toHaveCount(3);
   // One optional bonus chore.
@@ -158,17 +160,16 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // Reload keeps the same 3 done cards.
   await page.reload();
-  await expect(page.getByTestId("chore-clear")).toBeVisible();
   await expect(cards).toHaveCount(3);
+  await expect(page.getByTestId("day-log")).toHaveCount(0);
 
   // A checked chore can be unticked later (after the toast is gone), and it stays unticked.
   await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
   await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByTestId("chore-clear")).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
-  await expect(page.getByTestId("chore-clear")).toBeVisible();
+  await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "true");
 
   // All of today's cards are done: the room says so.
   await page.goto("/");
@@ -540,7 +541,8 @@ test("chores: day view with the week strip, past days and future days", async ({
 test("chores: today lists what was done and can undo it", async ({ page }) => {
   await signIn(page);
   await page.goto("/chores/all");
-  const circle = page.getByRole("button", { name: "סימון כבוצע: זבל ומחזור" });
+  // A chore that is not on a today card: only then does the list show it.
+  const circle = page.getByRole("button", { name: "סימון כבוצע: ניקוי מקרר" });
   // Start from a known state: a retry (or another spec) may have left it ticked.
   if ((await circle.getAttribute("aria-pressed")) === "true") {
     const reset = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
@@ -550,16 +552,16 @@ test("chores: today lists what was done and can undo it", async ({ page }) => {
   }
   await expect(circle).toHaveAttribute("aria-pressed", "false");
   await circle.click();
-  await expect(page.getByRole("status")).toContainText("זבל ומחזור ✓");
+  await expect(page.getByRole("status")).toContainText("ניקוי מקרר ✓");
   await expect(circle).toHaveAttribute("aria-pressed", "true");
   await page.goto("/chores");
-  const log = page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" });
+  const log = page.getByTestId("day-log").filter({ hasText: "ניקוי מקרר" });
   await expect(log).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "נעשה היום" })).toBeVisible();
   await log.getByRole("button", { name: "ביטול" }).click();
   await expect(log).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" })).toHaveCount(0);
+  await expect(page.getByTestId("day-log").filter({ hasText: "ניקוי מקרר" })).toHaveCount(0);
 });
 
 test("chores: the list keeps a lasting ✓ and row place, and says when it was done", async ({ page }) => {

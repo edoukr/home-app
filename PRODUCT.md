@@ -140,6 +140,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - New chore (Edo, 2026-12-16, #736): "מתי נעשתה לאחרונה?" chips under "כל כמה זמן": היום · לפני שבוע · מזמן,
   default מזמן (due now, "עוד לא נעשה"). היום sets the clock and writes a log line; לפני שבוע moves the clock
   back 7 days with no log. Not on the edit form. A new chore never reads "נעשה היום" without a log.
+- היום shows each done chore once (Edo, 2026-12-16, #737): the ticked card is the only place it shows.
+  "נעשה היום" lists only chores ticked outside the cards (from "כל המטלות", or the bonus) and is hidden when
+  empty. No "סיימתם את של היום" line; when more is due under "עוד N", there is no status line at all.
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 
