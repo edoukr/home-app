@@ -137,6 +137,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   "להחזיר" (back on Mondays). The row shows only while the chore is missing. (2026-12-14, #961, a bug fix)
 - Starter chores claim no past: no made-up "done N days ago". They show "עוד לא נעשה" until someone
   ticks them. (2026-12-14, #962, a bug fix)
+- New chore (Edo, 2026-12-16, #736): "מתי נעשתה לאחרונה?" chips under "כל כמה זמן": היום · לפני שבוע · מזמן,
+  default מזמן (due now, "עוד לא נעשה"). היום sets the clock and writes a log line; לפני שבוע moves the clock
+  back 7 days with no log. Not on the edit form. A new chore never reads "נעשה היום" without a log.
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 
