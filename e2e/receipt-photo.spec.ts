@@ -45,7 +45,7 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await expect(page.getByText("שופרסל דיל").first()).toBeVisible();
   await page.goto("/inventory");
   const row = page.locator(".inv-item", { has: page.getByRole("link", { name: "במבה", exact: true }) });
-  await expect(row.getByTestId("stock-chip")).toHaveText("2");
+  await expect(row.getByTestId("stock-chip")).toHaveText("2 יח׳");
 });
 
 test("the receipt API needs a login and refuses other files", async ({ page, request }) => {

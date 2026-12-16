@@ -28,6 +28,11 @@ export function withUnit(text: string, unit: Unit): string {
   return unit === DEFAULT_UNIT ? text : `${text} ${unit}`;
 }
 
+/** Always with the unit, יח׳ included: "3 יח׳", "1.5 ק״ג". For pantry rows. */
+export function formatAmountWithUnit(n: number, unit: Unit): string {
+  return `${formatQuantity(n)} ${unit}`;
+}
+
 /** "1.5 ק״ג", "750 גרם", "3" (יח׳). */
 export function formatAmount(n: number, unit: Unit): string {
   return withUnit(formatQuantity(n), unit);
