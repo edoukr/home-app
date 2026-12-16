@@ -8,7 +8,6 @@ export default function StarterPage() {
       <BackLink href="/inventory" />
       <header className="room-header" data-paint="sage">
         <h1>{STARTER_TITLE}</h1>
-        <p>מסמנים מה בדרך כלל קונים. מה שחסר עכשיו, מעבירים ל״חסר״ והוא נכנס לרשימת הקניות.</p>
       </header>
       <StarterPicker groups={starterGroups()} />
     </main>

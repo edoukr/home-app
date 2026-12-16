@@ -18,7 +18,7 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await signIn(page);
   await page.goto("/inventory/starter");
   await expect(page.getByRole("heading", { name: "התחילו עם מוצרי בסיס" })).toBeVisible();
-  await expect(page.getByText("מה שחסר עכשיו, מעבירים ל״חסר״ והוא נכנס לרשימת הקניות.")).toBeVisible();
+  await expect(page.locator(".room-header p")).toHaveCount(0);
 
   // Nothing is pre-ticked, so the button is off.
   await expect(page.locator(".starter-item input:checked")).toHaveCount(0);
@@ -36,6 +36,15 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await eggsState.click();
   await expect(page.getByRole("button", { name: "ביצים: חסר" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "חלב: יש לנו" })).toHaveAttribute("aria-pressed", "false");
+  // The add button stays visible above the bottom nav, not hidden behind it.
+  const box = await add.boundingBox();
+  const nav = await page.locator(".bottom-nav").boundingBox();
+  expect(box && nav && box.y + box.height <= nav.y + 1).toBe(true);
+  const covered = await page.evaluate(() => {
+    const b = document.querySelector(".starter-bar .button")!.getBoundingClientRect();
+    return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".starter-bar") === null;
+  });
+  expect(covered).toBe(false);
   await shot(page, "starter-pantry");
   await add.click();
 
