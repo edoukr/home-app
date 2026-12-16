@@ -65,9 +65,6 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
 
   return (
     <div data-testid="bought-list">
-      <p className="field-hint">
-        {listed.length > 0 ? "מה שהיה ברשימה, עם הכמות שחסרה. משנים למה שקניתם בפועל." : "אין כלום ברשימת הקניות. אפשר להוסיף כאן מה שקניתם."}
-      </p>
       <ul className="inv-list">
         {lines.map((l) => (
           <li key={l.id} className="inv-item">

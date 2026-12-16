@@ -6,7 +6,7 @@ import { ConfirmDelete } from "@/app/projects/confirm-delete";
 import { getDb } from "@/lib/db";
 import { loadMealPage, onListText, statusText } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
-import { costText, costValue, dishesWithoutPrep, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
+import { costText, costValue, dishesWithoutPrep, hasHouseDefaults, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
   addDishPrepAction,
   addHouseDefaultsAction,
@@ -188,7 +188,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         <form action={addHouseDefaultsAction}>
           <input type="hidden" name="mealId" value={id} />
           <button type="submit" className="button button-quiet">הוספת משימות הבית הרגילות</button>
-          <p className="field-hint">שירותים, שואב אבק, שולחן, מגבות</p>
+          {!hasHouseDefaults(taskViews(meal, "house")) && <p className="field-hint">שירותים, שואב אבק, שולחן, מגבות</p>}
         </form>
       </TaskSection>
 

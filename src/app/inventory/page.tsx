@@ -116,7 +116,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       {items.length === 0 ? (
         <div className="empty">
           <strong>עוד אין פריטים</strong>
-          לחצו על ״+ פריט״ כדי להתחיל.
           <div className="inv-actions">
             <Link href="/inventory/starter" className="button button-quiet" data-testid="starter-link">{STARTER_TITLE}</Link>
           </div>
