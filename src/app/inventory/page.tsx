@@ -30,6 +30,7 @@ import { CountList, type CountRow } from "./count-list";
 import { BoughtList, type BoughtRow } from "./bought-list";
 import { ItemGroups } from "./item-groups";
 import { DeleteToast } from "./delete-toast";
+import { ScrollKeeper } from "@/app/scroll-keeper";
 
 /** A "מה יש" row: the name, the amount chip and "⋯". No small line under the name (less text, 2026-12-12). */
 function rowData(item: Item): RowData {
@@ -92,6 +93,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
   return (
     <main>
+      <ScrollKeeper />
       <RoomBand
         room="kitchen"
         paint="sage"
