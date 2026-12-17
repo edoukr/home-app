@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
 import { appOrigin } from "@/lib/app-origin";
 import { getDb } from "@/lib/db";
@@ -17,6 +18,8 @@ export async function POST(req: NextRequest) {
     );
   }
   const reply = await handleMcp(parseBody(await req.text()), TOOLS, { db, email, now });
+  // A tool changed data: the pages the two of them have open should show it.
+  if (reply.wrote) revalidatePath("/", "layout");
   return reply.body === undefined ? new Response(null, { status: reply.status }) : Response.json(reply.body, { status: reply.status });
 }
 

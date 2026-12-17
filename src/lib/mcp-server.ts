@@ -25,7 +25,8 @@ export type Tool = {
 /** Thrown by a tool for a problem the caller can fix (bad input, unknown id). */
 export class ToolError extends Error {}
 
-export type RpcReply = { status: number; body?: unknown };
+/** `wrote` is true after a tool that changes data, so the route can refresh the pages. */
+export type RpcReply = { status: number; body?: unknown; wrote?: boolean };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 type Id = string | number | null;
@@ -88,7 +89,8 @@ export async function handleMcp(message: unknown, tools: readonly Tool[], ctx: T
       const args = isObject(params.arguments) ? params.arguments : {};
       try {
         const out = await tool.run(args, ctx);
-        return ok(id, { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: isObject(out) ? out : { result: out } });
+        const reply = ok(id, { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: isObject(out) ? out : { result: out } });
+        return tool.readOnly ? reply : { ...reply, wrote: true };
       } catch (e) {
         if (e instanceof ToolError) return ok(id, { content: [{ type: "text", text: e.message }], isError: true });
         throw e;

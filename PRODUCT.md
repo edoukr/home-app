@@ -302,7 +302,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   AI calls for this. It exposes them as an MCP server at `/api/mcp`, added in Claude as a custom connector.
 - Sign-in is the app's own: the same Google login and allowlist, then a consent screen ("חיבור Claude",
   "לאשר" / "לא עכשיו"). Nothing is reachable without it. Either of the two can connect their own Claude.
-- First tools: shopping list, inventory, meals and chores (#1201 is sign-in only; tools follow). Not exposed:
+- First tools (#1203): read the shopping list, pantry, meals, today's chores and stores; add to the list,
+  set a pantry amount or state, add a pantry item, plan a meal, add dishes (their ingredients reach the
+  list) and meal tasks. A change made from Claude shows in the app at once. Not exposed:
   bank data and expenses, smart home, deletes, unless Edo asks.
 
 ## Priorities (2026-12-07; voice input dropped 2026-12-12)
