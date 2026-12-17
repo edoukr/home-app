@@ -139,17 +139,18 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           />
         ) : (
         <SheetProvider>
-          {maybe.length > 0 && (
-            <section aria-labelledby="inv-maybe" className="inv-maybe">
-              <h2 id="inv-maybe" className="section-title">אולי נגמר?</h2>
-              <ul className="inv-list" data-testid="maybe-list">
-                {maybe.map((i) => (
-                  <SuggestionRow key={i.id} id={i.id} name={i.name} sub={daysLeftText(daysLeft(i, rates[i.id]))} />
-                ))}
-              </ul>
-            </section>
-          )}
-          <ItemGroups groups={groups} />
+          <ItemGroups groups={groups}>
+            {maybe.length > 0 && (
+              <section aria-labelledby="inv-maybe" className="inv-maybe">
+                <h2 id="inv-maybe" className="section-title">אולי נגמר?</h2>
+                <ul className="inv-list" data-testid="maybe-list">
+                  {maybe.map((i) => (
+                    <SuggestionRow key={i.id} id={i.id} name={i.name} sub={daysLeftText(daysLeft(i, rates[i.id]))} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </ItemGroups>
         </SheetProvider>
         )}
         </>
