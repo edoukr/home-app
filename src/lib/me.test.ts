@@ -85,11 +85,12 @@ describe("myConnections", () => {
 describe("loadMeView", () => {
   it("my name, connections and hidden home buttons", async () => {
     const db = createMemoryDb();
-    await db.repo("users").set(ME, { name: "Edo Uk", displayName: "עדו", homeHidden: ["receipt", "zzz"] } as never);
+    await db.repo("users").set(ME, { name: "Edo Uk", displayName: "עדו", homeHidden: ["receipt", "zzz"], theme: "dark" } as never);
     await db.repo("gmail-accounts").set(ME, { id: ME, token: "t", gmail: "e@gmail.com", status: "ok", seen: [], connectedAt: "2026-12-04T10:00:00Z" } as never);
     const view = await loadMeView(db, ME, "Edo Uk", true, NOW);
     expect(view.name).toBe("עדו");
     expect(view.hidden).toEqual(["receipt"]);
+    expect(view.theme).toBe("dark");
     expect(view.connections.map((r) => [r.title, r.text])).toEqual([
       ["רייזאפ", "עוד לא עודכן"],
       ["מייל", "מחובר · עוד לא עודכן"],
@@ -99,6 +100,7 @@ describe("loadMeView", () => {
     const view = await loadMeView(createMemoryDb(), "new@x.com", "Dafna K", false);
     expect(view.name).toBe("Dafna");
     expect(view.hidden).toEqual([]);
+    expect(view.theme).toBe("system");
     expect(view.connections.map((r) => r.title)).toEqual(["מייל"]);
   });
   it("without a session name, the stored Google name", async () => {

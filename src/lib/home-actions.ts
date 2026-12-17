@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db";
 import type { User } from "@/lib/users";
+import { cleanTheme, type Theme } from "@/lib/theme";
 
 /** The quick buttons under the floor plan, in screen order. Each person can hide any of them in ניהול. */
 export const HOME_ACTIONS = [
@@ -16,11 +17,11 @@ export function cleanHidden(raw: unknown): HomeAction[] {
   return HOME_ACTIONS.map((a) => a.key).filter((k) => raw.includes(k));
 }
 
-/** The buttons this person hid. Nobody signed in: none. */
-export async function loadHiddenActions(db: Db, email: string | null | undefined): Promise<HomeAction[]> {
-  if (!email) return [];
+/** The buttons this person hid and their saved theme, in one read. Nobody signed in: none, like the phone. */
+export async function loadHomePrefs(db: Db, email: string | null | undefined): Promise<{ hidden: HomeAction[]; theme: Theme }> {
+  if (!email) return { hidden: [], theme: "system" };
   const user = await db.repo<User>("users").get(email);
-  return cleanHidden(user?.homeHidden);
+  return { hidden: cleanHidden(user?.homeHidden), theme: cleanTheme(user?.theme) };
 }
 
 /**

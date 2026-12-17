@@ -18,8 +18,21 @@
   --nav-h: 64px;
 }
 
+/* Dark: picked in "שלי" (html data-theme="dark"), or following the phone when nothing is picked. */
+:root[data-theme="dark"] {
+  --paper: #0f2e4a;
+  --ink: #fff8ec;
+  --ink-soft: #a9bccd;
+  --ochre: #ffd447;
+  --sage: #3dd68c;
+  --sky: #22b5e6;
+  --rose: #ff8fab;
+  --lilac: #b9a6ff;
+  --rose-text: #ff8fab;
+  --on-paint: #0f2e4a;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #0f2e4a;
     --ink: #fff8ec;
     --ink-soft: #a9bccd;
@@ -1963,8 +1976,9 @@ main:not([aria-busy="true"]) > .bottom-action { animation: none; }
 /* ---------- Smart home graphs (/smart-home/graphs) ---------- */
 /* Line colors: four categorical slots, checked for color blindness on paper (light) and ink (dark). */
 :root { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --hg-off: color-mix(in srgb, var(--ink) 14%, transparent); }
+:root[data-theme="dark"] { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
 @media (prefers-color-scheme: dark) {
-  :root { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
+  :root:not([data-theme="light"]) { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
 }
 .hg-when { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0; background: var(--paper); border-bottom: 1.5px solid var(--ink-soft); }
 .hg-when .text-button { color: var(--ink); font-weight: 700; padding-inline: 8px; }

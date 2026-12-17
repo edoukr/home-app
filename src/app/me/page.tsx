@@ -9,6 +9,7 @@ import { PersonForm } from "@/app/settings/person-form";
 import { getDb } from "@/lib/db";
 import { loadMeView } from "@/lib/me";
 import { riseupConfigured } from "@/lib/riseup";
+import { ThemeForm } from "./theme-form";
 
 /** "שלי": the signed-in person's own photo, name, connections and home buttons. */
 export default async function MePage() {
@@ -52,6 +53,8 @@ export default async function MePage() {
           <ManageRow line={{ key: "notifications", title: "התראות", text: "מה מגיע לטלפון שלך", href: "/settings/notifications", failed: false }} testId="mine-notifications" />
         </ul>
       </section>
+
+      <ThemeForm theme={view.theme} />
 
       <div className="manage-version manage-foot">
         <form

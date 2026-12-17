@@ -174,7 +174,12 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   and RiseUp when the house's RiseUp token is theirs ("של מי החשבון" on the RiseUp page). The house has one RiseUp
   account, so it shows on one person's page only; the bank inbox stays in משרד for both.
   The other person's connections are never shown here; ניהול's "צריך טיפול" still says when theirs broke (rule 4).
-- "במסך הבית שלי" (home buttons) and התראות, then "התנתקות" at the bottom.
+- "במסך הבית שלי" (home buttons) and התראות.
+- "מראה" (Edo, 2026-12-17): a segmented control "כמו בטלפון" / "בהיר" / "כהה". Default is like the phone. A tap
+  repaints at once and says "נשמר". The choice is the person's own: saved on their user record and on the phone, so
+  each page paints in it from the start, and a choice made on one phone reaches their other phones when they next
+  open the home screen.
+- "התנתקות" at the bottom.
 - Nothing on it compares the two people (rule 3).
 
 ## Smart home page (Edo, 2026-12-12)
