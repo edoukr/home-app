@@ -177,6 +177,11 @@ export function measureText(m: Pick<Measure, "kind" | "value" | "unit">): string
   }
 }
 
+/** The readings a room's sheet shows: AC power only while it draws some (an AC that is off already says "כבוי"). */
+export function sheetMeasures<T extends Pick<Measure, "kind" | "value">>(measures: readonly T[]): T[] {
+  return measures.filter((m) => m.kind !== "power" || m.value > 0);
+}
+
 /** The short climate of a room, for the map and the room list: "21.5° · 48%". Empty when it has none. */
 export function climateText(measures: readonly Pick<Measure, "kind" | "value" | "unit">[]): string {
   return measures
@@ -241,11 +246,10 @@ export function internetView(states: readonly HaState[]): InternetView | null {
   return { measures, quality: quality(value("download"), value("ping")), at };
 }
 
-/** The small line of the internet row: "הורדה 480 Mbps · העלאה 95 Mbps". Ping only when there is no speed. */
-export function internetLine(view: Pick<InternetView, "measures">): string {
+/** What the internet row's small line shows: download and upload, or the ping when there is no speed. */
+export function internetLineMeasures(view: Pick<InternetView, "measures">): Measure[] {
   const speeds = view.measures.filter((m) => m.kind !== "ping");
-  const shown = speeds.length > 0 ? speeds : view.measures;
-  return shown.map((m) => `${MEASURE_NAMES[m.kind]} ${measureText(m)}`).join(" · ");
+  return speeds.length > 0 ? speeds : view.measures;
 }
 
 const clock = new Intl.DateTimeFormat("en-GB", {

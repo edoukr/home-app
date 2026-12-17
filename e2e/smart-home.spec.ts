@@ -92,8 +92,19 @@ test("its own room from the plan; band, scenes, map and room list", async ({ pag
 test("a room's sheet and the internet sheet show their readings", async ({ page }) => {
   await page.goto("/smart-home");
   await openRoom(page, "סלון");
-  const measures = sheet(page).getByTestId("measure");
-  await expect(measures).toHaveText(["טמפרטורה17°", "לחות48%", "צריכת חשמל450 W"]);
+  // The readings are their own strip above the devices, not rows among the switches.
+  const readings = sheet(page).getByTestId("readings");
+  await expect(readings.getByTestId("reading")).toHaveText(["טמפרטורה17°", "לחות48%", "צריכת חשמל450 W"]);
+  await expect(sheet(page).locator(".ha-list").getByTestId("reading")).toHaveCount(0);
+  await expect(sheet(page).locator(".ha-list").getByTestId("measure")).toHaveCount(0);
+  // Units read left to right ("450 W", not "W 450").
+  await expect(readings.locator("dd").last()).toHaveAttribute("dir", "ltr");
+  await shot(page, "smart-home-readings");
+  await page.keyboard.press("Escape");
+
+  // The bedroom AC is off: no power reading, the temperature only.
+  await openRoom(page, "חדר שינה");
+  await expect(sheet(page).getByTestId("reading")).toHaveText(["טמפרטורה15.5°"]);
   await page.keyboard.press("Escape");
 
   await page.getByTestId("internet-row").click();

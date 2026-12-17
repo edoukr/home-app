@@ -21,10 +21,11 @@ import { roomLine, roomPaint, roomTappable, roomToggleCommands, type PlanLayout 
 import {
   checkedText,
   climateText,
-  internetLine,
+  internetLineMeasures,
   measureText,
   MEASURE_NAMES,
   QUALITY_TEXT,
+  sheetMeasures,
 } from "@/lib/smart-home-readings";
 import { SCENES, type SceneKey } from "@/lib/smart-home-scenes";
 import { withFrom } from "@/lib/nav";
@@ -239,7 +240,7 @@ export function SmartHome({
                   <small>{roomLine(r, formatDegrees)}</small>
                 </span>
                 {climateText(r.measures) && (
-                  <span className="ha-room-value" data-testid="room-climate">
+                  <span className="ha-room-value" data-testid="room-climate" dir="ltr">
                     {climateText(r.measures)}
                   </span>
                 )}
@@ -253,7 +254,14 @@ export function SmartHome({
         <button type="button" className="ha-room-row ha-net-row" data-testid="internet-row" onClick={() => setNet(true)}>
           <span className="ha-room-text">
             <strong>אינטרנט</strong>
-            <small>{internetLine(view.internet)}</small>
+            <small>
+              {internetLineMeasures(view.internet).map((m, i) => (
+                <span key={m.kind}>
+                  {i > 0 && " · "}
+                  {MEASURE_NAMES[m.kind]} <bdi dir="ltr">{measureText(m)}</bdi>
+                </span>
+              ))}
+            </small>
           </span>
           {view.internet.quality && <span className="ha-room-value">{QUALITY_TEXT[view.internet.quality]}</span>}
         </button>
@@ -286,10 +294,17 @@ export function SmartHome({
             )
           }
         >
+          {sheetMeasures(room.measures).length > 0 && (
+            <dl className="ha-readings" aria-label={`מדידות: ${room.name}`} data-testid="readings">
+              {sheetMeasures(room.measures).map((m) => (
+                <div key={m.kind} className="ha-reading" data-testid="reading">
+                  <dt>{MEASURE_NAMES[m.kind]}</dt>
+                  <dd dir="ltr">{measureText(m)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <ul className="ha-list">
-            {room.measures.map((m) => (
-              <MeasureRow key={m.kind} name={MEASURE_NAMES[m.kind]} value={measureText(m)} />
-            ))}
             {room.lights.map((l) => (
               <LightRow key={l.id} light={l} room={room.name} send={send} tap={taps[l.id]} />
             ))}
@@ -437,14 +452,16 @@ function HouseMap({
   );
 }
 
-/** One reading in a sheet: its name, and the value at the end of the row. */
+/** One line of the internet sheet: its name, and the value at the end of the row. */
 function MeasureRow({ name, value }: { name: string; value: string }) {
   return (
     <li className="ha-row ha-measure" data-testid="measure">
       <span className="ha-info">
         <strong>{name}</strong>
       </span>
-      <span className="ha-measure-value">{value}</span>
+      <span className="ha-measure-value" dir="ltr">
+        {value}
+      </span>
     </li>
   );
 }
