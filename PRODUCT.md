@@ -191,6 +191,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - It pauses when the app is in the background, while the finish sheet, the save offer or the add box is in
   use, and for one round after a tick on this phone. The pantry page does not poll.
 
+## Shopping refresh scope (Edo, 2026-12-16, #779)
+- A tick refreshes only the shopping page. Adding, undo and finishing refresh only the pages that show the
+  change (shopping, pantry, home, and expenses for finish and undo), never the whole app.
+
 ## Background loading (Edo, 2026-12-16, #707)
 - The home tab loads the home screen in full (with its numbers) only when a finger touches the tab,
   not in the background on every screen.
