@@ -8,7 +8,7 @@ test("store: back after save skips the blank form", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings");
   await page.getByRole("link", { name: "מקומות קנייה" }).click();
-  await page.getByRole("link", { name: "מקום קנייה חדש" }).click();
+  await page.getByRole("link", { name: "+ מקום קנייה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores\/new/);
   await page.getByLabel("שם").first().fill(`חנות ${Date.now()}`);
   await page.getByRole("button", { name: "שמירה" }).click();

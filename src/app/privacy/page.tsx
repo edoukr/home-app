@@ -21,7 +21,9 @@ export default async function PrivacyPage({ searchParams }: Props) {
   return (
     <main>
       <BackLink href="/" />
-      <h1>פרטיות</h1>
+      <header className="room-header" data-paint="sky">
+        <h1>פרטיות</h1>
+      </header>
       <p>&quot;בית&quot; היא אפליקציה פרטית לשני אנשים שגרים יחד. אין בה משתמשים אחרים.</p>
       <h2 className="section-title">מה נשמר</h2>
       <p>הוצאות, מלאי, פרויקטים והגדרות שאנחנו מכניסים, ותנועות מהבנק דרך רייזאפ.</p>

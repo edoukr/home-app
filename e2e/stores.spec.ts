@@ -35,6 +35,9 @@ test("stores: add, validate, a category belongs to one store, edit", async ({ pa
     await page.getByRole("link", { name: "מקומות קנייה" }).click();
     await expect(page).toHaveURL(/\/settings\/stores(\?.*)?$/);
     await expect(page.locator(".room-header p")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "+ מקום קנייה" })).toHaveCount(1);
+    await expect(page.locator("main > .button")).toHaveCount(0);
+    await shot(page, "stores-bottom-action");
 
     await addStore(page, { name: a, kind: "אונליין", website: "example.com", categories: ["אלכוהול"] });
     await expect(row(page, a)).toContainText("אונליין");
