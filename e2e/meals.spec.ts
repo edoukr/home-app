@@ -73,6 +73,10 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   const row = page.getByRole("link", { name: /ארוחת שישי/ });
   await expect(row).toContainText(/, 11\/12 · 20:00 · 8 אנשים/);
   await expect(row).toContainText("3 לקנות");
+  // Flat text in the small line: no border (#784).
+  await expect(row.getByTestId("meal-status")).toHaveCSS("border-top-width", "0px");
+  await expect(row).not.toContainText("אין מנות");
+  await shot(page, "meals-list");
 
   // Delete (asks first) takes the lines off the list.
   await row.click();

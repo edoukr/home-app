@@ -13,9 +13,11 @@ function Row({ meal }: { meal: MealRow }) {
       <Link href={withFrom(`/meals/${meal.id}`, "/meals")} prefetch={false} className="meal-row">
         <span className="meal-info">
           <span className="meal-name">{meal.name}</span>
-          <span className="meal-sub">{meal.cost ? `${meal.line} · ${meal.cost}` : meal.line}</span>
+          <span className="meal-sub">
+            {meal.cost ? `${meal.line} · ${meal.cost}` : meal.line}
+            {meal.chip ? <> · <span className="meal-status" data-ready={meal.ready} data-testid="meal-status">{meal.chip}</span></> : null}
+          </span>
         </span>
-        {meal.chip ? <span className="meal-chip" data-ready={meal.ready}>{meal.chip}</span> : null}
         <span aria-hidden="true">←</span>
       </Link>
     </li>
