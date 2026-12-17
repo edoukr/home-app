@@ -6,7 +6,7 @@ import { NameAndPrice } from "./name-and-price";
 import { DeleteWithUndo } from "./undo-host";
 import { StoreSelect, type StoreOption } from "./store-select";
 import { ItemAdd } from "./item-add";
-import { deleteItemAction, editItemAction, toggleItemAction } from "./actions";
+import { buyItemAction, deleteItemAction, editItemAction, toggleItemAction } from "./actions";
 
 export type ItemRowData = {
   id: string;
@@ -98,11 +98,58 @@ function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRowData; 
   );
 }
 
+/** A priced to-buy item being ticked: "כמה שילמנו?" with the price filled in (#912). Saving logs the expense. */
+function PaidForm({ item, onDone, onJustMark }: { item: ItemRowData; onDone: () => void; onJustMark: () => void }) {
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <form
+      className="proj-add proj-add-cost"
+      data-testid="paid-form"
+      onKeyDown={(ev) => { if (ev.key === "Escape") onDone(); }}
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        const data = new FormData(ev.currentTarget);
+        start(async () => {
+          const message = await buyItemAction(data);
+          if (message) setError(message);
+          else onDone();
+        });
+      }}
+    >
+      <input type="hidden" name="projectId" value={item.projectId} />
+      <input type="hidden" name="id" value={item.id} />
+      <label className="field">
+        <span>כמה שילמנו?</span>
+        <input name="amount" defaultValue={item.price} autoFocus inputMode="decimal" autoComplete="off" aria-invalid={!!error} className="proj-price" />
+      </label>
+      <button type="submit" disabled={pending}>שמירה</button>
+      <button type="button" className="text-button" disabled={pending} onClick={onJustMark}>רק לסמן</button>
+      {error && <small className="field-error" role="alert">{error}</small>}
+    </form>
+  );
+}
+
 function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: ItemRowData; onDelete: (id: string) => void; onDeleteError: () => void } & Stores) {
   // The tick shows at once; the server catches up a moment later.
   const [done, setDone] = useOptimistic(item.done);
   const [editing, setEditing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const tickForm = useRef<HTMLFormElement>(null);
+  // Ticking a priced to-buy item asks what was paid first; unticking and tasks go straight through.
+  const asksPrice = item.kind === "buy" && !done && item.price !== "";
+  const justMark = async (formData: FormData) => {
+    setAsking(false);
+    setDone(!done);
+    setFailed(false);
+    try {
+      await toggleItemAction(formData);
+    } catch {
+      // The tick goes back on its own; say why.
+      setFailed(true);
+    }
+  };
   if (editing) {
     return (
       <li data-done={done} data-editing="true">
@@ -112,22 +159,23 @@ function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: It
   }
   return (
     <li data-done={done}>
-      <form
-        action={async (formData) => {
-          setDone(!done);
-          setFailed(false);
-          try {
-            await toggleItemAction(formData);
-          } catch {
-            // The tick goes back on its own; say why.
-            setFailed(true);
-          }
-        }}
-      >
+      <form ref={tickForm} action={justMark}>
         <input type="hidden" name="projectId" value={item.projectId} />
         <input type="hidden" name="id" value={item.id} />
         <input type="hidden" name="done" value={String(!done)} />
-        <button type="submit" className="todo-check" role="checkbox" disabled={item.pending} aria-checked={done} aria-label={item.line}>
+        <button
+          type="submit"
+          className="todo-check"
+          role="checkbox"
+          disabled={item.pending}
+          aria-checked={done}
+          aria-label={item.line}
+          onClick={(ev) => {
+            if (!asksPrice) return;
+            ev.preventDefault();
+            setAsking(!asking);
+          }}
+        >
           {done ? "✓" : ""}
         </button>
       </form>
@@ -146,6 +194,7 @@ function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: It
           onError={onDeleteError}
         />
       )}
+      {asking && <PaidForm item={item} onDone={() => setAsking(false)} onJustMark={() => tickForm.current?.requestSubmit()} />}
       {failed && <ErrorToast message="לא הצלחנו לשמור את הסימון. נסו שוב" onDone={() => setFailed(false)} />}
     </li>
   );
