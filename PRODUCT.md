@@ -185,6 +185,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
   "+ פריט" at the bottom. (2026-12-12)
 
+## Meals list status (Edo, 2026-12-16, #784)
+- A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
+  "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
+
 ## Shopping list refresh (Edo, 2026-12-16, #778)
 - While the קניות tab is open and in focus, the list looks again quietly every 10 seconds, so the other
   phone's ticks show up. About 6 requests a minute only during shopping; no new infrastructure.

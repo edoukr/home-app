@@ -479,6 +479,12 @@ describe("pages", () => {
     expect(r.past).toMatchObject([{ name: "ישנה", chip: "", ready: false }]);
   });
 
+  it("list: a meal with no dishes has no tag", async () => {
+    const m = await newMeal({ name: "ריקה", date: "18/12/2026" });
+    const r = await loadMealList(getDb(), new Date("2026-12-04T10:00:00Z"));
+    expect(r.upcoming.find((x) => x.id === m.id)).toMatchObject({ chip: "", ready: false });
+  });
+
   it("past meal with missing ingredients has no chip", async () => {
     const db = getDb();
     const m = await newMeal({ name: "אתמול", date: "03/12/2026" });

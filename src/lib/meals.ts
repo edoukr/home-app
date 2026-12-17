@@ -456,7 +456,8 @@ export async function loadMealList(db: Db, now: Date = new Date()): Promise<{ up
   const [meals, items] = await Promise.all([listMeals(db), listItems(db)]);
   // A past meal has nothing left to buy, so it gets no chip.
   const row = (m: Meal, isPast: boolean): MealRow => {
-    const c = isPast ? { text: "", ready: false } : chipText(m, pantryFor(m, meals, items, now));
+    // No tag before any dish: an empty meal is obvious without one.
+    const c = isPast || m.dishes.length === 0 ? { text: "", ready: false } : chipText(m, pantryFor(m, meals, items, now));
     return { id: m.id, name: m.name, line: mealLine(m, todayIso(now)), chip: c.text, ready: c.ready, cost: m.cost ? formatShekel(m.cost) : "" };
   };
   const { upcoming, past } = splitMeals(meals, now);
