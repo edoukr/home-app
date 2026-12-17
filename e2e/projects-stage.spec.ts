@@ -45,6 +45,9 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await page.getByRole("button", { name: "לסמן את המשימות כבוצעות" }).click();
   await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await expect(page.getByTestId("project-toast")).toContainText("הפרויקט הושלם");
+  // A toast with undo stays past the old 10 s timeout.
+  await page.waitForTimeout(11_000);
+  await expect(page.getByTestId("project-toast")).toBeVisible();
   await page.getByTestId("project-toast").getByRole("button", { name: "ביטול" }).click();
   await expect(page.getByTestId("status-line")).toContainText("בעבודה");
 
