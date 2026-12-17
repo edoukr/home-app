@@ -34,3 +34,63 @@ test("שלי: my photo on home opens my own page, with my name, connections and 
   await page.getByRole("link", { name: "→ כל החדרים" }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("שלי → מראה: light, dark or like the phone, kept on the next page", async ({ page }) => {
+  await signIn(page, "partner@example.com");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/me");
+  const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const theme = page.getByTestId("me-theme");
+  await expect(theme.getByRole("heading", { name: "מראה" })).toBeVisible();
+  await expect(page.getByTestId("theme-system")).toHaveAttribute("aria-pressed", "true");
+  const light = await paper();
+
+  await page.getByTestId("theme-dark").click();
+  await expect(page.getByTestId("theme-dark")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByTestId("me-theme-status")).toHaveText("נשמר");
+  const dark = await paper();
+  expect(dark).not.toBe(light);
+  await checkLayout(page);
+
+  // The next page paints dark from the server, though the phone is light.
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await paper()).toBe(dark);
+
+  // "בהיר" wins over a dark phone.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/me");
+  await page.getByTestId("theme-light").click();
+  await expect(page.getByTestId("me-theme-status")).toHaveText("נשמר");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await paper()).toBe(light);
+
+  // Back to like the phone: no picked theme, the phone's dark shows.
+  await page.getByTestId("theme-system").click();
+  await expect(page.getByTestId("me-theme-status")).toHaveText("נשמר");
+  await page.reload();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+  expect(await paper()).toBe(dark);
+});
+
+test("a theme picked on another phone reaches this one through the home screen", async ({ page, context }) => {
+  await signIn(page, "partner@example.com");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/me");
+  await page.getByTestId("theme-dark").click();
+  await expect(page.getByTestId("me-theme-status")).toHaveText("נשמר");
+
+  // A second phone: same sign-in, no theme cookie.
+  await context.clearCookies({ name: "theme" });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/me");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByTestId("theme-dark")).toHaveAttribute("aria-pressed", "true");
+
+  // Leave it like the phone for the other tests.
+  await page.getByTestId("theme-system").click();
+  await expect(page.getByTestId("me-theme-status")).toHaveText("נשמר");
+});

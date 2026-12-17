@@ -9,6 +9,8 @@ export type User = {
   lastSeenAt?: string;
   /** Home screen buttons this person hid (see home-actions.ts). */
   homeHidden?: string[];
+  /** Light, dark or like the phone (see theme.ts). */
+  theme?: "system" | "light" | "dark";
 };
 
 /** The name to show: the display name if set, else the first word of the Google name, else the email start. */
@@ -33,6 +35,7 @@ export async function recordSignIn(db: Db, email: string, name: string | null | 
     ...(prev?.displayName ? { displayName: prev.displayName } : {}),
     ...(prev?.lastSeenAt ? { lastSeenAt: prev.lastSeenAt } : {}),
     ...(prev?.homeHidden ? { homeHidden: prev.homeHidden } : {}),
+    ...(prev?.theme ? { theme: prev.theme } : {}),
   });
 }
 

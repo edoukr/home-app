@@ -8,6 +8,7 @@ import type { Line } from "@/lib/manage";
 import { loadRiseupAccount } from "@/lib/riseup-run";
 import { ageText, buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
 import { SOURCE_NAMES } from "@/lib/sync-log";
+import { cleanTheme, type Theme } from "@/lib/theme";
 import { firstName, type User } from "@/lib/users";
 
 /** Hosts a profile photo may come from: Google account photos only. */
@@ -82,6 +83,8 @@ export type MeView = {
   name: string;
   connections: Line[];
   hidden: HomeAction[];
+  /** My saved look: light, dark or like the phone. */
+  theme: Theme;
 };
 
 /** Everything "שלי" shows, read in one parallel step. */
@@ -96,5 +99,6 @@ export async function loadMeView(db: Db, email: string, sessionName: string | nu
     name: firstName(sessionName || user?.name, email, user?.displayName),
     connections: myConnections({ lines: buildConnections(runs, now), email, riseupOn, riseupOwner: riseup.owner, gmail: gmail.state, now }),
     hidden: cleanHidden(user?.homeHidden),
+    theme: cleanTheme(user?.theme),
   };
 }
