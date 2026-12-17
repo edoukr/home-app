@@ -7,6 +7,7 @@ import {
   ignoredFlash,
   ignoredManyFlash,
   MAX_UNDO_IDS,
+  MAX_UNDO_CHARS,
   encodeFlash,
   flashShownOn,
   monthHref,
@@ -108,10 +109,18 @@ describe("ignoredManyFlash (#1148)", () => {
   it("too many for the cookie: no undo", () => {
     const many = Array.from({ length: MAX_UNDO_IDS + 1 }, (_, i) => t(`t${i}`, 100));
     expect(ignoredManyFlash(many)?.unignoreAll).toBeUndefined();
+    // Long ids: the cookie would pass 4KB, so no undo even under the count.
+    const long = Array.from({ length: 60 }, (_, i) => t(`${i}`.padStart(40, "x"), 100));
+    const f = ignoredManyFlash(long)!;
+    expect(f.unignoreAll).toBeUndefined();
+    expect(f.text).toBe("התעלמנו מ־60 תנועות · ₪60");
+    const ok = ignoredManyFlash(long.slice(0, 30))!;
+    expect(ok.unignoreAll).toHaveLength(30);
+    expect(encodeFlash(ok).length).toBeLessThan(4000);
   });
   it("rejects a bad id list", () => {
     const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
-    for (const unignoreAll of ["a", [], ["a", "b/c"], ["a", 5], Array.from({ length: MAX_UNDO_IDS + 1 }, (_, i) => `t${i}`)]) {
+    for (const unignoreAll of ["a", [], ["a", "b/c"], ["a", 5], Array.from({ length: Math.ceil(MAX_UNDO_CHARS / 43) + 1 }, (_, i) => `${i}`.padStart(40, "x")), Array.from({ length: MAX_UNDO_IDS + 1 }, (_, i) => `t${i}`)]) {
       expect(parseFlash(enc({ text: "x", unignoreAll }))).toBeUndefined();
     }
   });

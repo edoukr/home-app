@@ -76,6 +76,9 @@ export function ignoredFlash(id: string, business: string, amount: string): Flas
 
 /** The most ids one "ביטול" carries in the cookie. More than that: the toast has no undo. */
 export const MAX_UNDO_IDS = 100;
+/** The most characters of ids in the cookie, so it stays well under the browser's 4KB limit after base64. */
+export const MAX_UNDO_CHARS = 1800;
+const undoChars = (ids: string[]) => ids.reduce((sum, id) => sum + id.length + 3, 0);
 
 /** After ignoring picked rows: one row reads like a single ignore; more read "התעלמנו מ־3 תנועות · ₪120". */
 export function ignoredManyFlash(txs: { id: string; businessName: string; amount: number }[]): Flash | undefined {
@@ -83,7 +86,8 @@ export function ignoredManyFlash(txs: { id: string; businessName: string; amount
   if (txs.length === 1) return ignoredFlash(txs[0].id, txs[0].businessName, formatShekel(txs[0].amount));
   const total = txs.reduce((sum, tx) => sum + tx.amount, 0);
   const flash: Flash = { text: `התעלמנו מ־${txs.length} תנועות · ${formatShekel(total)}` };
-  if (txs.length <= MAX_UNDO_IDS) flash.unignoreAll = txs.map((tx) => tx.id);
+  const ids = txs.map((tx) => tx.id);
+  if (ids.length <= MAX_UNDO_IDS && undoChars(ids) <= MAX_UNDO_CHARS) flash.unignoreAll = ids;
   return flash;
 }
 
@@ -123,7 +127,7 @@ export function parseFlash(raw: string | null | undefined): Flash | undefined {
     }
     if (unignoreAll !== undefined) {
       if (!Array.isArray(unignoreAll) || unignoreAll.length === 0 || unignoreAll.length > MAX_UNDO_IDS) return undefined;
-      if (!unignoreAll.every(okUndoId)) return undefined;
+      if (!unignoreAll.every(okUndoId) || undoChars(unignoreAll) > MAX_UNDO_CHARS) return undefined;
       flash.unignoreAll = unignoreAll;
     }
     return flash;
