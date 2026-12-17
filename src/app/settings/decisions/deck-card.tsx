@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { GAINS_LABEL, GAINS_TEXT, LETTERS, isFinal, pickText, type DeckSection, type Pick } from "@/lib/deck";
+import { GAINS_LABEL, GAINS_TEXT, LETTERS, TEXT_MAX, isFinal, pickText, type DeckSection, type Pick } from "@/lib/deck";
 import { decideAction, type DecideState } from "./actions";
 
-/** One proposal: why, who gains, pictures, sources, and the options to tap. */
-export function DeckCard({ deck, section: s, pick }: { deck: string; section: DeckSection; pick?: Pick }) {
+/** One proposal: why, who gains, pictures, sources, the options to tap, and an answer in words. */
+export function DeckCard({ deck, section: s, pick, onPick }: { deck: string; section: DeckSection; pick?: Pick; onPick?: () => void }) {
   const [state, action, pending] = useActionState<DecideState, FormData>(decideAction, {});
   const final = isFinal(pick);
   const titleId = `deck-${s.issue}`;
@@ -68,7 +68,7 @@ export function DeckCard({ deck, section: s, pick }: { deck: string; section: De
       )}
 
       <h3 className="deck-label">אפשרויות</h3>
-      <form action={action} className="deck-form">
+      <form action={action} className="deck-form" onSubmit={onPick}>
         <input type="hidden" name="deck" value={deck} />
         <input type="hidden" name="issue" value={s.issue} />
         <div className="deck-options" role="group" aria-label="אפשרויות">
@@ -88,6 +88,20 @@ export function DeckCard({ deck, section: s, pick }: { deck: string; section: De
             </button>
           ))}
         </div>
+        <details className="deck-words" open={pick?.pick === "text" || undefined}>
+          <summary className="text-button">לענות במילים</summary>
+          <textarea
+            name="text"
+            aria-label="תשובה במילים"
+            rows={3}
+            maxLength={TEXT_MAX}
+            defaultValue={pick?.pick === "text" ? pick.text : undefined}
+            disabled={pending}
+          />
+          <button type="submit" name="choice" value="text" className="button" disabled={pending}>
+            לשלוח תשובה
+          </button>
+        </details>
         <div className="deck-other">
           <button type="submit" name="choice" value="no" className="button button-quiet" disabled={pending} aria-pressed={pick?.pick === "no"}>
             לא לבנות

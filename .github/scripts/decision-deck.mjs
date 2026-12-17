@@ -133,6 +133,12 @@ export function route(f) {
   return inPicture?.[1] ?? null;
 }
 
+/** The proposal's type for the deck's filter, from its labels: design, ux, dev or other. */
+export function kind(issue) {
+  const names = (issue.labels ?? []).map((l) => (typeof l === "string" ? l : l?.name));
+  return ["design", "ux", "dev"].find((k) => names.includes(k)) ?? "other";
+}
+
 const noPicture = (picture) => /^\s*(none|no visible change|אין)\b/i.test(picture ?? "");
 
 /**
@@ -169,6 +175,7 @@ export function parseProposal(issue) {
     options: opts,
     howToTell: f.howToTell || undefined,
     rule,
+    kind: kind(issue),
     route: none ? undefined : path,
     mock: none ? undefined : { target: (f.target ?? "").split("\n")[0].trim() || "main", html: mock },
   };

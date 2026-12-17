@@ -51,9 +51,9 @@ function deck(id) {
     createdAt: `${id}T05:00:00.000Z`,
     waiting: 3,
     sections: [
-      section(9001, "מחיקת מטלה: ביטול במקום אישור", { route: "/chores/all", today: "9001-today.png", mock: "9001-mock.png" }),
-      section(9002, "שינוי כלל: שמות במטלות", { gains: "dafna", rule: 2 }),
-      section(9003, "חיפוש במזווה למעלה", { gains: "edo" }),
+      section(9001, "מחיקת מטלה: ביטול במקום אישור", { kind: "ux", route: "/chores/all", today: "9001-today.png", mock: "9001-mock.png" }),
+      section(9002, "שינוי כלל: שמות במטלות", { kind: "design", gains: "dafna", rule: 2 }),
+      section(9003, "חיפוש במזווה למעלה", { kind: "dev", gains: "edo" }),
     ],
   };
 }

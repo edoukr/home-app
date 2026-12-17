@@ -14,6 +14,7 @@ import {
   oldDecks,
   options,
   parseProposal,
+  kind,
   plan,
   route,
   shotNames,
@@ -145,6 +146,7 @@ describe("parseProposal", () => {
       mock: { target: "main ul", html: "<li>Toast <b>בוטל</b></li>" },
       howToTell: 'no "I deleted it by mistake" feedback.',
       rule: undefined,
+      kind: "ux",
     });
     expect(s.options.map((o) => o.key)).toEqual(["A", "B", "C"]);
     expect(s.basedOn).toHaveLength(3);
@@ -156,6 +158,15 @@ describe("parseProposal", () => {
     expect(s.route).toBeUndefined();
     expect(s.mock).toBeUndefined();
     expect(s.rule).toBe(2);
+    expect(s.kind).toBe("dev");
+  });
+
+  it("takes its type from the labels", () => {
+    expect(kind(issue(1, ["proposal", "dev", "design"]))).toBe("design");
+    expect(kind(issue(1, ["proposal", "ux"]))).toBe("ux");
+    expect(kind(issue(1, ["proposal"]))).toBe("other");
+    expect(kind({ labels: ["dev"] })).toBe("dev");
+    expect(kind({})).toBe("other");
   });
 
   it("takes the Hebrew deck title when there is one", () => {
