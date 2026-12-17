@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import { INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR, PROTOCOL_VERSIONS, SERVER_INFO, ToolError, describeTool, handleMcp, parseBody, type Tool } from "./mcp-server";
-import { TOOLS } from "./mcp-tools";
 
 const ctx = { db: createMemoryDb(), email: "edo@example.com", now: new Date("2026-12-17T21:00:00Z") };
 
@@ -59,6 +58,12 @@ describe("handleMcp", () => {
     const r = await handleMcp(rpc("tools/call", { name: "echo", arguments: { text: "שלום" } }), [echo], ctx);
     const out = { text: "שלום", email: "edo@example.com" };
     expect(r.body).toMatchObject({ result: { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out } });
+    expect(r.wrote).toBeUndefined();
+  });
+
+  it("marks a write so the pages refresh", async () => {
+    const r = await handleMcp(rpc("tools/call", { name: "echo", arguments: { text: "x" } }), [{ ...echo, readOnly: false }], ctx);
+    expect(r.wrote).toBe(true);
   });
 
   it("wraps a non-object result and accepts missing arguments", async () => {
@@ -89,7 +94,4 @@ describe("handleMcp", () => {
     }
   });
 
-  it("has no tools yet", () => {
-    expect(TOOLS).toEqual([]);
-  });
 });
