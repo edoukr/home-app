@@ -73,6 +73,32 @@ a { color: inherit; }
   margin: 8px 0 6px;
 }
 
+/* Home title row: "היי <שם>" and my photo at the inline-end, which opens "שלי". */
+.greeting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.greeting-row .greeting { min-width: 0; }
+.greeting-me { flex: none; display: grid; place-items: center; min-width: 48px; min-height: 48px; border-radius: 50%; }
+
+/* A person's photo, round, or their first letter on ink. Not decoration: it is the person. */
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  object-fit: cover;
+  background: var(--paper);
+}
+.avatar[data-size="large"] { inline-size: 72px; block-size: 72px; }
+.avatar-letter { background: var(--ink); color: var(--paper); font-weight: 700; font-size: 1.1rem; }
+.avatar-letter[data-size="large"] { font-size: 2rem; }
+
+/* "שלי": photo, name and email at the top. */
+.me-card { display: flex; align-items: center; gap: 16px; margin: 20px 0 8px; }
+.me-who { display: grid; gap: 2px; min-width: 0; }
+.me-who strong { font-size: 1.4rem; overflow-wrap: anywhere; }
+.me-who span { color: var(--ink-soft); overflow-wrap: anywhere; text-align: start; }
+
 .lede {
   color: var(--ink-soft);
   margin: 0 0 28px;

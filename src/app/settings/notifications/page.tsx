@@ -13,7 +13,7 @@ export default async function NotificationsPage() {
   const prefs = await loadPrefs(getDb(), email);
   return (
     <main>
-      <BackLink href="/settings" />
+      <BackLink href="/me" />
       <header className="room-header" data-paint="sky">
         <h1>התראות</h1>
         <p>הודעות לטלפון, רק כשיש משהו שחשוב לדעת</p>

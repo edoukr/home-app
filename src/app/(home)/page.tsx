@@ -14,6 +14,7 @@ import { dismissConnectLineAction } from "../gmail-prompt-actions";
 import { FloorPlan } from "../floor-plan";
 import { OneTimeNote } from "../one-time-note";
 import { ReceiptPhoto } from "../capture/receipt-photo";
+import { Avatar } from "../avatar";
 
 type Props = { searchParams: Promise<{ gmail?: string }> };
 
@@ -52,7 +53,13 @@ export default async function Home({ searchParams }: Props) {
 
   return (
     <main>
-      <h1 className="greeting" data-testid="home-greeting">{name ? `היי ${name}` : "היי"}</h1>
+      <div className="greeting-row">
+        <h1 className="greeting" data-testid="home-greeting">{name ? `היי ${name}` : "היי"}</h1>
+        {/* My own page: photo, name, connections, home buttons. */}
+        <Link href="/me" className="greeting-me" aria-label="שלי" data-testid="home-me">
+          <Avatar name={name ?? ""} image={session?.user?.image} />
+        </Link>
+      </div>
       {/* What needs you comes first, above the rooms. */}
       {pending > 0 && (
         <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">

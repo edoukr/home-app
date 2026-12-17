@@ -25,7 +25,7 @@ export default async function GmailPage({ searchParams }: Props) {
   return (
     <main>
       {/* After the Google round trip history has an extra copy of this page, so link instead of going back. */}
-      <BackLink href="/settings" noHistory={Boolean(message)} />
+      <BackLink href="/me" noHistory={Boolean(message)} />
       <header className="room-header" data-paint="sky">
         <h1>מייל</h1>
         <p>חשבוניות מהמייל שלך, רק משולחים של חנויות</p>
