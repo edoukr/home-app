@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { attentionLine, budgetText, warnText, connectionRows, loadManageView, pendingLine, MAX_ATTENTION } from "./manage";
+import { itemsText, peopleFrom, fetchManageData, attentionLine, budgetText, warnText, connectionRows, loadManageView, pendingLine, MAX_ATTENTION } from "./manage";
 import { buildConnections } from "./sync-history";
 import type { SyncRun } from "./sync-log";
 
@@ -96,7 +96,7 @@ describe("loadManageView", () => {
       ["מקומות קנייה", "0", "/settings/stores?from=%2Fsettings"],
       ["תקציב חודשי", "לא הוגדר", "/expenses/budgets?from=%2Fsettings"],
       ["רשימת קניות", "מזהירה 3 ימים לפני", "/settings/shopping"],
-      ["פריטים במלאי", "0 ידועים, 0 עוד לומדים", "/settings/learned"],
+      ["פריטים במלאי", "0 פריטים", "/settings/learned"],
     ]);
     expect(view.logs.map((r) => [r.title, r.href])).toEqual([
       ["פעולות", "/settings/audit"],
@@ -138,6 +138,31 @@ describe("loadManageView", () => {
     const view = await loadManageView(db, "עדו", true, NOW);
     expect(view.attention).toEqual([]);
     expect(view.connections[0]).toMatchObject({ title: "רייזאפ · עדו", text: "עודכן לפני 20 דק׳" });
+  });
+  it("the pantry row is the item count, with no use history read", async () => {
+    const db = createMemoryDb();
+    await db.repo("inventory").set("i1", { name: "חלב" } as never);
+    await db.repo("inventory").set("i2", { name: "ביצים" } as never);
+    expect((await fetchManageData(db)).itemCount).toBe(2);
+    const view = await loadManageView(db, "עדו", false, NOW);
+    expect(view.home[3].text).toBe("2 פריטים");
+  });
+  it("itemsText", () => {
+    expect(itemsText(0)).toBe("0 פריטים");
+    expect(itemsText(1)).toBe("פריט אחד");
+    expect(itemsText(14)).toBe("14 פריטים");
+  });
+  it("peopleFrom: me, sorted people and my hidden buttons from one list", () => {
+    const users = [
+      { id: "b@x.com", name: "Bob Z" },
+      { id: "a@x.com", name: "Ann Y", displayName: "אנה", homeHidden: ["receipt", "zzz", "expense"] },
+    ];
+    expect(peopleFrom(users, "a@x.com")).toEqual({
+      me: "אנה",
+      people: [{ email: "a@x.com", name: "אנה" }, { email: "b@x.com", name: "Bob" }],
+      hidden: ["expense", "receipt"],
+    });
+    expect(peopleFrom([], "new@x.com")).toEqual({ me: "new", people: [], hidden: [] });
   });
   it("pendingLine", () => {
     expect(pendingLine(1)).toBe("תנועה אחת מהבנק לאישור");

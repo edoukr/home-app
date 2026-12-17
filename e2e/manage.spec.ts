@@ -16,7 +16,7 @@ test("ניהול: grouped by task, values on the rows, version in ניטור", a
   const house = page.getByTestId("home-settings");
   await expect(house.getByTestId("home-budgets")).toContainText(/₪[\d,.]+|לא הוגדר/);
   await expect(house.getByTestId("home-shopping")).toContainText(/מזהירה (\d+ ימים|יום אחד) לפני/);
-  await expect(house.getByTestId("home-learned")).toContainText("ידועים");
+  await expect(house.getByTestId("home-learned")).toContainText(/\d+ פריטים|פריט אחד/);
   const logs = page.getByTestId("logs");
   for (const name of ["פעולות", "היסטוריית עדכונים", "ניטור"]) await expect(logs.getByRole("link", { name })).toBeVisible();
   await expect(page.getByRole("link", { name: "פרטיות" })).toHaveAttribute("href", "/privacy");

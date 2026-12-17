@@ -4,7 +4,10 @@ import { loadBudgets, totalBudget } from "@/lib/budgets";
 import { formatShekel } from "@/lib/expense-month";
 import { withFrom } from "@/lib/nav";
 import { loadGmailView, type GmailView } from "@/lib/gmail-accounts";
-import { loadSettingsPage } from "@/lib/settings-info";
+import { listItems } from "@/lib/inventory";
+import { loadSettings } from "@/lib/settings";
+import { cleanHidden, type HomeAction } from "@/lib/home-actions";
+import { userName, type Payer, type User } from "@/lib/users";
 import type { Store } from "@/lib/stores";
 import { ageText, buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
 import { SOURCE_NAMES, accountLabel, sourceText, type Source } from "@/lib/sync-log";
@@ -101,14 +104,51 @@ export function connectionRows(
 
 /** Everything ניהול shows, in the order it shows it. `me` is the viewer's first name. */
 export async function loadManageView(db: Db, me: string, riseupOn: boolean, now: Date = new Date(), email = ""): Promise<ManageView> {
-  const [runs, pending, stores, page, budgets, gmail] = await Promise.all([
+  return buildManageView(await fetchManageData(db, email), me, riseupOn, now);
+}
+
+export type ManageData = {
+  runs: Awaited<ReturnType<typeof loadRuns>>;
+  pending: number;
+  stores: Store[];
+  settings: Awaited<ReturnType<typeof loadSettings>>;
+  itemCount: number;
+  budgets: Awaited<ReturnType<typeof loadBudgets>>;
+  gmail: GmailView | undefined;
+};
+
+/** One parallel read of everything ניהול shows (no use history: the item row is only a count). */
+export async function fetchManageData(db: Db, email = ""): Promise<ManageData> {
+  const [runs, pending, stores, settings, items, budgets, gmail] = await Promise.all([
     loadRuns(db),
     countPending(db),
     db.repo<Store>("stores").list(),
-    loadSettingsPage(db, now),
+    loadSettings(db),
+    listItems(db),
     loadBudgets(db),
     email ? loadGmailView(db, email) : undefined,
   ]);
+  return { runs, pending, stores, settings, itemCount: items.length, budgets, gmail };
+}
+
+/** The viewer's shown name, the people list and the viewer's hidden home buttons, from one users read. */
+export function peopleFrom(users: readonly User[], email: string): { me: string; people: Payer[]; hidden: HomeAction[] } {
+  const sorted = [...users].sort((a, b) => a.id.localeCompare(b.id));
+  const mine = sorted.find((u) => u.id === email);
+  return {
+    me: userName(mine ?? { id: email, name: "" }),
+    people: sorted.map((u) => ({ email: u.id, name: userName(u) })),
+    hidden: cleanHidden(mine?.homeHidden),
+  };
+}
+
+/** "14 פריטים". */
+export function itemsText(n: number): string {
+  return n === 1 ? "פריט אחד" : `${n} פריטים`;
+}
+
+export function buildManageView(data: ManageData, me: string, riseupOn: boolean, now: Date): ManageView {
+  const { runs, pending, stores, settings, itemCount, budgets, gmail } = data;
   const lines = buildConnections(runs, now);
   const attention: Line[] = [];
   if (pending > 0) {
@@ -118,18 +158,17 @@ export async function loadManageView(db: Db, me: string, riseupOn: boolean, now:
     const line = attentionLine(c, me, now);
     if (line) attention.push(line);
   }
-  const { known, learning } = page.learned;
   return {
     attention: attention.slice(0, MAX_ATTENTION),
     connections: connectionRows(lines, me, riseupOn, now, gmail?.state),
     home: [
       { key: "stores", title: "מקומות קנייה", text: String(stores.length), href: withFrom("/settings/stores", "/settings"), failed: false },
       { key: "budgets", title: "תקציב חודשי", text: budgetText(totalBudget(budgets)), href: withFrom("/expenses/budgets", "/settings"), failed: false },
-      { key: "shopping", title: "רשימת קניות", text: warnText(page.settings.soonDays), href: "/settings/shopping", failed: false },
+      { key: "shopping", title: "רשימת קניות", text: warnText(settings.soonDays), href: "/settings/shopping", failed: false },
       {
         key: "learned",
         title: "פריטים במלאי",
-        text: `${known.length} ידועים, ${learning.length} עוד לומדים`,
+        text: itemsText(itemCount),
         href: "/settings/learned",
         failed: false,
       },

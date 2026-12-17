@@ -4,10 +4,9 @@ import { signOut } from "@/auth";
 import { connection } from "next/server";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
-import { loadManageView } from "@/lib/manage";
+import { buildManageView, fetchManageData, peopleFrom } from "@/lib/manage";
 import { riseupConfigured } from "@/lib/riseup";
-import { loadFirstNames, loadPeople } from "@/lib/users";
-import { loadHiddenActions } from "@/lib/home-actions";
+import type { User } from "@/lib/users";
 import { ManageRow } from "./manage-row";
 import { HomeActionsForm } from "./home-actions-form";
 import { PersonForm } from "./person-form";
@@ -16,9 +15,9 @@ export default async function SettingsPage() {
   await connection();
   const email = await requireAdmin();
   const db = getDb();
-  const me = (await loadFirstNames(db, [email]))[email];
-  const view = await loadManageView(db, me, riseupConfigured(process.env), new Date(), email);
-  const [people, hidden] = await Promise.all([loadPeople(db), loadHiddenActions(db, email)]);
+  const [users, data] = await Promise.all([db.repo<User>("users").list(), fetchManageData(db, email)]);
+  const { me, people, hidden } = peopleFrom(users, email);
+  const view = buildManageView(data, me, riseupConfigured(process.env), new Date());
   return (
     <main>
       <BackLink href="/" />
