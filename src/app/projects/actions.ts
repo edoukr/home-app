@@ -11,6 +11,7 @@ import {
   advanceStage,
   addProjectCost,
   addProjectItem,
+  buyProjectItem,
   deleteProject,
   restoreProject,
   restoreProjectCost,
@@ -192,6 +193,16 @@ export async function toggleItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await setItemDone(getDb(), text(formData, "projectId"), text(formData, "id"), formData.get("done") === "true", await email());
   revalidateProject();
+}
+
+/** Ticks a priced to-buy item as bought and logs what was paid as an office expense (#912). Returns an error text, or undefined. */
+export async function buyItemAction(formData: FormData): Promise<string | undefined> {
+  if (!(await signedIn())) return "צריך להתחבר מחדש";
+  const result = await buyProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), text(formData, "amount"), await email());
+  if ("notFound" in result) return GONE_ITEM;
+  if (!result.ok) return result.error;
+  revalidateProject();
+  return undefined;
 }
 
 /** Deletes at once. Returns what was deleted, for the undo toast (undefined when it was already gone). */

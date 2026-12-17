@@ -80,6 +80,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await tasks.getByRole("checkbox", { name: "למדוד את הקיר" }).click();
   await expect(tasks.getByRole("checkbox", { name: "למדוד את הקיר" })).toBeChecked();
   await buy.getByRole("checkbox", { name: "לוח עץ · ₪120" }).click();
+  await buy.getByRole("button", { name: "רק לסמן" }).click();
   await expect(buy.getByRole("checkbox", { name: "לוח עץ · ₪120" })).toBeChecked();
   await expect(page.getByTestId("buy-total")).toContainText("₪15.50");
   await expect(page.getByTestId("planned-text")).toHaveText("צפוי ₪15.50");
@@ -169,6 +170,7 @@ test("a bought item with a price counts as spent without typing it again", async
   await expect(page.getByTestId("bought-cost")).toHaveCount(0);
 
   await buy.getByRole("checkbox", { name: /מדף אלון/ }).click();
+  await buy.getByRole("button", { name: "רק לסמן" }).click();
   await expect(page.getByTestId("bought-cost")).toContainText("מדף אלון · ₪180");
   await expect(page.getByTestId("bought-cost")).toContainText("מהרשימה");
   await expect(page.getByTestId("budget-text")).toHaveText("₪180 מתוך ₪1,000");

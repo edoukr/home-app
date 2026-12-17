@@ -3,7 +3,7 @@ import { buyLabel, costLabel, logProject, logProjectSave, projectSnapshot, taskL
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { dateText, formatDate } from "@/lib/dates";
-import { isTooBigAmount, isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
+import { addExpense, deleteExpense, getExpense, MAX_NOTE_LENGTH as MAX_EXPENSE_NOTE, isTooBigAmount, isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
 
 /** In display order: idea, then in progress, then done. */
 export const STATUSES = ["רעיון", "בעבודה", "הושלם"] as const;
@@ -65,6 +65,8 @@ export type ProjectItem = {
   done: boolean;
   /** Ticked in the cart on the shopping list, not bought yet. */
   checked: boolean;
+  /** The office expense logged when this item was ticked with "כמה שילמנו?" (#912). "" for none. */
+  expenseId?: string;
   createdAt: string;
 };
 
@@ -921,12 +923,46 @@ export function itemFormValues(item: Pick<ProjectItem, "text" | "price" | "store
 export async function setItemDone(db: Db, projectId: string, id: string, done: boolean, actor = ""): Promise<void> {
   const item = await items(db).get(id);
   if (item?.projectId !== projectId) return;
-  await items(db).update(id, { done });
+  await items(db).update(id, done || !item.expenseId ? { done } : { done, expenseId: "" });
+  // Unticking (the undo too) takes back the expense that the tick logged.
+  if (!done && item.expenseId) await removeTickExpense(db, item.expenseId, actor);
   const project = await projects(db).get(projectId);
   if (project && item.done !== done) {
     const action = item.kind === "task" ? (done ? "done" : "undone") : done ? "tick" : "untick";
     await logProject(db, actor, action, project, itemLabel(project, item.kind, item.text));
   }
+}
+
+/** The note of the expense a bought project item logs (#912). */
+export function projectExpenseNote(project: string, item: string): string {
+  return `פרויקט: ${project} · ${item}`.slice(0, MAX_EXPENSE_NOTE);
+}
+
+async function removeTickExpense(db: Db, expenseId: string, actor: string): Promise<void> {
+  const expense = await getExpense(db, expenseId);
+  // Only the expense this tick made: category בית with a project note.
+  if (expense?.category === "בית" && expense.note.startsWith("פרויקט: ")) await deleteExpense(db, expenseId, actor);
+}
+
+export type BuyResult = { ok: true } | { ok: false; error: string } | { notFound: true };
+
+/**
+ * Ticks a to-buy item as bought and logs what was paid as an expense in משרד (#912): category בית, note
+ * "פרויקט: <name> · <item>". The item's price becomes what was paid. Unticking it removes the expense.
+ */
+export async function buyProjectItem(db: Db, projectId: string, id: string, amountText: string, actor = "", now: Date = new Date()): Promise<BuyResult> {
+  const item = await items(db).get(id);
+  const project = await projects(db).get(projectId);
+  if (item?.projectId !== projectId || item.kind !== "buy" || !project) return { notFound: true };
+  if (item.done) return { ok: true };
+  const agorot = parseAmountToAgorot(amountText.trim());
+  if (agorot === undefined) return { ok: false, error: isTooBigAmount(amountText.trim()) ? ERRORS.priceTooBig : ERRORS.price };
+  const added = await addExpense(db, actor, { amount: (agorot / 100).toFixed(2), category: "בית", note: projectExpenseNote(project.name, item.text) }, now);
+  // The amount, category and note were checked above, so the expense is valid.
+  const expenseId = (added as { expense: { id: string } }).expense.id;
+  await items(db).update(id, { done: true, price: agorot, expenseId });
+  await logProject(db, actor, "tick", project, itemLabel(project, item.kind, item.text), [], now);
+  return { ok: true };
 }
 
 /** Only deletes an item that belongs to the given project. */
