@@ -71,7 +71,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   const rowBox = (await shop.boundingBox())!;
   expect(nameBox.height).toBeLessThan(30);
   expect(nameBox.width).toBeGreaterThan(150);
-  expect(rowBox.height).toBeLessThan(150);
+  // With "התעלם" in plain sight (#1148) the chips and the two buttons may take two lines at 320px.
+  expect(rowBox.height).toBeLessThan(170);
   await shot(page, "inbox-320");
   await page.setViewportSize({ width: 412, height: 800 });
   await expect(page.getByTestId("inbox").getByRole("heading", { name: `10/02/${year}` })).toBeVisible();
@@ -99,13 +100,10 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   expect((await bar.boundingBox())!.y).toBeGreaterThan((await rows.first().boundingBox())!.y);
   // The same card now defaults to the last payer chosen for it.
   await expect(rows.filter({ hasText: "קפה" }).getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
-  await food.getByText("⋯").click();
-  // The open menu is in the flow: it does not cover the next row's buttons.
+  // "התעלם" is in plain sight on the row, next to "אישור": no ⋯ menu (#1148).
+  await expect(page.getByTestId("inbox").getByText("⋯")).toHaveCount(0);
   const ignore = food.getByRole("button", { name: /התעלם/ });
-  const nextRow = rows.filter({ hasText: "קפה" }).getByRole("button", { name: /אישור/ });
-  const a = (await ignore.boundingBox())!;
-  const b = (await nextRow.boundingBox())!;
-  expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
+  await expect(ignore).toBeVisible();
   await ignore.click();
   await expect(rows).toHaveCount(1);
   const toast = page.getByTestId("flash-toast");
@@ -114,7 +112,6 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   // Undo puts it back in the inbox; then ignore it again.
   await toast.getByRole("button", { name: "ביטול" }).click();
   await expect(rows).toHaveCount(2);
-  await food.getByText("⋯").click();
   await food.getByRole("button", { name: /התעלם/ }).click();
   await expect(rows).toHaveCount(1);
   await expect(toast).toContainText(/^התעלמנו מ/);
@@ -340,6 +337,73 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(page).toHaveURL(/source=gmail/);
   await expect(page.getByTestId("sync-list").getByText("רייזאפ")).toHaveCount(0);
   await expect(page.locator('[data-testid^="card-riseup"]')).toHaveCount(0);
+});
+
+test("RiseUp: tick several rows, then approve or ignore them together", async ({ page }, testInfo) => {
+  // A past year: an expense dated in the future is not valid, so approve would fail.
+  const year = 2002 + testInfo.retry;
+  const shopName = `סופר שכונתי ${uid()}`;
+  await signIn(page);
+  await page.request.post(`${FAKE}/__expired?on=0`);
+  // Start with an empty inbox: other tests leave rows from their own years.
+  await page.goto("/expenses/inbox");
+  const all = page.getByRole("button", { name: /אישור הכול/ });
+  if (await all.count()) await all.click();
+  await page.request.post(`${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}&twin=1`);
+  expect((await page.request.post("/api/riseup/sync")).status()).toBe(200);
+
+  await page.goto("/expenses/inbox");
+  const rows = page.getByTestId("inbox").getByRole("listitem");
+  const shop = rows.filter({ hasText: shopName });
+  await expect(shop).toHaveCount(2);
+  const bar = page.getByTestId("inbox-actions");
+  // Nothing ticked: the bar approves everything, as before.
+  await expect(bar.getByRole("button", { name: /^אישור הכול/ })).toBeVisible();
+
+  // Tick both rows of the shop: the bar acts on the ticked ones.
+  await shop.nth(0).getByRole("checkbox", { name: /^בחירה:/ }).check();
+  await expect(bar.getByTestId("picked-count")).toHaveText("נבחרה תנועה אחת");
+  await shop.nth(1).getByRole("checkbox", { name: /^בחירה:/ }).check();
+  await expect(bar.getByTestId("picked-count")).toHaveText("נבחרו 2 תנועות");
+  await expect(bar.getByRole("button", { name: "אישור (2)" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "התעלם (2)" })).toBeVisible();
+  // The primary button is the last thing above the bottom nav.
+  expect((await bar.boundingBox())!.y).toBeGreaterThan((await shop.nth(1).boundingBox())!.y);
+  await shot(page, "inbox-picked");
+
+  // Ignore both: one toast with the count and the sum, one "ביטול" for both.
+  await bar.getByRole("button", { name: "התעלם (2)" }).click();
+  await expect(shop).toHaveCount(0);
+  const toast = page.getByTestId("flash-toast");
+  await expect(toast).toContainText("התעלמנו מ־2 תנועות · ₪111.10");
+  await toast.getByRole("button", { name: "ביטול" }).click();
+  await expect(shop).toHaveCount(2);
+  // Nothing stays ticked after the decision.
+  await expect(bar.getByRole("button", { name: /^אישור הכול/ })).toBeVisible();
+
+  // Approve both, each with the category on its own row.
+  const first = shop.filter({ hasText: "₪77.77" });
+  await first.getByLabel(/קטגוריה/).selectOption("בית");
+  await first.getByRole("checkbox", { name: /^בחירה:/ }).check();
+  await shop.filter({ hasText: "₪33.33" }).getByRole("checkbox", { name: /^בחירה:/ }).check();
+  await bar.getByRole("button", { name: "אישור (2)" }).click();
+  await expect(shop).toHaveCount(0);
+  await expect(page.getByTestId("flash-toast")).toContainText("נוספו 2 הוצאות");
+
+  // "בחירת הכול" ticks every row; "ניקוי הבחירה" clears them.
+  await rows.first().getByRole("checkbox").check();
+  await bar.getByRole("button", { name: "בחירת הכול" }).click();
+  for (const box of await page.getByTestId("inbox").getByRole("checkbox").all()) await expect(box).toBeChecked();
+  await bar.getByRole("button", { name: "ניקוי הבחירה" }).click();
+  await expect(page.getByTestId("inbox").getByRole("checkbox", { checked: true })).toHaveCount(0);
+
+  // Leave the inbox empty for other tests.
+  await bar.getByRole("button", { name: /^אישור הכול/ }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  // 77.77 + 33.33 (picked) + 88.88 + 50 (all). The picked one with בית is there.
+  await page.goto(`/expenses?month=${year}-02`);
+  await expect(page.getByTestId("month-total")).toHaveText("₪249.98");
+  await expect(page.locator(".cat-bars li", { hasText: "בית" })).toBeVisible();
 });
 
 // Same file as the sync tests on purpose: they share the fake RiseUp server and the inbox,

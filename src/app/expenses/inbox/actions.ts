@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { approveAll, approveTransaction, rememberPayer, getTransaction, ignoreTransaction, listPending, unignoreTransaction } from "@/lib/bank-inbox";
-import { approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
+import { approveAll, approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
+import { approveChosen, approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
-import { approvedFlash, approvedLanding, ignoredFlash } from "@/lib/expense-flash";
+import { approvedFlash, approvedLanding, ignoredFlash, ignoredManyFlash } from "@/lib/expense-flash";
 import { formatShekel } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
 import { loadOtherUsers, resolvePayer } from "@/lib/users";
@@ -75,4 +75,29 @@ export async function approveAllAction() {
   const flash = approvedFlash(count, dates, todayIso(new Date()));
   await setFlash(flash);
   done(approvedLanding(flash, (await listPending(db)).length));
+}
+
+/** "אישור" on the picked rows: each with the category and payer on its row. */
+export async function approvePickedAction(picked: unknown) {
+  const email = await me();
+  const db = getDb();
+  const others = await loadOtherUsers(db, email);
+  const choices = parseChoices(picked).map((c) => ({ ...c, paidBy: resolvePayer(email, c.paidBy, others) }));
+  const dates = await approveChosen(db, choices);
+  const flash = approvedFlash(dates.length, dates, todayIso(new Date()));
+  await setFlash(flash);
+  done(approvedLanding(flash, (await listPending(db)).length));
+}
+
+/** "התעלם" on the picked rows. One toast, one "ביטול" for all of them. */
+export async function ignorePickedAction(ids: unknown) {
+  await me();
+  await setFlash(ignoredManyFlash(await ignoreMany(getDb(), parsePickedIds(ids))));
+  done();
+}
+
+/** "ביטול" on the toast after ignoring several: they all go back to the inbox. */
+export async function undoIgnoreAllAction(ids: unknown): Promise<void> {
+  await me();
+  if ((await unignoreMany(getDb(), parsePickedIds(ids))) > 0) revalidatePath("/expenses", "layout");
 }

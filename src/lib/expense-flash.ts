@@ -14,6 +14,8 @@ export type Flash = {
   undo?: Expense;
   /** The id of an ignored bank transaction, for "ביטול" (puts it back to pending). */
   unignore?: string;
+  /** The ids of several ignored bank transactions, for one "ביטול" that puts them all back. */
+  unignoreAll?: string[];
 };
 
 /** The month a `from` path shows (`/expenses?month=2026-11`), else the current one. */
@@ -72,6 +74,23 @@ export function ignoredFlash(id: string, business: string, amount: string): Flas
   return { text: `התעלמנו מ${shown} · ${amount}`, unignore: id };
 }
 
+/** The most ids one "ביטול" carries in the cookie. More than that: the toast has no undo. */
+export const MAX_UNDO_IDS = 100;
+/** The most characters of ids in the cookie, so it stays well under the browser's 4KB limit after base64. */
+export const MAX_UNDO_CHARS = 1800;
+const undoChars = (ids: string[]) => ids.reduce((sum, id) => sum + id.length + 3, 0);
+
+/** After ignoring picked rows: one row reads like a single ignore; more read "התעלמנו מ־3 תנועות · ₪120". */
+export function ignoredManyFlash(txs: { id: string; businessName: string; amount: number }[]): Flash | undefined {
+  if (txs.length === 0) return undefined;
+  if (txs.length === 1) return ignoredFlash(txs[0].id, txs[0].businessName, formatShekel(txs[0].amount));
+  const total = txs.reduce((sum, tx) => sum + tx.amount, 0);
+  const flash: Flash = { text: `התעלמנו מ־${txs.length} תנועות · ${formatShekel(total)}` };
+  const ids = txs.map((tx) => tx.id);
+  if (ids.length <= MAX_UNDO_IDS && undoChars(ids) <= MAX_UNDO_CHARS) flash.unignoreAll = ids;
+  return flash;
+}
+
 /** Where to go after a bulk approve: the month when the inbox is empty, else stay and keep sorting. */
 export function approvedLanding(flash: Flash | undefined, left: number): string {
   return flash && left === 0 ? "/expenses" : "/expenses/inbox";
@@ -81,13 +100,15 @@ export function encodeFlash(flash: Flash): string {
   return Buffer.from(JSON.stringify(flash), "utf8").toString("base64url");
 }
 
+const okUndoId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200 && !v.includes("/");
+
 /** Read the cookie back. Anything odd gives undefined. */
 export function parseFlash(raw: string | null | undefined): Flash | undefined {
   if (!raw) return undefined;
   try {
     const data: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
     if (typeof data !== "object" || data === null) return undefined;
-    const { text, href, undo, unignore } = data as Record<string, unknown>;
+    const { text, href, undo, unignore, unignoreAll } = data as Record<string, unknown>;
     if (typeof text !== "string" || !text || text.length > 200) return undefined;
     const flash: Flash = { text };
     if (href !== undefined) {
@@ -101,8 +122,13 @@ export function parseFlash(raw: string | null | undefined): Flash | undefined {
       flash.undo = expense;
     }
     if (unignore !== undefined) {
-      if (typeof unignore !== "string" || !unignore || unignore.length > 200 || unignore.includes("/")) return undefined;
+      if (!okUndoId(unignore)) return undefined;
       flash.unignore = unignore;
+    }
+    if (unignoreAll !== undefined) {
+      if (!Array.isArray(unignoreAll) || unignoreAll.length === 0 || unignoreAll.length > MAX_UNDO_IDS) return undefined;
+      if (!unignoreAll.every(okUndoId) || undoChars(unignoreAll) > MAX_UNDO_CHARS) return undefined;
+      flash.unignoreAll = unignoreAll;
     }
     return flash;
   } catch {

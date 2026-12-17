@@ -979,7 +979,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .inbox-day { font-size: 0.9rem; color: var(--ink-soft); margin: 16px 0 0; }
 .inbox-row { padding: 6px 0; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
 .inbox-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-/* Name + amount take the full first line; chips, approve and ⋯ share the next one. */
+/* Checkbox + name + amount take the full first line; chips, ignore and approve share the next one. */
 .inbox-text, .inbox-meta { display: contents; }
 .inbox-head { flex: 1 0 100%; min-width: 0; display: flex; justify-content: space-between; gap: 12px; }
 .inbox-business { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1003,12 +1003,18 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
   background-repeat: no-repeat;
 }
 [dir="rtl"] .inbox-chip { background-position: 8px 55%, 13px 55%; }
-.inbox-approve { width: auto; min-height: 44px; padding: 0 14px; margin-inline-start: auto; }
-.inbox-more { position: relative; }
-.inbox-more summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
-/* Open: the menu takes its own line, so it pushes the rows below down and never covers them. */
-.inbox-more[open] { flex-basis: 100%; }
-.inbox-more[open] .button { width: max-content; margin-inline-start: auto; }
+.inbox-approve { width: auto; min-height: 44px; padding: 0 14px; }
+/* "התעלם" and "אישור" sit together at the inline-end of the chips line (#1148). */
+.inbox-buttons { display: flex; gap: 8px; margin-inline-start: auto; }
+/* The checkbox: 24px, with a 44px tap area at the start of the name line. */
+.inbox-pick { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-inline-start: -10px; cursor: pointer; }
+.inbox-pick input { width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
+.inbox-head { align-items: center; }
+.inbox-picked { background: var(--paper); border-top: 1.5px solid var(--ink); padding-bottom: 12px; }
+.inbox-picked-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.inbox-picked-head p { margin: 0; font-weight: 700; }
+.inbox-picked-actions { display: flex; gap: 8px; }
+.inbox-picked-actions .button { flex: 1; }
 .sync-status { margin: 0 0 8px; }
 
 /* ---------- Sync runs ---------- */

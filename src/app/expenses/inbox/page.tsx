@@ -7,11 +7,11 @@ import { notFound } from "next/navigation";
 import { defaultPayer, groupByDay, loadAccountPayers, listPending, toInboxRow } from "@/lib/bank-inbox";
 import { knownChoice, loadBusinessChoices } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
-import { CATEGORIES, todayIso } from "@/lib/expenses";
+import { todayIso } from "@/lib/expenses";
 import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
 import { riseupConfigured } from "@/lib/riseup";
 import { FlashToast } from "../flash-toast";
-import { approveAction, approveAllAction, approveKnownAction, ignoreAction } from "./actions";
+import { InboxList } from "./inbox-list";
 
 export default async function InboxPage() {
   await connection();
@@ -45,69 +45,22 @@ export default async function InboxPage() {
           תנועות חדשות יופיעו כאן אחרי הסנכרון.
         </div>
       ) : (
-        <>
-          <div data-testid="inbox">
-            {groupByDay(rows).map((day) => (
-              <section key={day.date}>
-                <h2 className="inbox-day">{day.date}</h2>
-                <ul className="inbox-list">
-                  {day.rows.map((r) => (
-                    <li key={r.id} id={`tx-${r.id}`} className="inbox-row">
-                      {/* React escapes all text here: the names come from the bank. */}
-                      <form action={approveAction} className="inbox-line">
-                        <input type="hidden" name="id" value={r.id} />
-                        <div className="inbox-text">
-                          <div className="inbox-head">
-                            <strong className="inbox-business" title={r.business}>{r.business}</strong>
-                            <strong className="expense-amount">{r.amount}</strong>
-                          </div>
-                          <div className="inbox-meta">
-                            <select name="category" key={choiceOf(r.businessKey)?.category ?? r.category} defaultValue={choiceOf(r.businessKey)?.category ?? r.category} className="inbox-chip" aria-label={`קטגוריה: ${r.business}`}>
-                              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                            </select>
-                            {payers.length > 1 && (
-                              <select
-                                key={choiceOf(r.businessKey)?.paidBy ?? defaultPayer(r.account, remembered, known, me)}
-                                name="paidBy"
-                                defaultValue={choiceOf(r.businessKey)?.paidBy ?? defaultPayer(r.account, remembered, known, me)}
-                                className="inbox-chip" aria-label={`מי שילם: ${r.business}`}>
-                                {payers.map((p) => (
-                                  <option key={p.email} value={p.email}>{p.email === me ? "אני" : p.name}</option>
-                                ))}
-                              </select>
-                            )}
-                            {choiceOf(r.businessKey) && <small>מוכר מהפעם הקודמת</small>}
-                            {r.installment &&<small>{r.installment}</small>}
-                            {r.duplicate && <small>כנראה כבר נרשם</small>}
-                          </div>
-                        </div>
-                        <button type="submit" className="button inbox-approve" aria-label={`אישור: ${r.business}`}>אישור</button>
-                        <details className="inbox-more">
-                          <summary aria-label={`עוד: ${r.business}`}>⋯</summary>
-                          <button type="submit" formAction={ignoreAction} className="button button-quiet" aria-label={`התעלם: ${r.business}`}>
-                            התעלם
-                          </button>
-                        </details>
-                      </form>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-          <div className="shop-finish" data-testid="inbox-actions">
-            {knownCount > 0 && (
-              <form action={approveAllAction}>
-                <button type="submit" className="button button-quiet">אישור הכול ({rows.length})</button>
-              </form>
-            )}
-            <form action={knownCount > 0 ? approveKnownAction : approveAllAction}>
-              <button type="submit" className="button">
-                {knownCount > 0 ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${rows.length})`}
-              </button>
-            </form>
-          </div>
-        </>
+        <InboxList
+          days={groupByDay(rows).map((day) => ({
+            date: day.date,
+            rows: day.rows.map((r) => {
+              const choice = choiceOf(r.businessKey);
+              return {
+                ...r,
+                startCategory: choice?.category ?? r.category,
+                startPayer: choice?.paidBy ?? defaultPayer(r.account, remembered, known, me),
+                known: Boolean(choice),
+              };
+            }),
+          }))}
+          payers={payers.map((p) => ({ email: p.email, label: p.email === me ? "אני" : p.name }))}
+          knownCount={knownCount}
+        />
       )}
       {flash && <FlashToast key={flashRaw} flash={flash} />}
     </main>

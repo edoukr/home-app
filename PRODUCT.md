@@ -119,6 +119,11 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Ignoring a bank transaction** (Edo, 2026-12-16, #871, option A): "התעלם" in the bank inbox shows the same dark toast
   as deleting an expense: "התעלמנו מ<עסק> · <סכום>" with "ביטול". One tap puts the transaction back to pending.
   No separate screen for ignored transactions.
+- **Bank inbox: pick several** (Edo, 2026-12-17, #1148): every row has a checkbox, and "התעלם" sits in plain sight next to
+  "אישור" (no "⋯" menu on the row). With rows ticked, the bottom bar shows "נבחרו N תנועות", "בחירת הכול" / "ניקוי הבחירה",
+  "התעלם (N)" and "אישור (N)". Approve uses each row's own category and payer and remembers them like a single approve.
+  Ignoring several shows one toast "התעלמנו מ־N תנועות · <סכום>" with one "ביטול" for all. With none ticked, the bar
+  stays "אישור הכול" / "אישור כל המוכרים".
 - **Office month screen** (Edo, 2026-12-16, #874, option A): the band is "משרד" only (72px, like every tab). Under the
   tabs, as one centered block: the month switch, the big month total, and the budget line.
 - **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so
