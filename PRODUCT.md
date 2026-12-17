@@ -114,6 +114,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   No separate screen for ignored transactions.
 - **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so
   they never move, with a link under it "להקליד במקום ←" that opens a new expense.
+- **Trends categories** (Edo, 2026-12-16, #872, option A): each row in "קטגוריות" on מגמות is a link with "←" to that
+  category's expenses in the month selected in the chart (`/expenses?month=…&cat=…`). No new screen.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)

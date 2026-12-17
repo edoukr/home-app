@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { monthTitle } from "@/lib/expense-month";
+import { categoryHref, monthTitle } from "@/lib/expense-month";
 import { PERIODS, PERIOD_LABELS, trendsFor, type Period, type TrendExpense } from "@/lib/expense-trends";
 
 /**
@@ -142,6 +142,11 @@ export function TrendsView(props: {
         <ul className="trend-cats">
           {view.categories.map((c) => (
             <li key={c.name} data-testid="trend-cat">
+              <Link
+                href={categoryHref(chosen.month, c.name, thisMonth)}
+                className="trend-cat-link"
+                aria-label={`${c.name}, ${c.total}`}
+              >
               <span className="cat-name">{c.name}</span>
               <svg className="spark" viewBox="0 0 60 20" aria-hidden="true">
                 <polyline points={c.sparkPoints} fill="none" stroke="currentColor" strokeWidth="2" />
@@ -154,6 +159,8 @@ export function TrendsView(props: {
               ) : (
                 <span />
               )}
+              <span className="cat-go" aria-hidden="true">←</span>
+              </Link>
             </li>
           ))}
         </ul>
