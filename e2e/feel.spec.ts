@@ -89,7 +89,8 @@ test.describe("with motion", () => {
   test("a new screen rises in", async ({ page }) => {
     await signIn(page);
     await page.goto("/expenses");
-    const note = page.locator("main > :not(.room-header, .back, .toast, .room-tabs, .plan)").first();
+    // The loading screen (aria-busy) has its own fade-in rows: wait for the real page.
+    const note = page.locator('main:not([aria-busy="true"]) > :not(.room-header, .back, .toast, .room-tabs, .plan)').first();
     await expect(note).toBeAttached();
     expect(await note.evaluate((el) => getComputedStyle(el).animationName)).toBe("rise-in");
   });
@@ -101,7 +102,7 @@ test.describe("with reduced motion", () => {
   test("nothing moves", async ({ page }) => {
     await signIn(page);
     await page.goto("/expenses");
-    const note = page.locator("main > :not(.room-header, .back, .toast, .room-tabs, .plan)").first();
+    const note = page.locator('main:not([aria-busy="true"]) > :not(.room-header, .back, .toast, .room-tabs, .plan)').first();
     await expect(note).toBeAttached();
     expect(await note.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   });
