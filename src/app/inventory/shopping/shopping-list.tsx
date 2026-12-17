@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { POLL_MS, shouldPoll } from "@/lib/shopping-poll";
 import {
   addStatusText,
   checkedCount,
@@ -71,7 +72,7 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
 }
 
 /** One text field: type a name, Enter. No other setup. */
-function AddBox({ suggestions, status, onResult }: { suggestions: string[]; status: string; onResult: (result: AddResult) => void }) {
+function AddBox({ suggestions, status, onResult, onFocusChange }: { suggestions: string[]; status: string; onResult: (result: AddResult) => void; onFocusChange: (focused: boolean) => void }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -110,6 +111,8 @@ function AddBox({ suggestions, status, onResult }: { suggestions: string[]; stat
         autoComplete="off"
         enterKeyHint="done"
         disabled={pending}
+        onFocus={() => onFocusChange(true)}
+        onBlur={() => onFocusChange(false)}
       />
       {error && <small className="field-error" role="alert">{error}</small>}
       {status && <small className="field-hint" role="status">{status}</small>}
@@ -153,7 +156,7 @@ function SaveOffer({ names, onClose }: { names: string[]; onClose: () => void })
 export function ShoppingList({ sections, empty, recent = [], suggestions = [] }: { sections: Section[]; /** Pantry and recent names for the add box. */ suggestions?: string[]; /** Names bought lately, not on the list. */ recent?: string[]; /** What to say when the list is empty. */ empty: { title: string; hint: string } }) {
   const router = useRouter();
   const [shown, tickNow] = useOptimistic(sections, (current, key: string) => toggleLine(current, key));
-  const [, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
   const [openStore, setOpenStore] = useState<string | null>(null);
   const [undo, setUndo] = useState<string | null>(null);
   const [offer, setOffer] = useState<string[]>([]);
@@ -171,6 +174,24 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
     };
   }, [router]);
 
+  // Quiet refresh every 10 seconds while the list is on screen, so the other phone's ticks show up (#778).
+  // Not while a sheet or the add box is in use, and the next poll after a tick is skipped.
+  const typing = useRef(false);
+  const lastTick = useRef<number | null>(null);
+  const state = useRef({ busy: false, saving: false });
+  const busy = openStore !== null || offer.length > 0;
+  useEffect(() => {
+    state.current = { busy, saving };
+  }, [busy, saving]);
+  useEffect(() => {
+    const id = setInterval(() => {
+      const s = state.current;
+      const open = shouldPoll({ visible: document.visibilityState === "visible", focused: document.hasFocus(), busy: s.busy || typing.current, saving: s.saving, lastActionAt: lastTick.current, now: Date.now() });
+      if (open) router.refresh();
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [router]);
+
   // What the last add did, for about 3 seconds.
   useEffect(() => {
     if (!status) return;
@@ -183,13 +204,14 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
     startTransition(async () => {
       // Starting the next trip closes the last trip's undo toast: it would sit on the finish button (#1038).
       setUndo(null);
+      lastTick.current = Date.now();
       tickNow(line.key);
       await checkLineAction(line.key, !line.checked);
     });
 
   return (
     <>
-      <AddBox suggestions={suggestions} status={status} onResult={added} />
+      <AddBox suggestions={suggestions} status={status} onResult={added} onFocusChange={(f) => (typing.current = f)} />
       {recent.length > 0 && (
         <>
         <p className="field-hint recent-label" id="recent-label">קנינו לאחרונה:</p>
