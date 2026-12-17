@@ -290,7 +290,7 @@ test("shopping: when copying fails the list text is shown selected", async ({ pa
     await expect(page.getByText("ההעתקה לא הצליחה")).toBeVisible();
     const box = page.getByRole("textbox", { name: "הטקסט של הרשימה" });
     await expect(box).toBeVisible();
-    await expect(box).toHaveValue(new RegExp(`- ${tea} ×1`));
+    await expect(box).toHaveValue(new RegExp(`- ${tea}$`, "m"));
     await expect(box).toBeFocused();
     await shot(page, "copy-list-text");
   } finally {
@@ -342,8 +342,7 @@ test("shopping: the undo toast stays until closed and 'העתק' text groups by 
     await page.goto("/inventory/shopping");
     await page.getByRole("button", { name: "העתקה כטקסט" }).click();
     await expect(page.getByText("הועתק")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${store}\nאחר\n- ${tea} ×1`);
-
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${store}\nאחר\n- ${tea}`);
     await line(page, tea).click();
     await page.getByTestId(`store-${store}`).getByRole("button", { name: /סיימנו קניות/ }).click();
     await page.getByRole("button", { name: "שמירה" }).click();
@@ -397,12 +396,12 @@ test("shopping: ticking for the next store closes the last trip's undo toast (#1
     await addItem(page, { name: a, store: storeA, want: "1" });
     await addItem(page, { name: b, store: storeB, want: "1" });
     await page.goto("/inventory/shopping");
-    await line(page, `${a} ×1`).click();
+    await line(page, a).click();
     await page.getByTestId(`store-${storeA}`).getByRole("button", { name: /סיימנו קניות/ }).click();
     await page.getByRole("button", { name: "שמירה" }).click();
     const toast = page.getByRole("status").filter({ hasText: "הקנייה נשמרה" });
     await expect(toast).toBeVisible();
-    await line(page, `${b} ×1`).click();
+    await line(page, b).click();
     await expect(toast).toBeHidden();
     await page.getByTestId(`store-${storeB}`).getByRole("button", { name: /סיימנו קניות/ }).click();
     await expect(page.getByRole("button", { name: "שמירה" })).toBeVisible();

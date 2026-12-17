@@ -175,7 +175,8 @@ export function sumQty(parts: readonly { qty: number; unit: Unit }[]): { qty: nu
   return { qty: round2(total), unit };
 }
 
-/** The amount on a shopping line: "×5" for items we count, "2 ק״ג" for a unit. */
+/** The amount on a shopping line: "×5" for items we count, "2 ק״ג" for a unit. A single counted item has none. */
 export function buyLabel(qty: number, unit: Unit): string {
-  return unit === DEFAULT_UNIT ? `×${formatAmount(qty, unit)}` : formatAmount(qty, unit);
+  if (unit !== DEFAULT_UNIT) return formatAmount(qty, unit);
+  return qty === 1 ? "" : `×${formatAmount(qty, unit)}`;
 }
