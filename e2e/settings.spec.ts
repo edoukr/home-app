@@ -98,6 +98,15 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     const uses = page.getByTestId("history").getByRole("listitem");
     await expect(uses).toHaveCount(3);
     await expect(uses.first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · ([01]\d|2[0-3]):[0-5]\d$/);
+    // Every learned row ends with "←"; the item page opens the item in the pantry.
+    await page.goBack();
+    await expect(page.getByTestId("learned").getByRole("link", { name })).toContainText("←");
+    await page.getByTestId("learned").getByRole("link", { name }).click();
+    await shot(page, "item-history-link");
+    await page.getByRole("link", { name: /^לפריט במלאי/ }).click();
+    await expect(page).toHaveURL(/\/inventory\/[^/?]+\?from=/);
+    await expect(page.getByRole("heading", { name: "עריכת פריט", level: 1 })).toBeVisible();
+    await expect(page.getByLabel("שם")).toHaveValue(name);
   } finally {
     await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
