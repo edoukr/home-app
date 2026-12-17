@@ -124,6 +124,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   "התעלם (N)" and "אישור (N)". Approve uses each row's own category and payer and remembers them like a single approve.
   Ignoring several shows one toast "התעלמנו מ־N תנועות · <סכום>" with one "ביטול" for all. With none ticked, the bar
   stays "אישור הכול" / "אישור כל המוכרים".
+- **Home buttons in ניהול → שלי** (Edo, 2026-12-16, #1006, option A): under the title "במסך הבית שלי", three rows
+  (הוספת הוצאה, רשימת קניות, צילום קבלה), each with the same switch as בית חכם at its end; the whole row toggles.
+  No hint line. "נשמר" shows on the row that changed. No chips that look like action buttons.
 - **Office month screen** (Edo, 2026-12-16, #874, option A): the band is "משרד" only (72px, like every tab). Under the
   tabs, as one centered block: the month switch, the big month total, and the budget line.
 - **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so

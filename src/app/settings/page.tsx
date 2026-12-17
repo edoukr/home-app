@@ -57,8 +57,7 @@ export default async function SettingsPage() {
       </ul>
 
       <section aria-labelledby="mine-title" data-testid="mine">
-        <h2 id="mine-title" className="section-title">שלי</h2>
-        <p className="manage-hint">הכפתורים שמופיעים אצלך במסך הבית:</p>
+        <h2 id="mine-title" className="section-title">במסך הבית שלי</h2>
         <HomeActionsForm hidden={hidden} />
         <ul className="manage-list">
           <ManageRow line={{ key: "notifications", title: "התראות", text: "מה מגיע לטלפון שלך", href: "/settings/notifications", failed: false }} testId="mine-notifications" />

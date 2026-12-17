@@ -394,7 +394,7 @@ test("graphs: from the ⋯ sheet; temperatures, ACs and lights over time; a tap 
   const livingAc = page.getByRole("img", { name: "סלון לאורך זמן" });
   const acRow = page.getByTestId("timeline").filter({ has: livingAc });
   await tapAt(page, livingAc, 0.25);
-  await expect(page.getByTestId("graphs-when")).toContainText("אתמול");
+  await expect(page.getByTestId("graphs-when")).toContainText(/אתמול|היום/); // a quarter into 24h is yesterday or today, by the hour
   await expect(acRow.getByTestId("timeline-value")).toHaveText("כבוי");
   await tapAt(page, livingAc, 0.75);
   await expect(acRow.getByTestId("timeline-value")).toHaveText("קירור");
