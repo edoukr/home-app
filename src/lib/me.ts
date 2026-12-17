@@ -5,6 +5,7 @@ import type { Db } from "@/lib/db";
 import { loadGmailView, type GmailView } from "@/lib/gmail-accounts";
 import { cleanHidden, type HomeAction } from "@/lib/home-actions";
 import type { Line } from "@/lib/manage";
+import { claudeConnected } from "@/lib/mcp-connection";
 import { loadRiseupAccount } from "@/lib/riseup-run";
 import { ageText, buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
 import { SOURCE_NAMES } from "@/lib/sync-log";
@@ -85,20 +86,24 @@ export type MeView = {
   hidden: HomeAction[];
   /** My saved look: light, dark or like the phone. */
   theme: Theme;
+  /** My own Claude holds a working token (Claude connector). */
+  claude: boolean;
 };
 
 /** Everything "שלי" shows, read in one parallel step. */
 export async function loadMeView(db: Db, email: string, sessionName: string | null | undefined, riseupOn: boolean, now: Date = new Date()): Promise<MeView> {
-  const [user, runs, gmail, riseup] = await Promise.all([
+  const [user, runs, gmail, riseup, claude] = await Promise.all([
     db.repo<User>("users").get(email),
     loadRuns(db),
     loadGmailView(db, email),
     riseupOn ? loadRiseupAccount(db) : { owner: "", name: "" },
+    claudeConnected(db, email, now),
   ]);
   return {
     name: firstName(sessionName || user?.name, email, user?.displayName),
     connections: myConnections({ lines: buildConnections(runs, now), email, riseupOn, riseupOwner: riseup.owner, gmail: gmail.state, now }),
     hidden: cleanHidden(user?.homeHidden),
     theme: cleanTheme(user?.theme),
+    claude,
   };
 }

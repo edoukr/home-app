@@ -1,14 +1,19 @@
 import { BackLink } from "@/app/back-link";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { auth, signOut } from "@/auth";
 import { Avatar } from "@/app/avatar";
+import { ConfirmAction } from "@/app/confirm-action";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { HomeActionsForm } from "@/app/settings/home-actions-form";
 import { ManageRow } from "@/app/settings/manage-row";
 import { PersonForm } from "@/app/settings/person-form";
 import { getDb } from "@/lib/db";
+import { appOrigin } from "@/lib/app-origin";
 import { loadMeView } from "@/lib/me";
+import { MCP_PATH } from "@/lib/mcp-oauth";
 import { riseupConfigured } from "@/lib/riseup";
+import { disconnectClaudeAction } from "./actions";
 import { ThemeForm } from "./theme-form";
 
 /** "שלי": the signed-in person's own photo, name, connections and home buttons. */
@@ -44,7 +49,17 @@ export default async function MePage() {
       <h2 className="section-title">החיבורים שלי</h2>
       <ul className="manage-list" data-testid="connections">
         {view.connections.map((l) => <ManageRow key={l.key} line={l} testId={`conn-${l.key}`} />)}
+        <ManageRow line={{ key: "claude", title: "Claude", text: view.claude ? "מחובר" : "לא מחובר", href: "", failed: false }} testId="conn-claude" />
       </ul>
+      {view.claude ? (
+        <ConfirmAction action={disconnectClaudeAction} label="נתק את Claude" question="לנתק את Claude? עד חיבור חדש הגישה שלו לאפליקציה נחסמת" confirmLabel="כן, לנתק" />
+      ) : (
+        <p data-testid="claude-how">
+          <small>
+            לחיבור: ב-Claude מוסיפים מחבר מותאם אישית עם הכתובת <span dir="ltr">{`${appOrigin(await requestOrigin())}${MCP_PATH}`}</span>
+          </small>
+        </p>
+      )}
 
       <section aria-labelledby="mine-title" data-testid="mine">
         <h2 id="mine-title" className="section-title">במסך הבית שלי</h2>
@@ -68,4 +83,11 @@ export default async function MePage() {
       </div>
     </main>
   );
+}
+
+/** This request's own origin, for the address to add in Claude (production uses AUTH_URL). */
+async function requestOrigin(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
+  return `${h.get("x-forwarded-proto") ?? "http"}://${host}`;
 }

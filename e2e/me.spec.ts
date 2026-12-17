@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { shot, signIn } from "./helpers";
 import { checkLayout } from "./layout";
@@ -93,4 +94,36 @@ test("a theme picked on another phone reaches this one through the home screen",
   // Leave it like the phone for the other tests.
   await page.getByTestId("theme-system").click();
   await expect(page.getByTestId("me-theme-status")).toHaveText("נשמר");
+});
+
+test("שלי → Claude: shows my own connection and disconnects it", async ({ page }) => {
+  // Connect partner's Claude through the real OAuth flow.
+  const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+  const reg = await page.request.post("/api/mcp/oauth/register", { data: { redirect_uris: [CALLBACK], client_name: "Claude" } });
+  const { client_id } = await reg.json();
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const query = new URLSearchParams({ client_id, redirect_uri: CALLBACK, response_type: "code", code_challenge: challenge, code_challenge_method: "S256", state: "s" });
+  await signIn(page, "partner@example.com");
+  await page.route("https://claude.ai/**", (route) => route.fulfill({ status: 200, body: "ok" }));
+  await page.goto(`/mcp/authorize?${query}`);
+  const sent = page.waitForRequest((r) => r.url().startsWith(CALLBACK));
+  await page.getByRole("button", { name: "לאשר" }).click();
+  const code = new URL((await sent).url()).searchParams.get("code")!;
+  const tokens = await (await page.request.post("/api/mcp/oauth/token", {
+    form: { grant_type: "authorization_code", code, redirect_uri: CALLBACK, client_id, code_verifier: verifier },
+  })).json();
+  const ping = () => page.request.post("/api/mcp", { headers: { Authorization: `Bearer ${tokens.access_token}` }, data: { jsonrpc: "2.0", id: 1, method: "ping" } });
+  expect((await ping()).status()).toBe(200);
+
+  await page.goto("/me");
+  await expect(page.getByTestId("conn-claude")).toContainText("מחובר");
+  await expect(page.getByTestId("claude-how")).toHaveCount(0);
+  await page.getByRole("button", { name: "נתק את Claude" }).click();
+  await page.getByRole("button", { name: "כן, לנתק" }).click();
+
+  await expect(page.getByTestId("conn-claude")).toContainText("לא מחובר");
+  await expect(page.getByTestId("claude-how")).toContainText("/api/mcp");
+  await checkLayout(page);
+  expect((await ping()).status()).toBe(401);
 });
