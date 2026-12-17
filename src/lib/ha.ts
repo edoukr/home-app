@@ -83,3 +83,64 @@ export async function callService(cfg: HaConfig, call: HaCall, fetchFn: FetchFn 
   const res = await request(cfg, path, { method: "POST", body: JSON.stringify(call.data) }, fetchFn);
   return res instanceof Response ? { ok: true } : res;
 }
+
+/**
+ * One recorded state, as `GET /api/history/period` returns it. With `minimal_response`
+ * only the first row of an entity has `entity_id` and attributes; later rows are just
+ * the state and when it changed.
+ */
+export type HaHistoryRow = {
+  entity_id?: string;
+  state: string;
+  attributes?: Record<string, unknown>;
+  last_changed?: string;
+  last_updated?: string;
+};
+
+export type HistoryQuery = {
+  start: Date;
+  end: Date;
+  entities: readonly string[];
+  /** Keep attributes (light brightness, AC target). Off: only states, a much smaller answer. */
+  attributes: boolean;
+};
+
+function isRow(value: unknown): value is HaHistoryRow {
+  const v = value as HaHistoryRow;
+  return !!v && typeof v === "object" && typeof v.state === "string";
+}
+
+/**
+ * The recorded history of some entities (Home Assistant's own recorder), one list per entity,
+ * keyed by entity id. Every change is there, attribute changes too (`significant_changes_only=0`).
+ */
+export async function getHistory(
+  cfg: HaConfig,
+  query: HistoryQuery,
+  fetchFn: FetchFn = fetch,
+): Promise<{ ok: true; history: Record<string, HaHistoryRow[]> } | HaFailure> {
+  if (query.entities.length === 0) return { ok: true, history: {} };
+  const params = new URLSearchParams({
+    filter_entity_id: query.entities.join(","),
+    end_time: query.end.toISOString(),
+    significant_changes_only: "0",
+  });
+  const flags = query.attributes ? "" : "&minimal_response&no_attributes";
+  const path = `/api/history/period/${encodeURIComponent(query.start.toISOString())}?${params}${flags}`;
+  const res = await request(cfg, path, { method: "GET" }, fetchFn);
+  if (!(res instanceof Response)) return res;
+  try {
+    const body: unknown = await res.json();
+    if (!Array.isArray(body)) return { ok: false, reason: "down" };
+    const history: Record<string, HaHistoryRow[]> = {};
+    for (const list of body) {
+      if (!Array.isArray(list)) continue;
+      const rows = list.filter(isRow);
+      const id = rows[0]?.entity_id;
+      if (typeof id === "string") history[id] = rows;
+    }
+    return { ok: true, history };
+  } catch {
+    return { ok: false, reason: "down" };
+  }
+}

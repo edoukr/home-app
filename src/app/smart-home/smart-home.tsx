@@ -322,6 +322,12 @@ export function SmartHome({
             </ul>
           </section>
           <section className="sheet-group">
+            <Link href={withFrom("/smart-home/graphs", "/smart-home")} className="ha-row ha-link">
+              <span className="ha-info">
+                <strong>גרפים</strong>
+              </span>
+              <span aria-hidden="true">←</span>
+            </Link>
             <Link href={withFrom("/media", "/smart-home")} className="ha-row ha-link">
               <span className="ha-info">
                 <strong>סרטים וסדרות</strong>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { callService, getStates, haConfig, type FetchFn } from "./ha";
+import { callService, getHistory, getStates, haConfig, type FetchFn } from "./ha";
 
 const CFG = { url: "https://ha.example", token: "tok" };
 
@@ -85,6 +85,69 @@ describe("callService", () => {
   it("uses the global fetch by default", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("[]", { status: 200 }));
     expect(await callService(CFG, { domain: "light", service: "turn_on", data: {} })).toEqual({ ok: true });
+    spy.mockRestore();
+  });
+});
+
+describe("getHistory", () => {
+  const start = new Date("2026-12-16T10:00:00Z");
+  const end = new Date("2026-12-17T10:00:00Z");
+
+  it("asks for states only when attributes are not needed, and keys the lists by entity", async () => {
+    const fetchFn = respond(200, [
+      [
+        { entity_id: "sensor.a", state: "20.5", last_changed: "2026-12-16T10:00:00Z" },
+        { state: "21", last_changed: "2026-12-16T11:00:00Z" },
+        { nope: true },
+      ],
+      [{ state: "orphan" }],
+      [],
+      "not a list",
+    ]);
+    const res = await getHistory(CFG, { start, end, entities: ["sensor.a", "sensor.b"], attributes: false }, fetchFn);
+    expect(res).toEqual({
+      ok: true,
+      history: {
+        "sensor.a": [
+          { entity_id: "sensor.a", state: "20.5", last_changed: "2026-12-16T10:00:00Z" },
+          { state: "21", last_changed: "2026-12-16T11:00:00Z" },
+        ],
+      },
+    });
+    const url = new URL(vi.mocked(fetchFn).mock.calls[0][0]);
+    expect(decodeURIComponent(url.pathname)).toBe("/api/history/period/2026-12-16T10:00:00.000Z");
+    expect(url.searchParams.get("filter_entity_id")).toBe("sensor.a,sensor.b");
+    expect(url.searchParams.get("end_time")).toBe("2026-12-17T10:00:00.000Z");
+    expect(url.searchParams.get("significant_changes_only")).toBe("0");
+    expect(url.searchParams.has("minimal_response")).toBe(true);
+    expect(url.searchParams.has("no_attributes")).toBe(true);
+  });
+
+  it("keeps attributes when asked", async () => {
+    const fetchFn = respond(200, []);
+    expect(await getHistory(CFG, { start, end, entities: ["light.a"], attributes: true }, fetchFn)).toEqual({ ok: true, history: {} });
+    const url = new URL(vi.mocked(fetchFn).mock.calls[0][0]);
+    expect(url.searchParams.has("minimal_response")).toBe(false);
+    expect(url.searchParams.has("no_attributes")).toBe(false);
+  });
+
+  it("asks nothing for no entities", async () => {
+    const fetchFn = respond(200, []);
+    expect(await getHistory(CFG, { start, end, entities: [], attributes: false }, fetchFn)).toEqual({ ok: true, history: {} });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("passes failures on", async () => {
+    const q = { start, end, entities: ["sensor.a"], attributes: false };
+    expect(await getHistory(CFG, q, respond(401, {}))).toEqual({ ok: false, reason: "auth" });
+    expect(await getHistory(CFG, q, respond(404, {}))).toEqual({ ok: false, reason: "down" });
+    expect(await getHistory(CFG, q, respond(200, { a: 1 }))).toEqual({ ok: false, reason: "down" });
+    expect(await getHistory(CFG, q, respond(200, "<html>"))).toEqual({ ok: false, reason: "down" });
+  });
+
+  it("uses the global fetch by default", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("[]"));
+    expect(await getHistory(CFG, { start, end, entities: ["sensor.a"], attributes: false })).toEqual({ ok: true, history: {} });
     spy.mockRestore();
   });
 });

@@ -164,7 +164,7 @@ export function lastRunText(iso: unknown, now: Date): string {
   return `${dateText(todayIso(when), todayIso(now))} ${clock.format(when)}`;
 }
 
-function num(value: unknown): number | null {
+export function num(value: unknown): number | null {
   const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
@@ -173,12 +173,13 @@ function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
-function nameOf(s: HaState): string {
+/** The Hebrew name, or Home Assistant's own. */
+export function nameOf(s: HaState): string {
   const friendly = s.attributes.friendly_name;
   return NAMES[s.entity_id]?.name ?? (typeof friendly === "string" && friendly ? friendly : s.entity_id);
 }
 
-function roomOf(id: string): RoomKey {
+export function roomOf(id: string): RoomKey {
   return NAMES[id]?.room ?? "other";
 }
 
@@ -197,7 +198,7 @@ function byTableState(states: HaState[]): HaState[] {
   return byTable(states.map((s) => ({ id: s.entity_id, name: s.entity_id, s }))).map((x) => x.s);
 }
 
-const usable = (s: HaState) => s.state !== "unavailable" && s.state !== "unknown";
+export const usable = (s: HaState) => s.state !== "unavailable" && s.state !== "unknown";
 
 function light(s: HaState): LightView {
   const modes = strings(s.attributes.supported_color_modes);

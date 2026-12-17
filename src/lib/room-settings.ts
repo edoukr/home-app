@@ -49,7 +49,15 @@ const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly Settings
   smart: {
     title: "הגדרות הבית החכם",
     back: "/smart-home",
-    groups: [{ title: "עוד", rows: [{ name: "סרטים וסדרות", href: "/media" }] }],
+    groups: [
+      {
+        title: "עוד",
+        rows: [
+          { name: "גרפים", href: "/smart-home/graphs" },
+          { name: "סרטים וסדרות", href: "/media" },
+        ],
+      },
+    ],
   },
 };
 

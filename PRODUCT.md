@@ -156,7 +156,15 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   speed test (Speedtest.net or Fast.com): download and upload in the small line, a calm quality word at the
   end (מהיר מאוד: 100 Mbps and ping up to 30 ms; טוב: 25 Mbps and ping up to 80 ms; else איטי). Tapping it
   opens a sheet: quality, download, upload, ping, and when it was last checked.
-- **"⋯"** sheet: automations (switches), סרטים וסדרות, the Home Assistant connection.
+- **"⋯"** sheet: automations (switches), גרפים, סרטים וסדרות, the Home Assistant connection.
+- **Graphs** (Edo, 2026-12-17, #1151): page `/smart-home/graphs`, "גרפים", opened from the "⋯" sheet. Every
+  metric and state over time, like monitoring graphs. Range: 24 שעות · שבוע. A line chart per kind of sensor
+  (טמפרטורה, לחות, צריכת חשמל: the same readings the rooms show, plus outside; מהירות אינטרנט and פינג from the
+  speed test), at most 4 lines a chart.
+  ACs and lights are timelines (AC by mode; lights painted like the map: bright, dimmed, off). A tap or a drag
+  sideways reads one moment on every chart at once; "חזרה לעכשיו" goes back to the current values.
+  The data is Home Assistant's own recorder, read when the page opens: no copy in Firestore, no job.
+  How far back it goes is the recorder's `purge_keep_days` (10 days by default).
 - The app loads the real plan at runtime from the Firestore doc `settings/house-plan` (field `json`,
   the plan as a JSON string). Tests and e2e use a made-up house. Without a plan there is no map.
   The app sends the per-light scene calls itself (it does not run Home Assistant scripts).

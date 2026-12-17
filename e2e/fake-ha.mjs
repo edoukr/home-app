@@ -5,6 +5,8 @@
 //   POST /__ha/status?code=502            answer every HA call with this status
 //   POST /__ha/lag?ms=1500                devices show a change this late (-1: never, a stuck device)
 //   GET  /__ha/calls                      the service calls seen since the last reset
+//   GET  /api/history/period/<start>      made-up history of the asked entities (see history())
+//   POST /__ha/history?code=404           answer only the history path with this status (a proxy that blocks it)
 import { readFileSync } from "node:fs";
 
 const TOKEN = "e2e-token";
@@ -14,12 +16,14 @@ let states = [];
 let calls = [];
 let status = 200;
 let lag = 0;
+let historyStatus = 200;
 
 function reset() {
   states = JSON.parse(readFileSync(FIXTURE, "utf8"));
   calls = [];
   status = 200;
   lag = 0;
+  historyStatus = 200;
 }
 reset();
 
@@ -64,6 +68,43 @@ function apply(domain, service, data) {
   }
 }
 
+/**
+ * Made-up history from `start` to `end` for the asked entities, shaped like Home Assistant's:
+ * one list per entity, the first row with entity_id. Sensors swing by a degree every 30 minutes,
+ * lights go bright at 40% of the range, dimmed at 60%, off at 80%; ACs start cooling half way.
+ */
+function history(ids, start, end) {
+  const at = (f) => new Date(start + (end - start) * f).toISOString();
+  const out = [];
+  for (const id of ids) {
+    const s = states.find((x) => x.entity_id === id);
+    if (!s) continue;
+    let rows = [];
+    if (id.startsWith("sensor.")) {
+      const base = Number(s.state);
+      if (!Number.isFinite(base)) continue;
+      const step = 30 * 60 * 1000;
+      for (let t = start, i = 0; t <= end; t += step, i++) {
+        rows.push({ state: String(base + (i % 4 === 0 ? 0 : i % 4 === 2 ? 1 : 0.5)), last_changed: new Date(t).toISOString() });
+      }
+    } else if (id.startsWith("light.")) {
+      rows = [
+        { state: "off", attributes: {}, last_changed: at(0) },
+        { state: "on", attributes: { brightness: 255 }, last_changed: at(0.4) },
+        { state: "on", attributes: { brightness: 60 }, last_changed: at(0.4), last_updated: at(0.6) },
+        { state: "off", attributes: {}, last_changed: at(0.8) },
+      ];
+    } else if (id.startsWith("climate.")) {
+      rows = [
+        { state: "off", attributes: {}, last_changed: at(0) },
+        { state: "cool", attributes: { temperature: 24 }, last_changed: at(0.5) },
+      ];
+    }
+    if (rows.length) out.push(rows.map((r, i) => (i === 0 ? { entity_id: id, ...r } : r)));
+  }
+  return out;
+}
+
 /** Handles the request and returns true when it is a Home Assistant path. */
 export async function handleHa(req, res, url) {
   const send = (code, body) => {
@@ -74,6 +115,18 @@ export async function handleHa(req, res, url) {
   if (url.pathname === "/__ha/status") return (status = Number(url.searchParams.get("code") ?? 200)), send(200, { status }), true;
   if (url.pathname === "/__ha/lag") return (lag = Number(url.searchParams.get("ms") ?? 0)), send(200, { lag }), true;
   if (url.pathname === "/__ha/calls") return send(200, calls), true;
+  if (url.pathname === "/__ha/history") return (historyStatus = Number(url.searchParams.get("code") ?? 200)), send(200, { historyStatus }), true;
+
+  const period = url.pathname.match(/^\/api\/history\/period\/(.+)$/);
+  if (period) {
+    if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { message: "unauthorized" }), true;
+    if (status !== 200) return send(status, { message: "fake failure" }), true;
+    if (historyStatus !== 200) return send(historyStatus, { message: "fake history failure" }), true;
+    const start = Date.parse(decodeURIComponent(period[1]));
+    const end = Date.parse(url.searchParams.get("end_time") ?? "");
+    const ids = (url.searchParams.get("filter_entity_id") ?? "").split(",");
+    return send(200, history(ids, start, end)), true;
+  }
 
   const service = url.pathname.match(/^\/api\/services\/([a-z_]+)\/([a-z_]+)$/);
   if (url.pathname !== "/api/states" && !service) return false;
