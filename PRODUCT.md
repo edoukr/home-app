@@ -185,6 +185,12 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
   "+ פריט" at the bottom. (2026-12-12)
 
+## Shopping list refresh (Edo, 2026-12-16, #778)
+- While the קניות tab is open and in focus, the list looks again quietly every 10 seconds, so the other
+  phone's ticks show up. About 6 requests a minute only during shopping; no new infrastructure.
+- It pauses when the app is in the background, while the finish sheet, the save offer or the add box is in
+  use, and for one round after a tick on this phone. The pantry page does not poll.
+
 ## Background loading (Edo, 2026-12-16, #707)
 - The home tab loads the home screen in full (with its numbers) only when a finger touches the tab,
   not in the background on every screen.
