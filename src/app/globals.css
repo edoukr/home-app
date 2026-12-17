@@ -1526,6 +1526,8 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .stage-form, .stage-sheet { margin: 8px 0; }
 .stage-sheet { display: grid; gap: 8px; padding: 8px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .stage-sheet summary { cursor: pointer; text-align: center; list-style: none; }
+.stage-sheet:not([open]) { padding: 0; border: 0; background: none; }
+.stage-sheet summary.button { justify-content: center; }
 .proj-line { margin: 4px 0 8px; }
 
 /* ---------- House book ---------- */

@@ -38,7 +38,11 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await page.locator(".proj-card", { hasText: name }).click();
 
   // Finish: a sheet asks about the open items. Then undo.
-  await page.getByTestId("stage-sheet").locator("summary").click();
+  const sheet = page.getByTestId("stage-sheet");
+  await expect(sheet).toHaveCSS("border-top-width", "0px");
+  await expect(sheet.locator("summary")).toHaveCSS("justify-content", "center");
+  await sheet.locator("summary").click();
+  await expect(sheet).not.toHaveCSS("border-top-width", "0px");
   await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ופריט אחד לקנות");
   await shot(page, "project-finish-sheet");
   await expect(page.getByTestId("stage-sheet-money")).toContainText("לא ייספר כהוצאה");
