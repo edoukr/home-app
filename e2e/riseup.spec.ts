@@ -25,9 +25,9 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 
-  // RiseUp page (from ניהול): update now.
-  await page.goto("/settings");
-  await page.getByRole("link", { name: /^רייזאפ/ }).first().click();
+  // RiseUp page (from "שלי": the house's token is mine): update now.
+  await page.goto("/me");
+  await page.getByTestId("conn-riseup").getByRole("link", { name: /^רייזאפ/ }).click();
   await expect(page).toHaveURL(/\/settings\/riseup$/);
   await expect(page.getByTestId("riseup-status")).toContainText(/עוד לא עודכן|הטוקן תקין/);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
