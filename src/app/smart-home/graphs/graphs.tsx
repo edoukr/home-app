@@ -179,13 +179,18 @@ export function Graphs({ view }: { view: HistoryView }) {
   return (
     <div className="hg">
       <p className="hg-when" role="status" data-testid="graphs-when">
-        <strong>{cursor === null ? "עכשיו" : view.times[cursor]}</strong>
+        <strong>{cursor !== null ? view.times[cursor] : view.live ? "עכשיו" : view.times.at(-1)}</strong>
         {cursor !== null && (
           <button type="button" className="text-button" onClick={() => setCursor(null)}>
-            חזרה לעכשיו
+            {view.live ? "חזרה לעכשיו" : "חזרה לסוף"}
           </button>
         )}
       </p>
+      {view.since && (
+        <p className="hg-since" data-testid="graphs-since">
+          {view.since}
+        </p>
+      )}
 
       {view.charts.map((c) => (
         <LineGraph key={c.key} chart={c} view={view} cursor={cursor} pick={pick} />

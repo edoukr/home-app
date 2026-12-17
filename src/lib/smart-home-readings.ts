@@ -56,12 +56,77 @@ export function roomKindOf(s: Pick<HaState, "entity_id" | "attributes">): RoomMe
   return null;
 }
 
-/** A sensor's reading, or null when it is not a number (unavailable, unknown). */
-export function measureOf(s: HaState, kind: MeasureKind): Measure | null {
-  const value = num(s.state);
-  if (value === null) return null;
+// ---------- Units ----------
+
+/** Megabits per second in one of each speed unit Home Assistant may report. */
+const MBIT: Readonly<Record<string, number>> = {
+  "bit/s": 1e-6,
+  bps: 1e-6,
+  "kbit/s": 1e-3,
+  "Kbit/s": 1e-3,
+  kbps: 1e-3,
+  "Mbit/s": 1,
+  Mbps: 1,
+  "Gbit/s": 1e3,
+  Gbps: 1e3,
+  "B/s": 8e-6,
+  "kB/s": 8e-3,
+  "KB/s": 8e-3,
+  "KiB/s": (8 * 1024) / 1e6,
+  "MB/s": 8,
+  "MiB/s": (8 * 1024 * 1024) / 1e6,
+  "GB/s": 8e3,
+};
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** The sensor's unit, when it has one. */
+export function unitOf(s: Pick<HaState, "attributes">): string | null {
   const unit = s.attributes.unit_of_measurement;
-  return { id: s.entity_id, kind, value, unit: typeof unit === "string" && unit ? unit : DEFAULT_UNIT[kind] };
+  return typeof unit === "string" && unit ? unit : null;
+}
+
+/**
+ * A number in the unit the app shows (°C, Mbit/s, ms), from the unit Home Assistant gives.
+ * An unknown unit, or none, leaves the number as it is. Power keeps its own unit (W, kW).
+ */
+export function toShownUnit(kind: MeasureKind, value: number, unit: string | null): number {
+  switch (kind) {
+    case "temperature":
+      if (unit === "°F" || unit === "F") return round1(((value - 32) * 5) / 9);
+      if (unit === "K") return round1(value - 273.15);
+      return value;
+    case "download":
+    case "upload":
+      return unit && unit in MBIT && MBIT[unit] !== 1 ? round1(value * MBIT[unit]) : value;
+    case "ping":
+      return unit === "s" ? round1(value * 1000) : value;
+    default:
+      return value;
+  }
+}
+
+/** Air in a room of a home is between these, in °C. */
+const INDOOR = { low: 5, high: 40, suspect: 45 };
+
+/**
+ * A room temperature in °C. Some ACs send Fahrenheit for a while under a °C label (59 for 15°):
+ * above 45° a number that is a room temperature once read as °F is taken as °F. Anything else
+ * is kept as it came, so a real reading is never hidden.
+ */
+export function indoorCelsius(value: number): number {
+  if (value <= INDOOR.suspect) return value;
+  const c = round1(((value - 32) * 5) / 9);
+  return c >= INDOOR.low && c <= INDOOR.high ? c : value;
+}
+
+/** A sensor's reading in the unit the app shows, or null when it is not a number (unavailable, unknown). */
+export function measureOf(s: HaState, kind: MeasureKind): Measure | null {
+  const raw = num(s.state);
+  if (raw === null) return null;
+  const unit = unitOf(s);
+  const value = toShownUnit(kind, raw, unit);
+  return { id: s.entity_id, kind, value, unit: kind === "power" ? (unit ?? DEFAULT_UNIT.power) : DEFAULT_UNIT[kind] };
 }
 
 /**
@@ -76,7 +141,7 @@ export function roomMeasures(sensors: readonly HaState[], acs: readonly HaState[
       .map((s) => measureOf(s, kind))
       .find((m) => m !== null);
     if (fromSensor) {
-      out.push(fromSensor);
+      out.push(kind === "temperature" ? { ...fromSensor, value: indoorCelsius(fromSensor.value) } : fromSensor);
       continue;
     }
     if (kind === "power") continue;
@@ -84,7 +149,7 @@ export function roomMeasures(sensors: readonly HaState[], acs: readonly HaState[
     for (const ac of acs) {
       const value = num(ac.attributes[attr]);
       if (value !== null) {
-        out.push({ id: ac.entity_id, kind, value, unit: DEFAULT_UNIT[kind] });
+        out.push({ id: ac.entity_id, kind, value: kind === "temperature" ? indoorCelsius(value) : value, unit: DEFAULT_UNIT[kind] });
         break;
       }
     }
