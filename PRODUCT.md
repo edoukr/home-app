@@ -134,6 +134,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   project page asks "כמה שילמנו?" (prefilled with the price) with "שמירה" / "רק לסמן". Saving logs an expense in
   משרד (category בית, note "פרויקט: <name> · <item>") and the item's price becomes what was paid. "רק לסמן" logs
   nothing. Unticking removes that expense. Never logged silently (rule 8). Typed project costs: not yet.
+- **Home "last expense" line** (Edo, 2026-12-16, #957, option A): never shows who paid (rule 4). With a note:
+  "אחרונה: <note> ₪84.50 · <category> · היום"; without: "אחרונה: מכולת ₪84.50 · היום".
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)

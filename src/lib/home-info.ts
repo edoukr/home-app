@@ -8,7 +8,6 @@ import { devicesOnText, loadSmartHome, type SmartHomeResult } from "@/lib/smart-
 import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import { choresText } from "@/lib/chores";
 import { loadToday } from "@/lib/meal-tasks";
-import { firstName, type User } from "@/lib/users";
 
 const dateFormat = new Intl.DateTimeFormat("he-IL", {
   weekday: "long",
@@ -41,19 +40,21 @@ export function missingItemsText(items: readonly Pick<Item, "name">[], pantryCou
   return `חסר: ${names}${more > 0 ? ` ועוד ${more}` : ""}`;
 }
 
-/** "אחרונה: מכולת ₪45.90 · חלב ולחם · היום", or undefined when there are no expenses. */
+/** "אחרונה: מכולת ₪45.90 · היום", or undefined when there are no expenses. */
 export function lastExpenseText(
   expenses: Expense[],
-  names: Record<string, string>,
   today: string,
 ): string | undefined {
   const last = [...expenses].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
   )[0];
   if (!last) return undefined;
-  const who = names[last.paidBy] || firstName(undefined, last.paidBy);
-  const [title, rest] = last.note ? [last.note, last.category] : [last.category, who];
-  return `אחרונה: ${title} ${formatShekel(last.amount)} · ${rest} · ${dayLabel(last.date, today)}`;
+  // No payer name: the house is one unit (PRODUCT.md rule 4).
+  const amount = formatShekel(last.amount);
+  const day = dayLabel(last.date, today);
+  return last.note
+    ? `אחרונה: ${last.note} ${amount} · ${last.category} · ${day}`
+    : `אחרונה: ${last.category} ${amount} · ${day}`;
 }
 
 export type HomeInfo = {
@@ -74,14 +75,12 @@ export async function loadHomeInfo(
   const today = todayIso(now);
   const month = monthOf(today);
   const pantryLoad = listItems(db);
-  const [monthExpenses, budgets, sections, chores, pantry, users, meal, house] = await Promise.all([
+  const [monthExpenses, budgets, sections, chores, pantry, meal, house] = await Promise.all([
     listMonthExpenses(db, month),
     loadBudgets(db),
     pantryLoad.then((items) => loadSyncedSections(db, now, { items })),
     loadToday(db),
     pantryLoad,
-    // A tiny collection: list it once with the rest instead of a round trip after them.
-    db.repo<User>("users").list(),
     loadHomeMeal(db, now),
     // Home Assistant down or not set up: no live line, never an error on the home screen.
     loadHouse().catch((): SmartHomeResult => ({ ok: false, reason: "down" })),
@@ -92,10 +91,6 @@ export async function loadHomeInfo(
   if (recent.length === 0) {
     recent = await db.repo<Expense>("expenses").list({ orderBy: { field: "date", direction: "desc" }, limit: 1 });
   }
-  const byEmail = new Map(users.map((u) => [u.id, u]));
-  const names = Object.fromEntries(
-    recent.map((e) => [e.paidBy, firstName(byEmail.get(e.paidBy)?.name, e.paidBy, byEmail.get(e.paidBy)?.displayName)]),
-  );
 
   return {
     date: dateLine(now),
@@ -105,7 +100,7 @@ export async function loadHomeInfo(
       service: choresText(chores.today),
       ...(house.ok ? { "smart-home": devicesOnText(house.view) } : {}),
     },
-    lastExpense: lastExpenseText(recent, names, today),
+    lastExpense: lastExpenseText(recent, today),
     meal,
   };
 }

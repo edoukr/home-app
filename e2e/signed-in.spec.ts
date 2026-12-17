@@ -84,6 +84,20 @@ for (const width of [320, 375, 430]) {
   });
 }
 
+test("home: the last expense without a note shows category and day, no payer name (#957)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("84.5");
+  await page.getByRole("radio", { name: "מכולת" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+
+  await page.goto("/");
+  const last = page.getByTestId("last-expense");
+  await expect(last).toHaveText("אחרונה: מכולת ₪84.50 · היום");
+  await shot(page, "home-last-expense");
+});
+
 test("home shows the date, live room lines and the last expense", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
