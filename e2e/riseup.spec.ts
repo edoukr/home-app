@@ -71,7 +71,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   const rowBox = (await shop.boundingBox())!;
   expect(nameBox.height).toBeLessThan(30);
   expect(nameBox.width).toBeGreaterThan(150);
-  expect(rowBox.height).toBeLessThan(150);
+  // With "התעלם" in plain sight (#1148) the chips and the two buttons may take two lines at 320px.
+  expect(rowBox.height).toBeLessThan(170);
   await shot(page, "inbox-320");
   await page.setViewportSize({ width: 412, height: 800 });
   await expect(page.getByTestId("inbox").getByRole("heading", { name: `10/02/${year}` })).toBeVisible();
@@ -339,7 +340,8 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
 });
 
 test("RiseUp: tick several rows, then approve or ignore them together", async ({ page }, testInfo) => {
-  const year = 2044 + testInfo.retry;
+  // A past year: an expense dated in the future is not valid, so approve would fail.
+  const year = 2002 + testInfo.retry;
   const shopName = `סופר שכונתי ${uid()}`;
   await signIn(page);
   await page.request.post(`${FAKE}/__expired?on=0`);
