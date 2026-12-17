@@ -8,7 +8,8 @@ test("ticking a priced to-buy item asks what was paid and logs an office expense
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const projectUrl = page.url();
 
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill(item);
@@ -30,7 +31,8 @@ test("ticking a priced to-buy item asks what was paid and logs an office expense
   await expect(row).toBeVisible();
   await shot(page, "expenses-project-item");
 
-  await page.goBack();
+  await page.goto(projectUrl);
+  await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).toBeChecked();
   await buy.getByRole("checkbox", { name: new RegExp(item) }).click();
   await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).not.toBeChecked();
   await page.goto("/expenses");
