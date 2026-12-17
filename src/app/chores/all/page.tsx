@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { doneToday, groupChores, loadChores, rowOf } from "@/lib/chores";
+import { doneToday, groupWithDue, loadChores, rowOf } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { withFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
@@ -10,9 +10,9 @@ import { OrderDayRow } from "../order-day-row";
 
 export default async function AllChoresPage() {
   await connection();
-  const { chores, now } = await loadChores(getDb());
+  const { chores, now, today } = await loadChores(getDb());
   const done = await doneToday(getDb(), now);
-  const groups = groupChores(chores, now).map((g) => ({ title: g.title, rows: g.chores.map((c) => rowOf(c, now)) }));
+  const groups = groupWithDue(chores, new Set((today.dueRest ?? []).map((c) => c.id)), now).map((g) => ({ title: g.title, rows: g.chores.map((c) => rowOf(c, now)) }));
 
   return (
     <main>

@@ -17,6 +17,7 @@ import {
   fillOf,
   getChore,
   groupChores,
+  groupWithDue,
   intervalText,
   isDue,
   isPreset,
@@ -177,6 +178,23 @@ describe("whenText", () => {
   it("a fixed day is never late", () => {
     expect(w({ weekday: 1, lastDoneAt: ago(20) })).toBe("נעשה לפני 20 ימים");
     expect(w({ weekday: 1, lastDoneAt: null })).toBe("עוד לא נעשה");
+  });
+});
+
+describe("groupWithDue", () => {
+  it("puts the due chores in a first group, most worn first, and out of their frequency group", () => {
+    const list = [
+      chore("a", { intervalDays: 7, lastDoneAt: ago(8) }),
+      chore("b", { intervalDays: 7, lastDoneAt: ago(20) }),
+      chore("c", { intervalDays: 1, lastDoneAt: ago(0) }),
+    ];
+    const groups = groupWithDue(list, new Set(["a", "b"]), NOW);
+    expect(groups.map((g) => g.title)).toEqual(["הגיע הזמן", "כל יום-יומיים"]);
+    expect(groups[0].chores.map((c) => c.id)).toEqual(["b", "a"]);
+  });
+  it("is just the frequency groups when nothing is due", () => {
+    const list = [chore("a", { intervalDays: 7 })];
+    expect(groupWithDue(list, new Set(), NOW)).toEqual(groupChores(list, NOW));
   });
 });
 

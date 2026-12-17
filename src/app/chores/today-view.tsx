@@ -188,7 +188,7 @@ export function TodayView({
       {more > 0 && (
         <div className="chore-more">
           <Link href="/chores/all" className="text-button" data-testid="chores-more">
-            {`עוד ${more} ←`}
+            עוד להיום ←
           </Link>
         </div>
       )}

@@ -201,6 +201,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - היום shows each done chore once (Edo, 2026-12-16, #737): the ticked card is the only place it shows.
   "נעשה היום" lists only chores ticked outside the cards (from "כל המטלות", or the bonus) and is hidden when
   empty. No "סיימתם את של היום" line; when more is due under "עוד N", there is no status line at all.
+- "כל המטלות" order (Edo, 2026-12-16, #964, option A): it opens with a group "הגיע הזמן" (the due chores that did not
+  get a card today), then the groups by how often. The link under the cards reads "עוד להיום ←", with no number.
 - Service spacing (Edo, 2026-12-16, #740): "+ מטלה" is full width at the bottom above the bottom bar, never under
   the tabs. A hint under a chip sits on its own line, 4px below it. Consecutive buttons on a form are 12px apart.
 - פרויקטים order (Edo, 2026-12-16, #913, option A): "בעבודה" is ordered by last activity, newest first: a task,
