@@ -287,6 +287,11 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Starter basics are not counted** (Edo, 2026-12-16, #902, option A): "מוצרי בסיס" adds items as יש / נגמר בקרוב / נגמר
   (a picked "חסר" starts as נגמר, on the shopping list). Counting is opt-in per item, on its page.
 
+## Project stage button (Edo, 2026-12-17, #703, option A)
+- The closed "סיימנו" button looks exactly like "התחלנו": dark, full width, centered label, no frame,
+  whether or not tasks are open. The frame shows only while the sheet is open, with "נשארו …" and
+  the buttons inside. No question line at the top of the sheet.
+
 ## Meals list status (Edo, 2026-12-16, #784)
 - A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
   "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
