@@ -43,8 +43,8 @@ describe("addStarterItems", () => {
     expect(items.map((i) => i.name).sort()).toEqual(["ביצים", "חלב"]);
     const milk = items.find((i) => i.name === "חלב")!;
     const eggs = items.find((i) => i.name === "ביצים")!;
-    expect(eggs).toMatchObject({ amount: 0, want: 1 });
-    expect(milk).toMatchObject({ amount: 1, want: 1, place: "מקרר", category: "מוצרי חלב וביצים", addedBy: "דנה" });
+    expect(eggs).toMatchObject({ counted: false, state: "out" });
+    expect(milk).toMatchObject({ counted: false, state: "have", place: "מקרר", category: "מוצרי חלב וביצים", addedBy: "דנה" });
   });
 
   it("skips names already in the pantry", async () => {

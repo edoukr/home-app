@@ -194,6 +194,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Search first** (Edo, 2026-12-16, #785): in מה יש the search box (with "בחירה") sits right under the mode
   switch, above "אולי נגמר?" and the list. Chosen in the decision deck, option A.
 
+- **Starter basics are not counted** (Edo, 2026-12-16, #902, option A): "מוצרי בסיס" adds items as יש / נגמר בקרוב / נגמר
+  (a picked "חסר" starts as נגמר, on the shopping list). Counting is opt-in per item, on its page.
+
 ## Meals list status (Edo, 2026-12-16, #784)
 - A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
   "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
