@@ -12,6 +12,8 @@ export type Flash = {
   href?: string;
   /** The deleted expense, for "ביטול". */
   undo?: Expense;
+  /** The id of an ignored bank transaction, for "ביטול" (puts it back to pending). */
+  unignore?: string;
 };
 
 /** The month a `from` path shows (`/expenses?month=2026-11`), else the current one. */
@@ -61,8 +63,13 @@ export function approvedFlash(count: number, dates: string[], today: string): Fl
   return { text: `${text} · ${monthTitle(month)} ←`, href: monthHref(month, today) };
 }
 
-export function ignoredFlash(): Flash {
-  return { text: "התנועה הוסרה מהרשימה" };
+const MAX_BUSINESS_SHOWN = 40;
+
+/** "התעלמנו מקפה · ₪50" with "ביטול" that brings the transaction back. */
+export function ignoredFlash(id: string, business: string, amount: string): Flash {
+  const name = business.trim() || "ללא שם";
+  const shown = name.length > MAX_BUSINESS_SHOWN ? `${name.slice(0, MAX_BUSINESS_SHOWN)}…` : name;
+  return { text: `התעלמנו מ${shown} · ${amount}`, unignore: id };
 }
 
 /** Where to go after a bulk approve: the month when the inbox is empty, else stay and keep sorting. */
@@ -80,7 +87,7 @@ export function parseFlash(raw: string | null | undefined): Flash | undefined {
   try {
     const data: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
     if (typeof data !== "object" || data === null) return undefined;
-    const { text, href, undo } = data as Record<string, unknown>;
+    const { text, href, undo, unignore } = data as Record<string, unknown>;
     if (typeof text !== "string" || !text || text.length > 200) return undefined;
     const flash: Flash = { text };
     if (href !== undefined) {
@@ -92,6 +99,10 @@ export function parseFlash(raw: string | null | undefined): Flash | undefined {
       const expense = parseExpense(undo);
       if (!expense) return undefined;
       flash.undo = expense;
+    }
+    if (unignore !== undefined) {
+      if (typeof unignore !== "string" || !unignore || unignore.length > 200 || unignore.includes("/")) return undefined;
+      flash.unignore = unignore;
     }
     return flash;
   } catch {

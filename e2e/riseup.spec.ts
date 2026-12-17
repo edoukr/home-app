@@ -108,7 +108,16 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
   await ignore.click();
   await expect(rows).toHaveCount(1);
-  await expect(page.getByTestId("flash-toast")).toHaveText("התנועה הוסרה מהרשימה");
+  const toast = page.getByTestId("flash-toast");
+  await expect(toast).toContainText(/^התעלמנו מ.+ · ₪/);
+  await shot(page, "inbox-ignored");
+  // Undo puts it back in the inbox; then ignore it again.
+  await toast.getByRole("button", { name: "ביטול" }).click();
+  await expect(rows).toHaveCount(2);
+  await food.getByText("⋯").click();
+  await food.getByRole("button", { name: /התעלם/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(toast).toContainText(/^התעלמנו מ/);
 
   // Approve all.
   await page.getByRole("button", { name: /אישור הכול/ }).click();
