@@ -13,7 +13,6 @@ import { BottomAction } from "../bottom-action";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
-import { parseAllowlist } from "@/lib/allowlist";
 import { addExpenseHref, buildCategoryView, buildMonthView, categoryHref, type MonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
 import { listMonthExpenses, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
@@ -65,22 +64,22 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   const flash = parseFlash(flashRaw);
 
   const db = getDb();
-  const [expenses, previous, budgets, session] = await Promise.all([
+  const [expenses, budgets, session] = await Promise.all([
     listMonthExpenses(db, month),
-    listMonthExpenses(db, prev),
     loadBudgets(db),
     auth(),
   ]);
   const myEmail = session?.user?.email;
   // The person's own mail: asked for here, where receipts matter, not only in ניהול.
-  const [pending, reconnect, names] = await Promise.all([
+  const [pending, reconnect, connectLine, names] = await Promise.all([
     riseupConfigured() ? countPending(db) : 0,
     loadReconnectLine(db, myEmail),
+    loadConnectLine(db, myEmail),
     loadFirstNames(db, expenses.map((e) => e.paidBy)),
   ]);
-  const connect = reconnect ? undefined : await loadConnectLine(db, myEmail);
+  const connect = reconnect ? undefined : connectLine;
   const connectHref = connectHrefFrom("/expenses");
-  const view = buildMonthView(month, expenses, previous, names, today, budgets, [...parseAllowlist(process.env.ALLOWED_EMAILS)]);
+  const view = buildMonthView(month, expenses, names, today, budgets);
   const catRaw = (await props.searchParams).cat;
   const catView = buildCategoryView(expenses, typeof catRaw === "string" ? catRaw : undefined, names, today);
   const href = (m: string) => (m === thisMonth ? "/expenses" : `/expenses?month=${m}`);

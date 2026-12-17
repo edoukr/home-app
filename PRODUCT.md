@@ -116,6 +116,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   they never move, with a link under it "להקליד במקום ←" that opens a new expense.
 - **Trends categories** (Edo, 2026-12-16, #872, option A): each row in "קטגוריות" on מגמות is a link with "←" to that
   category's expenses in the month selected in the chart (`/expenses?month=…&cat=…`). No new screen.
+- **Month screen loads only what it shows** (Edo, 2026-12-16, #873, option A): `/expenses` does not read the previous
+  month and has no summary-vs-last-month or per-payer code; the Gmail connect line loads in parallel with the reconnect line.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
