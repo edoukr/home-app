@@ -174,7 +174,7 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   and RiseUp when the house's RiseUp token is theirs ("של מי החשבון" on the RiseUp page). The house has one RiseUp
   account, so it shows on one person's page only; the bank inbox stays in משרד for both.
   The other person's connections are never shown here; ניהול's "צריך טיפול" still says when theirs broke (rule 4).
-  Claude (2026-12-17, #1219): "מחובר" while the person's own Claude connector holds a working token, with
+  Claude (Edo, 2026-12-17, #1219, part of his ask for each person's own connections in שלי): "מחובר" while the person's own Claude connector holds a working token, with
   "נתק את Claude" (asks first) that removes it, so Claude has to be approved again. "לא מחובר" shows the address
   to add in Claude as a custom connector.
 - "במסך הבית שלי" (home buttons) and התראות.
