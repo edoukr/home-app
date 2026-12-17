@@ -125,8 +125,9 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     await expect(section).not.toContainText(paint);
 
     await page.goto("/expenses");
-    const expense = page.getByRole("link", { name: /₪87\.50/ }).filter({ hasText: `${store} · קניות: 2 פריטים` });
+    const expense = page.getByRole("link", { name: /₪87\.50/ }).filter({ hasText: `${store}: ${milk}, ${paint}` });
     await expect(expense).toBeVisible();
+    await shot(page, "expenses-shopping-trip");
     await expect(expense).toContainText("מכולת");
 
     await page.goto("/inventory");

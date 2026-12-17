@@ -80,7 +80,7 @@ export async function saveOrder(
     const input = {
       amount,
       category: linesCategory(lines),
-      note: expenseNote(section.storeId === "" ? "" : section.title, lines.length),
+      note: expenseNote(section.storeId === "" ? "" : section.title, lines.map((l) => l.name)),
     };
     if (validateExpense(input, date).ok) inputs.push(input);
     else errors[section.storeId] = ERRORS.amount;

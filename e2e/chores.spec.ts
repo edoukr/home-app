@@ -336,10 +336,10 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await page.reload();
     await expect(page.getByTestId("order-card")).toHaveAttribute("data-done", "true");
     await page.goto("/expenses?month=2026-12");
-    const expense = page.getByRole("link", { name: /₪1,234\.50/ }).filter({ hasText: `${shop} · קניות: פריט אחד` });
+    const expense = page.getByRole("link", { name: /₪1,234\.50/ }).filter({ hasText: `${shop}: ${rice}` });
     await expect(expense).toBeVisible();
     await expect(expense).toContainText("מכולת");
-    await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: mail })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${mail}: ${soap}` })).toHaveCount(0);
 
     // Undoing the order removes its expense, so ordering again cannot double it.
     await page.goto("/chores");
@@ -349,7 +349,7 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await undone;
     await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
     await page.goto("/expenses?month=2026-12");
-    await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: shop })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${shop}: ${rice}` })).toHaveCount(0);
   } finally {
     await setOrderDay(page, "שני");
     await remove(page, "/inventory", rice, "מחיקת פריט");
