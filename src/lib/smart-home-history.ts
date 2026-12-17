@@ -6,7 +6,7 @@
 import { getHistory, getStates, haConfig, type FetchFn, type HaHistoryRow, type HaState } from "@/lib/ha";
 import { BRIGHT_FROM } from "@/lib/smart-home-map";
 import {
-  formatDegrees,
+  buildView,
   HIDDEN,
   lastRunText,
   MODES,
@@ -17,6 +17,7 @@ import {
   roomOf,
   type Failure,
 } from "@/lib/smart-home";
+import { MEASURE_NAMES, measureText, type MeasureKind } from "@/lib/smart-home-readings";
 
 type Env = Record<string, string | undefined>;
 
@@ -123,22 +124,43 @@ export type LineChart = {
 /** At most this many lines share a chart (one color each); more go to a second chart. */
 export const MAX_SERIES = 4;
 
-type Kind = { key: string; title: string; format: (n: number) => string };
+/**
+ * One number to draw over time: a sensor's state, or an attribute of an AC (its own
+ * `current_temperature` when the room has no thermometer). Same set as the page's readings.
+ */
+export type Metric = { id: string; attr: string | null; name: string; kind: MeasureKind; unit: string };
 
-const number = new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 });
+/** Charts in page order, and the kinds each one draws (download and upload share one, same unit). */
+export const CHART_KINDS: readonly { key: string; title: string; kinds: readonly MeasureKind[] }[] = [
+  { key: "temperature", title: "טמפרטורה", kinds: ["temperature"] },
+  { key: "humidity", title: "לחות", kinds: ["humidity"] },
+  { key: "power", title: "צריכת חשמל", kinds: ["power"] },
+  { key: "speed", title: "מהירות אינטרנט", kinds: ["download", "upload"] },
+  { key: "ping", title: "פינג", kinds: ["ping"] },
+];
 
-/** What a sensor measures: Home Assistant's device class, else a guess from the id, else its unit. */
-export function sensorKind(s: HaState): Kind {
-  const cls = typeof s.attributes.device_class === "string" ? s.attributes.device_class : "";
-  const unit = typeof s.attributes.unit_of_measurement === "string" ? s.attributes.unit_of_measurement : "";
-  if (cls === "temperature" || (!cls && s.entity_id.includes("temperature"))) {
-    return { key: "temperature", title: "טמפרטורה", format: formatDegrees };
+const OUTSIDE = /outdoor|outside/;
+
+/**
+ * What the graphs draw: each room's readings (as the smart home page picks them), the outside
+ * temperature, and the internet speed test.
+ */
+export function metricsOf(states: readonly HaState[], now: Date): Metric[] {
+  const view = buildView(states, now);
+  const metrics: Metric[] = [];
+  for (const r of view.rooms) {
+    for (const m of r.measures) {
+      const attr = m.id.startsWith("climate.") ? (m.kind === "temperature" ? "current_temperature" : "current_humidity") : null;
+      metrics.push({ id: m.id, attr, name: r.name, kind: m.kind, unit: m.unit });
+    }
   }
-  if (cls === "humidity" || (!cls && s.entity_id.includes("humidity"))) {
-    return { key: "humidity", title: "לחות", format: (n) => `${number.format(n)}%` };
+  for (const t of view.temperatures.filter((x) => OUTSIDE.test(x.id))) {
+    metrics.push({ id: t.id, attr: null, name: t.name, kind: "temperature", unit: "°C" });
   }
-  const key = cls || unit || "other";
-  return { key, title: unit || cls || "עוד", format: (n) => (unit ? `${number.format(n)} ${unit}` : number.format(n)) };
+  for (const m of view.internet?.measures ?? []) {
+    metrics.push({ id: m.id, attr: null, name: MEASURE_NAMES[m.kind], kind: m.kind, unit: m.unit });
+  }
+  return metrics;
 }
 
 /** A y range with some air, at least 2 units tall, on whole numbers. */
@@ -163,47 +185,42 @@ function rank(id: string): number {
 
 /** Line charts, one per kind (temperature, humidity...), at most MAX_SERIES lines each. */
 export function lineCharts(
-  sensors: readonly HaState[],
+  metrics: readonly Metric[],
   history: Readonly<Record<string, HaHistoryRow[]>>,
   start: number,
   end: number,
   count: number,
 ): LineChart[] {
-  const groups = new Map<string, { kind: Kind; states: HaState[] }>();
-  for (const s of sensors) {
-    const kind = sensorKind(s);
-    const group = groups.get(kind.key) ?? { kind, states: [] };
-    group.states.push(s);
-    groups.set(kind.key, group);
-  }
   const charts: LineChart[] = [];
-  for (const { kind, states } of groups.values()) {
-    const sorted = [...states].sort((a, b) => rank(a.entity_id) - rank(b.entity_id));
-    for (let part = 0; part * MAX_SERIES < sorted.length; part++) {
-      const chunk = sorted.slice(part * MAX_SERIES, (part + 1) * MAX_SERIES);
-      const series = chunk.map((s, i): LineSeries => {
-        const values = sample(toSteps(history[s.entity_id] ?? [], (r) => num(r.state)), start, end, count);
+  for (const group of CHART_KINDS) {
+    const mine = metrics.filter((m) => group.kinds.includes(m.kind));
+    for (let part = 0; part * MAX_SERIES < mine.length; part++) {
+      const chunk = mine.slice(part * MAX_SERIES, (part + 1) * MAX_SERIES);
+      const series = chunk.map((m, i): LineSeries => {
+        const read = (r: HaHistoryRow) => num(m.attr ? r.attributes?.[m.attr] : r.state);
+        const values = sample(toSteps(history[m.id] ?? [], read), start, end, count);
         const real = values.filter((v): v is number => v !== null);
-        const fmt = (v: number | null | undefined) => (v === null || v === undefined ? null : kind.format(v));
+        const fmt = (v: number | null | undefined) => (v === null || v === undefined ? null : measureText({ kind: m.kind, value: v, unit: m.unit }));
         return {
-          id: s.entity_id,
-          name: nameOf(s),
+          id: m.attr ? `${m.id}:${m.attr}` : m.id,
+          name: m.name,
           slot: i + 1,
           values,
           texts: values.map(fmt),
           last: fmt(values.at(-1)),
-          low: real.length ? kind.format(Math.min(...real)) : null,
-          high: real.length ? kind.format(Math.max(...real)) : null,
+          low: real.length ? fmt(Math.min(...real)) : null,
+          high: real.length ? fmt(Math.max(...real)) : null,
         };
       });
-      const { min, max } = yRange(series.flatMap((s) => s.values));
+      const { min, max } = yRange(series.flatMap((x) => x.values));
+      const tick = (v: number) => measureText({ kind: chunk[0].kind, value: v, unit: chunk[0].unit });
       charts.push({
-        key: part === 0 ? kind.key : `${kind.key}-${part + 1}`,
-        title: kind.title,
+        key: part === 0 ? group.key : `${group.key}-${part + 1}`,
+        title: group.title,
         series,
         min,
         max,
-        yTicks: [min, (min + max) / 2, max].map((v) => ({ at: (v - min) / (max - min), label: kind.format(v) })),
+        yTicks: [min, (min + max) / 2, max].map((v) => ({ at: (v - min) / (max - min), label: tick(v) })),
       });
     }
   }
@@ -300,14 +317,12 @@ export type HistoryView = {
   acModes: string[];
 };
 
-/** Which entities the page draws: listed sensors, every light and AC (not hidden). */
-export function chartedEntities(states: readonly HaState[]): { sensors: HaState[]; lights: HaState[]; acs: HaState[] } {
+/** The lights and ACs the page draws: all of them, but never hidden ones. */
+export function devicesOf(states: readonly HaState[]): { lights: HaState[]; acs: HaState[] } {
   const shown = states.filter((s) => !HIDDEN.has(s.entity_id));
-  const domain = (d: string) => shown.filter((s) => s.entity_id.startsWith(`${d}.`));
   return {
-    sensors: domain("sensor").filter((s) => NAMES[s.entity_id]),
-    lights: domain("light"),
-    acs: domain("climate"),
+    lights: shown.filter((s) => s.entity_id.startsWith("light.")),
+    acs: shown.filter((s) => s.entity_id.startsWith("climate.")),
   };
 }
 
@@ -320,7 +335,7 @@ export function buildHistoryView(
   const end = now.getTime();
   const start = end - RANGE_MS[range];
   const count = POINTS[range];
-  const { sensors, lights, acs } = chartedEntities(states);
+  const { lights, acs } = devicesOf(states);
 
   const lightRows = lights.map((s) => ({
     id: s.entity_id,
@@ -353,7 +368,7 @@ export function buildHistoryView(
       lastRunText(new Date(start + ((end - start) * i) / (count - 1)).toISOString(), now),
     ),
     xTicks: xTicks(range, start, end),
-    charts: lineCharts(sensors, history, start, end, count),
+    charts: lineCharts(metricsOf(states, now), history, start, end, count),
     lights: lightGroups,
     acs: acRows,
     acModes: [...seen].sort((a, b) => modeRank(a) - modeRank(b) || a.localeCompare(b)),
@@ -379,13 +394,15 @@ export async function loadHistory({ range = "day", env = process.env, fetchFn = 
   const current = await getStates(cfg, fetchFn);
   if (!current.ok) return current;
 
-  const { sensors, lights, acs } = chartedEntities(current.states);
+  const { lights, acs } = devicesOf(current.states);
+  const sensors = [...new Set(metricsOf(current.states, now).filter((m) => !m.attr).map((m) => m.id))];
   const end = now;
   const start = new Date(now.getTime() - RANGE_MS[range]);
   const id = (s: HaState) => s.entity_id;
   // Sensors need only their states (small); lights and ACs need brightness and mode attributes.
   const [plain, rich] = await Promise.all([
-    getHistory(cfg, { start, end, entities: sensors.map(id), attributes: false }, fetchFn),
+    getHistory(cfg, { start, end, entities: sensors, attributes: false }, fetchFn),
+    // ACs with attributes also carry their own current_temperature, for rooms with no thermometer.
     getHistory(cfg, { start, end, entities: [...lights, ...acs].map(id), attributes: true }, fetchFn),
   ]);
   // A refused token is still the token; any other failure here is the recorder (states just worked).

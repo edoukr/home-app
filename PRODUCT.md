@@ -76,11 +76,18 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   - what it is based on (apps, standards, research, with links);
   - **options**, not just yes/no, with a recommendation;
   - a picture of how it will look (mock or screenshot);
-  - an easy interactive way to choose (tap an option). Edo never has to type an answer.
+  - an easy interactive way to choose (tap an option). Edo never has to type an answer, but he can
+    (2026-12-17).
 - The deck is **ניהול → החלטות** (`/settings/decisions`). Telegram gets one message with
   the link, only on a day with a proposal no earlier deck showed. Picking an option
   approves it for building; "לא לבנות" closes it; "אחר כך" keeps it for a later deck.
   A pick can change until the build starts; after that, a change goes in as a fix. (2026-12-12)
+- **The deck page** (Edo, 2026-12-17, #1149): it opens on what still waits ("מחכות"). A status switch
+  (מחכות · אחר כך · הוחלט · לא לבנות) moves decided proposals out of the way, and chips filter by type
+  (עיצוב, שימוש, טכני, אחר, from the issue labels) and by page (the room or screen the change is on).
+  A card picked on this visit stays in view until the filter changes. Besides the options, a proposal
+  can be answered in words ("לענות במילים"): that counts as a decision like an option (approved, Edo's
+  words go on the issue, the dev agent builds what he wrote), and can change until the build starts.
 - A proposal that breaks a rule in this file is not proposed. If an agent thinks a rule
   should change, that is its own deck section: "change rule N", with the reasons.
 - Research first: look at how leading apps solve it, then adapt to Edo and Dafna.
@@ -118,6 +125,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   they never move, with a link under it "להקליד במקום ←" that opens a new expense.
 - **Trends categories** (Edo, 2026-12-16, #872, option A): each row in "קטגוריות" on מגמות is a link with "←" to that
   category's expenses in the month selected in the chart (`/expenses?month=…&cat=…`). No new screen.
+- **Bought project items are office expenses** (Edo, 2026-12-16, #912, option A): ticking a priced to-buy item on the
+  project page asks "כמה שילמנו?" (prefilled with the price) with "שמירה" / "רק לסמן". Saving logs an expense in
+  משרד (category בית, note "פרויקט: <name> · <item>") and the item's price becomes what was paid. "רק לסמן" logs
+  nothing. Unticking removes that expense. Never logged silently (rule 8). Typed project costs: not yet.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
@@ -132,14 +143,24 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **House map**: the real floor plan drawn with walls and door gaps (real plan stays out of git, see
   Privacy). A room's color shows its lights: light yellow = on and bright, dark yellow = on and dimmed,
   plain = off. Rooms with no devices are plain floor. Tapping a room turns all its lights on or off;
-  a long press opens its sheet. Temperatures (from the ACs) show small inside their room.
+  a long press opens its sheet. The room's measured temperature and humidity (from its AC's sensors)
+  show small inside the room, "21.5° · 48%", whether the AC is on or off (Edo, 2026-12-17, #1150).
 - **Room list** under the map: one row per room, painted with the same colors as the map, with a small
-  line (lights, AC). Tapping a row opens the room's sheet: a switch for the whole room in the title,
-  brightness sliders, AC with − / + and a switch.
+  line (lights, AC) and the room's temperature and humidity at the row's end. Tapping a row opens the
+  room's sheet: the room's readings first (temperature, humidity, AC power where Home Assistant has
+  them), then a switch for the whole room in the title, brightness sliders, AC with − / + and a switch.
+- **Room readings** (Edo, 2026-12-17, #1150): a room's readings come from the sensors of its AC (or any
+  sensor mapped to the room); without a sensor, from the AC's own current temperature and humidity.
+  Outside readings are not a room's: the band shows the outside temperature.
+- **Internet** (Edo, 2026-12-17, #1150): a row "אינטרנט" under the room list, only when Home Assistant has a
+  speed test (Speedtest.net or Fast.com): download and upload in the small line, a calm quality word at the
+  end (מהיר מאוד: 100 Mbps and ping up to 30 ms; טוב: 25 Mbps and ping up to 80 ms; else איטי). Tapping it
+  opens a sheet: quality, download, upload, ping, and when it was last checked.
 - **"⋯"** sheet: automations (switches), גרפים, סרטים וסדרות, the Home Assistant connection.
 - **Graphs** (Edo, 2026-12-17, #1151): page `/smart-home/graphs`, "גרפים", opened from the "⋯" sheet. Every
   metric and state over time, like monitoring graphs. Range: 24 שעות · שבוע. A line chart per kind of sensor
-  (טמפרטורה: each room's AC thermometer and outside; לחות and others once listed), at most 4 lines a chart.
+  (טמפרטורה, לחות, צריכת חשמל: the same readings the rooms show, plus outside; מהירות אינטרנט and פינג from the
+  speed test), at most 4 lines a chart.
   ACs and lights are timelines (AC by mode; lights painted like the map: bright, dimmed, off). A tap or a drag
   sideways reads one moment on every chart at once; "חזרה לעכשיו" goes back to the current values.
   The data is Home Assistant's own recorder, read when the page opens: no copy in Firestore, no job.

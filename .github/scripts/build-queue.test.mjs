@@ -176,6 +176,13 @@ describe("deck decisions", () => {
       deck: "",
     });
     expect(deckDecision(input({ issue: 7, pick: "later" }))?.pick).toBe("later");
+    expect(deckDecision(input({ issue: 7, pick: "text", text: ` כן, אבל ${"x".repeat(1200)} `, option: "A. x", deck: "2026-12-13" }))).toMatchObject({
+      issue: 7,
+      pick: "text",
+      option: undefined,
+      text: `כן, אבל ${"x".repeat(992)}`,
+    });
+    expect(deckDecision(input({ issue: 7, pick: "no", text: "x" }))?.text).toBeUndefined();
   });
 
   it.each([
@@ -187,6 +194,9 @@ describe("deck decisions", () => {
     [JSON.stringify({ issue: 7, pick: "yes" })],
     [JSON.stringify({ issue: 7, pick: "option" })],
     [JSON.stringify({ issue: 7, pick: "option", option: "  " })],
+    [JSON.stringify({ issue: 7, pick: "text" })],
+    [JSON.stringify({ issue: 7, pick: "text", text: " " })],
+    [JSON.stringify({ issue: 7, pick: "text", text: 5 })],
   ])("refuses %s", (raw) => expect(deckDecision(raw)).toBeNull());
 
   it("writes the comment the dev agent builds from", () => {
@@ -201,6 +211,15 @@ describe("deck decisions", () => {
     expect(decisionComment(deckDecision(input({ issue: 7, pick: "no", deck: "2026-12-13" })))).toBe(
       "Declined in the decision deck (2026-12-13). Don't propose it again.",
     );
+    const words = deckDecision(input({ issue: 7, pick: "text", text: "אפשרות א\nבלי הטוסט", deck: "2026-12-13" }));
+    expect(decisionComment(words)).toBe(
+      "Edo answered in his own words in the decision deck (2026-12-13), instead of picking an option:\n\n> אפשרות א\n> בלי הטוסט\n\n" +
+        "This is his decision: build what he wrote (it may pick, change or combine the options). Record it in `PRODUCT.md` in the same PR.\n" +
+        "If it is a question, or not clear enough to build, don't guess: answer in a comment, update the deck part to match, and remove `approved` so it goes back to the next deck.",
+    );
+    const wordsRule = decisionComment(deckDecision(input({ issue: 7, pick: "text", text: "x", rule: 2 })), true);
+    expect(wordsRule).toContain("instead of picking an option: This replaces the earlier pick.");
+    expect(wordsRule).toContain("if his answer keeps the change, update the rule in the same PR.");
     expect(decisionComment(deckDecision(input({ issue: 7, pick: "later" })), true)).toBe(
       "Moved back in the decision deck: Edo decides in a later deck. This replaces the earlier pick.",
     );
@@ -226,6 +245,10 @@ describe("deck decisions", () => {
 
     expect(verbs(decisionSteps(d("option", "A. x"), fresh))).toEqual(["edit 7 --add-label", "comment 7 --body"]);
     expect(verbs(decisionSteps(d("option", "B. y"), declined))).toEqual(["reopen 7", "edit 7 --add-label", "comment 7 --body"]);
+    const text = deckDecision(input({ issue: 7, pick: "text", text: "my way", deck: "2026-12-13" }));
+    expect(verbs(decisionSteps(text, fresh))).toEqual(["edit 7 --add-label", "comment 7 --body"]);
+    expect(verbs(decisionSteps(text, declined))).toEqual(["reopen 7", "edit 7 --add-label", "comment 7 --body"]);
+    expect(decisionSteps(text, fresh)[1][4]).toContain("> my way");
     expect(decisionSteps(d("option", "B. y"), approved)[1][4]).toContain("This replaces the earlier pick.");
     expect(verbs(decisionSteps(d("no"), fresh))).toEqual(["close 7 --reason"]);
     expect(verbs(decisionSteps(d("no"), approved))).toEqual(["edit 7 --remove-label", "close 7 --reason"]);

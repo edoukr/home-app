@@ -13,6 +13,9 @@ export type HaState = {
   state: string;
   attributes: Record<string, unknown>;
   last_changed?: string;
+  last_updated?: string;
+  /** Last time the entity reported, even with the same value (Home Assistant 2024.3+). */
+  last_reported?: string;
 };
 
 /** One service call: `POST /api/services/<domain>/<service>`. */

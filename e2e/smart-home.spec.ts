@@ -69,15 +69,44 @@ test("its own room from the plan; band, scenes, map and room list", async ({ pag
   await expect(mapRoom(page, "kitchen")).toHaveAttribute("data-paint", "off");
   await expect(mapRoom(page, "bedroom")).toHaveAttribute("data-paint", "off");
   await expect(mapRoom(page, "office")).toHaveAttribute("data-paint", "plain");
-  await expect(mapRoom(page, "living")).toContainText("24°");
+  // The room's own temperature and humidity (from its AC), whether the AC is on or not.
+  await expect(mapRoom(page, "living")).toContainText("17° · 48%");
+  await expect(mapRoom(page, "bedroom")).toContainText("15.5°");
 
   // The list is painted the same way, with a small line.
   const rows = page.getByTestId("room-row");
   await expect(rows.filter({ hasText: /^סלון/ })).toHaveAttribute("data-paint", "dim");
   await expect(rows.filter({ hasText: /^סלון/ })).toContainText("1 מתוך 3 אורות דולקים · מזגן 24°");
+  await expect(rows.filter({ hasText: /^סלון/ }).getByTestId("room-climate")).toHaveText("17° · 48%");
+  await expect(rows.filter({ hasText: /^מטבח/ }).getByTestId("room-climate")).toHaveCount(0);
+
+  // The internet, from the speed test in Home Assistant.
+  await expect(page.getByTestId("internet-row")).toContainText("אינטרנט");
+  await expect(page.getByTestId("internet-row")).toContainText("הורדה 482 Mbps · העלאה 95 Mbps");
+  await expect(page.getByTestId("internet-row")).toContainText("מהיר מאוד");
   await expect(rows.filter({ hasText: /^מטבח/ })).toContainText("אור כבוי");
   await expect(rows.filter({ hasText: /^עוד/ })).toHaveAttribute("data-paint", "bright");
   await shot(page, "smart-home");
+});
+
+test("a room's sheet and the internet sheet show their readings", async ({ page }) => {
+  await page.goto("/smart-home");
+  await openRoom(page, "סלון");
+  const measures = sheet(page).getByTestId("measure");
+  await expect(measures).toHaveText(["טמפרטורה17°", "לחות48%", "צריכת חשמל450 W"]);
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("internet-row").click();
+  const net = page.getByTestId("internet-sheet");
+  await expect(net.getByRole("heading", { name: "אינטרנט", level: 2 })).toBeVisible();
+  await expect(net.getByTestId("measure")).toHaveText([
+    "איכותמהיר מאוד",
+    "הורדה482 Mbps",
+    "העלאה95 Mbps",
+    "פינג7 ms",
+    /^נבדק\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/,
+  ]);
+  await shot(page, "smart-home-internet");
 });
 
 test("a tap on a room switches all its lights; a tap again switches them off", async ({ page }) => {
@@ -332,12 +361,21 @@ test("graphs: from the ⋯ sheet; temperatures, ACs and lights over time; a tap 
   await expect(page.getByRole("heading", { name: "גרפים", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "טווח" }).getByRole("link", { name: "24 שעות" })).toHaveAttribute("aria-current", "page");
 
-  // Temperatures: one chart, a line per AC thermometer and outside. The office has no history: "אין נתון".
+  // A chart per kind of reading, the same readings the rooms show (the office thermometer is unavailable).
+  await expect(page.getByTestId("line-chart").getByRole("heading")).toHaveText([
+    "טמפרטורה",
+    "לחות",
+    "צריכת חשמל",
+    "מהירות אינטרנט",
+    "פינג",
+  ]);
   const temps = page.getByTestId("line-chart").filter({ has: page.getByRole("heading", { name: "טמפרטורה" }) });
   const series = temps.getByTestId("series");
-  await expect(series.locator("strong")).toHaveText(["סלון", "חדר שינה", "משרד", "בחוץ"]);
+  await expect(series.locator("strong")).toHaveText(["סלון", "חדר שינה", "בחוץ"]);
   await expect(series.filter({ hasText: "סלון" }).getByTestId("series-value")).toHaveText(/^1[78](\.5)?°$/);
-  await expect(series.filter({ hasText: "משרד" }).getByTestId("series-value")).toHaveText("אין נתון");
+  const speed = page.getByTestId("line-chart").filter({ has: page.getByRole("heading", { name: "מהירות אינטרנט" }) });
+  await expect(speed.getByTestId("series").locator("strong")).toHaveText(["הורדה", "העלאה"]);
+  await expect(speed.getByTestId("series").first().getByTestId("series-value")).toHaveText(/Mbps$/);
   await expect(page.getByTestId("graphs-when")).toHaveText("עכשיו");
   await shot(page, "smart-home-graphs");
 
@@ -369,7 +407,7 @@ test("graphs: from the ⋯ sheet; temperatures, ACs and lights over time; a tap 
   await page.getByRole("link", { name: "שבוע" }).click();
   await expect(page).toHaveURL(/range=week/);
   await expect(page.getByRole("link", { name: "שבוע" })).toHaveAttribute("aria-current", "page");
-  await expect(temps.getByTestId("series")).toHaveCount(4);
+  await expect(temps.getByTestId("series")).toHaveCount(3);
 });
 
 test("graphs: says when Home Assistant gives no history, or does not answer", async ({ page }) => {

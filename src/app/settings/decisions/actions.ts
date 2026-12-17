@@ -7,7 +7,7 @@ import { decide } from "@/lib/deck";
 
 export type DecideState = { error?: string };
 
-/** One tap in the deck: `choice` is "option:A", "no" or "later". */
+/** One tap in the deck: `choice` is "option:A", "text" (with the `text` field), "no" or "later". */
 export async function decideAction(_prev: DecideState, formData: FormData): Promise<DecideState> {
   const email = await requireAdmin();
   const [pick, option] = String(formData.get("choice") ?? "").split(":");
@@ -16,6 +16,7 @@ export async function decideAction(_prev: DecideState, formData: FormData): Prom
     issue: Number(formData.get("issue")),
     pick,
     option,
+    text: pick === "text" ? String(formData.get("text") ?? "") : undefined,
   });
   if (!result.ok) return { error: result.error };
   revalidatePath("/settings/decisions");

@@ -6,7 +6,8 @@
 //   Telegram any more: proposals reach him at most once a day, as one decision deck.
 //   An approved one (label `approved`) is built before bugs.
 // - Deck picks come from the app (/settings/decisions) as a dispatch input: an option
-//   adds `approved` and records the option, "no" closes, "later" changes nothing.
+//   adds `approved` and records the option, an answer in words adds `approved` and
+//   records Edo's words, "no" closes, "later" changes nothing.
 // - Old Telegram ✅ / ❌ answers still work: ✅ adds `approved`, ❌ closes, a reply
 //   becomes an issue comment. They come from the app's webhook (/api/telegram).
 // - A build stuck for 4 hours: one Telegram alert.
@@ -68,7 +69,7 @@ export function toAsk(issues) {
 
 /**
  * A pick from the deck page (workflow_dispatch input), or null.
- * { issue, pick: "option" | "no" | "later", option?: "B. text", rule?: n, deck: "YYYY-MM-DD" }
+ * { issue, pick: "option" | "text" | "no" | "later", option?: "B. text", text?: "Edo's words", rule?: n, deck: "YYYY-MM-DD" }
  */
 export function deckDecision(input) {
   let d;
@@ -78,12 +79,14 @@ export function deckDecision(input) {
     return null;
   }
   if (!d || !Number.isInteger(d.issue) || d.issue <= 0) return null;
-  if (!["option", "no", "later"].includes(d.pick)) return null;
+  if (!["option", "text", "no", "later"].includes(d.pick)) return null;
   if (d.pick === "option" && !(typeof d.option === "string" && d.option.trim())) return null;
+  if (d.pick === "text" && !(typeof d.text === "string" && d.text.trim())) return null;
   return {
     issue: d.issue,
     pick: d.pick,
     option: d.pick === "option" ? d.option.trim().slice(0, 500) : undefined,
+    text: d.pick === "text" ? d.text.trim().slice(0, 1000) : undefined,
     rule: Number.isInteger(d.rule) && d.rule > 0 ? d.rule : undefined,
     deck: /^\d{4}-\d{2}-\d{2}$/.test(d.deck ?? "") ? d.deck : "",
   };
@@ -110,6 +113,18 @@ export function decisionComment(d, again = false) {
   const changed = again ? " This replaces the earlier pick." : "";
   if (d.pick === "no") return `Declined in the decision deck${when}. Don't propose it again.${changed}`;
   if (d.pick === "later") return `Moved back in the decision deck${when}: Edo decides in a later deck.${changed}`;
+  if (d.pick === "text") {
+    const lines = [
+      `Edo answered in his own words in the decision deck${when}, instead of picking an option:${changed}`,
+      "",
+      `> ${d.text.replace(/\n/g, "\n> ")}`,
+      "",
+      "This is his decision: build what he wrote (it may pick, change or combine the options). Record it in `PRODUCT.md` in the same PR.",
+      "If it is a question, or not clear enough to build, don't guess: answer in a comment, update the deck part to match, and remove `approved` so it goes back to the next deck.",
+    ];
+    if (d.rule) lines.push(`This proposal changes rule ${d.rule} in \`PRODUCT.md\`: if his answer keeps the change, update the rule in the same PR.`);
+    return lines.join("\n");
+  }
   const lines = [
     `Chosen in the decision deck${when}:${changed}`,
     "",
@@ -134,7 +149,7 @@ export function decisionSteps(d, issue) {
   const again = approved || closed;
   const comment = decisionComment(d, again);
   const steps = [];
-  if (d.pick === "option") {
+  if (d.pick === "option" || d.pick === "text") {
     if (closed) steps.push(["issue", "reopen", n]);
     steps.push(["issue", "edit", n, "--add-label", "approved"], ["issue", "comment", n, "--body", comment]);
   } else if (d.pick === "no") {
@@ -308,7 +323,7 @@ async function main() {
   const decision = deckDecision(process.env.DECK_DECISION);
   if (decision) {
     applyDecision(decision, dry);
-    if (!dry && decision.pick === "option") gh("workflow", "run", "build-queue.yml");
+    if (!dry && (decision.pick === "option" || decision.pick === "text")) gh("workflow", "run", "build-queue.yml");
     return;
   }
 

@@ -4,7 +4,7 @@ import {
   acMode,
   bandAt,
   buildHistoryView,
-  chartedEntities,
+  devicesOf,
   HISTORY_FAILURE_TEXT,
   indexAt,
   lightPaint,
@@ -12,12 +12,13 @@ import {
   linePath,
   loadHistory,
   MAX_SERIES,
+  metricsOf,
+  type Metric,
   modeLabel,
   parseRange,
   POINTS,
   RANGE_LABELS,
   sample,
-  sensorKind,
   toBands,
   toSteps,
   valueAt,
@@ -122,20 +123,29 @@ describe("states to paint", () => {
   });
 });
 
-describe("sensor kinds", () => {
-  it("goes by device class, then the id, then the unit", () => {
-    expect(sensorKind(state("sensor.x", "1", { device_class: "temperature" })).title).toBe("טמפרטורה");
-    expect(sensorKind(state("sensor.a_temperature", "1")).format(21.25)).toBe("21.3°");
-    const humidity = sensorKind(state("sensor.x", "1", { device_class: "humidity", unit_of_measurement: "%" }));
-    expect([humidity.key, humidity.title, humidity.format(55)]).toEqual(["humidity", "לחות", "55%"]);
-    expect(sensorKind(state("sensor.bath_humidity", "1")).key).toBe("humidity");
-    const co2 = sensorKind(state("sensor.co2", "1", { device_class: "carbon_dioxide", unit_of_measurement: "ppm" }));
-    expect([co2.key, co2.title, co2.format(1200)]).toEqual(["carbon_dioxide", "ppm", "1,200 ppm"]);
-    const bare = sensorKind(state("sensor.count", "1"));
-    expect([bare.key, bare.title, bare.format(3)]).toEqual(["other", "עוד", "3"]);
-    expect(sensorKind(state("sensor.pm", "1", { device_class: "pm25" })).title).toBe("pm25");
-    // A device class wins over a misleading id.
-    expect(sensorKind(state("sensor.temperature_power", "1", { device_class: "power", unit_of_measurement: "W" })).key).toBe("power");
+describe("metricsOf", () => {
+  it("takes each room's readings, the AC's own when a room has no sensor, then outside and the internet", () => {
+    const metrics = metricsOf(
+      [
+        state("sensor.living_room_living_room_ac_indoor_temperature", "21"),
+        state("sensor.living_room_living_room_ac_indoor_humidity", "48", { device_class: "humidity", unit_of_measurement: "%" }),
+        state("climate.living_room_living_room_ac", "cool"),
+        state("climate.bedroom_bedroom_ac", "off", { current_temperature: 19, current_humidity: 55 }),
+        state("sensor.living_room_living_room_ac_outdoor_temperature", "13"),
+        state("sensor.speedtest_download", "480", { unit_of_measurement: "Mbit/s" }),
+        state("sensor.speedtest_ping", "7"),
+      ],
+      NOW,
+    );
+    expect(metrics).toEqual<Metric[]>([
+      { id: "sensor.living_room_living_room_ac_indoor_temperature", attr: null, name: "סלון", kind: "temperature", unit: "°C" },
+      { id: "sensor.living_room_living_room_ac_indoor_humidity", attr: null, name: "סלון", kind: "humidity", unit: "%" },
+      { id: "climate.bedroom_bedroom_ac", attr: "current_temperature", name: "חדר שינה", kind: "temperature", unit: "°C" },
+      { id: "climate.bedroom_bedroom_ac", attr: "current_humidity", name: "חדר שינה", kind: "humidity", unit: "%" },
+      { id: "sensor.living_room_living_room_ac_outdoor_temperature", attr: null, name: "בחוץ", kind: "temperature", unit: "°C" },
+      { id: "sensor.speedtest_download", attr: null, name: "הורדה", kind: "download", unit: "Mbit/s" },
+      { id: "sensor.speedtest_ping", attr: null, name: "פינג", kind: "ping", unit: "ms" },
+    ]);
   });
 });
 
@@ -205,13 +215,12 @@ const HISTORY: Record<string, HaHistoryRow[]> = {
   "climate.garage_ac": [row("heat_cool", "2026-12-16T10:00:00Z")],
 };
 
-describe("chartedEntities", () => {
-  it("charts listed sensors and every light and AC, never hidden ones", () => {
-    const { sensors, lights, acs } = chartedEntities(STATES);
-    expect(sensors.map((s) => s.entity_id)).not.toContain("sensor.not_listed_temperature");
-    expect(sensors).toHaveLength(3);
+describe("devicesOf", () => {
+  it("draws every light and AC, never hidden ones", () => {
+    const { lights, acs } = devicesOf(STATES);
     expect(lights).toHaveLength(3);
     expect(acs).toHaveLength(3);
+    expect(devicesOf([state("light.a"), state("script.fade_lights")]).lights).toHaveLength(1);
   });
 });
 
@@ -263,14 +272,44 @@ describe("buildHistoryView", () => {
   });
 
   it("splits a kind with more lines than colors into a second chart", () => {
-    const many = Array.from({ length: MAX_SERIES + 1 }, (_, i) => state(`sensor.h${i}_humidity`, "50"));
+    const many: Metric[] = Array.from({ length: MAX_SERIES + 1 }, (_, i) => ({
+      id: `sensor.h${i}`,
+      attr: null,
+      name: `${i}`,
+      kind: "humidity",
+      unit: "%",
+    }));
     const charts = lineCharts(many, {}, 0, 100, 3);
-    expect(charts.map((c) => [c.key, c.series.length])).toEqual([
-      ["humidity", MAX_SERIES],
-      ["humidity-2", 1],
+    expect(charts.map((c) => [c.key, c.title, c.series.length])).toEqual([
+      ["humidity", "לחות", MAX_SERIES],
+      ["humidity-2", "לחות", 1],
     ]);
     expect(charts[1].series[0].slot).toBe(1);
     expect(charts[1].series[0].values).toEqual([null, null, null]);
+  });
+
+  it("reads an AC's own temperature from its attributes, and draws download and upload together", () => {
+    const charts = lineCharts(
+      [
+        { id: "climate.x", attr: "current_temperature", name: "חדר", kind: "temperature", unit: "°C" },
+        { id: "sensor.speedtest_download", attr: null, name: "הורדה", kind: "download", unit: "Mbit/s" },
+        { id: "sensor.speedtest_upload", attr: null, name: "העלאה", kind: "upload", unit: "Mbit/s" },
+      ],
+      {
+        "climate.x": [row("cool", "1970-01-01T00:00:00Z", { current_temperature: 23.5 })],
+        "sensor.speedtest_download": [row("480.4", "1970-01-01T00:00:00Z")],
+      },
+      0,
+      100,
+      2,
+    );
+    expect(charts.map((c) => c.title)).toEqual(["טמפרטורה", "מהירות אינטרנט"]);
+    expect(charts[0].series[0]).toMatchObject({ id: "climate.x:current_temperature", last: "23.5°" });
+    expect(charts[1].series.map((x) => [x.name, x.last])).toEqual([
+      ["הורדה", "480 Mbps"],
+      ["העלאה", null],
+    ]);
+    expect(charts[1].yTicks.at(-1)!.label).toBe("482 Mbps");
   });
 
   it("orders unlisted lights and unknown modes after the rest", () => {
