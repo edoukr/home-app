@@ -85,9 +85,6 @@ export type MonthView = {
   title: string;
   total: string;
   count: number;
-  summary: string;
-  /** `color` is a stable slot per person (0 ochre, 1 sky, 2 sage), the same every month. */
-  payers: { key: string; name: string; amount: string; share: number; color: number }[];
   categories: { name: string; amount: string; ratio: number; over: boolean }[];
   /** "נשאר ₪N מהתקציב" or "חריגה של ₪N". Only when budgets are set. */
   budgetLine?: { text: string; over: boolean };
@@ -103,26 +100,6 @@ type DayItem = { id: string; category: string; note: string; who: string; amount
 type DayGroup = { date: string; label: string; items: DayItem[]; continued?: boolean };
 
 const sum = (list: Expense[]) => list.reduce((t, e) => t + e.amount, 0);
-
-/**
- * The compare part of the summary. For the running month it compares with the same
- * dates last month; for a past month it compares with the whole previous month.
- */
-function summaryLine(count: number, total: number, prev: Expense[], month: string, today: string): string {
-  const running = monthOf(today) === month;
-  const bare = count === 0 ? "אין הוצאות" : count === 1 ? "הוצאה אחת" : `${count} הוצאות`;
-  const countText = running ? `${bare} החודש` : bare;
-  if (count === 0 || prev.length === 0) return countText;
-  const prevMonth = shiftMonth(month, -1);
-  const prevName = monthName(prevMonth);
-  const upTo = running ? `${prevMonth}-${today.slice(8)}` : undefined;
-  const compared = upTo ? prev.filter((e) => e.date <= upTo) : prev;
-  const diff = total - sum(compared);
-  const label = running ? `${bare} עד ${dayFormat.format(utc(today))}` : bare;
-  const point = running ? `אותה נקודה ב${prevName}` : prevName;
-  if (diff === 0) return `${label} · בדיוק כמו ${running ? "" : "ב"}${point}`;
-  return `${label} · ${formatShekel(Math.abs(diff))} ${diff < 0 ? "פחות" : "יותר"} מ${point}`;
-}
 
 function daysInMonth(month: string): number {
   return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
@@ -160,31 +137,6 @@ function categoryBars(expenses: Expense[], budgets: Budgets): MonthView["categor
   });
 }
 
-/** Color slot per person: the allowlist order (first email ochre, second sky). Anyone else gets the third. */
-export function payerColor(key: string, order: string[]): number {
-  const i = order.indexOf(key.toLowerCase());
-  return i >= 0 ? Math.min(i, 2) : 2;
-}
-
-function payerSplit(
-  expenses: Expense[],
-  total: number,
-  names: Record<string, string>,
-  order: string[],
-): MonthView["payers"] {
-  const byPayer = new Map<string, number>();
-  for (const e of expenses) byPayer.set(e.paidBy, (byPayer.get(e.paidBy) ?? 0) + e.amount);
-  return [...byPayer]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([key, v]) => ({
-      key,
-      name: names[key] ?? firstName(undefined, key),
-      amount: formatShekel(v),
-      share: v / total,
-      color: payerColor(key, order),
-    }));
-}
-
 function dayGroups(expenses: Expense[], today: string, names: Record<string, string>, inCategory = false): DayGroup[] {
   const sorted = [...expenses].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
@@ -212,16 +164,14 @@ function dayGroups(expenses: Expense[], today: string, names: Record<string, str
 
 /**
  * Everything the month screen shows.
- * `expenses` are this month's, `previous` last month's, `names` maps email -> first name.
+ * `expenses` are this month's, `names` maps email -> first name.
  */
 export function buildMonthView(
   month: string,
   expenses: Expense[],
-  previous: Expense[],
   names: Record<string, string>,
   today: string,
   budgets: Budgets = {},
-  payerOrder: string[] = [],
 ): MonthView {
   const days = dayGroups(expenses, today, names);
   const total = sum(expenses);
@@ -230,8 +180,6 @@ export function buildMonthView(
     title: monthTitle(month),
     total: formatShekel(total),
     count: expenses.length,
-    summary: summaryLine(expenses.length, total, previous, month, today),
-    payers: expenses.length ? payerSplit(expenses, total, names, payerOrder) : [],
     categories: expenses.length ? categoryBars(expenses, budgets) : [],
     budgetLine: budgetLine(expenses, budgets, month, today),
     ...splitRecent(days),
