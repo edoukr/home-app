@@ -50,18 +50,17 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   const name = `חדר ילדים ${Date.now()}`;
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
-  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await page.getByRole("radio", { name: "רעיון" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
-  // Only the current and earlier stages take photos.
+  // One add button next to the title; the photo goes to the current stage. Empty stages are not shown.
   const idea = page.getByTestId("photos-רעיון");
   const work = page.getByTestId("photos-בעבודה");
-  await expect(idea).toBeVisible();
-  await expect(work).toBeVisible();
-  await expect(page.getByTestId("photos-הושלם")).toHaveCount(0);
+  await expect(idea).toHaveCount(0);
+  await expect(page.getByLabel(/הוספת תמונה/)).toHaveCount(1);
 
-  await idea.getByLabel("הוספת תמונה: רעיון").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png(2400, 1200, 40) });
+  await page.getByLabel("הוספת תמונה: רעיון").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png(2400, 1200, 40) });
   const first = idea.getByRole("img", { name: "רעיון: תמונה 1" });
   await expect(first).toBeVisible();
   // The strip shows a small thumbnail; the full photo is resized on the phone: JPEG, long side 1600.
@@ -91,12 +90,21 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   await expect(viewer).toBeHidden();
   await expect(page).toHaveURL(projectUrl);
 
-  // A file that is not an image says so (retrying can never work).
-  await work.getByLabel("הוספת תמונה: בעבודה").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 not a photo") });
-  await expect(work.getByRole("alert")).toHaveText("זה לא קובץ תמונה");
-  await expect(work.getByRole("img")).toHaveCount(0);
+  // Move on to בעבודה: the button now adds there, and the רעיון photos stay listed.
+  await page.getByText("עריכת פרויקט").click();
+  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה");
+  await expect(idea).toBeVisible();
+  await expect(work).toHaveCount(0);
+  await expect(page.getByTestId("photos-הושלם")).toHaveCount(0);
 
-  await work.getByLabel("הוספת תמונה: בעבודה").setInputFiles([
+  // A file that is not an image says so (retrying can never work).
+  await page.getByLabel("הוספת תמונה: בעבודה").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 not a photo") });
+  await expect(page.getByTestId("photos").getByRole("alert")).toHaveText("זה לא קובץ תמונה");
+  await expect(work).toHaveCount(0);
+
+  await page.getByLabel("הוספת תמונה: בעבודה").setInputFiles([
     { name: "a.png", mimeType: "image/png", buffer: png(320, 240, 200) },
     { name: "b.png", mimeType: "image/png", buffer: png(320, 240, 90) },
   ]);
