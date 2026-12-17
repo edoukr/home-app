@@ -96,7 +96,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   const cards = page.getByTestId("chore-card");
   await expect(cards).toHaveCount(3);
   await expect(cards.first()).toContainText("כלים");
-  await expect(page.getByRole("link", { name: /עוד \d+ ←/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "עוד להיום ←" })).toBeVisible();
   // The week strip has 7 days, today is selected, and nothing says "overdue".
   await expect(page.locator(".week-day")).toHaveCount(7);
   await expect(page.locator('.week-day[data-today="true"][data-selected="true"]')).toHaveCount(1);
@@ -152,7 +152,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // The ticked cards speak for themselves: no second "done" line, no repeated list.
   await expect(page.getByTestId("chore-clear")).toHaveCount(0);
   await expect(page.getByTestId("day-log")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /עוד \d+ ←/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "עוד להיום ←" })).toBeVisible();
   await expect(cards).toHaveCount(3);
   // One optional bonus chore.
   await expect(page.getByRole("button", { name: "סימון כבוצע: כביסה" })).toBeVisible();
@@ -180,7 +180,8 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.getByRole("button", { name: "כל המטלות", exact: true }).click();
   await expect(page).toHaveURL(/\/chores\/all\?from=%2F$/);
   await expect(page.getByRole("heading", { name: "כל יום-יומיים" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "פעם בכמה זמן" })).toBeVisible();
+  // The due chores that got no card sit in the first group, out of their frequency group.
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("הגיע הזמן");
   // Every group title is true for its rows: "כמה פעמים בשבוע" holds 3-6 days, nothing longer.
   await expect(page.getByRole("heading", { name: "כל שבוע", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "כמה פעמים בשבוע" })).toBeVisible();

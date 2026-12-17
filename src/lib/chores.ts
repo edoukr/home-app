@@ -201,6 +201,16 @@ export function groupChores(chores: readonly Chore[], now: number): Group[] {
   return groups.filter((g) => g.chores.length > 0);
 }
 
+/** The title of the group that opens "כל המטלות": due chores that did not make it to a card. */
+export const DUE_TITLE = "הגיע הזמן";
+
+/** `groupChores`, with the chores in `dueIds` pulled out into a first group "הגיע הזמן". */
+export function groupWithDue(chores: readonly Chore[], dueIds: ReadonlySet<string>, now: number): Group[] {
+  const due = byWear(chores.filter((c) => dueIds.has(c.id)), now);
+  const rest = groupChores(chores.filter((c) => !dueIds.has(c.id)), now);
+  return due.length > 0 ? [{ title: DUE_TITLE, chores: due }, ...rest] : rest;
+}
+
 // ---------- Days and the week ----------
 
 /** Jerusalem calendar day (YYYY-MM-DD) of a moment. */
@@ -301,6 +311,8 @@ export type Today = {
   cards: Card[];
   /** Due chores that are not on a card. */
   more: number;
+  /** The chores behind `more` (not meal tasks). Set on a normal day only. */
+  dueRest?: Chore[];
   /** One optional extra, offered once every card is done. */
   bonus?: Chore;
   /** Nothing left to do today. */
@@ -353,9 +365,11 @@ export function pickToday(
   let heavy = doneCards.some((c) => c.effort === "heavy");
 
   let more = mealMore;
+  const dueRest: Chore[] = [];
   for (const chore of byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && isDue(c, now)), now)) {
     if (cards.length >= MAX_CARDS || (chore.effort === "heavy" && heavy)) {
       more += 1;
+      dueRest.push(chore);
       continue;
     }
     heavy ||= chore.effort === "heavy";
@@ -368,7 +382,7 @@ export function pickToday(
     allClear && cards.length > 0 && !bonusTaken
       ? byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && c.effort !== "heavy"), now)[0]
       : undefined;
-  return { cards, more, bonus, allClear, shabbat: false, paused: false, empty };
+  return { cards, more, dueRest, bonus, allClear, shabbat: false, paused: false, empty };
 }
 
 /**
