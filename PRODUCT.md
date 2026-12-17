@@ -112,6 +112,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Ignoring a bank transaction** (Edo, 2026-12-16, #871, option A): "התעלם" in the bank inbox shows the same dark toast
   as deleting an expense: "התעלמנו מ<עסק> · <סכום>" with "ביטול". One tap puts the transaction back to pending.
   No separate screen for ignored transactions.
+- **Office month screen** (Edo, 2026-12-16, #874, option A): the band is "משרד" only (72px, like every tab). Under the
+  tabs, as one centered block: the month switch, the big month total, and the budget line.
 - **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so
   they never move, with a link under it "להקליד במקום ←" that opens a new expense.
 - **Trends categories** (Edo, 2026-12-16, #872, option A): each row in "קטגוריות" on מגמות is a link with "←" to that

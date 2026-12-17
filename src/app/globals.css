@@ -442,6 +442,7 @@ a.button:visited {
 /* Room for the add button (and the bottom nav under it) so no row hides behind them. */
 .month-screen { padding-bottom: calc(150px + var(--nav-h) + env(safe-area-inset-bottom)); }
 
+.month-head { text-align: center; }
 .month-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0; }
 .month-title { margin: 0; min-width: 7ch; text-align: center; font-size: 1rem; font-weight: 700; }
 .month-step {
@@ -456,7 +457,7 @@ a.button:visited {
   font-size: 1.3rem;
 }
 span.month-step { border-color: transparent; }
-.month-total { margin: 8px 0 0 !important; opacity: 1 !important; font-size: 3rem; font-weight: 700; line-height: 1.05; }
+.month-total { margin: 8px 0 0 !important; opacity: 1 !important; font-size: 2.25rem; font-weight: 700; line-height: 1.1; }
 .month-summary { margin: 4px 0 0; }
 
 .section-title { margin: 28px 0 10px; font-size: 1.15rem; font-weight: 700; }
