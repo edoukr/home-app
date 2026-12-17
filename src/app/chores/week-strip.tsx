@@ -11,11 +11,11 @@ export function WeekStrip({ data, today }: { data: DayData; today: string }) {
   return (
     <nav className="week-strip" aria-label="שבוע" data-testid="week-strip">
       <div className="week-bar">
-        <Link href={dayHref(data.prevWeek, today)} className="week-arrow" aria-label="שבוע קודם" data-testid="week-prev">
+        <Link href={dayHref(data.prevWeek, today)} prefetch={false} className="week-arrow" aria-label="שבוע קודם" data-testid="week-prev">
           →
         </Link>
         <span className="week-range" data-testid="week-range">{weekRangeText(data.strip)}</span>
-        <Link href={dayHref(data.nextWeek, today)} className="week-arrow" aria-label="שבוע הבא" data-testid="week-next">
+        <Link href={dayHref(data.nextWeek, today)} prefetch={false} className="week-arrow" aria-label="שבוע הבא" data-testid="week-next">
           ←
         </Link>
       </div>
@@ -24,6 +24,7 @@ export function WeekStrip({ data, today }: { data: DayData; today: string }) {
           <li key={d.date}>
             <Link
               href={dayHref(d.date, today)}
+              prefetch={false}
               className="week-day"
               data-today={d.today}
               data-selected={d.selected}
