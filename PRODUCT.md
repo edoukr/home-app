@@ -201,6 +201,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   empty. No "סיימתם את של היום" line; when more is due under "עוד N", there is no status line at all.
 - Service spacing (Edo, 2026-12-16, #740): "+ מטלה" is full width at the bottom above the bottom bar, never under
   the tabs. A hint under a chip sits on its own line, 4px below it. Consecutive buttons on a form are 12px apart.
+- פרויקטים order (Edo, 2026-12-16, #913, option A): "בעבודה" is ordered by last activity, newest first: a task,
+  a purchase, a cost, a photo or an edit. Ideas stay A–Z, done stays by stage order. No sort control.
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 
