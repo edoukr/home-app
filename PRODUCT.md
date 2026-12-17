@@ -98,6 +98,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **רייזאפ page** (Edo, 2026-12-16, #754): "של מי החשבון" and "של מי כל כרטיס" are chips, saved on tap with
   "נשמר"; no "שמירה" button, no select. Headings use the ניהול section-title size. The never-synced state
   says "עוד לא עודכן" everywhere.
+- **Notifications page** (Edo, 2026-12-16, #755): each type is a switch in the app's look (ink track, ochre fill
+  when on), the whole row is the tap target, and "נשמר" shows after every change. No browser-default checkboxes.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
