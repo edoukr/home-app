@@ -5,7 +5,9 @@ import {
   bandAt,
   buildHistoryView,
   devicesOf,
+  fromWhen,
   HISTORY_FAILURE_TEXT,
+  israelMidnight,
   indexAt,
   lightPaint,
   lineCharts,
@@ -14,11 +16,13 @@ import {
   MAX_SERIES,
   metricsOf,
   type Metric,
+  MAX_DAYS,
   modeLabel,
-  parseRange,
+  parseSpan,
   POINTS,
-  RANGE_LABELS,
+  PRESET_LABELS,
   sample,
+  shownValue,
   toBands,
   toSteps,
   valueAt,
@@ -42,13 +46,47 @@ const row = (s: string, at: string, attributes?: Record<string, unknown>): HaHis
   ...(attributes ? { attributes } : {}),
 });
 
+const HOUR = 3_600_000;
+
 describe("range", () => {
-  it("is a day unless the week is asked for", () => {
-    expect(parseRange("week")).toBe("week");
-    expect(parseRange("day")).toBe("day");
-    expect(parseRange(undefined)).toBe("day");
-    expect(parseRange(["week"])).toBe("day");
-    expect(RANGE_LABELS).toEqual({ day: "24 שעות", week: "שבוע" });
+  it("is a preset that ends now, 24 hours unless another is asked for", () => {
+    const end = NOW.getTime();
+    expect(parseSpan({ range: "week" }, NOW)).toEqual({ preset: "week", from: null, to: null, start: end - 7 * 24 * HOUR, end });
+    expect(parseSpan({ range: "6h" }, NOW).start).toBe(end - 6 * HOUR);
+    expect(parseSpan({ range: "month" }, NOW).start).toBe(end - 30 * 24 * HOUR);
+    expect(parseSpan({}, NOW).preset).toBe("day");
+    expect(parseSpan({ range: ["week"] }, NOW).preset).toBe("day");
+    expect(Object.values(PRESET_LABELS)).toEqual(["6 שעות", "24 שעות", "3 ימים", "שבוע", "חודש"]);
+  });
+
+  it("finds midnight in Israel, winter and summer", () => {
+    expect(new Date(israelMidnight("2026-12-17")).toISOString()).toBe("2026-12-16T22:00:00.000Z");
+    expect(new Date(israelMidnight("2026-07-01")).toISOString()).toBe("2026-06-30T21:00:00.000Z");
+  });
+
+  it("takes any days, whole Israel days, up to now and at most a month", () => {
+    expect(parseSpan({ start: "2026-12-10", end: "2026-12-12" }, NOW)).toEqual({
+      preset: null,
+      from: "2026-12-10",
+      to: "2026-12-12",
+      start: t("2026-12-09T22:00:00Z"),
+      end: t("2026-12-12T21:59:00Z"),
+    });
+    // Either order; today ends now.
+    expect(parseSpan({ start: "2026-12-17", end: "2026-12-15" }, NOW)).toMatchObject({ from: "2026-12-15", to: "2026-12-17", end: NOW.getTime() });
+    // Days to come are cut to today.
+    expect(parseSpan({ start: "2026-12-20", end: "2026-12-25" }, NOW)).toMatchObject({ from: "2026-12-17", to: "2026-12-17" });
+    const long = parseSpan({ start: "2026-01-01", end: "2026-12-12" }, NOW);
+    expect(long.from).toBe("2026-11-12");
+    expect((long.end + 60_000 - long.start) / (24 * HOUR)).toBe(MAX_DAYS);
+  });
+
+  it("falls back to 24 hours for days that are not real or not yet begun", () => {
+    expect(parseSpan({ start: "2026-02-30", end: "2026-03-01" }, NOW).preset).toBe("day");
+    expect(parseSpan({ start: "17/12/2026", end: "2026-12-17" }, NOW).preset).toBe("day");
+    expect(parseSpan({ start: "2026-12-10" }, NOW).preset).toBe("day");
+    // Just after midnight today has no time yet.
+    expect(parseSpan({ start: "2026-12-17", end: "2026-12-17" }, new Date("2026-12-16T22:00:00Z")).preset).toBe("day");
   });
 });
 
@@ -138,13 +176,13 @@ describe("metricsOf", () => {
       NOW,
     );
     expect(metrics).toEqual<Metric[]>([
-      { id: "sensor.living_room_living_room_ac_indoor_temperature", attr: null, name: "סלון", kind: "temperature", unit: "°C" },
-      { id: "sensor.living_room_living_room_ac_indoor_humidity", attr: null, name: "סלון", kind: "humidity", unit: "%" },
-      { id: "climate.bedroom_bedroom_ac", attr: "current_temperature", name: "חדר שינה", kind: "temperature", unit: "°C" },
-      { id: "climate.bedroom_bedroom_ac", attr: "current_humidity", name: "חדר שינה", kind: "humidity", unit: "%" },
-      { id: "sensor.living_room_living_room_ac_outdoor_temperature", attr: null, name: "בחוץ", kind: "temperature", unit: "°C" },
-      { id: "sensor.speedtest_download", attr: null, name: "הורדה", kind: "download", unit: "Mbit/s" },
-      { id: "sensor.speedtest_ping", attr: null, name: "פינג", kind: "ping", unit: "ms" },
+      { id: "sensor.living_room_living_room_ac_indoor_temperature", attr: null, name: "סלון", kind: "temperature", unit: "°C", haUnit: null, indoor: true },
+      { id: "sensor.living_room_living_room_ac_indoor_humidity", attr: null, name: "סלון", kind: "humidity", unit: "%", haUnit: "%", indoor: false },
+      { id: "climate.bedroom_bedroom_ac", attr: "current_temperature", name: "חדר שינה", kind: "temperature", unit: "°C", haUnit: null, indoor: true },
+      { id: "climate.bedroom_bedroom_ac", attr: "current_humidity", name: "חדר שינה", kind: "humidity", unit: "%", haUnit: null, indoor: false },
+      { id: "sensor.living_room_living_room_ac_outdoor_temperature", attr: null, name: "בחוץ", kind: "temperature", unit: "°C", haUnit: null, indoor: false },
+      { id: "sensor.speedtest_download", attr: null, name: "הורדה", kind: "download", unit: "Mbit/s", haUnit: "Mbit/s", indoor: false },
+      { id: "sensor.speedtest_ping", attr: null, name: "פינג", kind: "ping", unit: "ms", haUnit: null, indoor: false },
     ]);
   });
 });
@@ -170,13 +208,16 @@ describe("chart geometry", () => {
     expect(indexAt(-1, 145)).toBe(0);
   });
 
-  it("marks every 6 hours for a day and every midnight for a week, in Israel time", () => {
+  it("marks hours up to a day and a half, then weekdays, then dates, in Israel time", () => {
     const end = NOW.getTime();
-    const day = xTicks("day", end - 24 * 3_600_000, end);
-    expect(day.map((x) => x.label)).toEqual(["18:00", "00:00", "06:00"]);
-    expect(day[0].at).toBeCloseTo(6 / 24);
-    const week = xTicks("week", end - 7 * 24 * 3_600_000, end);
-    expect(week.map((x) => x.label)).toEqual(["ו׳", "שבת", "א׳", "ב׳", "ג׳", "ד׳", "ה׳"]);
+    const labels = (hours: number) => xTicks(end - hours * HOUR, end).map((x) => x.label);
+    expect(labels(6)).toEqual(["07:00", "08:00", "09:00", "10:00", "11:00"]);
+    expect(labels(12)).toEqual(["02:00", "04:00", "06:00", "08:00", "10:00"]);
+    expect(labels(24)).toEqual(["18:00", "00:00", "06:00"]);
+    expect(xTicks(end - 24 * HOUR, end)[0].at).toBeCloseTo(6 / 24);
+    expect(labels(72)).toEqual(["ג׳", "ד׳", "ה׳"]);
+    expect(labels(7 * 24)).toEqual(["ו׳", "שבת", "א׳", "ב׳", "ג׳", "ד׳", "ה׳"]);
+    expect(labels(30 * 24)).toEqual(["19/11", "24/11", "29/11", "04/12", "09/12", "14/12"]);
   });
 });
 
@@ -225,11 +266,12 @@ describe("devicesOf", () => {
 });
 
 describe("buildHistoryView", () => {
-  const view = buildHistoryView(STATES, HISTORY, "day", NOW);
+  const view = buildHistoryView(STATES, HISTORY, parseSpan({}, NOW), NOW);
 
   it("puts the temperatures on one chart, in table order, with gaps where Home Assistant had nothing", () => {
-    expect(view.range).toBe("day");
-    expect(view.times).toHaveLength(POINTS.day);
+    expect(view.span.preset).toBe("day");
+    expect([view.live, view.since]).toEqual([true, null]);
+    expect(view.times).toHaveLength(POINTS);
     expect(view.times[0]).toBe("אתמול 12:00");
     expect(view.times.at(-1)).toBe("היום 12:00");
     expect(view.charts).toHaveLength(1);
@@ -242,8 +284,8 @@ describe("buildHistoryView", () => {
     ]);
     const living = chart.series[0];
     expect(living.values[0]).toBe(20);
-    expect(living.values[72]).toBeNull();
-    expect(living.texts[72]).toBeNull();
+    expect(living.values[90]).toBeNull();
+    expect(living.texts[90]).toBeNull();
     expect(living.last).toBe("22°");
     expect([living.low, living.high]).toEqual(["20°", "22°"]);
     const outside = chart.series[2];
@@ -278,6 +320,8 @@ describe("buildHistoryView", () => {
       name: `${i}`,
       kind: "humidity",
       unit: "%",
+      haUnit: "%",
+      indoor: false,
     }));
     const charts = lineCharts(many, {}, 0, 100, 3);
     expect(charts.map((c) => [c.key, c.title, c.series.length])).toEqual([
@@ -291,9 +335,9 @@ describe("buildHistoryView", () => {
   it("reads an AC's own temperature from its attributes, and draws download and upload together", () => {
     const charts = lineCharts(
       [
-        { id: "climate.x", attr: "current_temperature", name: "חדר", kind: "temperature", unit: "°C" },
-        { id: "sensor.speedtest_download", attr: null, name: "הורדה", kind: "download", unit: "Mbit/s" },
-        { id: "sensor.speedtest_upload", attr: null, name: "העלאה", kind: "upload", unit: "Mbit/s" },
+        { id: "climate.x", attr: "current_temperature", name: "חדר", kind: "temperature", unit: "°C", haUnit: null, indoor: true },
+        { id: "sensor.speedtest_download", attr: null, name: "הורדה", kind: "download", unit: "Mbit/s", haUnit: "Mbit/s", indoor: false },
+        { id: "sensor.speedtest_upload", attr: null, name: "העלאה", kind: "upload", unit: "Mbit/s", haUnit: "Mbit/s", indoor: false },
       ],
       {
         "climate.x": [row("cool", "1970-01-01T00:00:00Z", { current_temperature: 23.5 })],
@@ -312,6 +356,35 @@ describe("buildHistoryView", () => {
     expect(charts[1].yTicks.at(-1)!.label).toBe("482 Mbps");
   });
 
+  it("draws every reading in the unit the app shows, and a room's °F spike as °C", () => {
+    const room = { kind: "temperature", haUnit: "°C", indoor: true } as const;
+    expect(shownValue(room, 21)).toBe(21);
+    expect(shownValue(room, 59)).toBe(15);
+    expect(shownValue({ ...room, haUnit: "°F" }, 68)).toBe(20);
+    // Outside is never second-guessed.
+    expect(shownValue({ ...room, indoor: false }, 59)).toBe(59);
+    expect(shownValue({ kind: "download", haUnit: "bit/s", indoor: false }, 480_000_000)).toBe(480);
+    const [chart] = lineCharts(
+      [{ id: "sensor.t", attr: null, name: "סלון", kind: "temperature", unit: "°C", haUnit: "°C", indoor: true }],
+      { "sensor.t": [row("16", "1970-01-01T00:00:00Z"), row("59", "1970-01-01T00:00:00.050Z")] },
+      0,
+      100,
+      3,
+    );
+    expect(chart.series[0].values).toEqual([16, 15, 15]);
+  });
+
+  it("says from when Home Assistant has history, and whether the range ends now", () => {
+    const span = parseSpan({ start: "2026-12-01", end: "2026-12-10" }, NOW);
+    const built = buildHistoryView(STATES, { "climate.garage_ac": [row("heat", "2026-12-07T10:00:00Z")] }, span, NOW);
+    expect(built.live).toBe(false);
+    expect(built.since).toBe("ב-Home Assistant יש היסטוריה מ-07/12/2026 12:00");
+    expect(built.times.at(-1)).toBe("10/12/2026 23:59");
+    expect(fromWhen("היום 09:00")).toBe("מהיום 09:00");
+    expect(fromWhen("אתמול 21:00")).toBe("מאתמול 21:00");
+    expect(buildHistoryView(STATES, {}, span, NOW).since).toBeNull();
+  });
+
   it("orders unlisted lights and unknown modes after the rest", () => {
     const built = buildHistoryView(
       [state("light.b_lamp", "off", { friendly_name: "ב" }), state("light.a_lamp", "off", { friendly_name: "א" }), state("climate.x", "off"), state("climate.y", "off"), state("climate.z", "off")],
@@ -319,7 +392,7 @@ describe("buildHistoryView", () => {
         "climate.x": [row("zzz", "2026-12-17T09:00:00Z"), row("aaa", "2026-12-17T09:30:00Z")],
         "climate.y": [row("dry", "2026-12-17T09:00:00Z")],
       },
-      "day",
+      parseSpan({}, NOW),
       NOW,
     );
     expect(built.lights[0].rows.map((r) => r.name)).toEqual(["א", "ב"]);
@@ -345,10 +418,10 @@ function fakeHa(handlers: { states?: Response; plain?: Response; rich?: Response
 describe("loadHistory", () => {
   it("reads the house, then the recorder for the range", async () => {
     const fetchFn = fakeHa({});
-    const res = await loadHistory({ env: ENV, fetchFn, now: NOW, range: "week" });
+    const res = await loadHistory({ env: ENV, fetchFn, now: NOW, span: parseSpan({ range: "week" }, NOW) });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.view.range).toBe("week");
+    expect(res.view.span.preset).toBe("week");
     expect(res.view.charts[0].series[0].values[0]).toBeNull();
     expect(res.view.lights[0].rows[0].bands.length).toBeGreaterThan(0);
     const urls = vi.mocked(fetchFn).mock.calls.map(([u]) => decodeURIComponent(u));

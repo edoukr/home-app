@@ -3,6 +3,7 @@ import type { HaState } from "./ha";
 import {
   checkedText,
   climateText,
+  indoorCelsius,
   internetLineMeasures,
   internetView,
   measureOf,
@@ -11,6 +12,8 @@ import {
   roomKindOf,
   roomMeasures,
   sheetMeasures,
+  toShownUnit,
+  unitOf,
 } from "./smart-home-readings";
 
 const sensor = (entity_id: string, state: string, attributes: Record<string, unknown> = {}, extra: Partial<HaState> = {}): HaState => ({
@@ -45,9 +48,53 @@ describe("room readings", () => {
       unit: "°C",
     });
     expect(measureOf(sensor("sensor.p", "0.4", { unit_of_measurement: "kW" }), "power")?.unit).toBe("kW");
+    expect(measureOf(sensor("sensor.p", "40"), "power")?.unit).toBe("W");
     expect(measureOf(sensor("sensor.h", "48", { unit_of_measurement: "" }), "humidity")?.unit).toBe("%");
     expect(measureOf(sensor("sensor.h", "unavailable"), "humidity")).toBeNull();
     expect(measureOf(sensor("sensor.h", " "), "humidity")).toBeNull();
+  });
+
+  it("shows °C, Mbit/s and ms whatever unit Home Assistant gives", () => {
+    expect(toShownUnit("temperature", 59, "°F")).toBe(15);
+    expect(toShownUnit("temperature", 68, "F")).toBe(20);
+    expect(toShownUnit("temperature", 294.15, "K")).toBe(21);
+    expect(toShownUnit("temperature", 21.5, "°C")).toBe(21.5);
+    expect(toShownUnit("download", 482_310_000, "bit/s")).toBe(482.3);
+    expect(toShownUnit("download", 482_310, "kbit/s")).toBe(482.3);
+    expect(toShownUnit("upload", 1.2, "Gbit/s")).toBe(1200);
+    expect(toShownUnit("download", 60, "MB/s")).toBe(480);
+    expect(toShownUnit("download", 482.3, "Mbit/s")).toBe(482.3);
+    expect(toShownUnit("download", 482.3, null)).toBe(482.3);
+    expect(toShownUnit("download", 482.3, "furlongs")).toBe(482.3);
+    expect(toShownUnit("ping", 0.007, "s")).toBe(7);
+    expect(toShownUnit("ping", 7, "ms")).toBe(7);
+    expect(toShownUnit("humidity", 48, "%")).toBe(48);
+    expect(unitOf({ attributes: { unit_of_measurement: "°F" } })).toBe("°F");
+    expect(unitOf({ attributes: { unit_of_measurement: 3 } })).toBeNull();
+    expect(measureOf(sensor("sensor.t", "59", { unit_of_measurement: "°F" }), "temperature")).toEqual({
+      id: "sensor.t",
+      kind: "temperature",
+      value: 15,
+      unit: "°C",
+    });
+    expect(measureOf(sensor("sensor.speedtest_download", "482310000", { unit_of_measurement: "bit/s" }), "download")).toEqual({
+      id: "sensor.speedtest_download",
+      kind: "download",
+      value: 482.3,
+      unit: "Mbit/s",
+    });
+  });
+
+  it("takes a room temperature that only makes sense in °F as °F, and keeps anything else", () => {
+    expect(indoorCelsius(21.5)).toBe(21.5);
+    expect(indoorCelsius(45)).toBe(45);
+    expect(indoorCelsius(59)).toBe(15);
+    expect(indoorCelsius(77)).toBe(25);
+    // Not a room temperature in either unit: shown as it came, never hidden.
+    expect(indoorCelsius(150)).toBe(150);
+    const room = roomMeasures([sensor("sensor.ac_indoor_temperature", "59", { unit_of_measurement: "°C" })], []);
+    expect(room[0].value).toBe(15);
+    expect(roomMeasures([], [sensor("climate.a", "heat", { current_temperature: 59 })])[0].value).toBe(15);
   });
 
   it("takes the first sensor of each kind, in kind order", () => {

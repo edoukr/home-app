@@ -421,6 +421,32 @@ test("graphs: from the ⋯ sheet; temperatures, ACs and lights over time; a tap 
   await expect(temps.getByTestId("series")).toHaveCount(3);
 });
 
+test("graphs: more presets, and any days from and to", async ({ page }) => {
+  await page.goto("/smart-home/graphs");
+  const ranges = page.getByRole("navigation", { name: "טווח" });
+  await expect(ranges.getByRole("link")).toHaveText(["6 שעות", "24 שעות", "3 ימים", "שבוע", "חודש"]);
+  await ranges.getByRole("link", { name: "חודש" }).click();
+  await expect(page).toHaveURL(/range=month/);
+  await expect(page.getByTestId("line-chart").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "טווח אחר" }).click();
+  const form = page.getByRole("form", { name: "טווח אחר" });
+  await expect(form.getByTestId("range-start")).toHaveText("היום");
+  await expect(form.getByTestId("range-end")).toHaveText("היום");
+  // Two days ago, in Israel; the native picker only picks, the text is ours.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(Date.now() - 2 * 86_400_000);
+  await form.getByLabel("מ-", { exact: true }).fill(day);
+  await expect(form.getByTestId("range-start")).not.toHaveText("היום");
+  await shot(page, "smart-home-graphs-range");
+  await form.getByRole("button", { name: "הצגה" }).click();
+  await expect(page).toHaveURL(new RegExp(`start=${day}&end=\\d{4}-\\d{2}-\\d{2}`));
+  await expect(ranges.locator('[aria-current="page"]')).toHaveCount(0);
+  // The range runs to today, so it still ends now.
+  await expect(page.getByTestId("graphs-when")).toHaveText("עכשיו");
+  await expect(page.getByRole("form", { name: "טווח אחר" }).getByTestId("range-start")).not.toHaveText("היום");
+  await expect(page.getByTestId("line-chart").first()).toBeVisible();
+});
+
 test("graphs: says when Home Assistant gives no history, or does not answer", async ({ page }) => {
   await page.request.post(`${FAKE}/__ha/history?code=404`);
   await page.goto("/smart-home/graphs");
