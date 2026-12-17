@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export default defineConfig({
@@ -7,6 +8,8 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "node",
+    // Test light ids (the real ones live in Secret Manager, see src/lib/smart-home-lights.ts).
+    env: { HA_LIGHTS: readFileSync(new URL("./src/lib/fixtures/ha-lights.json", import.meta.url), "utf8") },
     include: ["src/**/*.test.{ts,tsx}", ".github/scripts/**/*.test.mjs"],
     exclude: ["src/**/*.emulator.test.ts", "node_modules/**"],
     coverage: {

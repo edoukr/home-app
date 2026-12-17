@@ -112,19 +112,19 @@ test("a room's sheet and the internet sheet show their readings", async ({ page 
 test("a tap on a room switches all its lights; a tap again switches them off", async ({ page }) => {
   await page.goto("/smart-home");
   await mapRoom(page, "kitchen").click();
-  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.wiz_tunable_white_2b87a0" } });
+  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.test_kitchen_dining" } });
   await expect(mapRoom(page, "kitchen")).toHaveAttribute("data-paint", "bright");
   await expect(page.getByTestId("room-row").filter({ hasText: /^מטבח/ })).toHaveAttribute("data-paint", "bright");
 
   await mapRoom(page, "kitchen").click();
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.wiz_tunable_white_2b87a0" } });
+  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_kitchen_dining" } });
   await expect(mapRoom(page, "kitchen")).toHaveAttribute("data-paint", "off", { timeout: 15_000 });
 
   // Living has a light on: a tap turns off the ones that answer (the standing lamp is not connected).
   await mapRoom(page, "living").click();
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.wiz_tunable_white_5cf14a" } });
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.wiz_tunable_white_5b4ca4" } });
-  expect((await calls(page)).some((c) => c.data.entity_id === "light.wiz_dimmable_white_5a76d2")).toBe(false);
+  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_window" } });
+  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_internal" } });
+  expect((await calls(page)).some((c) => c.data.entity_id === "light.test_living_standing")).toBe(false);
   await expect(mapRoom(page, "living")).toHaveAttribute("data-paint", "off", { timeout: 15_000 });
 
   // A room with no devices does nothing.
@@ -150,7 +150,7 @@ test("holding a room opens its sheet: room switch, sliders, AC", async ({ page }
 
   // The switch in the title turns the whole room off.
   await sheet(page).getByRole("switch", { name: "כל האורות: סלון" }).click();
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.wiz_tunable_white_5cf14a" } });
+  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_window" } });
 
   await sheet(page).getByRole("button", { name: "סגירה" }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -166,8 +166,8 @@ test("scenes: one tap sets every light; the last one is filled", async ({ page }
   const night = page.getByRole("button", { name: "לילה", exact: true });
   await night.click();
   await expect(night).toHaveAttribute("aria-pressed", "true");
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.wiz_tunable_white_5cf14a" } });
-  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.wiz_tunable_white_5b1382", brightness_pct: 10 } });
+  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_window" } });
+  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.test_entrance", brightness_pct: 10 } });
   const lights = (await calls(page)).filter((c) => c.domain === "light");
   expect(lights).toHaveLength(13);
 
@@ -176,8 +176,8 @@ test("scenes: one tap sets every light; the last one is filled", async ({ page }
   await page.getByRole("button", { name: "אורות חזקים" }).click();
   await expect(page.getByRole("button", { name: "אורות חזקים" })).toHaveAttribute("aria-pressed", "true");
   await expect(night).toHaveAttribute("aria-pressed", "false");
-  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.wiz_tunable_white_5cf14a", brightness_pct: 100 } });
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.wiz_tunable_white_5b4ca4" } });
+  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.test_living_window", brightness_pct: 100 } });
+  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_internal" } });
   await expect(mapRoom(page, "living")).toHaveAttribute("data-paint", "bright", { timeout: 15_000 });
 
   // It is still the last one after a reload.
@@ -215,21 +215,21 @@ test("switches a light and sets its brightness", async ({ page }) => {
   const inner = page.getByRole("switch", { name: "סלון: פנימית" });
   await inner.click();
   await expect(inner).toHaveAttribute("aria-checked", "true");
-  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.wiz_tunable_white_5b4ca4" } });
+  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.test_living_internal" } });
 
   const slider = page.getByRole("slider", { name: "עוצמה: סלון: פנימית" });
   await slider.fill("30");
   await expectCall(page, {
     domain: "light",
     service: "turn_on",
-    data: { entity_id: "light.wiz_tunable_white_5b4ca4", brightness_pct: 30 },
+    data: { entity_id: "light.test_living_internal", brightness_pct: 30 },
   });
   await expect(slider).toHaveValue("30");
 
   await inner.click();
   await expect(inner).toHaveAttribute("aria-checked", "false");
   await expect(slider).toHaveCount(0);
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.wiz_tunable_white_5b4ca4" } });
+  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_internal" } });
 });
 
 test("controls an AC: on, temperature, mode, fan, off", async ({ page }) => {

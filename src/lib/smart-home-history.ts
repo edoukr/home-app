@@ -10,11 +10,11 @@ import {
   HIDDEN,
   lastRunText,
   MODES,
-  NAMES,
   nameOf,
   num,
   ROOMS,
   roomOf,
+  tableNames,
   type Failure,
 } from "@/lib/smart-home";
 import { MEASURE_NAMES, measureText, type MeasureKind } from "@/lib/smart-home-readings";
@@ -177,9 +177,9 @@ export function yRange(values: readonly (number | null)[]): { min: number; max: 
   return { min, max };
 }
 
-/** Table order: listed entities first, in NAMES order. */
+/** Table order: listed entities first, in table order (lights from HA_LIGHTS first). */
 function rank(id: string): number {
-  const i = Object.keys(NAMES).indexOf(id);
+  const i = Object.keys(tableNames()).indexOf(id);
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 }
 

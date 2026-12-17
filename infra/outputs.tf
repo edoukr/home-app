@@ -19,6 +19,11 @@ output "riseup_pat_command" {
   value       = "gcloud secrets versions add RISEUP_PAT --project=${var.project_id} --data-file=-"
 }
 
+output "ha_lights_command" {
+  description = "Run this to set the Home Assistant light ids (JSON of light key to entity id). The JSON is read from stdin."
+  value       = "gcloud secrets versions add HA_LIGHTS --project=${var.project_id} --data-file=-"
+}
+
 output "ha_token_command" {
   description = "Run this to set or renew the Home Assistant token. The token is read from stdin."
   value       = "gcloud secrets versions add HA_TOKEN --project=${var.project_id} --data-file=-"

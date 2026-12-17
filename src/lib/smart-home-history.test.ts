@@ -187,8 +187,8 @@ const STATES: HaState[] = [
   state("sensor.bedroom_bedroom_ac_indoor_temperature", "19"),
   state("sensor.living_room_living_room_ac_outdoor_temperature", "13"),
   state("sensor.not_listed_temperature", "40"),
-  state("light.wiz_tunable_white_5b4ca4", "off", { friendly_name: "Inner" }),
-  state("light.wiz_tunable_white_5cf14a", "on", { brightness: 255 }),
+  state("light.test_living_internal", "off", { friendly_name: "Inner" }),
+  state("light.test_living_window", "on", { brightness: 255 }),
   state("light.balcony", "on", { friendly_name: "Balcony" }),
   state("climate.bedroom_bedroom_ac", "off"),
   state("climate.living_room_living_room_ac", "cool"),
@@ -204,7 +204,7 @@ const HISTORY: Record<string, HaHistoryRow[]> = {
     row("22", "2026-12-17T04:00:00Z"),
   ],
   "sensor.bedroom_bedroom_ac_indoor_temperature": [row("18.5", "2026-12-16T10:00:00Z")],
-  "light.wiz_tunable_white_5cf14a": [
+  "light.test_living_window": [
     row("off", "2026-12-16T10:00:00Z", {}),
     row("on", "2026-12-16T16:00:00Z", { brightness: 255 }),
     { state: "on", last_changed: "2026-12-16T16:00:00Z", last_updated: "2026-12-16T19:00:00Z", attributes: { brightness: 80 } },
