@@ -5,7 +5,7 @@ import { hydrateOnGoto, shot, signIn } from "./helpers";
 // deck branch and GitHub. Each run makes its own deck id, so its picks start empty.
 const FAKE = "http://localhost:3101";
 
-test("decisions: the deck shows each proposal; a tap picks, closes or keeps it for later", async ({ page }) => {
+test("decisions: the deck shows each proposal; a tap or words decide, and filters keep the decided ones aside", async ({ page }) => {
   hydrateOnGoto(page);
   const id = `20${30 + Math.floor(Math.random() * 60)}-0${1 + Math.floor(Math.random() * 9)}-1${Math.floor(Math.random() * 9)}`;
   await page.request.post(`${FAKE}/__deck?id=${id}`);
@@ -54,6 +54,17 @@ test("decisions: the deck shows each proposal; a tap picks, closes or keeps it f
   await expect(second.getByRole("button", { name: "אחר כך" })).toHaveAttribute("aria-pressed", "true");
   expect(await sent()).toHaveLength(2);
 
+  // An answer in words instead of an option: it goes to the build queue as Edo's words.
+  await second.getByText("לענות במילים").click();
+  await second.getByRole("button", { name: "לשלוח תשובה" }).click();
+  await expect(second.getByRole("alert")).toHaveText("כתבו תשובה לפני השליחה");
+  await second.getByRole("textbox", { name: "תשובה במילים" }).fill("בלי שמות, אבל עם הצבע של החדר");
+  await second.getByRole("button", { name: "לשלוח תשובה" }).click();
+  await expect(second.getByRole("status")).toHaveText("נשלחה תשובה במילים. נכנס לתור הבנייה.");
+  await expect(second.getByRole("alert")).toHaveCount(0);
+  expect((await sent()).at(-1)).toEqual({ issue: 9002, pick: "text", text: "בלי שמות, אבל עם הצבע של החדר", rule: 2, deck: id });
+  await shot(page, "decisions-words");
+
   await second.getByRole("button", { name: "לא לבנות" }).click();
   await expect(second.getByRole("status")).toHaveText("נסגר. לא נבנה.");
   expect((await sent()).at(-1)).toEqual({ issue: 9002, pick: "no", rule: 2, deck: id });
@@ -67,9 +78,41 @@ test("decisions: the deck shows each proposal; a tap picks, closes or keeps it f
   await expect(third.getByRole("alert")).toHaveText("הבנייה כבר התחילה. שינוי ייכנס כתיקון.");
   await expect(third.getByRole("status")).toContainText("נבחרה אפשרות א");
 
-  // The picks stay after a reload, for both people.
+  // Cards picked on this visit stayed in view. After a reload, decided ones leave "מחכות".
   await signIn(page, "partner@example.com");
   await page.goto("/settings/decisions");
   await expect(page.getByTestId("deck-summary")).toContainText("הכול הוחלט");
+  const statuses = page.getByRole("navigation", { name: "סטטוס" });
+  await expect(statuses.getByRole("button", { name: "מחכות" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("deck-empty")).toHaveText("אין הצעות שמחכות להחלטה.");
+  await expect(page.getByTestId("deck-9001")).toHaveCount(0);
+
+  // The picks stay, for both people, under their status.
+  await statuses.getByRole("button", { name: "הוחלט" }).click();
+  await expect(page).toHaveURL(/\/settings\/decisions\?status=decided$/);
   await expect(page.getByTestId("deck-9001").getByRole("button", { name: /להשאיר את האישור/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("deck-9003")).toBeVisible();
+  await expect(page.getByTestId("deck-9002")).toHaveCount(0);
+
+  // Type and page: only what this status has.
+  const kinds = page.getByRole("group", { name: "סוג" });
+  await expect(kinds.getByRole("button")).toHaveText(["הכול", "שימוש", "טכני"]);
+  await expect(page.getByRole("group", { name: "דף" }).getByRole("button")).toHaveText(["הכול", "שירות", "בלי מסך"]);
+  await kinds.getByRole("button", { name: "טכני" }).click();
+  await expect(page).toHaveURL(/\?status=decided&kind=dev$/);
+  await expect(page.getByTestId("deck-9001")).toHaveCount(0);
+  await expect(page.getByTestId("deck-9003")).toBeVisible();
+  await shot(page, "decisions-filters");
+
+  // The filter is in the address, so a reload keeps it.
+  await page.reload();
+  await expect(kinds.getByRole("button", { name: "טכני" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("deck-9003")).toBeVisible();
+  await expect(page.getByTestId("deck-9001")).toHaveCount(0);
+
+  await statuses.getByRole("button", { name: "לא לבנות" }).click();
+  await expect(page.getByTestId("deck-empty")).toHaveText("אין כאן הצעות.");
+  await kinds.getByRole("button", { name: "הכול" }).click();
+  await expect(page.getByTestId("deck-9002")).toBeVisible();
+  await expect(page.getByTestId("deck-9002").getByRole("button", { name: "לא לבנות" })).toHaveAttribute("aria-pressed", "true");
 });

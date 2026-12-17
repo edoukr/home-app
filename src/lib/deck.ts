@@ -2,7 +2,8 @@
 // .github/workflows/decision-deck.yml writes it to the repo's `decision-deck` branch
 // (deck JSON + screenshots of test data). This page reads it from there, and a pick is
 // sent to build-queue.yml as a dispatch input: an option labels the issue `approved`
-// and records the option, "no" closes it, "later" changes nothing on GitHub.
+// and records the option, an answer in words does the same with Edo's text, "no" closes
+// it, "later" changes nothing on GitHub. The page filters by status, type and page.
 import type { Db } from "@/lib/db";
 
 type Env = Record<string, string | undefined>;
@@ -14,6 +15,8 @@ export const DECK_RAW = `https://raw.githubusercontent.com/${REPO}/decision-deck
 const PICKS = "deck-picks";
 
 export type Gains = "edo" | "dafna" | "both";
+/** The proposal's type, from its issue labels (decision-deck.mjs). */
+export type Kind = "design" | "ux" | "dev" | "other";
 export type DeckOption = { key: string; text: string; recommended: boolean };
 export type DeckSource = { text: string; url?: string };
 export type DeckSection = {
@@ -27,6 +30,7 @@ export type DeckSection = {
   howToTell?: string;
   rule?: number;
   route?: string;
+  kind?: Kind;
   /** Absolute image URLs. */
   today?: string;
   mock?: string;
@@ -34,8 +38,11 @@ export type DeckSection = {
 export type Deck = { id: string; createdAt: string; waiting: number; sections: DeckSection[] };
 export type DeckLoad = { status: "ok"; deck: Deck } | { status: "none" } | { status: "error" };
 
-export type PickKind = "option" | "no" | "later";
-export type Pick = { id: string; deck: string; issue: number; pick: PickKind; option?: string; at: string; by: string };
+export type PickKind = "option" | "text" | "no" | "later";
+export type Pick = { id: string; deck: string; issue: number; pick: PickKind; option?: string; text?: string; at: string; by: string };
+
+/** Longest answer in words. A workflow dispatch input has room for much more. */
+export const TEXT_MAX = 1000;
 
 export const GAINS_TEXT: Record<Gains, string> = { edo: "עדו", dafna: "דפנה", both: "שניכם" };
 export const GAINS_LABEL: Record<Gains, string> = { edo: "מרוויח", dafna: "מרוויחה", both: "מרוויחים" };
@@ -46,6 +53,7 @@ export const DECIDE_ERRORS = {
   gone: "ההצעה כבר לא בחבילה. רעננו את הדף.",
   started: "הבנייה כבר התחילה. שינוי ייכנס כתיקון.",
   failed: "השליחה לא הצליחה, נסו שוב",
+  empty: "כתבו תשובה לפני השליחה",
 } as const;
 
 const set = (v: string | undefined) => {
@@ -92,6 +100,7 @@ function parseSection(raw: unknown, imageBase: string): DeckSection | null {
   const rule = Number.isInteger(s.rule) && (s.rule as number) > 0 ? (s.rule as number) : undefined;
   const howToTell = str(s.howToTell) ?? undefined;
   const route = typeof s.route === "string" && /^\/[\w\-./[\]]*$/.test(s.route) ? s.route : undefined;
+  const kind = KINDS.find((k) => k === s.kind);
   return {
     issue: n,
     title,
@@ -103,6 +112,7 @@ function parseSection(raw: unknown, imageBase: string): DeckSection | null {
     ...(howToTell ? { howToTell } : {}),
     ...(rule ? { rule } : {}),
     ...(route ? { route } : {}),
+    ...(kind ? { kind } : {}),
     ...(today ? { today: `${imageBase}/${today}` } : {}),
     ...(mock ? { mock: `${imageBase}/${mock}` } : {}),
   };
@@ -149,8 +159,100 @@ export async function loadPicks(db: Db, deck: string): Promise<Record<number, Pi
   return Object.fromEntries(rows.map((p) => [p.issue, p]));
 }
 
-/** An option or "no" is a decision (it can still change until the build starts); "later" is not. */
-export const isFinal = (p: Pick | undefined) => p?.pick === "option" || p?.pick === "no";
+/** An option, an answer in words or "no" is a decision (it can still change until the build starts); "later" is not. */
+export const isFinal = (p: Pick | undefined) => p?.pick === "option" || p?.pick === "text" || p?.pick === "no";
+
+// ---- Filters ------------------------------------------------------------------
+
+export const KINDS: readonly Kind[] = ["design", "ux", "dev", "other"];
+export const KIND_TEXT: Record<Kind, string> = { design: "עיצוב", ux: "שימוש", dev: "טכני", other: "אחר" };
+
+export type Status = "open" | "later" | "decided" | "no";
+export const STATUSES: readonly Status[] = ["open", "later", "decided", "no"];
+export const STATUS_TEXT: Record<Status, string> = { open: "מחכות", later: "אחר כך", decided: "הוחלט", no: "לא לבנות" };
+
+export type Place = "home" | "office" | "kitchen" | "service" | "smart" | "settings" | "other" | "none";
+export const PLACES: readonly Place[] = ["home", "office", "kitchen", "service", "smart", "settings", "other", "none"];
+export const PLACE_TEXT: Record<Place, string> = {
+  home: "מסך הבית",
+  office: "משרד",
+  kitchen: "מטבח",
+  service: "שירות",
+  smart: "בית חכם",
+  settings: "ניהול",
+  other: "אחר",
+  none: "בלי מסך",
+};
+const FOLDER_PLACE: Record<string, Place> = {
+  expenses: "office",
+  inventory: "kitchen",
+  meals: "kitchen",
+  chores: "service",
+  projects: "service",
+  "house-book": "service",
+  "smart-home": "smart",
+  media: "smart",
+  settings: "settings",
+};
+
+/** Where a proposal's status filter puts it. No pick yet is "open". */
+export function statusOf(pick: Pick | undefined): Status {
+  if (!pick) return "open";
+  if (pick.pick === "later") return "later";
+  if (pick.pick === "no") return "no";
+  return "decided";
+}
+
+/** The page a proposal changes, from its route. A proposal with no picture changes no screen. */
+export function placeOf(section: DeckSection): Place {
+  if (!section.route) return "none";
+  if (section.route === "/") return "home";
+  return FOLDER_PLACE[section.route.split("/")[1]] ?? "other";
+}
+
+/** Decks made before types were added have none: they count as "other". */
+export const kindOf = (section: DeckSection): Kind => section.kind ?? "other";
+
+export type DeckFilter = { status: Status; kind?: Kind; place?: Place };
+
+const pickOne = <T extends string>(all: readonly T[], v: unknown): T | undefined =>
+  all.find((x) => x === (Array.isArray(v) ? v[0] : v));
+
+/** The filter from the page's query (?status=&kind=&page=). Anything unknown is dropped. */
+export function parseFilter(query: Record<string, string | string[] | undefined>): DeckFilter {
+  const kind = pickOne(KINDS, query.kind);
+  const place = pickOne(PLACES, query.page);
+  return { status: pickOne(STATUSES, query.status) ?? "open", ...(kind ? { kind } : {}), ...(place ? { place } : {}) };
+}
+
+/** The query for a filter, without the defaults: "" for "waiting, everything". */
+export function filterQuery(f: DeckFilter): string {
+  const q = new URLSearchParams();
+  if (f.status !== "open") q.set("status", f.status);
+  if (f.kind) q.set("kind", f.kind);
+  if (f.place) q.set("page", f.place);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+export function matches(section: DeckSection, pick: Pick | undefined, f: DeckFilter): boolean {
+  return (
+    statusOf(pick) === f.status &&
+    (!f.kind || kindOf(section) === f.kind) &&
+    (!f.place || placeOf(section) === f.place)
+  );
+}
+
+/**
+ * The type and page chips worth showing: values found among the sections in the chosen
+ * status (in a fixed order), plus the one already chosen. A row with one value is no choice.
+ */
+export function filterChoices(deck: Deck, picks: Record<number, Pick>, f: DeckFilter): { kinds: Kind[]; places: Place[] } {
+  const inStatus = deck.sections.filter((s) => statusOf(picks[s.issue]) === f.status);
+  const kinds = KINDS.filter((k) => k === f.kind || inStatus.some((s) => kindOf(s) === k));
+  const places = PLACES.filter((p) => p === f.place || inStatus.some((s) => placeOf(s) === p));
+  return { kinds: kinds.length > 1 || f.kind ? kinds : [], places: places.length > 1 || f.place ? places : [] };
+}
 
 /** "3 מחכות להחלטה", "הכול הוחלט". */
 export function openText(deck: Deck, picks: Record<number, Pick>): string {
@@ -164,11 +266,12 @@ export function pickText(section: DeckSection, pick: Pick | undefined): string {
   if (!pick) return "";
   if (pick.pick === "no") return "נסגר. לא נבנה.";
   if (pick.pick === "later") return "נשאר לחבילה הבאה";
+  if (pick.pick === "text") return "נשלחה תשובה במילים. נכנס לתור הבנייה.";
   const o = section.options.find((x) => x.key === pick.option);
   return `נבחרה אפשרות ${LETTERS[pick.option ?? ""] ?? ""}${o ? `: ${o.text}` : ""}. נכנס לתור הבנייה.`;
 }
 
-export type DecideInput = { deck: string; issue: number; pick: string; option?: string };
+export type DecideInput = { deck: string; issue: number; pick: string; option?: string; text?: string };
 export type DecideResult = { ok: true } | { ok: false; error: string };
 
 const ghHeaders = (token: string) => ({
@@ -229,15 +332,17 @@ export async function decide(
   const deck = loaded.deck;
   const section = deck.id === input.deck ? deck.sections.find((s) => s.issue === input.issue) : undefined;
   if (!section) return { ok: false, error: DECIDE_ERRORS.gone };
-  if (!["option", "no", "later"].includes(input.pick)) return { ok: false, error: DECIDE_ERRORS.failed };
+  if (!["option", "text", "no", "later"].includes(input.pick)) return { ok: false, error: DECIDE_ERRORS.failed };
   const pick = input.pick as PickKind;
   const option = pick === "option" ? section.options.find((o) => o.key === input.option) : undefined;
   if (pick === "option" && !option) return { ok: false, error: DECIDE_ERRORS.failed };
+  const text = pick === "text" ? (input.text ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_MAX) : undefined;
+  if (pick === "text" && !text) return { ok: false, error: DECIDE_ERRORS.empty };
 
   const repo = db.repo<Pick>(PICKS);
   const id = pickId(deck.id, section.issue);
   const before = await repo.get(id);
-  if (before && before.pick === pick && before.option === option?.key) return { ok: true };
+  if (before && before.pick === pick && before.option === option?.key && before.text === text) return { ok: true };
   // A decision can change until the build starts (owner decision 2026-12-12).
   if (isFinal(before)) {
     const started = await buildStarted(env, fetchFn, section.issue);
@@ -251,6 +356,7 @@ export async function decide(
       issue: section.issue,
       pick,
       ...(option ? { option: `${option.key}. ${option.text}` } : {}),
+      ...(text ? { text } : {}),
       ...(section.rule ? { rule: section.rule } : {}),
       deck: deck.id,
     });
@@ -261,6 +367,7 @@ export async function decide(
     issue: section.issue,
     pick,
     ...(option ? { option: option.key } : {}),
+    ...(text ? { text } : {}),
     at: now.toISOString(),
     by: email,
   });

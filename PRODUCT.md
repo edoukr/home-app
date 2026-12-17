@@ -76,11 +76,18 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   - what it is based on (apps, standards, research, with links);
   - **options**, not just yes/no, with a recommendation;
   - a picture of how it will look (mock or screenshot);
-  - an easy interactive way to choose (tap an option). Edo never has to type an answer.
+  - an easy interactive way to choose (tap an option). Edo never has to type an answer, but he can
+    (2026-12-17).
 - The deck is **ניהול → החלטות** (`/settings/decisions`). Telegram gets one message with
   the link, only on a day with a proposal no earlier deck showed. Picking an option
   approves it for building; "לא לבנות" closes it; "אחר כך" keeps it for a later deck.
   A pick can change until the build starts; after that, a change goes in as a fix. (2026-12-12)
+- **The deck page** (Edo, 2026-12-17, #1149): it opens on what still waits ("מחכות"). A status switch
+  (מחכות · אחר כך · הוחלט · לא לבנות) moves decided proposals out of the way, and chips filter by type
+  (עיצוב, שימוש, טכני, אחר, from the issue labels) and by page (the room or screen the change is on).
+  A card picked on this visit stays in view until the filter changes. Besides the options, a proposal
+  can be answered in words ("לענות במילים"): that counts as a decision like an option (approved, Edo's
+  words go on the issue, the dev agent builds what he wrote), and can change until the build starts.
 - A proposal that breaks a rule in this file is not proposed. If an agent thinks a rule
   should change, that is its own deck section: "change rule N", with the reasons.
 - Research first: look at how leading apps solve it, then adapt to Edo and Dafna.

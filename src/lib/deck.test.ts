@@ -6,7 +6,14 @@ import {
   DECK_RAW,
   decide,
   deckBase,
+  filterChoices,
+  filterQuery,
   isFinal,
+  kindOf,
+  matches,
+  parseFilter,
+  placeOf,
+  statusOf,
   loadDeck,
   loadPicks,
   openText,
@@ -76,6 +83,11 @@ describe("parseDeck", () => {
     expect(s.today).toBe(`${BASE}/decks/2026-12-13/738-today.png`);
     expect(s.mock).toBe(`${BASE}/decks/2026-12-13/738-mock.png`);
     expect(s).toMatchObject({ rule: 2, route: "/chores/all", howToTell: "פחות טעויות", gains: "both" });
+    expect(s.kind).toBeUndefined();
+    expect(parseDeck({ id: "2026-12-13", sections: [section(1, { kind: "ux" }), section(2, { kind: "bug" })] }, BASE)!.sections.map((x) => x.kind)).toEqual([
+      "ux",
+      undefined,
+    ]);
   });
 
   it("drops what it can't trust", () => {
@@ -163,8 +175,77 @@ describe("texts", () => {
     expect(pickText(s, p(1, "option", "A"))).toBe("נבחרה אפשרות א: ביטול ל-5 שניות. נכנס לתור הבנייה.");
     expect(pickText(s, p(1, "option", "Q"))).toBe("נבחרה אפשרות . נכנס לתור הבנייה.");
     expect(pickText(s, p(1, "option"))).toBe("נבחרה אפשרות . נכנס לתור הבנייה.");
+    expect(pickText(s, p(1, "text"))).toBe("נשלחה תשובה במילים. נכנס לתור הבנייה.");
+    expect(isFinal(p(1, "text"))).toBe(true);
     expect(isFinal(p(1, "later"))).toBe(false);
     expect(isFinal(undefined)).toBe(false);
+  });
+});
+
+describe("filters", () => {
+  const deck = parseDeck(
+    {
+      id: "2026-12-13",
+      sections: [
+        section(1, { kind: "design", route: "/" }),
+        section(2, { kind: "ux", route: "/expenses/new" }),
+        section(3, { kind: "dev", route: undefined }),
+        section(4, { route: "/inventory" }),
+        section(5, { kind: "ux", route: "/meals" }),
+        section(6, { route: "/chores/all" }),
+        section(7, { route: "/smart-home" }),
+        section(8, { route: "/settings/decisions" }),
+        section(9, { route: "/somewhere" }),
+      ],
+    },
+    BASE,
+  ) as Deck;
+  const p = (issue: number, pick: Pick["pick"]): Pick => ({ id: "x", deck: deck.id, issue, pick, at: "", by: "" });
+  const [s1, s2, s3, s4, s5] = deck.sections;
+
+  it("sorts each proposal by status, type and page", () => {
+    expect([undefined, p(1, "later"), p(1, "no"), p(1, "option"), p(1, "text")].map((x) => statusOf(x))).toEqual([
+      "open",
+      "later",
+      "no",
+      "decided",
+      "decided",
+    ]);
+    expect(deck.sections.map(placeOf)).toEqual(["home", "office", "none", "kitchen", "kitchen", "service", "smart", "settings", "other"]);
+    expect([s1, s2, s3, s4].map(kindOf)).toEqual(["design", "ux", "dev", "other"]);
+  });
+
+  it("reads and writes the filter in the address", () => {
+    expect(parseFilter({})).toEqual({ status: "open" });
+    expect(parseFilter({ status: "decided", kind: "ux", page: "kitchen" })).toEqual({ status: "decided", kind: "ux", place: "kitchen" });
+    expect(parseFilter({ status: ["no", "open"], kind: "bug", page: "../x" })).toEqual({ status: "no" });
+    expect(filterQuery({ status: "open" })).toBe("");
+    expect(filterQuery({ status: "later", kind: "dev", place: "none" })).toBe("?status=later&kind=dev&page=none");
+  });
+
+  it("matches on every part of the filter", () => {
+    expect(matches(s2, undefined, { status: "open" })).toBe(true);
+    expect(matches(s2, p(2, "option"), { status: "open" })).toBe(false);
+    expect(matches(s2, p(2, "option"), { status: "decided", kind: "ux", place: "office" })).toBe(true);
+    expect(matches(s2, undefined, { status: "open", kind: "dev" })).toBe(false);
+    expect(matches(s2, undefined, { status: "open", place: "kitchen" })).toBe(false);
+  });
+
+  it("offers only the types and pages there are", () => {
+    const picks = { 1: p(1, "option"), 2: p(2, "no"), 3: p(3, "no") };
+    const open = filterChoices(deck, picks, { status: "open" });
+    expect(open.kinds).toEqual(["ux", "other"]);
+    expect(open.places).toEqual(["kitchen", "service", "smart", "settings", "other"]);
+    // A chosen value stays even when nothing matches it now.
+    expect(filterChoices(deck, picks, { status: "open", kind: "design", place: "home" })).toMatchObject({
+      kinds: ["design", "ux", "other"],
+      places: ["home", "kitchen", "service", "smart", "settings", "other"],
+    });
+    // One value is no choice.
+    expect(filterChoices(deck, picks, { status: "no" })).toEqual({ kinds: ["ux", "dev"], places: ["office", "none"] });
+    expect(filterChoices(deck, picks, { status: "decided" })).toEqual({ kinds: [], places: [] });
+    expect(filterChoices(deck, picks, { status: "later" })).toEqual({ kinds: [], places: [] });
+    expect(s5.kind).toBe("ux");
   });
 });
 
@@ -218,6 +299,28 @@ describe("decide", () => {
       });
     }
     expect((await loadPicks(started, "2026-12-13"))[738]).toMatchObject({ pick: "option", option: "A" });
+  });
+
+  it("sends an answer in words like an option", async () => {
+    const db = createMemoryDb();
+    const fetchFn = server(files);
+    const words = { ...input, pick: "text", option: "A", text: "  אפשרות א, אבל 5 שניות\r\nולא 10  " };
+    expect(await decide(db, "e@x.com", words, env, fetchFn, now)).toEqual({ ok: true });
+    const decisions = () =>
+      fetchFn.mock.calls.filter(([u]) => u.endsWith("/dispatches")).map(([, init]) => JSON.parse(JSON.parse(String(init!.body)).inputs.decision));
+    expect(decisions()).toEqual([{ issue: 738, pick: "text", text: "אפשרות א, אבל 5 שניות\nולא 10", rule: 2, deck: "2026-12-13" }]);
+    expect((await loadPicks(db, "2026-12-13"))[738]).toMatchObject({ pick: "text", text: "אפשרות א, אבל 5 שניות\nולא 10" });
+    expect((await loadPicks(db, "2026-12-13"))[738].option).toBeUndefined();
+
+    // The same words again change nothing; new words are a new decision.
+    await decide(db, "e@x.com", words, env, fetchFn, now);
+    expect(decisions()).toHaveLength(1);
+    await decide(db, "e@x.com", { ...words, text: "x".repeat(1500) }, env, fetchFn, now);
+    expect(decisions()[1].text).toHaveLength(1000);
+
+    for (const text of [undefined, "", "   "]) {
+      expect(await decide(createMemoryDb(), "e", { ...input, pick: "text", text }, env, fetchFn, now)).toEqual({ ok: false, error: DECIDE_ERRORS.empty });
+    }
   });
 
   it("reads the build state without a token too", async () => {
