@@ -44,9 +44,6 @@ export default async function GmailPage({ searchParams }: Props) {
               <button type="submit" className="button">{view.state === "reauth" ? "חבר מחדש" : "חבר Gmail"}</button>
             </form>
           )}
-          {view.state !== "none" && (
-            <ConfirmAction action={disconnectGmailAction} label="נתק" question="לנתק את המייל? קבלות חדשות לא ייקלטו" confirmLabel="נתק" />
-          )}
         </>
       ) : (
         <p>החיבור לגוגל לא מוגדר.</p>
@@ -73,6 +70,9 @@ export default async function GmailPage({ searchParams }: Props) {
         )}
       </section>
       <p><small>האפליקציה קוראת רק מיילים מהשולחים שהוגדרו בחנויות, ולא שומרת שום דבר אחר.</small></p>
+      {oauthConfigured() && view.state !== "none" && (
+        <ConfirmAction action={disconnectGmailAction} label="נתק את המייל" question="לנתק את המייל? קבלות חדשות לא ייקלטו" confirmLabel="כן, לנתק" />
+      )}
       <p><small><Link href="/privacy">פרטיות</Link></small></p>
       {view.state === "none" && (
         <p><small>גוגל תציג &quot;האפליקציה לא מאומתת&quot;: לוחצים &quot;מתקדם&quot; ואז &quot;המשך&quot;.</small></p>

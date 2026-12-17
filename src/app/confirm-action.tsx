@@ -8,7 +8,7 @@ export function ConfirmAction({
   label,
   question,
   confirmLabel,
-  cancelLabel = "ביטול",
+  cancelLabel = "לא, להשאיר",
 }: {
   action: (formData: FormData) => void | Promise<void>;
   label: string;
@@ -19,7 +19,7 @@ export function ConfirmAction({
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
-      <button type="button" className="button button-quiet" onClick={() => setAsking(true)}>{label}</button>
+      <button type="button" className="text-button text-button-danger" onClick={() => setAsking(true)}>{label}</button>
     );
   }
   return (
