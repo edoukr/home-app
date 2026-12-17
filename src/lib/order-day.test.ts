@@ -3,7 +3,7 @@ import { getChore, loadChores, ORDER_ID, undoToday } from "@/lib/chores";
 import { getDb, resetDb } from "@/lib/db";
 import { listMonthExpenses } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
-import { amountLabel, loadOrder, orderText, saveOrder } from "@/lib/order-day";
+import { amountLabel, loadOrder, orderText, orderToastText, saveOrder } from "@/lib/order-day";
 import { addProject, addProjectItem } from "@/lib/projects";
 import { addToShopping } from "@/lib/shopping";
 import { addStore } from "@/lib/stores";
@@ -65,12 +65,23 @@ describe("loadOrder", () => {
   });
 });
 
+describe("orderToastText", () => {
+  it.each([
+    [123450, "נרשמה הוצאה ₪1,234.50"],
+    [30000, "נרשמה הוצאה ₪300"],
+    [5, "נרשמה הוצאה ₪0.05"],
+    [0, "הזמנת סופר ✓"],
+  ])("%i agorot", (total, text) => {
+    expect(orderToastText(total)).toBe(text);
+  });
+});
+
 describe("saveOrder", () => {
   it("makes one expense per store with an amount, then marks the chore done", async () => {
     const db = await setup();
     const [market, shufersal, none] = (await loadOrder(db)).stores;
     const r = await saveOrder(db, ORDER_ID, "dana@x.com", { [market.storeId]: "120.50", [shufersal.storeId]: " ", [none.storeId]: "" }, MONDAY);
-    expect(r).toEqual({ ok: true, expenses: 1 });
+    expect(r).toEqual({ ok: true, expenses: 1, logId: expect.any(String), total: 12050 });
     const expenses = await month();
     expect(expenses).toHaveLength(1);
     expect(expenses[0]).toMatchObject({
@@ -90,7 +101,7 @@ describe("saveOrder", () => {
     const projectId = (added as { project: { id: string } }).project.id;
     await addProjectItem(db, projectId, "buy", { text: "ברגים" });
     expect((await loadOrder(db)).stores).toHaveLength(1);
-    expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "30" }, MONDAY)).toEqual({ ok: true, expenses: 1 });
+    expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "30" }, MONDAY)).toEqual({ ok: true, expenses: 1, logId: expect.any(String), total: 3000 });
     expect((await month())[0]).toMatchObject({ category: "בית", note: "קניות: ברגים" });
   });
 
@@ -99,13 +110,13 @@ describe("saveOrder", () => {
     await loadChores(db, MONDAY);
     await addToShopping(db, "חלב", "");
     await addToShopping(db, "ביצים", "");
-    expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "345.50" }, MONDAY)).toEqual({ ok: true, expenses: 1 });
+    expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "345.50" }, MONDAY)).toEqual({ ok: true, expenses: 1, logId: expect.any(String), total: 34550 });
     expect((await month())[0]).toMatchObject({ category: "מכולת", note: "קניות: ביצים, חלב" });
   });
 
   it("skipping saves no expense but marks it done", async () => {
     const db = await setup();
-    expect(await saveOrder(db, ORDER_ID, "a@x.com", {}, MONDAY)).toEqual({ ok: true, expenses: 0 });
+    expect(await saveOrder(db, ORDER_ID, "a@x.com", {}, MONDAY)).toEqual({ ok: true, expenses: 0, logId: expect.any(String), total: 0 });
     expect(await month()).toHaveLength(0);
     expect((await getChore(db, ORDER_ID))!.lastDoneAt).toBe(MONDAY);
   });
@@ -142,7 +153,7 @@ describe("undo and order again", () => {
     const db = await setup();
     const [market] = (await loadOrder(db)).stores;
     await saveOrder(db, ORDER_ID, "dana@x.com", { [market.storeId]: "10" }, MONDAY);
-    expect(await saveOrder(db, ORDER_ID, "edo@x.com", { [market.storeId]: "10" }, MONDAY)).toEqual({ ok: true, expenses: 0 });
+    expect(await saveOrder(db, ORDER_ID, "edo@x.com", { [market.storeId]: "10" }, MONDAY)).toEqual({ ok: true, expenses: 0, logId: null, total: 0 });
     expect(await month()).toHaveLength(1);
   });
 });

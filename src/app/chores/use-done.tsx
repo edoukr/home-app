@@ -2,12 +2,20 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { scrollAboveToast } from "@/lib/toast-clear";
-import { doneAction, skipAction, undoAction, undoTodayAction, unskipAction, type DoneState } from "./actions";
+import { orderToastText } from "@/lib/order-day";
+import { doneAction, skipAction, undoAction, undoLogAction, undoTodayAction, unskipAction, type DoneState } from "./actions";
 
-type Toast = { id: string; name: string; state: NonNullable<DoneState> | "skip" };
+/** The order sheet's save: its own words, and "בטל" removes the log and its expenses. */
+type OrderToast = { order: true; logId: string; text: string };
+type Toast = { id: string; name: string; state: NonNullable<DoneState> | "skip" | OrderToast };
+
+function isOrder(state: Toast["state"]): state is OrderToast {
+  return typeof state === "object" && "order" in state;
+}
 
 function toastText(t: Toast): string {
   if (t.state === "skip") return `${t.name}: לא היום`;
+  if (isOrder(t.state)) return t.state.text;
   return t.state.already ? `${t.name}: כבר סומן היום` : `${t.name} ✓`;
 }
 
@@ -16,7 +24,7 @@ function toastText(t: Toast): string {
  * "לא היום" hides the card for today with the same kind of toast.
  * `overrides` lets a card look done (or not) right away, before the server answers.
  */
-export function useDone(cardsKey = "") {
+export function useDone(cardsKey = "", onOrderUndo?: (id: string) => void) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<Toast | null>(null);
@@ -54,6 +62,11 @@ export function useDone(cardsKey = "") {
     });
   }
 
+  /** The order sheet saved: the same toast as a tick, with the amount written (or just "✓"). */
+  function ordered(id: string, name: string, logId: string | null, total: number) {
+    if (logId) show({ id, name, state: { order: true, logId, text: orderToastText(total) } });
+  }
+
   function skip(id: string, name: string) {
     setHidden((h) => ({ ...h, [id]: true }));
     startTransition(async () => {
@@ -66,6 +79,14 @@ export function useDone(cardsKey = "") {
     if (!toast) return;
     const { id, state } = toast;
     setToast(null);
+    if (isOrder(state)) {
+      setOverrides((o) => ({ ...o, [id]: false }));
+      onOrderUndo?.(id);
+      startTransition(async () => {
+        await undoLogAction(state.logId);
+      });
+      return;
+    }
     if (state === "skip") {
       setHidden((h) => ({ ...h, [id]: false }));
       startTransition(async () => {
@@ -102,7 +123,7 @@ export function useDone(cardsKey = "") {
       <div className="toast-spacer" aria-hidden="true" />
       <div className="toast" role="status">
         <span>{toastText(toast)}</span>
-        {!(toast.state !== "skip" && toast.state.already) && (
+        {!(toast.state !== "skip" && !isOrder(toast.state) && toast.state.already) && (
           <button type="button" className="toast-btn" onClick={undo}>בטל</button>
         )}
         <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setToast(null)}>✕</button>
@@ -110,5 +131,5 @@ export function useDone(cardsKey = "") {
     </>
   );
 
-  return { overrides, hidden, done, skip, undone, reset, toastView };
+  return { overrides, hidden, done, ordered, skip, undone, reset, toastView };
 }
