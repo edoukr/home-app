@@ -111,7 +111,7 @@ describe("inventory", () => {
     const r = await call("add_inventory_item", { name: "טחינה", place: "מקרר", category: "אחר", amount: 1, buyUpTo: 2, buyBelow: 1, note: "גולדן" });
     expect(r.added).toMatchObject({ name: "טחינה", place: "מקרר", amount: 1, buyUpTo: 2, buyBelow: 1, note: "גולדן" });
     const plain = await call("add_inventory_item", { name: "מלח", place: "מזווה", category: "אחר" });
-    expect(plain.added).toMatchObject({ name: "מלח", counted: true });
+    expect(plain.added).toMatchObject({ name: "מלח", counted: true, amount: 0, onShoppingList: true });
   });
 
   it("explains a bad new item", async () => {
@@ -152,7 +152,7 @@ describe("meals", () => {
     const full = await call("get_meal", { mealId: m.id });
     expect(full).toMatchObject({ name: "ארוחת שישי", dishes: [{ name: "שקשוקה" }], tasks: [{ name: "לקנות פרחים", when: "בבוקר", group: "house", done: false }] });
     expect((full.ingredients as { status: string }[]).every((r) => r.status === "buy")).toBe(true);
-    expect(JSON.stringify(await call("get_shopping_list"))).toContain("ארוחה: ארוחת שישי");
+    expect(JSON.stringify(await call("get_shopping_list"))).toContain("לארוחת שישי");
 
     const meals = (await call("list_meals")) as { upcoming: { id: string }[]; past: unknown[] };
     expect(meals.upcoming.map((x) => x.id)).toContain(m.id);

@@ -226,7 +226,7 @@ export const TOOLS: readonly Tool[] = [
     name: "add_inventory_item",
     title: "פריט חדש במלאי",
     description:
-      "Add a new item to the pantry. Check list_inventory first so it is not a duplicate. `buyUpTo` is how many to have after shopping; `buyBelow` puts it on the list below that amount (empty: same as buyUpTo).",
+      "Add a new item to the pantry. Check list_inventory first so it is not a duplicate. `buyUpTo` is how many to have after shopping; `buyBelow` puts it on the list below that amount (empty: same as buyUpTo). No amount means none in the house now.",
     inputSchema: {
       type: "object",
       properties: {
@@ -254,7 +254,7 @@ export const TOOLS: readonly Tool[] = [
         place: text(args, "place"),
         category: text(args, "category"),
         unit: text(args, "unit", false),
-        amount: n("amount"),
+        amount: n("amount") || "0",
         want: n("buyUpTo"),
         min: n("buyBelow"),
         storeId: text(args, "storeId", false),
@@ -294,7 +294,7 @@ export const TOOLS: readonly Tool[] = [
     name: "add_dish",
     title: "מנה לארוחה",
     description:
-      'Add a dish to a meal with its ingredients, one per entry, with an amount when it matters ("2 ק״ג תפוחי אדמה", "שמן זית"; no commas inside an entry). Ingredients the pantry lacks go on the shopping list by themselves, under "ארוחה: <meal>".',
+      'Add a dish to a meal with its ingredients, one per entry, with an amount when it matters ("2 ק״ג תפוחי אדמה", "שמן זית"; no commas inside an entry). Ingredients the pantry lacks go on the shopping list by themselves, marked "ל<meal name>".',
     inputSchema: {
       type: "object",
       properties: { mealId: { type: "string" }, name: { type: "string" }, ingredients: { type: "array", items: { type: "string" } } },
