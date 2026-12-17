@@ -7,23 +7,19 @@ import { getDb } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import {
   budgetPercent,
-  budgetParts,
+  moneyLine,
   countItems,
   DONE_STATUS,
   nextStage,
   openItemsText,
   stageMovedText,
   statusLine,
-  budgetText,
-  plannedText,
   plannedTotal,
   buildTimeline,
-  buyTotal,
   boughtCosts,
   spentTotal,
   decodeStageState,
   droppedStages,
-  hasBuyPrice,
   itemFormValues,
   getProject,
   itemLine,
@@ -61,7 +57,6 @@ function List({
   kind,
   title,
   items,
-  total,
   stores,
   resetKey,
 }: {
@@ -70,13 +65,11 @@ function List({
   kind: Kind;
   title: string;
   items: ProjectItem[];
-  total?: string;
   stores: Store[];
 }) {
   return (
     <section aria-labelledby={`list-${kind}`} data-testid={`list-${kind}`}>
       <h2 id={`list-${kind}`} className="section-title">{title}</h2>
-      {total && <p className="proj-total" data-testid="buy-total">סה״כ לקנות: <strong>{total}</strong></p>}
       <ItemSection
         projectId={projectId}
         kind={kind}
@@ -160,32 +153,35 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
   );
 }
 
-function Budget({ projectId, budget, costs, items, finished }: { projectId: string; budget: number | null; costs: ProjectCost[]; items: ProjectItem[]; finished: boolean }) {
-  // Bought to-buy items with a price count here without typing them again.
-  const bought = boughtCosts(items);
+/** The one money line and its bar, right under the title. */
+function MoneyLine({ budget, costs, items, finished }: { budget: number | null; costs: ProjectCost[]; items: ProjectItem[]; finished: boolean }) {
   const spent = spentTotal(costs, items);
-  const parts = budget === null ? null : budgetParts(budget, spent);
-  const text = budgetText(budget, spent);
+  // Open items on a finished project will not be bought: no "still to buy".
+  const text = moneyLine(budget, spent, finished ? null : plannedTotal(items));
   const over = overBudget(budget, spent);
-  // Open items on a finished project will not be bought: no "expected".
-  const planned = finished ? "" : plannedText(plannedTotal(items));
   return (
-    <section aria-labelledby="costs-title" data-testid="costs">
-      <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
+    <>
       {text && (
-        <p className="proj-total" data-testid="budget-text" data-over={over}>
-          <strong>
-            {/* <bdi>: each amount keeps its own ₪ side inside the RTL sentence. */}
-            {parts ? <><bdi>{parts.spent}</bdi> מתוך <bdi>{parts.budget}</bdi></> : <bdi>{text}</bdi>}
-          </strong>{over && " · חריגה מהתקציב"}
+        <p className="proj-total budget-line" data-testid="budget-text" data-over={over}>
+          {/* <bdi>: each amount keeps its own ₪ side inside the RTL sentence. */}
+          <strong>{text.split(/(₪[\d,.]+)/).map((part, i) => (i % 2 === 1 ? <bdi key={i}>{part}</bdi> : part))}</strong>
         </p>
       )}
-      {planned && <p className="proj-total" data-testid="planned-text"><bdi>{planned}</bdi></p>}
       {budget !== null && (
         <div className="proj-bar proj-bar-ink" role="img" aria-label={`נוצל ${budgetPercent(budget, spent)}% מהתקציב`}>
           <span style={{ inlineSize: `${budgetPercent(budget, spent)}%` }} data-over={over} />
         </div>
       )}
+    </>
+  );
+}
+
+function Budget({ projectId, costs, items }: { projectId: string; costs: ProjectCost[]; items: ProjectItem[] }) {
+  // Bought to-buy items with a price count here without typing them again.
+  const bought = boughtCosts(items);
+  return (
+    <section aria-labelledby="costs-title" data-testid="costs">
+      <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
       <CostAdd projectId={projectId} />
       {costs.length === 0 && bought.length === 0 ? (
         <p className="todo-empty">אין עלויות.</p>
@@ -262,8 +258,9 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       </header>
       {step && <StageButton projectId={id} label={step.label} finishing={step.stage === DONE_STATUS} openText={openItemsText(countItems(items))} hasTasks={countItems(items).openTasks > 0} hasBuys={countItems(items).toBuy > 0} />}
       <p className="proj-line" data-testid="status-line">
-        <bdi>{statusLine(project, budgetText(project.budget, spentTotal(costs, items)), todayIso(new Date()))}</bdi>
+        <bdi>{statusLine(project, todayIso(new Date()))}</bdi>
       </p>
+      <MoneyLine budget={project.budget} costs={costs} items={items} finished={project.status === DONE_STATUS} />
       {project.note && <p className="proj-note">{project.note}</p>}
 
       <List resetKey={resetKey} projectId={id} kind="task" title="משימות" stores={stores} items={items.filter((i) => i.kind === "task")} />
@@ -274,10 +271,9 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         stores={stores}
         title="לקנות"
         items={items.filter((i) => i.kind === "buy")}
-        total={project.status !== DONE_STATUS && hasBuyPrice(items) ? formatShekel(buyTotal(items)) : undefined}
       />
 
-      <Budget projectId={id} budget={project.budget} costs={costs} items={items} finished={project.status === DONE_STATUS} />
+      <Budget projectId={id} costs={costs} items={items} />
       <Photos projectId={id} status={project.status} photos={photos} />
 
       <details className="proj-edit">

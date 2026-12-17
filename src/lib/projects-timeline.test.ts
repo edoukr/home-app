@@ -4,8 +4,6 @@ import {
   addProject,
   addProjectCost,
   budgetPercent,
-  budgetParts,
-  budgetText,
   buildTimeline,
   costTotal,
   deleteProject,
@@ -15,6 +13,7 @@ import {
   getProject,
   listProjectCosts,
   mergeStageDates,
+  moneyLine,
   overBudget,
   parseDisplayDate,
   pastText,
@@ -98,12 +97,27 @@ describe("timeline", () => {
   });
 });
 
-describe("budget text", () => {
-  it("shows spent of budget", () => {
-    expect(budgetText(100000, 30000)).toBe("₪300 מתוך ₪1,000");
-    expect(budgetParts(100000, 30000)).toEqual({ spent: "₪300", budget: "₪1,000" });
-    expect(budgetText(null, 30050)).toBe("₪300.50");
-    expect(budgetText(null, 0)).toBe("");
+describe("money line", () => {
+  it.each([
+    // budget, spent, toBuy, short, expected
+    [100000, 30000, 12000, false, "שולם ₪300 מתוך ₪1,000 · עוד ₪120 לקנות"],
+    [100000, 30000, 12000, true, "₪300 / ₪1,000 · עוד ₪120"],
+    [100000, 30000, null, false, "שולם ₪300 מתוך ₪1,000"],
+    [100000, 30000, null, true, "₪300 / ₪1,000"],
+    [100000, 0, null, false, "שולם ₪0 מתוך ₪1,000"],
+    [500000, 614040, 133990, false, "שולם ₪6,140.40 מתוך ₪5,000 · עוד ₪1,339.90 לקנות"],
+    [null, 30050, 12000, false, "שולם ₪300.50 · עוד ₪120 לקנות"],
+    [null, 30050, 12000, true, "₪300.50 · עוד ₪120"],
+    [null, 30050, null, false, "שולם ₪300.50"],
+    [null, 30050, null, true, "₪300.50"],
+    [null, 0, 12000, false, "עוד ₪120 לקנות"],
+    [null, 0, 12000, true, "עוד ₪120"],
+    [null, 0, 0, false, "עוד ₪0 לקנות"],
+    [null, 0, null, false, ""],
+  ] as const)("budget %s, spent %s, to buy %s, short %s -> %s", (budget, spent, toBuy, short, text) => {
+    expect(moneyLine(budget, spent, toBuy, short)).toBe(text);
+  });
+  it("totals costs", () => {
     expect(costTotal([{ amount: 100 }, { amount: 250 }])).toBe(350);
   });
   it("knows when it is over and how full the bar is", () => {
