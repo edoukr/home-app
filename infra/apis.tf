@@ -14,6 +14,8 @@ locals {
     "gmail.googleapis.com",
     "aiplatform.googleapis.com",
     "storage.googleapis.com",
+    "sheets.googleapis.com",
+    "drive.googleapis.com",
   ]
 }
 
