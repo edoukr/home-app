@@ -713,26 +713,6 @@ fieldset.field > .field { margin-top: 8px; }
   background: var(--paper);
   border-radius: var(--radius);
 }
-.proj-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-block: 0 16px; }
-.proj-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 88px;
-  padding: 8px 4px;
-  color: var(--ink);
-  text-decoration: none;
-  text-align: center;
-  background: var(--paper);
-  border: 1px solid var(--line, currentColor);
-  border-radius: var(--radius);
-}
-.proj-tile strong { font-size: 1.75rem; line-height: 1.1; }
-.proj-tile span { font-weight: 700; }
-.proj-tile small { color: var(--ink-soft); }
-.proj-tile[aria-current="true"] { border: 2px solid var(--ink); }
-.proj-clear { display: inline-flex; align-items: center; min-height: 44px; margin-block-end: 8px; font-weight: 700; }
 .proj-list-done .proj-card { min-height: 64px; padding: 10px 14px; }
 .proj-list-done .proj-name { font-size: 1.05rem; }
 .proj-done { margin-top: 16px; }
@@ -1136,17 +1116,28 @@ details.sync-details > summary { flex-wrap: wrap; }
 .chore-dot[data-today="true"][data-filled="true"] { background: var(--sage); }
 
 /* Week strip and day views */
-.week-strip { display: grid; gap: 4px; margin-block: 16px 8px; }
-.week-bar { display: flex; align-items: center; justify-content: space-between; }
-.week-range { color: var(--ink-soft); }
+.week-strip { display: grid; gap: 4px; margin-block: 0 8px; }
+.week-toggle {
+  justify-self: start;
+  min-block-size: 44px;
+  padding-inline: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.week-row { display: flex; align-items: center; gap: 2px; }
+.week-row .week-days { flex: 1 1 auto; }
 .week-arrow {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 48px;
-  min-block-size: 48px;
+  min-inline-size: 32px;
+  min-block-size: 44px;
   color: var(--ink);
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   text-decoration: none;
 }
 .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; list-style: none; margin: 0; padding: 0; }
@@ -1154,8 +1145,8 @@ details.sync-details > summary { flex-wrap: wrap; }
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 2px;
-  min-block-size: 64px;
+  gap: 0;
+  min-block-size: 48px;
   border: 2px solid transparent;
   border-radius: 50px;
   color: var(--ink);
@@ -1166,12 +1157,9 @@ details.sync-details > summary { flex-wrap: wrap; }
 .week-day[data-today="true"] { border-color: var(--ink); }
 .week-day[data-selected="true"] { background: var(--ink); color: var(--paper); }
 .week-day[data-selected="true"] small { color: var(--paper); }
-.week-dot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: transparent; }
-.week-dot[data-done="true"] { background: var(--sage); }
-.week-day:focus-visible, .week-arrow:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.week-day:focus-visible, .week-arrow:focus-visible, .week-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .day-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: 8px 12px; }
 .day-title { margin: 0; font-size: 1.5rem; font-weight: 700; }
-.day-sub { margin: 2px 0 0; color: var(--ink-soft); }
 .day-today { min-block-size: 44px; inline-size: auto; padding-inline: 16px; text-decoration: none; }
 .day-empty { margin: 16px 0; color: var(--ink-soft); font-size: 1.1rem; }
 .day-log-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -1699,12 +1687,12 @@ a, button, summary, label, select, [role="button"] { touch-action: manipulation;
 .text-button:active, .back:active { opacity: 0.55; }
 
 /* Rows and cards that open a screen: a quiet tint under the finger. */
-:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .inv-tile-link, .proj-tile,
+:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .inv-tile-link,
   .proj-card, .book-row, .store-row, .sync-row, .inv-low-link, .chore-order-link, .inbox-strip,
   .shop-item, .chore-card, .inv-row, .history-row) {
   transition: background-color 160ms ease, opacity 160ms ease;
 }
-:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .trend-cat-link, .inv-tile-link, .proj-tile,
+:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .trend-cat-link, .inv-tile-link,
   .proj-card, .book-row, .store-row, .sync-row, .inv-low-link, .chore-order-link, .inbox-strip,
   .shop-item):active {
   background-color: color-mix(in srgb, var(--ink) 8%, transparent);
