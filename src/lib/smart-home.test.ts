@@ -101,9 +101,9 @@ describe("buildView", () => {
 
     const living = v.rooms[0];
     expect(living.lights).toEqual([
-      { id: "light.wiz_tunable_white_5cf14a", name: "ליד החלון", on: true, brightness: 50, dimmable: true, available: true },
-      { id: "light.wiz_tunable_white_5b4ca4", name: "פנימית", on: false, brightness: null, dimmable: true, available: true },
-      { id: "light.wiz_dimmable_white_5a76d2", name: "מנורה עומדת", on: false, brightness: null, dimmable: true, available: false },
+      { id: "light.test_living_window", name: "ליד החלון", on: true, brightness: 50, dimmable: true, available: true },
+      { id: "light.test_living_internal", name: "פנימית", on: false, brightness: null, dimmable: true, available: true },
+      { id: "light.test_living_standing", name: "מנורה עומדת", on: false, brightness: null, dimmable: true, available: false },
     ]);
     expect(living.acs[0]).toMatchObject({ name: "מזגן", on: true, mode: "cool", target: 24, min: 16, max: 30, step: 1, fan: "auto" });
     expect(living.acs[0].modes.map((m) => m.label)).toEqual(["אוטומטי", "קירור", "ייבוש", "חימום", "מאוורר"]);
@@ -153,6 +153,14 @@ describe("buildView", () => {
     expect(view().internet).toMatchObject({ quality: "great", at: "2026-12-01T17:00:00+00:00" });
     expect(view().internet!.measures.map((m) => m.kind)).toEqual(["download", "upload", "ping"]);
     expect(buildView([], NOW).internet).toBeNull();
+  });
+
+  it("without HA_LIGHTS, lights keep their HA names under עוד", () => {
+    vi.stubEnv("HA_LIGHTS", "");
+    const other = buildView(STATES, NOW).rooms.find((r) => r.key === "other")!;
+    expect(other.lights.map((l) => l.name)).toContain("Living Room Light - Window");
+    expect(buildView(STATES, NOW).rooms.find((r) => r.key === "living")!.lights).toEqual([]);
+    vi.unstubAllEnvs();
   });
 
   it("copes with missing attributes and unknown values", () => {
@@ -243,16 +251,16 @@ describe("applyCommand", () => {
   const acOf = (v: ReturnType<typeof view>, id: string) => v.rooms.flatMap((r) => r.acs).find((a) => a.id === id)!;
 
   it("turns lights on and off and sets brightness", () => {
-    const inner = "light.wiz_tunable_white_5b4ca4";
+    const inner = "light.test_living_internal";
     let v = apply({ kind: "light.on", entity: inner });
     expect(lightOf(v, inner)).toMatchObject({ on: true, brightness: 100 });
     expect(v.lightsOn).toBe(3);
-    v = apply({ kind: "light.off", entity: "light.wiz_tunable_white_5cf14a" });
-    expect(lightOf(v, "light.wiz_tunable_white_5cf14a")).toMatchObject({ on: false, brightness: null });
+    v = apply({ kind: "light.off", entity: "light.test_living_window" });
+    expect(lightOf(v, "light.test_living_window")).toMatchObject({ on: false, brightness: null });
     v = apply({ kind: "light.brightness", entity: inner, value: 30 });
     expect(lightOf(v, inner)).toMatchObject({ on: true, brightness: 30 });
-    v = apply({ kind: "light.on", entity: "light.wiz_tunable_white_5cf14a" });
-    expect(lightOf(v, "light.wiz_tunable_white_5cf14a").brightness).toBe(50);
+    v = apply({ kind: "light.on", entity: "light.test_living_window" });
+    expect(lightOf(v, "light.test_living_window").brightness).toBe(50);
     v = apply({ kind: "light.on", entity: "light.balcony" });
     expect(lightOf(v, "light.balcony").brightness).toBeNull();
     v = apply({ kind: "ac.on", entity: inner });
@@ -463,7 +471,7 @@ describe("what is on now, and rooms", () => {
 
   it("works on the fixture house", () => {
     const ids = onNowItems(view()).map((i) => i.id);
-    expect(ids).toContain("light.wiz_tunable_white_5cf14a");
+    expect(ids).toContain("light.test_living_window");
     expect(ids).toContain("climate.living_room_living_room_ac");
   });
 

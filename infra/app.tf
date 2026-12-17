@@ -66,7 +66,7 @@ resource "random_password" "mail_ingest_key" {
 }
 
 resource "google_secret_manager_secret" "app" {
-  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN", "TMDB_TOKEN", "MEDIA_BRIDGE_TOKEN"])
+  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN", "HA_LIGHTS", "TMDB_TOKEN", "MEDIA_BRIDGE_TOKEN"])
   secret_id = each.value
   replication {
     auto {}
@@ -112,11 +112,13 @@ resource "google_secret_manager_secret_version" "mail_ingest_key" {
 
 # OAuth clients for personal accounts can't be created by API, so the real
 # AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET / RISEUP_PAT / GITHUB_FEEDBACK_TOKEN / HA_TOKEN
-# values are added by hand as new versions.
+# values are added by hand as new versions. So is HA_LIGHTS: the Home Assistant ids of
+# the lights, JSON of light key to entity id (src/lib/smart-home-lights.ts). The ids
+# carry part of each bulb's MAC address, so they stay out of the repo.
 # These placeholders only let Cloud Run start before that. HA_TOKEN has none: it
 # already holds the real token, and a placeholder would become "latest".
 resource "google_secret_manager_secret_version" "oauth_placeholder" {
-  for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "GITHUB_FEEDBACK_TOKEN"])
+  for_each    = toset(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "GITHUB_FEEDBACK_TOKEN", "HA_LIGHTS"])
   secret      = google_secret_manager_secret.app[each.value].id
   secret_data = "unset"
 

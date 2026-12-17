@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
@@ -64,6 +65,8 @@ export default defineConfig({
       // Fake Home Assistant (e2e/fake-ha.mjs), same server.
       HA_URL: "http://localhost:3101",
       HA_TOKEN: "e2e-token",
+      // Test light ids (the real ones live in Secret Manager).
+      HA_LIGHTS: readFileSync("src/lib/fixtures/ha-lights.json", "utf8"),
       // Fake TMDB (e2e/fake-tmdb.mjs), same server. The media bridge token is what the specs send.
       TMDB_TOKEN: "e2e-tmdb",
       TMDB_API_BASE: "http://localhost:3101/tmdb/3",
