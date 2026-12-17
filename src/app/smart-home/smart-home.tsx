@@ -17,7 +17,15 @@ import {
   type SmartHomeView,
   type Tap,
 } from "@/lib/smart-home";
-import { acTemps, roomLine, roomPaint, roomTappable, roomToggleCommands, type PlanLayout } from "@/lib/smart-home-map";
+import { roomLine, roomPaint, roomTappable, roomToggleCommands, type PlanLayout } from "@/lib/smart-home-map";
+import {
+  checkedText,
+  climateText,
+  internetLine,
+  measureText,
+  MEASURE_NAMES,
+  QUALITY_TEXT,
+} from "@/lib/smart-home-readings";
 import { SCENES, type SceneKey } from "@/lib/smart-home-scenes";
 import { withFrom } from "@/lib/nav";
 import { sceneAction, smartHomeAction } from "./actions";
@@ -63,6 +71,7 @@ export function SmartHome({
   const view = withTaps(house, Object.values(taps));
   const [open, setOpen] = useState<RoomKey | null>(null);
   const [more, setMore] = useState(false);
+  const [net, setNet] = useState(false);
   const [scene, setScene] = useState(lastScene);
   const [sceneBusy, setSceneBusy] = useState<SceneKey | null>(null);
 
@@ -225,12 +234,41 @@ export function SmartHome({
                 data-testid="room-row"
                 onClick={() => setOpen(r.key)}
               >
-                <strong>{r.name}</strong>
-                <small>{roomLine(r, formatDegrees)}</small>
+                <span className="ha-room-text">
+                  <strong>{r.name}</strong>
+                  <small>{roomLine(r, formatDegrees)}</small>
+                </span>
+                {climateText(r.measures) && (
+                  <span className="ha-room-value" data-testid="room-climate">
+                    {climateText(r.measures)}
+                  </span>
+                )}
               </button>
             </li>
           ))}
         </ul>
+      )}
+
+      {view.internet && (
+        <button type="button" className="ha-room-row ha-net-row" data-testid="internet-row" onClick={() => setNet(true)}>
+          <span className="ha-room-text">
+            <strong>אינטרנט</strong>
+            <small>{internetLine(view.internet)}</small>
+          </span>
+          {view.internet.quality && <span className="ha-room-value">{QUALITY_TEXT[view.internet.quality]}</span>}
+        </button>
+      )}
+
+      {net && view.internet && (
+        <Sheet title="אינטרנט" onClose={() => setNet(false)} testId="internet-sheet">
+          <ul className="ha-list">
+            {view.internet.quality && <MeasureRow name="איכות" value={QUALITY_TEXT[view.internet.quality]} />}
+            {view.internet.measures.map((m) => (
+              <MeasureRow key={m.kind} name={MEASURE_NAMES[m.kind]} value={measureText(m)} />
+            ))}
+            {view.internet.at && <MeasureRow name="נבדק" value={checkedText(view.internet.at, new Date())} />}
+          </ul>
+        </Sheet>
       )}
 
       {room && (
@@ -249,6 +287,9 @@ export function SmartHome({
           }
         >
           <ul className="ha-list">
+            {room.measures.map((m) => (
+              <MeasureRow key={m.kind} name={MEASURE_NAMES[m.kind]} value={measureText(m)} />
+            ))}
             {room.lights.map((l) => (
               <LightRow key={l.id} light={l} room={room.name} send={send} tap={taps[l.id]} />
             ))}
@@ -302,7 +343,7 @@ export function SmartHome({
 
 /**
  * The floor plan. A room is filled by its lights (light yellow bright, dark yellow dimmed, plain off).
- * A tap switches all its lights; holding opens its sheet. AC temperatures are small inside the room.
+ * A tap switches all its lights; holding opens its sheet. The room's temperature and humidity are small inside it.
  */
 function HouseMap({
   layout,
@@ -342,7 +383,7 @@ function HouseMap({
         const data = view.rooms.find((x) => x.key === r.id);
         const paint = data ? roomPaint(data) : "plain";
         const tappable = !!data && roomTappable(data);
-        const temps = data ? acTemps(data.acs, formatDegrees) : [];
+        const climate = data ? climateText(data.measures) : "";
         return (
           <g
             key={r.id}
@@ -375,9 +416,9 @@ function HouseMap({
             <text x={r.label[0]} y={r.label[1]} className="ha-map-name">
               {r.name}
             </text>
-            {temps.length > 0 && (
+            {climate && (
               <text x={r.label[0]} y={r.label[1] + 13} className="ha-map-temp">
-                {temps.join(" ")}
+                {climate}
               </text>
             )}
           </g>
@@ -387,5 +428,17 @@ function HouseMap({
         <line key={i} x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} strokeWidth={w.width} className="ha-map-wall" />
       ))}
     </svg>
+  );
+}
+
+/** One reading in a sheet: its name, and the value at the end of the row. */
+function MeasureRow({ name, value }: { name: string; value: string }) {
+  return (
+    <li className="ha-row ha-measure" data-testid="measure">
+      <span className="ha-info">
+        <strong>{name}</strong>
+      </span>
+      <span className="ha-measure-value">{value}</span>
+    </li>
   );
 }

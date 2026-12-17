@@ -117,6 +117,44 @@ describe("buildView", () => {
     ]);
   });
 
+  it("gives each room its readings: from its sensors, its AC's sensors, or the AC itself", () => {
+    const v = view();
+    const living = v.rooms.find((r) => r.key === "living")!;
+    expect(living.measures).toEqual([
+      { id: "sensor.living_room_living_room_ac_indoor_temperature", kind: "temperature", value: 17, unit: "°C" },
+      { id: "sensor.living_room_living_room_ac_indoor_humidity", kind: "humidity", value: 48, unit: "%" },
+      { id: "sensor.living_room_living_room_ac_realtime_power", kind: "power", value: 450, unit: "W" },
+    ]);
+    expect(v.rooms.find((r) => r.key === "bedroom")!.measures).toEqual([
+      { id: "sensor.bedroom_bedroom_ac_indoor_temperature", kind: "temperature", value: 15.5, unit: "°C" },
+    ]);
+    // The kitchen has no AC and no sensor.
+    expect(v.rooms.find((r) => r.key === "kitchen")!.measures).toEqual([]);
+
+    const rooms = buildView(
+      [
+        // An AC not in the table, with its own humidity sensor: both under עוד.
+        { entity_id: "climate.attic", state: "off", attributes: { current_temperature: 23 } },
+        { entity_id: "sensor.attic_humidity", state: "60", attributes: {} },
+        // A sensor of no room is not shown.
+        { entity_id: "sensor.garden_temperature", state: "12", attributes: {} },
+        // A room with only a reading still shows.
+        { entity_id: "sensor.office_office_ac_indoor_temperature", state: "22", attributes: {} },
+      ],
+      NOW,
+    ).rooms;
+    expect(rooms.map((r) => [r.key, r.measures.map((m) => `${m.kind} ${m.value}`)])).toEqual([
+      ["office", ["temperature 22"]],
+      ["other", ["temperature 23", "humidity 60"]],
+    ]);
+  });
+
+  it("reads the internet speed test, or has none", () => {
+    expect(view().internet).toMatchObject({ quality: "great", at: "2026-12-01T17:00:00+00:00" });
+    expect(view().internet!.measures.map((m) => m.kind)).toEqual(["download", "upload", "ping"]);
+    expect(buildView([], NOW).internet).toBeNull();
+  });
+
   it("copes with missing attributes and unknown values", () => {
     const v = buildView(
       [

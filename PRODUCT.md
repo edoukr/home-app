@@ -132,10 +132,19 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **House map**: the real floor plan drawn with walls and door gaps (real plan stays out of git, see
   Privacy). A room's color shows its lights: light yellow = on and bright, dark yellow = on and dimmed,
   plain = off. Rooms with no devices are plain floor. Tapping a room turns all its lights on or off;
-  a long press opens its sheet. Temperatures (from the ACs) show small inside their room.
+  a long press opens its sheet. The room's measured temperature and humidity (from its AC's sensors)
+  show small inside the room, "21.5° · 48%", whether the AC is on or off (Edo, 2026-12-17, #1150).
 - **Room list** under the map: one row per room, painted with the same colors as the map, with a small
-  line (lights, AC). Tapping a row opens the room's sheet: a switch for the whole room in the title,
-  brightness sliders, AC with − / + and a switch.
+  line (lights, AC) and the room's temperature and humidity at the row's end. Tapping a row opens the
+  room's sheet: the room's readings first (temperature, humidity, AC power where Home Assistant has
+  them), then a switch for the whole room in the title, brightness sliders, AC with − / + and a switch.
+- **Room readings** (Edo, 2026-12-17, #1150): a room's readings come from the sensors of its AC (or any
+  sensor mapped to the room); without a sensor, from the AC's own current temperature and humidity.
+  Outside readings are not a room's: the band shows the outside temperature.
+- **Internet** (Edo, 2026-12-17, #1150): a row "אינטרנט" under the room list, only when Home Assistant has a
+  speed test (Speedtest.net or Fast.com): download and upload in the small line, a calm quality word at the
+  end (מהיר מאוד: 100 Mbps and ping up to 30 ms; טוב: 25 Mbps and ping up to 80 ms; else איטי). Tapping it
+  opens a sheet: quality, download, upload, ping, and when it was last checked.
 - **"⋯"** sheet: automations (switches), סרטים וסדרות, the Home Assistant connection.
 - The app loads the real plan at runtime from the Firestore doc `settings/house-plan` (field `json`,
   the plan as a JSON string). Tests and e2e use a made-up house. Without a plan there is no map.

@@ -5,6 +5,7 @@
 import { dateText } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
 import { callService, getStates, haConfig, type FetchFn, type HaCall, type HaState } from "@/lib/ha";
+import { internetView, roomKindOf, roomMeasures, type InternetView, type Measure } from "@/lib/smart-home-readings";
 
 type Env = Record<string, string | undefined>;
 
@@ -126,7 +127,8 @@ export type AcView = {
   available: boolean;
 };
 
-export type RoomView = { key: RoomKey; name: string; lights: LightView[]; acs: AcView[] };
+/** `measures`: what the room measures (temperature, humidity, power), in that order. */
+export type RoomView = { key: RoomKey; name: string; lights: LightView[]; acs: AcView[]; measures: Measure[] };
 export type ScriptView = { id: string; name: string; running: boolean; available: boolean };
 export type AutomationView = { id: string; name: string; on: boolean; last: string; available: boolean };
 export type Reading = { id: string; name: string; value: string };
@@ -137,6 +139,8 @@ export type SmartHomeView = {
   automations: AutomationView[];
   rooms: RoomView[];
   lightsOn: number;
+  /** Speed test readings; null when Home Assistant has none. */
+  internet: InternetView | null;
 };
 
 const degrees = new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 });
@@ -188,6 +192,11 @@ function byTable<T extends { id: string; name: string }>(items: T[]): T[] {
   return [...items].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name, "he"));
 }
 
+/** Raw states in table order (listed first), the rest by entity id. */
+function byTableState(states: HaState[]): HaState[] {
+  return byTable(states.map((s) => ({ id: s.entity_id, name: s.entity_id, s }))).map((x) => x.s);
+}
+
 const usable = (s: HaState) => s.state !== "unavailable" && s.state !== "unknown";
 
 function light(s: HaState): LightView {
@@ -232,13 +241,26 @@ export function buildView(states: readonly HaState[], now: Date): SmartHomeView 
   const domain = (d: string) => shown.filter((s) => s.entity_id.startsWith(`${d}.`));
 
   const lights = domain("light").map(light);
-  const acs = domain("climate").map(ac);
+  const climates = domain("climate");
+  const acs = climates.map(ac);
+  // A room sensor belongs to the room the table gives it, or to the room of the AC it is part of
+  // ("sensor.bedroom_bedroom_ac_indoor_humidity" is the bedroom AC's).
+  const sensorRoom = (id: string): RoomKey | null => {
+    if (NAMES[id]?.room) return NAMES[id].room!;
+    const owner = climates.find((c) => id.startsWith(`sensor.${c.entity_id.slice("climate.".length)}_`));
+    return owner ? roomOf(owner.entity_id) : null;
+  };
+  const roomSensors = byTableState(domain("sensor").filter((s) => roomKindOf(s) !== null));
   const rooms = ROOMS.map(({ key, name }) => ({
     key,
     name,
     lights: byTable(lights.filter((l) => roomOf(l.id) === key)),
     acs: byTable(acs.filter((a) => roomOf(a.id) === key)),
-  })).filter((r) => r.lights.length > 0 || r.acs.length > 0);
+    measures: roomMeasures(
+      roomSensors.filter((s) => sensorRoom(s.entity_id) === key),
+      byTableState(climates.filter((c) => roomOf(c.entity_id) === key)),
+    ),
+  })).filter((r) => r.lights.length > 0 || r.acs.length > 0 || r.measures.length > 0);
 
   // Only the listed thermometers: HA has dozens of other sensors.
   const temperatures = byTable(
@@ -260,7 +282,14 @@ export function buildView(states: readonly HaState[], now: Date): SmartHomeView 
     })),
   );
 
-  return { temperatures, scripts, automations, rooms, lightsOn: lights.filter((l) => l.on).length };
+  return {
+    temperatures,
+    scripts,
+    automations,
+    rooms,
+    lightsOn: lights.filter((l) => l.on).length,
+    internet: internetView(shown),
+  };
 }
 
 /** "3 אורות דולקים", "אור אחד דולק", "כל האורות כבויים". */

@@ -4,7 +4,6 @@ import { validateHouse, type House } from "./house/model";
 import { TEST_PLAN } from "./house/test-plan";
 import type { AcView, LightView } from "./smart-home";
 import {
-  acTemps,
   lightsLine,
   loadPlan,
   parsePlan,
@@ -86,10 +85,6 @@ describe("roomToggleCommands", () => {
 });
 
 describe("room texts", () => {
-  it("lists the AC temperatures that are on", () => {
-    expect(acTemps([ac({ on: true, target: 24 }), ac({ on: false }), ac({ on: true, target: null })], deg)).toEqual(["24°"]);
-  });
-
   it.each([
     [[], ""],
     [[light("a")], "אור כבוי"],
