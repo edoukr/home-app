@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { bulkDeleteQuestion, needsBulkConfirm, selectedText } from "@/lib/inventory";
 import { matchesSearch } from "@/lib/inventory-search";
 import { deleteItemsAction } from "./actions";
@@ -12,8 +12,8 @@ import { ItemRow, type RowData } from "./item-row";
 
 export type RowGroup = { key: string; rows: RowData[] };
 
-/** The search box and the grouped list. Typing filters by name; empty keeps the groups. "בחירה" picks rows for bulk actions. */
-export function ItemGroups({ groups }: { groups: RowGroup[] }) {
+/** The search box, then `children` (the "אולי נגמר?" block), then the grouped list. Search is first (#785). Typing filters by name; empty keeps the groups. "בחירה" picks rows for bulk actions. */
+export function ItemGroups({ groups, children }: { groups: RowGroup[]; children?: ReactNode }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [pending, startTransition] = useTransition();
@@ -63,6 +63,7 @@ export function ItemGroups({ groups }: { groups: RowGroup[] }) {
           setStatus("");
         }} autoComplete="off" />
       </div>
+      {children}
       {shown.length === 0 && (
         <div className="empty" data-testid="no-match">
           <p>לא נמצא פריט בשם הזה</p>

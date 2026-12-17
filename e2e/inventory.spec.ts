@@ -257,6 +257,10 @@ test("suggestions: 'אולי נגמר?' can add to the list or hide", async ({ p
   await expect(page.getByRole("heading", { name: "אולי נגמר?" })).toBeVisible();
   await expect(maybe).toContainText(add);
   await expect(maybe).toContainText(skip);
+  // Search comes first: above the suggestions.
+  const searchY = (await page.getByRole("searchbox", { name: "חיפוש במלאי" }).boundingBox())!.y;
+  expect(searchY).toBeLessThan((await maybe.boundingBox())!.y);
+  await shot(page, "pantry-search-first");
   await expect(chip(page, add)).not.toHaveClass(/inv-chip-low/);
 
   await page.getByRole("button", { name: `הוסף לרשימה: ${add}` }).click();
