@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { SaveStatus, useFocusOnError } from "./save-status";
 import { resetSettingsAction, saveSettingsAction, type SettingsFormState } from "./actions";
 
 /** One state for both buttons, so a reset also clears what a save left behind. */
@@ -17,9 +18,11 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
   const [asking, setAsking] = useState(false);
   const values = state.values ?? { soonDays: String(soonDays), windowDays: String(windowDays) };
   const errors = state.errors ?? {};
+  const form = useRef<HTMLFormElement>(null);
+  useFocusOnError(form, errors, ["soonDays", "windowDays"]);
   return (
     <>
-      <form action={action} className="expense-form" key={`${soonDays}-${windowDays}`}>
+      <form ref={form} action={action} className="expense-form" key={`${soonDays}-${windowDays}`}>
         <label className="field">
           <span>להכניס לרשימה מה שייגמר בתוך כמה ימים</span>
           <input name="soonDays" inputMode="numeric" autoComplete="off" defaultValue={values.soonDays} aria-invalid={!!errors.soonDays} />
@@ -36,7 +39,7 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
           </label>
         </details>
         <button type="submit" className="button" disabled={pending}>שמירה</button>
-        {state.saved && <p className="copy-status" role="status">נשמר</p>}
+        <SaveStatus pending={pending} saved={!!state.saved} />
       </form>
       {asking ? (
         <form action={(formData) => { setAsking(false); action(formData); }} className="confirm" role="alertdialog" aria-label="אישור איפוס">

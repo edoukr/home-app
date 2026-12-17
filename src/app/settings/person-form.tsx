@@ -1,13 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
+import { SaveStatus, useFocusOnError } from "./save-status";
 import { DISPLAY_NAME_MAX } from "@/lib/users";
 import { saveDisplayNameAction, type NameFormState } from "./actions";
 
 export function PersonForm({ email, name }: { email: string; name: string }) {
   const [state, action, pending] = useActionState<NameFormState, FormData>(saveDisplayNameAction, {});
+  const form = useRef<HTMLFormElement>(null);
+  useFocusOnError(form, { displayName: state.error }, ["displayName"]);
   return (
-    <form action={action} className="expense-form" key={name}>
+    <form ref={form} action={action} className="expense-form" key={name}>
       <input type="hidden" name="email" value={email} />
       <label className="field">
         <span>שם באפליקציה</span>
@@ -15,7 +18,7 @@ export function PersonForm({ email, name }: { email: string; name: string }) {
         {state.error && <small className="field-error" role="alert">{state.error}</small>}
       </label>
       <button type="submit" className="button button-quiet" disabled={pending}>שמירת שם</button>
-      {state.saved && <p className="copy-status" role="status">נשמר</p>}
+      <SaveStatus pending={pending} saved={!!state.saved} />
     </form>
   );
 }

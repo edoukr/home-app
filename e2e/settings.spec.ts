@@ -57,6 +57,9 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await page.getByLabel("ייגמר בתוך כמה ימים").fill("20");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("בין 1 ל-14");
+    // Focus moves to the field with the error, and what was typed stays.
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toBeFocused();
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("20");
 
     // 10 days ahead: 9 days left is now a suggestion ("אולי נגמר?").
     await page.getByLabel("ייגמר בתוך כמה ימים").fill("10");
