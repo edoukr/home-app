@@ -172,11 +172,15 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await expect(page.getByTestId("date-text")).toHaveText("03/12/2020");
   await page.getByRole("button", { name: "אתמול" }).click();
 
-  await page.getByLabel("הערה (לא חובה)").fill("פיצה");
+  // Unique note: a retry, or other specs' rows that became "yesterday" at midnight, can share the list.
+  const note = `פיצה ${uid()}`;
+  await page.getByLabel("הערה (לא חובה)").fill(note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByText("אוכל בחוץ · Partner")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "אתמול" })).toBeVisible();
+  const row = page.getByRole("link", { name: new RegExp(note) });
+  await expect(row).toContainText("אוכל בחוץ · Partner");
+  // Its day heading is "אתמול" (a long day continues under "אתמול (המשך)").
+  await expect(page.getByRole("heading", { name: "אתמול", exact: true })).toBeVisible();
 });
 
 test("cancel returns to the month screen", async ({ page }) => {
