@@ -304,6 +304,7 @@ test("Privacy: a person connects and disconnects their own Gmail there, and find
   await page.goto("/settings");
   await page.getByRole("link", { name: "פרטיות" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.locator('.room-header[data-paint="sky"] h1')).toHaveText("פרטיות");
   await page.goto("/settings/gmail");
   await page.getByRole("link", { name: "פרטיות" }).click();
   await expect(page).toHaveURL(/\/privacy$/);

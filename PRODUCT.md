@@ -137,6 +137,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Home buttons in ניהול → שלי** (Edo, 2026-12-16, #1006, option A): under the title "במסך הבית שלי", three rows
   (הוספת הוצאה, רשימת קניות, צילום קבלה), each with the same switch as בית חכם at its end; the whole row toggles.
   No hint line. "נשמר" shows on the row that changed. No chips that look like action buttons.
+- **Stores list and privacy** (Edo, 2026-12-16, #1008, option A): "+ מקום קנייה" is the one primary action,
+  full width at the bottom above the bar (no button at the top); the empty state is one line. /privacy has the
+  same sky band as the rest of ניהול.
 - **Office month screen** (Edo, 2026-12-16, #874, option A): the band is "משרד" only (72px, like every tab). Under the
   tabs, as one centered block: the month switch, the big month total, and the budget line.
 - **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so
