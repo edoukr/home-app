@@ -485,9 +485,14 @@ export function countsText(counts: Counts): string {
   return `${tasks} · ${buy}`;
 }
 
-/** One list line: "צבע לבן · ₪120". */
+/** The parts of one list line: ["צבע לבן", "₪120"]. The UI joins them (`Line`), so each part keeps its own direction. */
+export function itemParts(item: Pick<ProjectItem, "text" | "price">): string[] {
+  return item.price === null ? [item.text] : [item.text, formatShekel(item.price)];
+}
+
+/** One list line as a string, for labels read aloud: "צבע לבן · ₪120". */
 export function itemLine(item: Pick<ProjectItem, "text" | "price">): string {
-  return item.price === null ? item.text : `${item.text} · ${formatShekel(item.price)}`;
+  return itemParts(item).join(" · ");
 }
 
 /** The price part of a line ("₪120.50"), "" when there is none. */
@@ -596,8 +601,13 @@ export function droppedDatesText(dropped: readonly string[]): string {
 
 /** Card line: "הבא: X · 3 לקנות · ₪2,250 מתוך ₪2,500". Ideas: just the first task. Done: no "הבא". */
 export function cardLine(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent">): string {
+  return cardParts(s).join(" · ");
+}
+
+/** The parts of the card line, for the UI to join with `Line`. */
+export function cardParts(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent">): string[] {
   const { project, counts, next, spent } = s;
-  if (project.status === DONE_STATUS) return budgetText(project.budget, spent);
+  if (project.status === DONE_STATUS) return [budgetText(project.budget, spent)].filter(Boolean);
   const parts: string[] = [];
   if (next) parts.push(`הבא: ${next}`);
   if (project.status !== "רעיון") {
@@ -605,7 +615,7 @@ export function cardLine(s: Pick<ProjectSummary, "project" | "counts" | "next" |
     const budget = budgetText(project.budget, spent);
     if (budget) parts.push(budget);
   }
-  return parts.join(" · ");
+  return parts;
 }
 
 /** Projects saved before the timeline and budget have no `stageDates` or `budget`. */

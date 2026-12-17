@@ -262,6 +262,13 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - An action (tick a task, a chore, a pantry item) refreshes only the page the person is on. Other pages
   load fresh when opened. Saves phone data and Firestore reads.
 
+## Mixed Hebrew and English text (Edo, 2026-12-16, #947, option A)
+- One shared component (`src/app/user-text.tsx`): `<UserText>` isolates text a person typed, and `<Line parts>`
+  renders "name · amount" with each part isolated. Money parts come from `formatShekel`.
+- `src/lib` returns parts for UI lines (not "name · ₪" strings); string versions stay for aria-labels.
+- `checkLayout` in e2e fails when the parts of a `<Line>` come in the wrong visual order.
+- Rooms move one by one: projects first, then the shopping list, expenses, house book.
+
 ## Priorities (2026-12-07; voice input dropped 2026-12-12)
 Now: smart home; notifications (no Friday summary);
 house book (warranties, technicians, maintenance); bills; settings both can do.

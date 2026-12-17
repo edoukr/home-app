@@ -2,7 +2,7 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { MAX_ITEM_LENGTH, sortItemsStable, typedItemLine, typedPriceLabel, type ItemField } from "@/lib/projects";
-import { NameAndPrice } from "./name-and-price";
+import { Line } from "../user-text";
 import { DeleteWithUndo } from "./undo-host";
 import { StoreSelect, type StoreOption } from "./store-select";
 import { ItemAdd } from "./item-add";
@@ -180,7 +180,7 @@ function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: It
         </button>
       </form>
       <button type="button" className="todo-text todo-edit" disabled={item.pending} onClick={() => setEditing(true)} aria-label={`עריכה: ${item.line}`}>
-        <NameAndPrice name={item.text} price={item.priceLabel} />
+        <Line parts={[item.text, item.priceLabel]} />
       </button>
       {item.store && <small className="todo-store">{item.store}</small>}
       {!item.pending && (

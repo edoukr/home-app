@@ -3,22 +3,23 @@ import { connection } from "next/server";
 import { OrderDayRow } from "../chores/order-day-row";
 import { getDb } from "@/lib/db";
 import { RoomTabs } from "../room-tabs";
+import { Line } from "../user-text";
 import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
-import { cardLine, deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
+import { cardParts, deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
 
 function Card({ s }: { s: ProjectSummary }) {
   const { project, progress, planned } = s;
   const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
-  const line = cardLine(s);
+  const parts = cardParts(s);
   const full = project.status === "בעבודה";
   return (
     <li>
       <Link href={`/projects/${project.id}`} className="proj-card" data-status={project.status}>
         <strong className="proj-name">{project.name}</strong>
-        {line && <span className="proj-next" data-testid="card-line"><bdi>{line}</bdi></span>}
+        {parts.length > 0 && <span className="proj-next" data-testid="card-line"><Line parts={parts} /></span>}
         {full && progress.total > 0 && (
           <span className="proj-progress">
             <span className="proj-bar" aria-hidden="true"><span style={{ inlineSize: `${pct}%` }} /></span>
