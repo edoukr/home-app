@@ -109,6 +109,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Saving in ניהול** (Edo, 2026-12-16, #758): one small shared helper (no new library) for the forms: it keeps
   typed values, moves focus to the first field with an error, and shows one status line: "שומר…" then "נשמר".
   Used by the five forms: name, settings, RiseUp account, card owners, home buttons.
+- **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so
+  they never move, with a link under it "להקליד במקום ←" that opens a new expense.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
