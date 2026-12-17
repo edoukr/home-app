@@ -100,6 +100,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   says "עוד לא עודכן" everywhere.
 - **Notifications page** (Edo, 2026-12-16, #755): each type is a switch in the app's look (ink track, ochre fill
   when on), the whole row is the tap target, and "נשמר" shows after every change. No browser-default checkboxes.
+- **"מה האפליקציה למדה"** (Edo, 2026-12-16, #756): every learned row has "←" at its end. The item page has a row
+  "לפריט במלאי ←" to the item in the pantry. One copy for the empty history: "כל ״נגמר״ או ״−״ במלאי נרשם כאן".
+  Empty states link to adding an item ("להוספת פריט ←"). History rows show no names (rule 4).
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)

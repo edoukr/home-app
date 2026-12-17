@@ -819,11 +819,12 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .home-footer { margin-top: 28px; display: flex; gap: 24px; align-items: center; justify-content: center; }
 .home-footer form { display: contents; }
 .learn-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.learn-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.learn-row .manage-go { margin-inline-start: 0; }
 .learn-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 12px;
+  gap: 12px;
   min-height: 56px;
   padding: 8px 0;
   border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper));

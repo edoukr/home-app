@@ -10,10 +10,13 @@ function Row({ row }: { row: LearnedRow }) {
   return (
     <li>
       <Link href={withFrom(`/settings/items/${row.id}`, "/settings/learned")} className="learn-row">
-        <strong>{row.name}</strong>
-        {row.rate && <span>{row.rate}</span>}
-        {row.daysLeft && <span>{row.daysLeft}</span>}
-        <small>{row.usage}</small>
+        <span className="learn-main">
+          <strong>{row.name}</strong>
+          {row.rate && <span>{row.rate}</span>}
+          {row.daysLeft && <span>{row.daysLeft}</span>}
+          <small>{row.usage}</small>
+        </span>
+        <span className="manage-go" aria-hidden="true">←</span>
       </Link>
     </li>
   );
@@ -35,7 +38,7 @@ export default async function LearnedPage() {
       {learned.known.length + learned.learning.length === 0 ? (
         <div className="empty">
           <strong>עוד אין פריטים</strong>
-          הוסיפו פריטים במלאי.
+          <Link href={withFrom("/inventory/new", "/settings/learned")}>להוספת פריט ←</Link>
         </div>
       ) : (
         <>
