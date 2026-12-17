@@ -1,0 +1,517 @@
+{
+  "version": 1,
+  "id": "2026-12-17",
+  "createdAt": "2026-12-17T11:30:37.369Z",
+  "waiting": 0,
+  "sections": [
+    {
+      "issue": 703,
+      "title": "כפתור \"סיימנו\" נראה כמו שאר הכפתורים",
+      "url": "https://github.com/edoukr/home-app/issues/703",
+      "why": "כשיש משימות פתוחות, \"סיימנו\" מופיע בתוך מסגרת והטקסט צמוד לימין. בלי משימות פתוחות הוא כפתור כהה ממורכז. זה נראה כמו שני רכיבים שונים ובאג.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Apple HIG: Buttons: סגנון אחד לכל תפקיד",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/buttons"
+        },
+        {
+          "text": "Material 3: Bottom sheets: הכפתור נשאר כפתור, והשאלה בתוך הגיליון",
+          "url": "https://m3.material.io/components/bottom-sheets/guidelines"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "כפתור סגור בלי מסגרת וממורכז, זהה ל\"התחלנו\". המסגרת רק כשהגיליון פתוח, ובתוכו \"נשארו …\" והכפתורים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "כמו A, ובנוסף שורת שאלה בראש הגיליון (\"לסיים את הפרויקט?\"). מוסיף טקסט",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "פרויקט עם משימות פתוחות ופרויקט בלי מציגים כפתור \"סיימנו\" זהה לפני הלחיצה.",
+      "kind": "design",
+      "route": "/projects",
+      "today": "703-today.png",
+      "mock": "703-mock.png"
+    },
+    {
+      "issue": 704,
+      "title": "שורת כסף אחת בפרויקט",
+      "url": "https://github.com/edoukr/home-app/issues/704",
+      "why": "כדי לדעת כמה הפרויקט עלה וכמה נשאר לקנות קוראים 4 שורות ב-3 מקומות, ו\"צפוי\" לא ברור.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Houzz Pro: project budget: תצפית אחת של צפוי מול בפועל",
+          "url": "https://pro.houzz.com/pro-help/r/how-to-manage-your-project-budget"
+        },
+        {
+          "text": "HomeZada: home improvement: לוח אחד עם הפער",
+          "url": "https://homezada.com/homeowners/home-improvement"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "שורה אחת מתחת לכותרת: \"שולם ₪6,140 מתוך ₪5,000 · עוד ₪1,340 לקנות\", ורוד כשחורגים. בכרטיס: \"₪6,140 / ₪5,000 · עוד ₪1,340\". \"סה״כ לקנות\" ו\"צפוי\" נעלמים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק לאחד את \"צפוי\" ו\"סה״כ לקנות\" לשורה אחת, והשאר כמו היום",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "כל מספר כסף מופיע פעם אחת בכל מסך פרויקט, ואפשר לענות \"כמה נשאר לקנות\" במבט אחד.",
+      "kind": "ux",
+      "route": "/projects",
+      "today": "704-today.png",
+      "mock": "704-mock.png"
+    },
+    {
+      "issue": 705,
+      "title": "עריכת עלות בפרויקט",
+      "url": "https://github.com/edoukr/home-app/issues/705",
+      "why": "טעות הקלדה בעלות (₪3500 במקום ₪350) אפשר רק למחוק ולהקליד מחדש. משימות ופריטי קנייה נפתחים לעריכה בלחיצה, עלויות לא.",
+      "gains": "edo",
+      "basedOn": [
+        {
+          "text": "Houzz Pro app: הצגה ועריכה של הוצאות בנייד",
+          "url": "https://pro.houzz.com/pro-help/r/how-do-i-use-the-houzz-pro-app"
+        },
+        {
+          "text": "Apple HIG: Consistency: אותו רכיב מתנהג אותו דבר",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/consistency"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "לחיצה על שורת עלות פותחת עריכה במקום (תיאור, ₪, שמירה, ביטול), כמו בפריט קנייה. שורה \"מהרשימה\" פותחת עריכת הפריט",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "עריכה רק של הסכום",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "לוחצים על עלות, משנים ₪3,500 ל-₪350, שומרים, ואחרי רענון השורה ושורת התקציב מציגות ₪350.",
+      "kind": "ux",
+      "route": "/projects",
+      "today": "705-today.png",
+      "mock": "705-mock.png"
+    },
+    {
+      "issue": 901,
+      "title": "לאן הלך הכסף: פילוח קטגוריות בראש מסך החודש",
+      "url": "https://github.com/edoukr/home-app/issues/901",
+      "why": "פותחים את מסך החודש כדי להבין לאן הולך הכסף, אבל רואים קודם 4 הוצאות אחרונות בלי פירוט. הפילוח נמצא מתחת לקיפול.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Monarch Money: the month view opens on spending by category, transactions after",
+          "url": "https://www.monarchmoney.com/features/budgeting"
+        },
+        {
+          "text": "YNAB: category totals first, transaction list second",
+          "url": "https://www.ynab.com/features"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "פילוח קטגוריות מיד מתחת לבורר החודש, ההוצאות האחרונות מתחתיו, מקופלות ל-3 שורות",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר את הסדר ולהוסיף קיצור \"לפי קטגוריה ↓\" בראש המסך",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בפתיחת מסך החודש רואים את הקטגוריה הגדולה ביותר בלי לגלול.",
+      "kind": "ux",
+      "route": "/expenses",
+      "today": "901-today.png",
+      "mock": "901-mock.png"
+    },
+    {
+      "issue": 1092,
+      "title": "מצרכי ארוחה נכנסים לרשימה רק אחרי אישור",
+      "url": "https://github.com/edoukr/home-app/issues/1092",
+      "why": "היום כל מצרך שנראה חסר נכנס לרשימת הקניות ברגע ששומרים מנה, גם דברים שיש בבית ושהמלאי לא סופר (מלפפונים, לימון). זה הוספה בלי אישור, נגד כלל 8.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Paprika: מסמנים מה חסר במתכון ואז מוסיפים לרשימה",
+          "url": "https://www.paprikaapp.com/help/ios"
+        },
+        {
+          "text": "OurGroceries: מצרכי מתכון לרשימה בלחיצה מכוונת אחת",
+          "url": "https://ourgroceries.com/user-guide"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "בקטע \"קניות\" של הארוחה החסרים מסומנים מראש, ולחיצה אחת \"הוספה לרשימה (n)\" שולחת אותם. לחיצה אחת נוספת לכל ארוחה",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק מצרכים שהמלאי יודע שחסרים נכנסים לבד; מצרכים שהמלאי לא מכיר מחכים לאישור",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו היום",
+          "recommended": false
+        }
+      ],
+      "howToTell": "after planning a meal, the list holds only what someone ticked; fewer lines removed by hand in the store.",
+      "kind": "ux",
+      "route": "/meals",
+      "today": "1092-today.png",
+      "mock": "1092-mock.png"
+    },
+    {
+      "issue": 1093,
+      "title": "בחירת יחידה לא מעלימה את הכמויות",
+      "url": "https://github.com/edoukr/home-app/issues/1093",
+      "why": "בטופס פריט חדש, לחיצה על \"גרם\" או \"מ״ל\" מכבה בשקט את \"לספור כמויות\" ומעלימה את שדות הכמות. צריך לשים לב ולהחזיר \"כן\".",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "AnyList - כמות: שדה כמות אחד שמקבל כל יחידה",
+          "url": "https://help.anylist.com/articles/other-quantity-units"
+        },
+        {
+          "text": "AnyList - גודל אריזה: איך נמכר נפרד מכמה יש",
+          "url": "https://help.anylist.com/articles/add-item-package-size/"
+        },
+        {
+          "text": "NN/g: לא לקחת החלטה מהמשתמש בלי לומר",
+          "url": "https://www.nngroup.com/articles/user-control-and-freedom/"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "יחידה לא משנה את \"לספור כמויות\"; ההחלטה לפי הקטגוריה (תבלינים, ניקיון = לא) או ידנית",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "גרם ומ״ל נספרים כמו ק״ג וליטר (כולם \"כן\" כברירת מחדל)",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו היום",
+          "recommended": false
+        }
+      ],
+      "howToTell": "items in גרם/מ״ל are saved with amounts; no item saved as \"not counted\" right after a unit tap.",
+      "kind": "ux",
+      "route": "/inventory/new",
+      "today": "1093-today.png",
+      "mock": "1093-mock.png"
+    },
+    {
+      "issue": 1094,
+      "title": "הודעה אחת אחרי כל שמירה במטבח",
+      "url": "https://github.com/edoukr/home-app/issues/1094",
+      "why": "אחרי הוספה מחיפוש, העתקה או עריכה חוזרים לראש הרשימה בלי מילה, וצריך לגלול כדי לבדוק שזה נשמר. רק \"+ פריט\" אומר \"נוסף\".",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material 3 Snackbar: הודעה קצרה בתחתית אחרי פעולה",
+          "url": "https://m3.material.io/components/snackbar/overview"
+        },
+        {
+          "text": "Apple HIG Feedback: לאשר תוצאה של פעולה כשהיא לא נראית",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/feedback"
+        },
+        {
+          "text": "NN/g: נראות מצב המערכת",
+          "url": "https://www.nngroup.com/articles/visibility-system-status/"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "הטוסט הכהה הקיים \"נשמר: <שם>\" אחרי כל שמירה, והרשימה גוללת לשורה",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק הדגשה קצרה של השורה ברשימה, בלי טקסט",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו היום",
+          "recommended": false
+        }
+      ],
+      "howToTell": "after any kitchen save the user sees the item's name within a second; no scrolling to check.",
+      "kind": "ux",
+      "route": "/inventory",
+      "today": "1094-today.png",
+      "mock": "1094-mock.png"
+    },
+    {
+      "issue": 1128,
+      "title": "חשבון שעוד לא הגיע: לחיצה ונרשם",
+      "url": "https://github.com/edoukr/home-app/issues/1128",
+      "why": "בלשונית חשבונות כתוב \"ארנונה · עוד לא הגיע\" עם הסכום של החודש שעבר, אבל אי אפשר ללחוץ עליו. כדי לרשום אותו צריך לחזור, להוסיף הוצאה ולהקליד הכל מחדש.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "YNAB: Enter Now: חשבון צפוי נרשם בלחיצה אחת",
+          "url": "https://support.ynab.com/en_us/editing-and-deleting-scheduled-transactions-a-guide-BygrAIFA9"
+        },
+        {
+          "text": "Monarch: Recurring: רשימת חשבונות קרובים עם \"שולם\"",
+          "url": "https://help.monarch.com/hc/en-us/articles/4890751141908"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "שורה של \"עוד לא הגיע\" נפתחת כהוצאה חדשה עם הסכום של החודש שעבר, חשבונות והשם; בודקים ולוחצים שמירה",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "כפתור \"שולם\" בשורה שרושם מיד בלי טופס, עם ביטול בהודעה",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "חשבונות קבועים נרשמים מהלשונית חשבונות בשתי לחיצות, ואין שורות \"עוד לא הגיע\" שנשארות אחרי שכבר שילמו.",
+      "kind": "ux",
+      "route": "/expenses/bills",
+      "today": "1128-today.png"
+    },
+    {
+      "issue": 1129,
+      "title": "מחיקת הוצאה: בלי \"בטוח?\", עם ביטול",
+      "url": "https://github.com/edoukr/home-app/issues/1129",
+      "why": "היום מוחקים הוצאה בשלוש לחיצות: מחיקה, \"כן, למחוק\", ואז עוד מגיעה הודעה עם ביטול. השאלה מיותרת כי אפשר לבטל.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material: Confirmation & acknowledgement: פעולה שאפשר לבטל לא צריכה שאלה, רק הודעה עם ביטול",
+          "url": "https://m2.material.io/design/communication/confirmation-acknowledgement.html"
+        },
+        {
+          "text": "Material 3: Snackbar: הודעה קצרה עם \"ביטול\"",
+          "url": "https://m3.material.io/components/snackbar/guidelines"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "לחיצה אחת מוחקת, ההודעה \"ההוצאה נמחקה · ביטול\" נשארת; כפתור המחיקה הופך לקישור שקט בתחתית",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "לחיצה אחת מוחקת, הכפתור נשאר כמו היום",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מחיקה היא לחיצה אחת, ואף אחד לא מבקש לשחזר הוצאה שנמחקה בטעות.",
+      "kind": "ux",
+      "route": "/expenses",
+      "today": "1129-today.png",
+      "mock": "1129-mock.png"
+    },
+    {
+      "issue": 1130,
+      "title": "\"שמירה\" תמיד גלוי בתחתית הטופס",
+      "url": "https://github.com/edoukr/home-app/issues/1130",
+      "why": "בטופס הוצאה ובטופס תקציב הכפתור \"שמירה\" נמצא מתחת לסרגל התחתון או מחוץ למסך, בעיקר אחרי שגיאה ובטלפון צר. צריך לסגור מקלדת ולגלול כדי לשמור.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material 3: Bottom app bar: הפעולה הראשית בתחתית המסך",
+          "url": "https://m3.material.io/components/bottom-app-bar/overview"
+        },
+        {
+          "text": "WCAG 2.2: Focus Not Obscured: כפתור לא מוסתר מתחת לסרגל קבוע",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "\"שמירה\" קבוע בתחתית, באותו מקום של \"+ הוצאה\", בטופס הוצאה ובטופס תקציב",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק בטופס הוצאה",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אפשר לשמור הוצאה בלי לגלול, גם במסך 320 וגם אחרי הודעת שגיאה.",
+      "kind": "design",
+      "route": "/expenses/new",
+      "today": "1130-today.png",
+      "mock": "1130-mock.png"
+    },
+    {
+      "issue": 1131,
+      "title": "קטגוריה שעברה את התקציב: להראות כמה הוצאנו",
+      "url": "https://github.com/edoukr/home-app/issues/1131",
+      "why": "בקטגוריה שעברה את התקציב כתוב רק \"חריגה של ₪2,045\", בלי כמה הוצאנו ובלי מה היה התקציב. השורות נצבעות בוורוד ונראות כמו אזעקה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "YNAB: Overspending: מראה את ההוצאה ואת החריגה יחד",
+          "url": "https://support.ynab.com/en_us/overspending-in-ynab-a-guide-ryWoxEyi"
+        },
+        {
+          "text": "Copilot: Categories tab: הוצאה מול תקציב בכל קטגוריה",
+          "url": "https://help.copilot.money/en/articles/9504513-categories-tab-overview"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "\"₪2,445 מתוך ₪400 · ₪2,045 מעל\", פס מלא בצהוב, בלי ורוד",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "אותו טקסט, הפס נשאר ורוד",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "כשקטגוריה עוברת את התקציב רואים מיד כמה הוצאנו בה, בלי לפתוח אותה, והמסך נשאר רגוע.",
+      "kind": "ux",
+      "route": "/expenses",
+      "today": "1131-today.png",
+      "mock": "1131-mock.png"
+    },
+    {
+      "issue": 1132,
+      "title": "לשוניות המשרד נטענות רק כשנוגעים בהן",
+      "url": "https://github.com/edoukr/home-app/issues/1132",
+      "why": "כל פתיחה של \"החודש\" (וכל שמירת הוצאה) טוענת ברקע גם את מגמות, חשבונות ותקציב עם כל הנתונים של שנתיים, גם כשרק הוסיפו הוצאה. זה גולש בטלפון ועולה בקריאות לשרת.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Next.js: Prefetching: טעינה מלאה מראש עולה קריאה לשרת לכל קישור",
+          "url": "https://nextjs.org/docs/app/guides/prefetching"
+        },
+        {
+          "text": "PRODUCT.md \"Background loading\" (#707) - הבית נטען רק כשנוגעים בלשונית"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "טעינה מלאה של לשונית רק כשהאצבע נוגעת בה, כמו לשונית הבית; בכל החדרים",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק במשרד (מגמות היא הכבדה)",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "פתיחת \"החודש\" שולחת 3 בקשות מלאות פחות; המעבר בין לשוניות נשאר מהיר כמו היום.",
+      "kind": "dev"
+    },
+    {
+      "issue": 1133,
+      "title": "תקציב: כל סכום נשמר לבד",
+      "url": "https://github.com/edoukr/home-app/issues/1133",
+      "why": "כדי לשנות תקציב של קטגוריה אחת צריך לגלול לסוף, ללחוץ שמירה, ואז עוברים ללשונית אחרת. כששניכם משנים, שמירה של אחד מחזירה ערכים ישנים של השני.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Copilot: Editing budgets: משנים תקציב במקום, בלי טופס",
+          "url": "https://help.copilot.money/en/articles/6206293-editing-budgets-by-month"
+        },
+        {
+          "text": "PRODUCT.md #758 - \"שומר…\" ואז \"נשמר\" בטפסים של ניהול"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "כל סכום נשמר כשיוצאים מהשדה, עם \"נשמר\"; בלי שמירה וביטול בלשונית",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר טופס, אבל אחרי שמירה להישאר בלשונית תקציב עם \"נשמר\"",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "שינוי תקציב של קטגוריה אחת הוא הקלדה אחת, ואין יותר תקציב שחוזר לערך ישן אחרי ששניכם שמרתם.",
+      "kind": "ux",
+      "route": "/expenses/budgets",
+      "today": "1133-today.png",
+      "mock": "1133-mock.png"
+    }
+  ]
+}
