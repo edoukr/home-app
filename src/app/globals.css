@@ -442,6 +442,7 @@ a.button:visited {
 /* Room for the add button (and the bottom nav under it) so no row hides behind them. */
 .month-screen { padding-bottom: calc(150px + var(--nav-h) + env(safe-area-inset-bottom)); }
 
+.month-head { text-align: center; }
 .month-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0; }
 .month-title { margin: 0; min-width: 7ch; text-align: center; font-size: 1rem; font-weight: 700; }
 .month-step {
@@ -456,7 +457,7 @@ a.button:visited {
   font-size: 1.3rem;
 }
 span.month-step { border-color: transparent; }
-.month-total { margin: 8px 0 0 !important; opacity: 1 !important; font-size: 3rem; font-weight: 700; line-height: 1.05; }
+.month-total { margin: 8px 0 0 !important; opacity: 1 !important; font-size: 2.25rem; font-weight: 700; line-height: 1.1; }
 .month-summary { margin: 4px 0 0; }
 
 .section-title { margin: 28px 0 10px; font-size: 1.15rem; font-weight: 700; }
@@ -548,10 +549,12 @@ span.month-step { border-color: transparent; }
 /* Home quick buttons, two per row. A lone last one takes the whole row, and so does an open
    voice or receipt review (it needs the width). */
 .home-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-.home-quick > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.home-quick > :last-child:nth-child(odd), .home-quick > :nth-child(odd):has(+ .home-quick-note:last-child) { grid-column: 1 / -1; }
+.home-quick > .home-quick-note { grid-column: 1 / -1; display: grid; gap: 4px; justify-items: start; }
+.home-quick > .home-quick-note .field-error { margin: 0; }
 .home-quick .button { padding-inline: 8px; white-space: nowrap; }
 .home-quick .voice { margin-top: 0; }
-.home-quick > .voice:has(.flash, .field-error, .home-last) { grid-column: 1 / -1; }
+.home-quick > .voice:has(.flash, .home-last) { grid-column: 1 / -1; }
 .home-quick .voice-button:not(.voice-recording) { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); border-block-end: 4px solid var(--ink); }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 /* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
@@ -819,11 +822,12 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .home-footer { margin-top: 28px; display: flex; gap: 24px; align-items: center; justify-content: center; }
 .home-footer form { display: contents; }
 .learn-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.learn-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.learn-row .manage-go { margin-inline-start: 0; }
 .learn-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 12px;
+  gap: 12px;
   min-height: 56px;
   padding: 8px 0;
   border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper));
@@ -1091,6 +1095,7 @@ details.sync-details > summary { flex-wrap: wrap; }
 .chore-info { flex: 1; min-width: 0; display: grid; gap: 2px; color: inherit; text-decoration: none; }
 .chore-name { font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
 .chore-sub { color: var(--ink-soft); }
+.chore-sub-block { display: block; margin-block-start: 4px; }
 .chore-card[data-done="true"] .chore-name { text-decoration: line-through; font-weight: 400; color: var(--ink-soft); }
 .chore-bar { display: block; block-size: 6px; margin-block-start: 6px; border-radius: var(--radius); background: color-mix(in srgb, var(--ink) 14%, var(--paper)); overflow: hidden; }
 .chore-bar > span { display: block; block-size: 100%; background: var(--sage); }
@@ -1207,6 +1212,12 @@ details.sync-details > summary { flex-wrap: wrap; }
 .room-tabs[data-paint="sky"] .room-tab[aria-pressed="true"] { background: var(--sky); }
 .room-tabs[data-paint="rose"] .room-tab[aria-pressed="true"] { background: var(--rose); }
 .room-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* Narrow phones (320px): four tabs share one row, so smaller gap and type; every label stays on one line. */
+.room-tab { white-space: nowrap; }
+@media (max-width: 360px) {
+  .room-tabs { gap: 4px; }
+  .room-tab { padding-inline: 2px; font-size: 0.8125rem; }
+}
 
 /* ---------- Expenses: trends ---------- */
 
@@ -1255,7 +1266,15 @@ details.sync-details > summary { flex-wrap: wrap; }
 .trend-insight { margin: 20px 0 0; padding: 12px; background: var(--ochre); color: var(--on-paint); border-radius: var(--radius); font-weight: 700; }
 
 .trend-cats { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.trend-cats li { display: grid; grid-template-columns: 1fr 60px auto 52px; gap: 12px; align-items: center; }
+.trend-cat-link {
+  display: grid;
+  grid-template-columns: 1fr 60px auto 52px auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  color: inherit;
+  text-decoration: none;
+}
 .spark { width: 60px; height: 20px; color: var(--sky); }
 .trend-chip { justify-self: end; padding: 2px 6px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 700; background: var(--sage); color: var(--on-paint); }
 .trend-chip[data-up="true"] { background: var(--rose); }
@@ -1374,15 +1393,9 @@ details.sync-details > summary { flex-wrap: wrap; }
 .meal-info { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
 .meal-name { font-weight: 700; overflow-wrap: anywhere; }
 .meal-sub { color: var(--ink-soft); font-size: 0.875rem; }
-.meal-chip {
-  padding: 4px 12px;
-  border: 1.5px solid var(--ink);
-  border-radius: var(--radius);
-  white-space: nowrap;
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-.meal-chip[data-ready="true"] { background: var(--sage); color: var(--on-paint); }
+/* Flat text in the small line, not a button-looking box. */
+.meal-status { font-weight: 700; color: var(--rose-text); }
+.meal-status[data-ready="true"] { color: var(--ink-soft); font-weight: 400; }
 .meal-dish { padding-block: 12px; border-bottom: 1.5px solid var(--ink-soft); }
 .meal-dish-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .meal-dish h3 { margin: 0; font-size: 1.05rem; min-inline-size: 0; overflow-wrap: anywhere; }
@@ -1591,6 +1604,34 @@ a:has(> .link-pending) { opacity: 0.5; }
 .ha-switch[aria-checked="true"] span { background: var(--sage); }
 .ha-switch[aria-checked="true"] span::after { margin-inline-start: auto; background: var(--on-paint); }
 .ha-switch:disabled { opacity: 0.4; cursor: default; }
+/* Native checkbox drawn as the same switch: ink track, ochre fill when on. */
+.switch-input {
+  appearance: none;
+  flex-shrink: 0;
+  align-self: center;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.switch-input::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: inset-inline-start 0.15s;
+}
+.switch-input:checked { background: var(--ochre); }
+.switch-input:checked::after { inset-inline-start: 23px; }
+.switch-input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ha-range { flex-basis: 100%; height: 44px; margin: 0; accent-color: var(--ink); }
 .ha-ac-controls { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; padding-block: 4px 8px; }
 .ha-ac-controls .chips { align-items: center; margin-block: 4px; }
@@ -1658,7 +1699,7 @@ a, button, summary, label, select, [role="button"] { touch-action: manipulation;
   .shop-item, .chore-card, .inv-row, .history-row) {
   transition: background-color 160ms ease, opacity 160ms ease;
 }
-:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .inv-tile-link, .proj-tile,
+:where(.expense-row, .manage-row, .meal-row, .meal-list-link, .cat-link, .trend-cat-link, .inv-tile-link, .proj-tile,
   .proj-card, .book-row, .store-row, .sync-row, .inv-low-link, .chore-order-link, .inbox-strip,
   .shop-item):active {
   background-color: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -1684,6 +1725,7 @@ a, button, summary, label, select, [role="button"] { touch-action: manipulation;
 .bottom-nav-mark[data-tab="/expenses"] { background: var(--ochre); }
 .bottom-nav-mark[data-tab="/projects"] { background: var(--sky); }
 .bottom-nav-mark[data-tab="/chores"] { background: var(--rose); }
+.bottom-nav-mark[data-tab="/smart-home"] { background: var(--lilac); }
 .bottom-nav-mark[data-tab="none"] { opacity: 0; }
 .bottom-nav a[data-active="true"] svg { transform: translateY(-1px); }
 

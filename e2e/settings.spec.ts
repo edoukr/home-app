@@ -57,6 +57,9 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await page.getByLabel("ייגמר בתוך כמה ימים").fill("20");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("בין 1 ל-14");
+    // Focus moves to the field with the error, and what was typed stays.
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toBeFocused();
+    await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("20");
 
     // 10 days ahead: 9 days left is now a suggestion ("אולי נגמר?").
     await page.getByLabel("ייגמר בתוך כמה ימים").fill("10");
@@ -98,6 +101,15 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     const uses = page.getByTestId("history").getByRole("listitem");
     await expect(uses).toHaveCount(3);
     await expect(uses.first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · ([01]\d|2[0-3]):[0-5]\d$/);
+    // Every learned row ends with "←"; the item page opens the item in the pantry.
+    await page.goBack();
+    await expect(page.getByTestId("learned").getByRole("link", { name })).toContainText("←");
+    await page.getByTestId("learned").getByRole("link", { name }).click();
+    await shot(page, "item-history-link");
+    await page.getByRole("link", { name: /^לפריט במלאי/ }).click();
+    await expect(page).toHaveURL(/\/inventory\/[^/?]+\?from=/);
+    await expect(page.getByRole("heading", { name: "עריכת פריט", level: 1 })).toBeVisible();
+    await expect(page.getByLabel("שם")).toHaveValue(name);
   } finally {
     await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();

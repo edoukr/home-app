@@ -90,6 +90,9 @@ describe("lineText and labels", () => {
     expect(qtyLabel(1.5, "ק״ג")).toBe("1.5 ק״ג");
     expect(buyLabel(5, "יח׳")).toBe("×5");
     expect(buyLabel(2, "ק״ג")).toBe("2 ק״ג");
+    expect(buyLabel(1, "יח׳")).toBe("");
+    expect(buyLabel(1, "ק״ג")).toBe("1 ק״ג");
+    expect(buyLabel(1.5, "יח׳")).toBe("×1.5");
   });
 });
 

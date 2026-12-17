@@ -68,12 +68,22 @@ function WashingMachine({ filled }: IconProps) {
   );
 }
 
+function Bulb({ filled }: IconProps) {
+  return (
+    <Svg filled={filled}>
+      <path d="M9 17v-2.2A6 6 0 1 1 15 14.8V17z" />
+      <path d="M10 21h4" fill="none" />
+    </Svg>
+  );
+}
+
 const ICONS: Record<string, (p: IconProps) => React.JSX.Element> = {
   "/": House,
   "/inventory": Pot,
   "/expenses": Wallet,
   "/projects": Hammer,
   "/chores": WashingMachine,
+  "/smart-home": Bulb,
 };
 
 export function TabIcon({ href, filled }: { href: string; filled: boolean }) {

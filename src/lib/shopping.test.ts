@@ -11,6 +11,7 @@ import {
   countText,
   ERRORS,
   expenseNote,
+  MAX_TRIP_NOTE,
   finishShopping,
   finishSummary,
   splitExpense,
@@ -81,7 +82,8 @@ describe("linesCategory (#728)", () => {
 
 describe("texts", () => {
   it("qtyText follows the unit", () => {
-    expect(qtyText(item("a"))).toBe("×1");
+    expect(qtyText(item("a"))).toBe("");
+    expect(qtyText(item("a", { unit: "ק״ג", amount: 0, want: 1 }))).toBe("1 ק״ג");
     expect(qtyText(item("a", { amount: 1, want: 4 }))).toBe("×3");
     expect(qtyText(item("a", { want: 1.5 }))).toBe("×1.5");
     expect(qtyText(item("a", { unit: "ק״ג", amount: 0.5, want: 2 }))).toBe("1.5 ק״ג");
@@ -101,8 +103,26 @@ describe("texts", () => {
     expect(countText(3)).toBe("3 פריטים");
     expect(backToStockText(1)).toBe("פריט אחד חוזר למלאי");
     expect(backToStockText(2)).toBe("2 פריטים חוזרים למלאי");
-    expect(expenseNote("", 2)).toBe("קניות: 2 פריטים");
-    expect(expenseNote("שופרסל", 1)).toBe("שופרסל · קניות: פריט אחד");
+  });
+
+  it.each([
+    ["שופרסל", ["לחם"], "שופרסל: לחם"],
+    ["שופרסל", ["לחם", "קוטג׳", "אורז"], "שופרסל: לחם, קוטג׳, אורז"],
+    ["שופרסל", ["לחם", "קוטג׳", "אורז", "חלב", "ביצים"], "שופרסל: לחם, קוטג׳, אורז ועוד 2"],
+    ["", ["לחם", "קוטג׳", "אורז"], "קניות: לחם, קוטג׳, אורז"],
+    ["", ["לחם", "  ", "קוטג׳"], "קניות: לחם, קוטג׳"],
+    ["הירקן של אבי", ["מלפפונים", "עגבניות"], "הירקן של אבי: מלפפונים, עגבניות"],
+    ["שופרסל", [], "שופרסל"],
+    ["", [], "קניות"],
+  ])("expenseNote(%j, %j)", (store, names, expected) => {
+    expect(expenseNote(store, names)).toBe(expected);
+  });
+
+  it("expenseNote stays within 120 characters", () => {
+    const long = "ש".repeat(60);
+    const note = expenseNote("חנות", [long, long, long, "x"]);
+    expect(note).toHaveLength(MAX_TRIP_NOTE);
+    expect(note.endsWith("…")).toBe(true);
   });
 });
 
@@ -329,7 +349,7 @@ describe("storage", () => {
     expect((await getItem(s.db, s.salt.id))?.state).toBe("out");
     const expenses = await s.db.repo<Expense>("expenses").list();
     expect(expenses).toHaveLength(1);
-    expect(expenses[0]).toMatchObject({ amount: 8750, category: "מכולת", paidBy: "a@x.com", date: "2026-12-04", note: "שופרסל · קניות: 2 פריטים" });
+    expect(expenses[0]).toMatchObject({ amount: 8750, category: "מכולת", paidBy: "a@x.com", date: "2026-12-04", note: "שופרסל: חלב, צבע" });
     expect((await record(s.db, r.undoId)).expenseId).toBe(expenses[0].id);
   });
 
@@ -343,7 +363,7 @@ describe("storage", () => {
     const rows = (await s.db.repo<Expense>("expenses").list()).map((e) => [e.amount, e.category, e.note]);
     expect(rows).toEqual([
       [3000, "בית", "שופרסל · קניות: פרויקט " + s.project.name],
-      [5750, "מכולת", "שופרסל · קניות: פריט אחד"],
+      [5750, "מכולת", "שופרסל: חלב"],
     ]);
     expect(await undoFinish(s.db, r.undoId, "a@x.com", new Date("2026-12-04T10:01:00Z"))).toBe(true);
     expect(await s.db.repo("expenses").list()).toHaveLength(0);
@@ -359,7 +379,7 @@ describe("storage", () => {
     await s.db.repo("expenses").list().then((l) => Promise.all(l.map((e) => s.db.repo("expenses").delete(e.id))));
     await setLineChecked(s.db, `i:${s.milk.id}`, true);
     await finishShopping(s.db, { storeId: s.shop.id, amount: "20", paidBy: "a" });
-    expect(await s.db.repo<Expense>("expenses").list()).toMatchObject([{ amount: 2000, category: "מכולת", note: "שופרסל · קניות: 2 פריטים" }]);
+    expect(await s.db.repo<Expense>("expenses").list()).toMatchObject([{ amount: 2000, category: "מכולת", note: "שופרסל: חלב, צבע" }]);
   });
 
   it("finish: only project items, the paid sum is the project's and the item price becomes it; undo restores", async () => {
@@ -417,11 +437,11 @@ describe("storage", () => {
   });
 
   it("splitExpense: project and pantry items ticked and a larger sum, no store", () => {
-    expect(splitExpense(5000, [{ project: "מטבח", price: 3000 }, { project: "מטבח", price: 500 }], [{ key: "p:1" }, { key: "p:2" }, { key: "i:1" }], "")).toEqual([
+    expect(splitExpense(5000, [{ project: "מטבח", price: 3000 }, { project: "מטבח", price: 500 }], [{ key: "p:1", name: "ברגים" }, { key: "p:2", name: "צבע" }, { key: "i:1", name: "חלב" }], "")).toEqual([
       { agorot: 3500, category: "בית", note: "קניות: פרויקט מטבח" },
-      { agorot: 1500, category: "מכולת", note: "קניות: פריט אחד" },
+      { agorot: 1500, category: "מכולת", note: "קניות: חלב" },
     ]);
-    expect(splitExpense(100, [], [{ key: "p:1" }], "")).toBeNull();
+    expect(splitExpense(100, [], [{ key: "p:1", name: "ברגים" }], "")).toBeNull();
   });
 
   it("finish: no sum, no expense; not counted items go back to יש; extra stock stays", async () => {
@@ -489,6 +509,23 @@ describe("storage", () => {
     expect(await getItem(s.db, s.milk.id)).toMatchObject({ amount: 1, needNow: true });
     // The expense of the finish is still removed.
     expect(await s.db.repo("expenses").list()).toHaveLength(0);
+  });
+
+  it("undo keeps an expense that was moved to another category, and survives a deleted one", async () => {
+    const s = await setup();
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "10", paidBy: "a" });
+    if (!r.ok) throw new Error(r.error);
+    const [expense] = await s.db.repo<Expense>("expenses").list();
+    await s.db.repo<Expense>("expenses").update(expense.id, { category: "בילויים" });
+    expect(await undoFinish(s.db, r.undoId, "a")).toBe(true);
+    expect(await s.db.repo("expenses").list()).toHaveLength(1);
+
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    const r2 = await finishShopping(s.db, { storeId: s.shop.id, amount: "10", paidBy: "a" });
+    if (!r2.ok) throw new Error(r2.error);
+    for (const e of await s.db.repo<Expense>("expenses").list()) if (e.category !== "בילויים") await s.db.repo("expenses").delete(e.id);
+    expect(await undoFinish(s.db, r2.undoId, "a")).toBe(true);
   });
 
   it("undo does nothing for an unknown id, another person, or a record that is too old", async () => {

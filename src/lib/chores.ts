@@ -810,12 +810,25 @@ export type SaveResult =
   | { ok: false; errors: ChoreErrors }
   | { ok: false; notFound: true };
 
-/** A new chore was never done: it says "עוד לא נעשה" until someone ticks it. */
-export async function addChore(db: Db, input: ChoreInput, now: number = clock(), actor = ""): Promise<SaveResult> {
+/** "מתי נעשתה לאחרונה?" on a new chore. `never` (the default) is "מזמן": due now, "עוד לא נעשה". */
+export type LastDone = "never" | "today" | "week";
+
+/** Anything unknown (a bad form value) reads as "מזמן". */
+export function parseLastDone(value: unknown): LastDone {
+  return value === "today" || value === "week" ? value : "never";
+}
+
+/**
+ * A new chore says "עוד לא נעשה" unless the person says it was done: "היום" also writes a log line,
+ * "לפני שבוע" only moves the clock.
+ */
+export async function addChore(db: Db, input: ChoreInput, now: number = clock(), actor = "", last: LastDone = "never"): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
-  const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt: null, createdAt: now });
+  const lastDoneAt = last === "today" ? now : last === "week" ? now - 7 * DAY_MS : null;
+  const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt, createdAt: now });
   await logEvent(db, actor, "add", choreEntity(chore));
+  if (last === "today") await logRepo(db).create({ choreId: chore.id, doneAt: now, by: actor, card: false, previous: null });
   return { ok: true, chore };
 }
 

@@ -73,6 +73,7 @@ export function ReceiptPhoto() {
   const dropItem = (i: number) => setReview((r) => ({ ...r, items: r.items.filter((_, j) => j !== i) }));
 
   return (
+    <>
     <section className="voice" aria-label="צילום קבלה" data-testid="receipt-photo">
       {(phase === "idle" || phase === "thinking") && (
         <>
@@ -93,11 +94,6 @@ export function ReceiptPhoto() {
             {phase === "thinking" ? "קורא את הקבלה…" : "צילום קבלה"}
           </button>
         </>
-      )}
-      {error && (
-        <p className="field-error" role="alert" data-testid="receipt-error">
-          {error}
-        </p>
       )}
       {phase === "review" && (
         <div className="flash" data-testid="receipt-review">
@@ -136,5 +132,16 @@ export function ReceiptPhoto() {
         </div>
       )}
     </section>
+      {error && (
+        <div className="home-quick-note" data-testid="receipt-note">
+          <p className="field-error" role="alert" data-testid="receipt-error">
+            {error}
+          </p>
+          <Link href="/expenses/new?from=/" className="text-button" data-testid="receipt-type-instead">
+            להקליד במקום ←
+          </Link>
+        </div>
+      )}
+    </>
   );
 }

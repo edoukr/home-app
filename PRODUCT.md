@@ -95,6 +95,29 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
 - **בית חכם** (lilac): devices and scenes. One page, no tabs. Its plan tile shows how many
   devices are on; with Home Assistant unreachable it shows no live line.
+- **רייזאפ page** (Edo, 2026-12-16, #754): "של מי החשבון" and "של מי כל כרטיס" are chips, saved on tap with
+  "נשמר"; no "שמירה" button, no select. Headings use the ניהול section-title size. The never-synced state
+  says "עוד לא עודכן" everywhere.
+- **Notifications page** (Edo, 2026-12-16, #755): each type is a switch in the app's look (ink track, ochre fill
+  when on), the whole row is the tap target, and "נשמר" shows after every change. No browser-default checkboxes.
+- **Disconnect and confirms** (Edo, 2026-12-16, #757): "נתק את המייל" (Gmail page and /privacy) is a quiet rose text
+  link at the bottom of the page, never a big button. Every confirm in the app reads "כן, <פועל>" / "לא, להשאיר"
+  (here "כן, לנתק").
+- **"מה האפליקציה למדה"** (Edo, 2026-12-16, #756): every learned row has "←" at its end. The item page has a row
+  "לפריט במלאי ←" to the item in the pantry. One copy for the empty history: "כל ״נגמר״ או ״−״ במלאי נרשם כאן".
+  Empty states link to adding an item ("להוספת פריט ←"). History rows show no names (rule 4).
+- **Saving in ניהול** (Edo, 2026-12-16, #758): one small shared helper (no new library) for the forms: it keeps
+  typed values, moves focus to the first field with an error, and shows one status line: "שומר…" then "נשמר".
+  Used by the five forms: name, settings, RiseUp account, card owners, home buttons.
+- **Ignoring a bank transaction** (Edo, 2026-12-16, #871, option A): "התעלם" in the bank inbox shows the same dark toast
+  as deleting an expense: "התעלמנו מ<עסק> · <סכום>" with "ביטול". One tap puts the transaction back to pending.
+  No separate screen for ignored transactions.
+- **Office month screen** (Edo, 2026-12-16, #874, option A): the band is "משרד" only (72px, like every tab). Under the
+  tabs, as one centered block: the month switch, the big month total, and the budget line.
+- **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so
+  they never move, with a link under it "להקליד במקום ←" that opens a new expense.
+- **Trends categories** (Edo, 2026-12-16, #872, option A): each row in "קטגוריות" on מגמות is a link with "←" to that
+  category's expenses in the month selected in the chart (`/expenses?month=…&cat=…`). No new screen.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
@@ -137,6 +160,14 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   "להחזיר" (back on Mondays). The row shows only while the chore is missing. (2026-12-14, #961, a bug fix)
 - Starter chores claim no past: no made-up "done N days ago". They show "עוד לא נעשה" until someone
   ticks them. (2026-12-14, #962, a bug fix)
+- New chore (Edo, 2026-12-16, #736): "מתי נעשתה לאחרונה?" chips under "כל כמה זמן": היום · לפני שבוע · מזמן,
+  default מזמן (due now, "עוד לא נעשה"). היום sets the clock and writes a log line; לפני שבוע moves the clock
+  back 7 days with no log. Not on the edit form. A new chore never reads "נעשה היום" without a log.
+- היום shows each done chore once (Edo, 2026-12-16, #737): the ticked card is the only place it shows.
+  "נעשה היום" lists only chores ticked outside the cards (from "כל המטלות", or the bonus) and is hidden when
+  empty. No "סיימתם את של היום" line; when more is due under "עוד N", there is no status line at all.
+- Service spacing (Edo, 2026-12-16, #740): "+ מטלה" is full width at the bottom above the bottom bar, never under
+  the tabs. A hint under a chip sits on its own line, 4px below it. Consecutive buttons on a form are 12px apart.
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 
@@ -160,6 +191,39 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - Top of the מלאי tab: only the mode switch (one segmented control). No "נגמר" tiles and no "n לקנות"
   line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
   "+ פריט" at the bottom. (2026-12-12)
+- **Search first** (Edo, 2026-12-16, #785): in מה יש the search box (with "בחירה") sits right under the mode
+  switch, above "אולי נגמר?" and the list. Chosen in the decision deck, option A.
+
+- **Starter basics are not counted** (Edo, 2026-12-16, #902, option A): "מוצרי בסיס" adds items as יש / נגמר בקרוב / נגמר
+  (a picked "חסר" starts as נגמר, on the shopping list). Counting is opt-in per item, on its page.
+
+## Meals list status (Edo, 2026-12-16, #784)
+- A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
+  "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
+
+## Shopping list refresh (Edo, 2026-12-16, #778)
+- While the קניות tab is open and in focus, the list looks again quietly every 10 seconds, so the other
+  phone's ticks show up. About 6 requests a minute only during shopping; no new infrastructure.
+- It pauses when the app is in the background, while the finish sheet, the save offer or the add box is in
+  use, and for one round after a tick on this phone. The pantry page does not poll.
+
+## Shopping refresh scope (Edo, 2026-12-16, #779)
+- A tick refreshes only the shopping page. Adding, undo and finishing refresh only the pages that show the
+  change (shopping, pantry, home, and expenses for finish and undo), never the whole app.
+
+## Shopping list amounts (Edo, 2026-12-16, #782)
+- An amount shows only when it is not a single unit: "מלפפונים 1 ק״ג" and "ביצים ×6" stay, "לחם ×1" is just
+  "לחם". "העתקה כטקסט" follows the same rule (no "×1").
+
+## Shopping trip expense title (Edo, 2026-12-16, #781)
+- "סיימנו קניות" titles the expense "<store>: <first 3 names> ועוד N", e.g. "שופרסל: לחם, קוטג׳, אורז ועוד 2".
+  Without a store: "קניות: לחם, קוטג׳, אורז". At most 120 characters. Not "קניות: 3 פריטים".
+
+## Background loading (Edo, 2026-12-16, #707)
+- The home tab loads the home screen in full (with its numbers) only when a finger touches the tab,
+  not in the background on every screen.
+- An action (tick a task, a chore, a pantry item) refreshes only the page the person is on. Other pages
+  load fresh when opened. Saves phone data and Firestore reads.
 
 ## Priorities (2026-12-07; voice input dropped 2026-12-12)
 Now: smart home; notifications (no Friday summary);

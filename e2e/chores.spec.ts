@@ -149,7 +149,9 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
     await expect(page.getByRole("button", { name: `סימון כבוצע: ${name}` })).toHaveAttribute("aria-pressed", "true");
   }
   // More chores are due, so it does not claim the house is clean.
-  await expect(page.getByTestId("chore-clear")).toHaveText("סיימתם את של היום");
+  // The ticked cards speak for themselves: no second "done" line, no repeated list.
+  await expect(page.getByTestId("chore-clear")).toHaveCount(0);
+  await expect(page.getByTestId("day-log")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /עוד \d+ ←/ })).toBeVisible();
   await expect(cards).toHaveCount(3);
   // One optional bonus chore.
@@ -158,17 +160,16 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // Reload keeps the same 3 done cards.
   await page.reload();
-  await expect(page.getByTestId("chore-clear")).toBeVisible();
   await expect(cards).toHaveCount(3);
+  await expect(page.getByTestId("day-log")).toHaveCount(0);
 
   // A checked chore can be unticked later (after the toast is gone), and it stays unticked.
   await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
   await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByTestId("chore-clear")).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
-  await expect(page.getByTestId("chore-clear")).toBeVisible();
+  await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "true");
 
   // All of today's cards are done: the room says so.
   await page.goto("/");
@@ -242,6 +243,10 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   await page.getByTestId("chore-row").filter({ hasText: "שואב אבק" }).getByRole("link").click();
   await expect(page.getByLabel("משימה גדולה")).toBeChecked();
   await expect(page.getByText("לא יותר ממשימה גדולה אחת ביום")).toBeVisible();
+  // The hint sits on its own line under the chip, 4px below it.
+  const chipBox = await page.locator("label.chip", { hasText: "משימה גדולה" }).boundingBox();
+  const hintBox = await page.getByText("לא יותר ממשימה גדולה אחת ביום").boundingBox();
+  expect(hintBox!.y - (chipBox!.y + chipBox!.height)).toBeGreaterThanOrEqual(4);
   await page.getByRole("link", { name: "ביטול" }).click();
 
   // Delete the extra one. The other phone deletes it first: saving a rename says so, instead of looking saved.
@@ -331,10 +336,10 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await page.reload();
     await expect(page.getByTestId("order-card")).toHaveAttribute("data-done", "true");
     await page.goto("/expenses?month=2026-12");
-    const expense = page.getByRole("link", { name: /₪1,234\.50/ }).filter({ hasText: `${shop} · קניות: פריט אחד` });
+    const expense = page.getByRole("link", { name: /₪1,234\.50/ }).filter({ hasText: `${shop}: ${rice}` });
     await expect(expense).toBeVisible();
     await expect(expense).toContainText("מכולת");
-    await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: mail })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${mail}: ${soap}` })).toHaveCount(0);
 
     // Undoing the order removes its expense, so ordering again cannot double it.
     await page.goto("/chores");
@@ -344,7 +349,7 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await undone;
     await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
     await page.goto("/expenses?month=2026-12");
-    await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: shop })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${shop}: ${rice}` })).toHaveCount(0);
   } finally {
     await setOrderDay(page, "שני");
     await remove(page, "/inventory", rice, "מחיקת פריט");
@@ -540,7 +545,8 @@ test("chores: day view with the week strip, past days and future days", async ({
 test("chores: today lists what was done and can undo it", async ({ page }) => {
   await signIn(page);
   await page.goto("/chores/all");
-  const circle = page.getByRole("button", { name: "סימון כבוצע: זבל ומחזור" });
+  // A chore that is not on a today card: only then does the list show it.
+  const circle = page.getByRole("button", { name: "סימון כבוצע: ניקוי מקרר" });
   // Start from a known state: a retry (or another spec) may have left it ticked.
   if ((await circle.getAttribute("aria-pressed")) === "true") {
     const reset = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
@@ -550,16 +556,16 @@ test("chores: today lists what was done and can undo it", async ({ page }) => {
   }
   await expect(circle).toHaveAttribute("aria-pressed", "false");
   await circle.click();
-  await expect(page.getByRole("status")).toContainText("זבל ומחזור ✓");
+  await expect(page.getByRole("status")).toContainText("ניקוי מקרר ✓");
   await expect(circle).toHaveAttribute("aria-pressed", "true");
   await page.goto("/chores");
-  const log = page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" });
+  const log = page.getByTestId("day-log").filter({ hasText: "ניקוי מקרר" });
   await expect(log).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "נעשה היום" })).toBeVisible();
   await log.getByRole("button", { name: "ביטול" }).click();
   await expect(log).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("day-log").filter({ hasText: "זבל ומחזור" })).toHaveCount(0);
+  await expect(page.getByTestId("day-log").filter({ hasText: "ניקוי מקרר" })).toHaveCount(0);
 });
 
 test("chores: the list keeps a lasting ✓ and row place, and says when it was done", async ({ page }) => {
@@ -801,4 +807,30 @@ test("chores: an overlong name is kept and rejected with a visible error", async
 
   await expect(page.locator(".field-error")).toContainText("60");
   await expect(page.getByLabel("שם המטלה")).toHaveValue(longName);
+});
+
+test("chores: a new chore asks when it was last done", async ({ page }) => {
+  await signIn(page);
+  const never = `תנור ${uid()}`;
+  const today = `חלונות ${uid()}`;
+  const week = `מקרר ${uid()}`;
+  async function add(name: string, chip?: string) {
+    await page.goto("/chores/new");
+    await page.getByLabel("שם המטלה").fill(name);
+    await expect(page.getByRole("button", { name: "מזמן" })).toHaveAttribute("aria-pressed", "true");
+    if (chip) await page.getByRole("button", { name: chip, exact: true }).click();
+    if (name === never) await shot(page, "chore-new-last-done");
+    await page.getByRole("button", { name: "שמירה" }).click();
+    await expect(page).toHaveURL(/\/chores\/all$/);
+  }
+  await add(never);
+  await add(today, "היום");
+  await add(week, "לפני שבוע");
+  await expect(page.getByTestId("chore-row").filter({ hasText: never })).toContainText("עוד לא נעשה");
+  await expect(page.getByTestId("chore-row").filter({ hasText: today })).not.toContainText("עוד לא נעשה");
+  await expect(page.getByTestId("chore-row").filter({ hasText: week })).not.toContainText("עוד לא נעשה");
+
+  // Not on the edit form.
+  await page.getByTestId("chore-row").filter({ hasText: never }).getByRole("link").click();
+  await expect(page.getByText("מתי נעשתה לאחרונה?")).toHaveCount(0);
 });

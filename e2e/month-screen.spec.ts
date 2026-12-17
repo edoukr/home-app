@@ -81,6 +81,20 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   const tabs = (await page.locator(".room-tabs").boundingBox())!;
   const nav = (await page.getByTestId("month-nav").boundingBox())!;
   expect(nav.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+  const head = (await page.getByTestId("month-head").boundingBox())!;
+  const total = (await page.getByTestId("month-total").boundingBox())!;
+  expect(total.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+  expect(total.y + total.height).toBeLessThanOrEqual(head.y + head.height + 1);
+  // The band is the same height as on the other office tabs: the tabs do not jump.
+  const monthBand = Math.round((await page.locator(".room-header").boundingBox())!.height);
+  const monthTabsY = Math.round((await page.locator(".room-tabs").boundingBox())!.y);
+  await page.getByRole("button", { name: "מגמות", exact: true }).click();
+  await expect(page.getByRole("button", { name: "מגמות", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.waitForLoadState("networkidle");
+  expect(Math.round((await page.locator(".room-header").boundingBox())!.height)).toBe(monthBand);
+  expect(Math.round((await page.locator(".room-tabs").boundingBox())!.y)).toBe(monthTabsY);
+  await page.goBack();
+  await expect(page.getByTestId("month-head")).toBeVisible();
   await shot(page, "month-screen");
   await page.goto(`/expenses?month=${y}-04`);
   await expect(page.getByTestId("month-total")).toHaveText("₪60");

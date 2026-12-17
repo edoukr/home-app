@@ -25,6 +25,7 @@ export function NotificationSettings({ publicKey, prefs, types }: Props) {
   const [device, setDevice] = useState<Device>("checking");
   const [values, setValues] = useState(prefs);
   const [note, setNote] = useState("");
+  const [saved, setSaved] = useState(false);
   const [busy, startTransition] = useTransition();
 
   useEffect(() => {
@@ -69,8 +70,10 @@ export function NotificationSettings({ publicKey, prefs, types }: Props) {
 
   function flip(type: PushType, on: boolean) {
     setValues((v) => ({ ...v, [type]: on }));
+    setSaved(false);
     startTransition(async () => {
       await setPrefAction(type, on);
+      setSaved(true);
     });
   }
 
@@ -107,11 +110,12 @@ export function NotificationSettings({ publicKey, prefs, types }: Props) {
                   <strong>{t.title}</strong>
                   <span>{t.hint}</span>
                 </span>
-                <input type="checkbox" name={t.type} checked={values[t.type]} onChange={(e) => flip(t.type, e.target.checked)} />
+                <input type="checkbox" role="switch" className="switch-input" name={t.type} checked={values[t.type]} onChange={(e) => flip(t.type, e.target.checked)} />
               </label>
             </li>
           ))}
         </ul>
+        <p className="copy-status" role="status" data-testid="push-saved">{saved && !busy ? "נשמר" : ""}</p>
         <p><small>לא שולחים הודעות בין 22:00 ל-08:00. כל דבר מדווחים פעם אחת, ולכל סוג עד הודעה אחת ביום.</small></p>
       </section>
     </>

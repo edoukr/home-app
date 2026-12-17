@@ -1,23 +1,40 @@
 "use client";
 
-import { useActionState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import type { Payer } from "@/lib/users";
-import { saveRiseupAccountAction, type AccountFormState } from "./actions";
+import { SaveStatus } from "./save-status";
+import { saveRiseupAccountAction } from "./actions";
 
+/** Whose RiseUp account it is: a tap on a name saves at once; "נשמר" says it reached the server. */
 export function RiseupAccountForm({ owner, people }: { owner: string; people: Payer[] }) {
-  const [state, action, pending] = useActionState<AccountFormState, FormData>(saveRiseupAccountAction, {});
+  const [shown, setShown] = useOptimistic(owner);
+  const [pending, startTransition] = useTransition();
+  const [status, setStatus] = useState({ saved: false, error: "" });
   return (
-    <form action={action} className="expense-form" key={owner}>
-      <label className="field">
-        <span>של מי החשבון ברייזאפ</span>
-        <select name="account" defaultValue={state.value ?? owner} aria-invalid={!!state.error}>
-          {people.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
-        </select>
-        <small className="field-hint">השם שמופיע ליד כל עדכון בהיסטוריית העדכונים</small>
-        {state.error && <small className="field-error" role="alert">{state.error}</small>}
-      </label>
-      <button type="submit" className="button button-quiet" disabled={pending}>שמירה</button>
-      {state.saved && <p className="copy-status" role="status">נשמר</p>}
-    </form>
+    <section data-testid="riseup-account">
+      <h2 className="section-title">של מי החשבון</h2>
+      <div className="chips" role="group" aria-label="של מי החשבון ברייזאפ">
+        {people.map((p) => (
+          <button
+            key={p.email}
+            type="button"
+            className="chip-btn"
+            aria-pressed={shown === p.email}
+            onClick={() => {
+              setStatus({ saved: false, error: "" });
+              startTransition(async () => {
+                setShown(p.email);
+                const error = await saveRiseupAccountAction(p.email);
+                setStatus({ saved: !error, error });
+              });
+            }}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+      {status.error && <small className="field-error" role="alert">{status.error}</small>}
+      <SaveStatus pending={pending} saved={status.saved} />
+    </section>
   );
 }

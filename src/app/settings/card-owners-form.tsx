@@ -1,27 +1,47 @@
 "use client";
 
-import { useActionState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import type { AccountRow } from "@/lib/bank-inbox";
 import type { Payer } from "@/lib/users";
-import { saveCardOwnersAction, type CardOwnersState } from "./actions";
+import { SaveStatus } from "./save-status";
+import { saveCardOwnersAction } from "./actions";
 
+/** Who owns each card: a tap saves the whole list at once, so fast taps all count. */
 export function CardOwnersForm({ rows, people }: { rows: AccountRow[]; people: Payer[] }) {
-  const [state, action, pending] = useActionState<CardOwnersState, FormData>(saveCardOwnersAction, {});
+  const [owners, setOwners] = useOptimistic(rows.map((r) => r.paidBy));
+  const [pending, startTransition] = useTransition();
+  const [saved, setSaved] = useState(false);
+  const options = [...people.map((p) => ({ value: p.email, label: p.name })), { value: "", label: "לפי מי שמאשר" }];
   return (
-    <form action={action} className="expense-form" data-testid="card-owners" key={rows.map((r) => r.paidBy).join("|")}>
-      <h2>של מי כל כרטיס</h2>
-      <small className="field-hint">תנועות מהכרטיס ירשמו על שם הבעלים, גם כשהשני לוחץ אישור</small>
+    <section data-testid="card-owners">
+      <h2 className="section-title">של מי כל כרטיס</h2>
       {rows.map((r, i) => (
-        <label className="field" key={r.account}>
+        <div key={r.account} className="field">
           <span>{r.account}</span>
-          <select name={`owner-${i}`} defaultValue={r.paidBy}>
-            <option value="">לפי מי שמאשר</option>
-            {people.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
-          </select>
-        </label>
+          <div className="chips" role="group" aria-label={r.account}>
+            {options.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                className="chip-btn"
+                aria-pressed={owners[i] === o.value}
+                onClick={() => {
+                  const next = owners.map((v, j) => (j === i ? o.value : v));
+                  setSaved(false);
+                  startTransition(async () => {
+                    setOwners(next);
+                    await saveCardOwnersAction(next);
+                    setSaved(true);
+                  });
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
-      <button type="submit" className="button button-quiet" disabled={pending}>שמירה</button>
-      {state.saved && <p className="copy-status" role="status">נשמר</p>}
-    </form>
+      <SaveStatus pending={pending} saved={saved} />
+    </section>
   );
 }

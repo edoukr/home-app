@@ -77,7 +77,7 @@ describe("saveOrder", () => {
       amount: 12050,
       category: "מכולת",
       paidBy: "dana@x.com",
-      note: "מחסני השוק · קניות: פריט אחד",
+      note: "מחסני השוק: קמח",
       date: "2026-11-30",
     });
     expect((await getChore(db, ORDER_ID))!.lastDoneAt).toBe(MONDAY);
@@ -91,7 +91,7 @@ describe("saveOrder", () => {
     await addProjectItem(db, projectId, "buy", { text: "ברגים" });
     expect((await loadOrder(db)).stores).toHaveLength(1);
     expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "30" }, MONDAY)).toEqual({ ok: true, expenses: 1 });
-    expect((await month())[0]).toMatchObject({ category: "בית", note: "קניות: פריט אחד" });
+    expect((await month())[0]).toMatchObject({ category: "בית", note: "קניות: ברגים" });
   });
 
   it("an order made only of one-off lines is groceries (#728)", async () => {
@@ -100,7 +100,7 @@ describe("saveOrder", () => {
     await addToShopping(db, "חלב", "");
     await addToShopping(db, "ביצים", "");
     expect(await saveOrder(db, ORDER_ID, "a@x.com", { "": "345.50" }, MONDAY)).toEqual({ ok: true, expenses: 1 });
-    expect((await month())[0]).toMatchObject({ category: "מכולת", note: "קניות: 2 פריטים" });
+    expect((await month())[0]).toMatchObject({ category: "מכולת", note: "קניות: ביצים, חלב" });
   });
 
   it("skipping saves no expense but marks it done", async () => {

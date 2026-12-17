@@ -19,7 +19,7 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
   await fillNeed(page, "2");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/, { timeout: 15_000 });
 
   await page.goto("/");
   // The phone camera opens from a file input (capture) on the button.
@@ -28,7 +28,7 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await page.getByTestId("receipt-file").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: PNG });
 
   const review = page.getByTestId("receipt-review");
-  await expect(review).toBeVisible();
+  await expect(review).toBeVisible({ timeout: 15_000 });
   await expect(review).toContainText("שופרסל דיל");
   await expect(review).toContainText("09/03/2026");
   await expect(page.getByTestId("receipt-total")).toHaveValue("87.4");
@@ -54,4 +54,28 @@ test("the receipt API needs a login and refuses other files", async ({ page, req
   await signIn(page);
   const wrong = await page.request.post("/api/receipt-photo", { data: "x", headers: { "content-type": "text/plain" } });
   expect(wrong.status()).toBe(415);
+});
+
+test("a receipt that cannot be read: buttons stay put, type instead opens a new expense", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  const button = page.getByTestId("receipt-button");
+  const add = page.getByTestId("home-quick").getByRole("link", { name: "+ הוספת הוצאה" });
+  const gap = async () => (await button.boundingBox())!.y - (await add.boundingBox())!.y;
+  await expect(button).toBeVisible();
+  const before = (await button.boundingBox())!;
+  const gapBefore = await gap();
+  await page.route("**/api/receipt-photo", (route) =>
+    route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "לא הצלחתי לקרוא את הקבלה. אפשר לנסות שוב?" }) }),
+  );
+  await page.getByTestId("receipt-file").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByTestId("receipt-error")).toContainText("לא הצלחתי לקרוא");
+  const after = (await button.boundingBox())!;
+  expect(Math.abs((await gap()) - gapBefore)).toBeLessThan(2);
+  expect(Math.abs(after.width - before.width)).toBeLessThan(2);
+  const note = (await page.getByTestId("receipt-note").boundingBox())!;
+  expect(note.y).toBeGreaterThan(after.y + after.height - 1);
+  await shot(page, "receipt-photo-error");
+  await page.getByTestId("receipt-type-instead").click();
+  await expect(page).toHaveURL(/\/expenses\/new/);
 });

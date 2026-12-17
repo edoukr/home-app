@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
@@ -63,11 +63,13 @@ const FIELDS = ["name", "status", "note", "budget", ...STATUSES.map((_, i) => `d
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
-/** A change inside one project: its page, the projects list and the home screen. Not the whole app. */
-function revalidateProject(id: string) {
-  revalidatePath(`/projects/${id}`);
-  revalidatePath("/projects");
-  revalidatePath("/");
+/**
+ * A change inside one project: refresh the page the person is on. Other pages are dynamic and
+ * load fresh when opened; `revalidatePath` would drop the whole router cache and make the phone
+ * re-fetch every room in the background (#707).
+ */
+function revalidateProject() {
+  refresh();
 }
 
 /** Add (no `id` field) or edit (with `id`). Goes to the project page when saved. */
@@ -142,7 +144,7 @@ export async function addItemAction(_prev: ItemFormState, formData: FormData): P
   const result = await addProjectItem(getDb(), text(formData, "projectId"), kind, values, undefined, await email());
   if ("notFound" in result) return { errors: { text: GONE_PROJECT }, values };
   if (result.ok) {
-    revalidateProject(text(formData, "projectId"));
+    revalidateProject();
     return {};
   }
   return { errors: result.errors, values };
@@ -160,7 +162,7 @@ export async function editItemAction(formData: FormData): Promise<ItemFormState>
     return { errors: { text: message }, values };
   }
   if (result.ok) {
-    revalidateProject(projectId);
+    revalidateProject();
     return {};
   }
   return { errors: result.errors, values };
@@ -189,21 +191,21 @@ export async function advanceStageAction(formData: FormData) {
 export async function toggleItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await setItemDone(getDb(), text(formData, "projectId"), text(formData, "id"), formData.get("done") === "true", await email());
-  revalidateProject(text(formData, "projectId"));
+  revalidateProject();
 }
 
 /** Deletes at once. Returns what was deleted, for the undo toast (undefined when it was already gone). */
 export async function deleteItemAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const item = await deleteProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
-  revalidateProject(text(formData, "projectId"));
+  revalidateProject();
   return item;
 }
 
 export async function restoreItemAction(projectId: string, item: unknown) {
   if (!(await signedIn())) redirect("/login");
   await restoreProjectItem(getDb(), projectId, item, await email());
-  revalidateProject(projectId);
+  revalidateProject();
 }
 
 export async function addCostAction(_prev: CostFormState, formData: FormData): Promise<CostFormState> {
@@ -212,7 +214,7 @@ export async function addCostAction(_prev: CostFormState, formData: FormData): P
   const result = await addProjectCost(getDb(), text(formData, "projectId"), values, undefined, await email());
   if ("notFound" in result) return { errors: { text: GONE_PROJECT }, values };
   if (result.ok) {
-    revalidateProject(text(formData, "projectId"));
+    revalidateProject();
     return {};
   }
   return { errors: result.errors, values };
@@ -222,18 +224,18 @@ export async function addCostAction(_prev: CostFormState, formData: FormData): P
 export async function deleteCostAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const cost = await deleteProjectCost(getDb(), text(formData, "projectId"), text(formData, "id"), await email());
-  revalidateProject(text(formData, "projectId"));
+  revalidateProject();
   return cost;
 }
 
 export async function restoreCostAction(projectId: string, cost: unknown) {
   if (!(await signedIn())) redirect("/login");
   await restoreProjectCost(getDb(), projectId, cost, await email());
-  revalidateProject(projectId);
+  revalidateProject();
 }
 
 export async function deletePhotoAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   await deleteProjectPhoto(getDb(), getPhotoStore(), text(formData, "projectId"), text(formData, "id"), await email());
-  revalidateProject(text(formData, "projectId"));
+  revalidateProject();
 }

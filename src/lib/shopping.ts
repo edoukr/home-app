@@ -54,12 +54,12 @@ export type Group = { title: string; project: boolean; lines: Line[] };
 /** One store (storeId "" is "בלי חנות"). Finishing shopping works on one section. */
 export type Section = { storeId: string; title: string; groups: Group[] };
 
-/** How many to buy: "×2", "2 ק״ג". Always shown for counted items ("×1" too). Empty for items we do not count. */
+/** How many to buy: "×2", "2 ק״ג". Empty for a single counted item ("×1" is not shown) and for items we do not count. */
 export function qtyText(item: Item): string {
   if (!item.counted) return "";
   const n = Math.max(stepFor(item.unit), toBuy(item));
   if (item.unit !== DEFAULT_UNIT) return formatAmount(n, item.unit);
-  return `×${formatQuantity(n)}`;
+  return n === 1 ? "" : `×${formatQuantity(n)}`;
 }
 
 /** The small line under the name: "3% · הוסיף: דנה". */
@@ -384,9 +384,21 @@ export function linesCategory(lines: readonly Pick<Line, "key">[]): typeof GROCE
   return lines.length > 0 && lines.every((l) => l.key.startsWith("p:")) ? HOME : GROCERIES;
 }
 
-/** The expense note: "שופרסל · קניות: 3 פריטים". */
-export function expenseNote(store: string, count: number): string {
-  return [store, `קניות: ${countText(count)}`].filter(Boolean).join(" · ");
+export const MAX_TRIP_NOTE = 120;
+const TRIP_NAMES = 3;
+
+/**
+ * The expense note of a trip (#781): "שופרסל: לחם, קוטג׳, אורז ועוד 2". Without a store: "קניות: לחם, קוטג׳".
+ * First 3 names, then "ועוד N". Never longer than 120 characters.
+ */
+export function expenseNote(store: string, names: readonly string[]): string {
+  const clean = names.map((n) => n.trim()).filter(Boolean);
+  const head = store === "" ? "קניות" : store;
+  if (clean.length === 0) return head;
+  const shown = clean.slice(0, TRIP_NAMES);
+  const rest = clean.length - shown.length;
+  const text = `${head}: ${shown.join(", ")}${rest > 0 ? ` ועוד ${rest}` : ""}`;
+  return text.length > MAX_TRIP_NOTE ? `${text.slice(0, MAX_TRIP_NOTE - 1).trimEnd()}…` : text;
 }
 
 export type ProjectPrice = { project: string; price: number };
@@ -397,7 +409,7 @@ export type ExpensePart = { agorot: number; category: typeof GROCERIES | typeof 
  * the note names the project), the rest as before. Null (keep one expense) when no project item has a
  * price or the sum is less than those prices.
  */
-export function splitExpense(total: number, priced: readonly ProjectPrice[], ticked: readonly Pick<Line, "key">[], store: string): ExpensePart[] | null {
+export function splitExpense(total: number, priced: readonly ProjectPrice[], ticked: readonly Pick<Line, "key" | "name">[], store: string): ExpensePart[] | null {
   const spent = priced.reduce((s, p) => s + p.price, 0);
   if (priced.length === 0 || total < spent) return null;
   const byProject = new Map<string, number>();
@@ -409,7 +421,7 @@ export function splitExpense(total: number, priced: readonly ProjectPrice[], tic
   }));
   const rest = ticked.filter((l) => !l.key.startsWith("p:"));
   if (total > spent) {
-    parts.push({ agorot: total - spent, category: linesCategory(rest), note: expenseNote(store, rest.length) });
+    parts.push({ agorot: total - spent, category: linesCategory(rest), note: expenseNote(store, rest.map((l) => l.name)) });
   }
   return parts;
 }
@@ -496,7 +508,7 @@ export async function finishShopping(
       parts = splitExpense(total, priced, ticked, store);
     }
     const ids: string[] = [];
-    for (const part of parts ?? [{ agorot: parseAmountToAgorot(amountText)!, category: linesCategory(ticked), note: expenseNote(store, ticked.length) }]) {
+    for (const part of parts ?? [{ agorot: parseAmountToAgorot(amountText)!, category: linesCategory(ticked), note: expenseNote(store, ticked.map((l) => l.name)) }]) {
       // The amount was checked above and the notes are short, so this always works.
       const added = await addExpense(db, input.paidBy, { amount: (part.agorot / 100).toFixed(2), category: part.category, note: part.note }, now);
       ids.push((added as { expense: Expense }).expense.id);
@@ -574,7 +586,8 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
   for (const expenseId of [undo.expenseId, ...(undo.extraExpenseIds ?? [])].filter(Boolean)) {
     // Only a shopping expense can be undone here.
     const expense: Expense | undefined = await getExpense(db, expenseId);
-    if (expense?.note.includes("קניות:")) await deleteExpense(db, expenseId);
+    // The note names the store and items now (#781), so the category is the check.
+    if (expense && (expense.category === GROCERIES || expense.category === HOME)) await deleteExpense(db, expenseId);
   }
   for (const i of undo.items) {
     await db.repo<Item>(INVENTORY).mutate(i.id, (current) => (sameValues(current, i.after) ? stockValues(i.before) : undefined));

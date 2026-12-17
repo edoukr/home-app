@@ -89,6 +89,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
     <main className="month-screen">
       <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="month" />
+      <div className="month-head" data-testid="month-head">
       <div className="month-nav" data-testid="month-nav">
         <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>
         <h2 className="month-title">{view.title}</h2>
@@ -104,6 +105,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
           {view.budgetLine.text}
         </p>
       )}
+      </div>
 
       {reconnect && (
         <p className="home-last" data-testid="expenses-gmail-reconnect">

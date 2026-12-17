@@ -116,6 +116,21 @@ export async function ignoreTransaction(db: Db, id: string): Promise<DecisionRes
   return (await claim(db, id, "ignored")) ? "ok" : "missing";
 }
 
+/** Undo "התעלם": an ignored transaction goes back to pending. "missing" when it is not ignored (any more). */
+export async function unignoreTransaction(db: Db, id: string): Promise<DecisionResult> {
+  let restored = false;
+  await repoOf(db).mutate(id, (doc) => {
+    restored = doc.status === "ignored";
+    return restored ? { status: "pending" } : undefined;
+  });
+  return restored ? "ok" : "missing";
+}
+
+/** One transaction by id, for the message after a decision. */
+export function getTransaction(db: Db, id: string): Promise<BankTransaction | undefined> {
+  return repoOf(db).get(id);
+}
+
 type AccountPayer = { id: string; paidBy: string };
 const payerRepo = (db: Db) => db.repo<AccountPayer>("bank-account-payers");
 const accountKey = (account: string) => encodeURIComponent(account);

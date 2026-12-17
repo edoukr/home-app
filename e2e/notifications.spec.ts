@@ -4,7 +4,7 @@ import { shot, signIn } from "./helpers";
 const TITLES = ["משהו עומד להיגמר", "תנועות מהבנק לאישור", "חיבור שנפל", "מטלה להיום"];
 
 const box = (page: Page, title: string) =>
-  page.getByTestId("push-types").getByRole("checkbox", { name: new RegExp(title) });
+  page.getByTestId("push-types").getByRole("switch", { name: new RegExp(title) });
 
 /** Set one switch and wait until the server action that saves it has answered. */
 async function setType(page: Page, title: string, on: boolean) {
@@ -48,6 +48,8 @@ test("notifications: each person turns each type on or off for themselves", asyn
     // Turn two off: it stays after a reload.
     await setType(page, "תנועות מהבנק", false);
     await setType(page, "מטלה להיום", false);
+    await expect(page.getByTestId("push-saved")).toHaveText("נשמר");
+    await expect(box(page, "תנועות מהבנק")).toHaveCSS("appearance", "none");
     await expectSaved(page, "תנועות מהבנק", false);
     await expectSaved(page, "מטלה להיום", false);
     await expect(box(page, "משהו עומד להיגמר")).toBeChecked();

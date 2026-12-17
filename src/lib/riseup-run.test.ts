@@ -86,7 +86,7 @@ describe("syncTimeText / loadRiseupView", () => {
   it("shows never synced, ok, and expired", async () => {
     const db = createMemoryDb();
     const env = { RISEUP_PAT: "t" };
-    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא סונכרן", lastOk: "", owner: "", people: [] });
+    expect(await loadRiseupView(db, env, NOW)).toEqual({ configured: true, expired: false, statusText: "עוד לא עודכן", lastOk: "", owner: "", people: [] });
     await db.repo("settings").set("riseup", { status: "ok", lastSyncAt: "2026-12-04T04:00:00Z", lastOkAt: "2026-12-04T04:00:00Z" });
     expect(await loadRiseupView(db, env, NOW)).toMatchObject({ expired: false, statusText: "הטוקן תקין", lastOk: "עודכן היום · 06:00" });
     await db.repo("settings").set("riseup", { status: "expired", lastSyncAt: "", lastOkAt: "" });

@@ -5,15 +5,15 @@ const FAKE = "http://localhost:3101";
 
 /** "נתק" asks first: tap it, then confirm. */
 async function disconnect(page: Page) {
-  await page.getByRole("button", { name: "נתק", exact: true }).click();
+  await page.getByRole("button", { name: "נתק את המייל", exact: true }).click();
   await expect(page.getByText("לנתק את המייל? קבלות חדשות לא ייקלטו")).toBeVisible();
-  await page.getByRole("button", { name: "נתק", exact: true }).click();
+  await page.getByRole("button", { name: "כן, לנתק", exact: true }).click();
 }
 
 /** Start from "not connected": state is shared across tests and retries. */
 async function disconnectIfConnected(page: Page) {
   await page.goto("/settings/gmail");
-  if (await page.getByRole("button", { name: "נתק", exact: true }).count()) {
+  if (await page.getByRole("button", { name: "נתק את המייל", exact: true }).count()) {
     await disconnect(page);
     await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
   }
@@ -114,10 +114,12 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   // Disconnect: revoked at Google and gone.
   await page.goto("/settings/gmail");
   const before = (await (await page.request.get(`${FAKE}/__state`)).json()).revoked;
-  // One tap only asks: still connected, nothing revoked. "ביטול" keeps it.
-  await page.getByRole("button", { name: "נתק", exact: true }).click();
+  // One tap only asks: still connected, nothing revoked. "לא, להשאיר" keeps it.
+  // A quiet rose text link, not a main button, below the senders.
+  await expect(page.getByRole("button", { name: "נתק את המייל", exact: true })).toHaveClass(/text-button-danger/);
+  await page.getByRole("button", { name: "נתק את המייל", exact: true }).click();
   await shot(page, "gmail-disconnect-confirm");
-  await page.getByRole("button", { name: "ביטול" }).click();
+  await page.getByRole("button", { name: "לא, להשאיר" }).click();
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   expect((await (await page.request.get(`${FAKE}/__state`)).json()).revoked).toBe(before);
   await disconnect(page);

@@ -10,6 +10,7 @@ import {
   deleteChore,
   markDone,
   markDoneOn,
+  parseLastDone,
   restoreOrderChore,
   skipToday,
   undoDone,
@@ -99,7 +100,7 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
   const to = afterSave(text(formData, "from"), "/chores/all");
   const db = getDb();
   const actor = (await email()) ?? "";
-  const result = id ? await updateChore(db, id, values, actor) : await addChore(db, values, undefined, actor);
+  const result = id ? await updateChore(db, id, values, actor) : await addChore(db, values, undefined, actor, parseLastDone(formData.get("last")));
   // Not revalidated when gone: that would re-render this edit page, which no longer exists.
   if ("notFound" in result) return { errors: { name: "המטלה נמחקה בינתיים" }, values };
   if (result.ok) {

@@ -29,7 +29,7 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await page.goto("/settings");
   await page.getByRole("link", { name: /^רייזאפ/ }).first().click();
   await expect(page).toHaveURL(/\/settings\/riseup$/);
-  await expect(page.getByTestId("riseup-status")).toContainText(/עוד לא סונכרן|הטוקן תקין/);
+  await expect(page.getByTestId("riseup-status")).toContainText(/עוד לא עודכן|הטוקן תקין/);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
   // New ones link straight to the approvals; back returns here.
   const added = page.getByRole("status").getByRole("link", { name: /^נוספו \d+ תנועות — לאישור ←$/ });
@@ -108,7 +108,16 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
   await ignore.click();
   await expect(rows).toHaveCount(1);
-  await expect(page.getByTestId("flash-toast")).toHaveText("התנועה הוסרה מהרשימה");
+  const toast = page.getByTestId("flash-toast");
+  await expect(toast).toContainText(/^התעלמנו מ.+ · ₪/);
+  await shot(page, "inbox-ignored");
+  // Undo puts it back in the inbox; then ignore it again.
+  await toast.getByRole("button", { name: "ביטול" }).click();
+  await expect(rows).toHaveCount(2);
+  await food.getByText("⋯").click();
+  await food.getByRole("button", { name: /התעלם/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(toast).toContainText(/^התעלמנו מ/);
 
   // Approve all.
   await page.getByRole("button", { name: /אישור הכול/ }).click();
@@ -163,13 +172,15 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   await signIn(page, "partner@example.com");
   await signIn(page);
   await page.goto("/settings/riseup");
-  const picker = page.getByLabel("של מי החשבון ברייזאפ");
-  // The first person is the default owner.
-  await expect(picker).toHaveValue("e2e@example.com");
-  await expect(picker.locator("option")).toHaveCount(2);
-  await picker.selectOption({ label: "Partner" });
-  await page.getByRole("button", { name: "שמירה" }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: "נשמר" })).toBeVisible();
+  const picker = page.getByRole("group", { name: "של מי החשבון ברייזאפ" });
+  // The first person is the default owner. No save button: a tap saves.
+  await expect(picker.getByRole("button")).toHaveCount(2);
+  await expect(picker.getByRole("button", { name: "Test" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "שמירה" })).toHaveCount(0);
+  await picker.getByRole("button", { name: "Partner" }).click();
+  await expect(page.getByTestId("riseup-account").getByRole("status")).toHaveText("נשמר");
+  await page.reload();
+  await expect(picker.getByRole("button", { name: "Partner" })).toHaveAttribute("aria-pressed", "true");
   await shot(page, "riseup-owner");
 
   // The next update is logged for the new owner.
@@ -181,9 +192,8 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
 
   // Back to the first person.
   await page.goto("/settings/riseup");
-  await picker.selectOption({ label: "Test" });
-  await page.getByRole("button", { name: "שמירה" }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: "נשמר" })).toBeVisible();
+  await picker.getByRole("button", { name: "Test" }).click();
+  await expect(page.getByTestId("riseup-account").getByRole("status")).toHaveText("נשמר");
 });
 
 test("People: a display name shows on home, in connections and in sync history", async ({ page }) => {
@@ -405,9 +415,11 @@ test("RiseUp settings: a card owner is the default payer in the inbox", async ({
 
   await page.goto("/settings/riseup");
   const owners = page.getByTestId("card-owners");
-  await owners.getByLabel("ויזה").selectOption({ label: "Partner" });
-  await owners.getByRole("button", { name: "שמירה" }).click();
+  const visa = owners.getByRole("group", { name: "ויזה" });
+  await visa.getByRole("button", { name: "Partner" }).click();
   await expect(owners.getByRole("status")).toHaveText("נשמר");
+  await page.reload();
+  await expect(visa.getByRole("button", { name: "Partner" })).toHaveAttribute("aria-pressed", "true");
   await shot(page, "card-owner");
 
   await page.goto("/expenses/inbox");
@@ -416,8 +428,7 @@ test("RiseUp settings: a card owner is the default payer in the inbox", async ({
 
   // Back to "whoever approves".
   await page.goto("/settings/riseup");
-  await owners.getByLabel("ויזה").selectOption({ label: "לפי מי שמאשר" });
-  await owners.getByRole("button", { name: "שמירה" }).click();
+  await visa.getByRole("button", { name: "לפי מי שמאשר" }).click();
   await expect(owners.getByRole("status")).toHaveText("נשמר");
-  await expect(owners.getByLabel("ויזה")).toHaveValue("");
+  await expect(visa.getByRole("button", { name: "לפי מי שמאשר" })).toHaveAttribute("aria-pressed", "true");
 });

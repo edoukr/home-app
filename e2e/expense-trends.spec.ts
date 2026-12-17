@@ -73,6 +73,15 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await expect(detail).toContainText("₪400");
   await expect(detail).toContainText("רכב");
   await shot(page, "expense-trends");
+  // Each category row opens its expenses for the selected bar's month.
+  const groceries = page.getByTestId("trend-cat").filter({ hasText: "מכולת" }).getByRole("link");
+  await expect(groceries).toContainText("←");
+  await expect(groceries).toHaveAttribute("href", /\/expenses\?month=\d{4}-\d{2}&cat=/);
+  const oldCat =page.getByTestId("trend-cat").filter({ hasText: "רכב" }).getByRole("link");
+  await oldCat.click();
+  await expect(page).toHaveURL(/\/expenses\?month=\d{4}-\d{2}&cat=/);
+  await page.goto("/expenses/trends?period=3");
+  await page.getByTestId("trend-bar").first().click();
   const monthLink = detail.getByRole("link", { name: /לכל ההוצאות/ });
   expect((await monthLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await monthLink.click();
