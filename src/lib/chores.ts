@@ -277,7 +277,34 @@ export function weekDots(logs: readonly Pick<ChoreLog, "doneAt">[], now: number)
 
 // ---------- Today ----------
 
-export type Card = { chore: Chore; done: boolean };
+export type Card = {
+  chore: Chore;
+  done: boolean;
+  /** A fixed-day chore not done on its last day: that day's weekday (0 = Sunday). It stays a card until done or skipped. */
+  missed?: number;
+};
+
+/** The small line of a missed fixed-day card: "היה ביום שני". A plain fact, no colour. */
+export function missedText(weekday: number): string {
+  return `היה ביום ${WEEKDAY_NAMES[weekday]}`;
+}
+
+/**
+ * The last fixed day of a chore before today (within a week) that nobody did or skipped, or null.
+ * A chore added after that day, done on or after it, or hidden with "לא היום" on or after it, was not missed.
+ */
+export function missedDay(chore: Chore, today: string): string | null {
+  const days = daysOf(chore);
+  for (let back = 1; back <= 7; back++) {
+    const day = shiftDay(today, -back);
+    if (!days.includes(weekdayOf(day))) continue;
+    if (dayOf(chore.createdAt) > day) return null;
+    if (chore.lastDoneAt !== null && dayOf(chore.lastDoneAt) >= day) return null;
+    if (chore.skippedOn && chore.skippedOn >= day) return null;
+    return day;
+  }
+  return null;
+}
 
 /** A task of a meal that falls on today. It shows as a card, before any chore. */
 export type MealCard = { id: string; name: string; mealName: string; done: boolean };
@@ -330,7 +357,8 @@ export function pickToday(
   const today = dayOf(now);
   // A chore with the same name as a meal task today is that task: it is not offered twice.
   const taken = new Set(mealCards.map((m) => m.name.trim()));
-  const chores = allChores.filter((c) => !taken.has(c.name.trim()) && c.skippedOn !== today);
+  const free = allChores.filter((c) => !taken.has(c.name.trim()));
+  const chores = free.filter((c) => c.skippedOn !== today);
   const meal: Card[] = mealCards.slice(0, MAX_CARDS).map((m) => ({ chore: mealChore(m), done: m.done }));
   const mealMore = mealCards.length - meal.length;
   const empty = allChores.length === 0;
@@ -347,9 +375,17 @@ export function pickToday(
     .filter((c) => daysOf(c).includes(weekday) && !doneIds.has(c.id))
     .slice(0, room)
     .map((chore) => ({ chore, done: false }));
+  // A fixed-day chore missed on its last day stays a card after today's fixed ones, until done or skipped.
+  const fixedIds = new Set(fixedCards.map((c) => c.chore.id));
+  const missedCards: Card[] = [];
+  for (const c of free) {
+    const day = isFixed(c) && !fixedIds.has(c.id) && !doneIds.has(c.id) ? missedDay(c, today) : null;
+    if (day) missedCards.push({ chore: c, done: false, missed: weekdayOf(day) });
+  }
+  const shownFixed = [...fixedCards, ...missedCards].slice(0, room);
   const picked = chores.filter((c) => pickedIds.has(c.id));
-  const doneCards = [...picked.filter(isFixed), ...picked.filter((c) => !isFixed(c))].slice(0, room - fixedCards.length);
-  const cards: Card[] = [...meal, ...fixedCards, ...doneCards.map((chore) => ({ chore, done: true }))];
+  const doneCards = [...picked.filter(isFixed), ...picked.filter((c) => !isFixed(c))].slice(0, room - shownFixed.length);
+  const cards: Card[] = [...meal, ...shownFixed, ...doneCards.map((chore) => ({ chore, done: true }))];
   let heavy = doneCards.some((c) => c.effort === "heavy");
 
   let more = mealMore;

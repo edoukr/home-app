@@ -11,7 +11,7 @@ import { DayLogList } from "./day-parts";
 import { OrderSheet } from "./order-sheet";
 import { useDone } from "./use-done";
 
-export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo; skippable?: boolean };
+export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo; skippable?: boolean; missed?: boolean };
 
 function Card({
   card,
@@ -73,7 +73,7 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
       <span className="chore-info">
         <span className="chore-name">{card.name}</span>
         <small className="chore-sub chore-order-sub">
-          <span>{done ? card.sub : order.text}</span>
+          <span>{done ? card.sub : [card.missed ? card.sub : "", order.text].filter(Boolean).join(" · ")}</span>
           {!done && (
             <Link href={withFrom("/inventory/shopping", "/chores")} className="chore-order-link">
               לרשימה ←
