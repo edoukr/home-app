@@ -1,15 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 import { checkLayout } from "./layout";
 
 // partner@: other specs use the e2e@ home buttons (receipt), so these switches stay off theirs.
 const WHO = "partner@example.com";
 
 async function setShown(page: Page, label: string, shown: boolean) {
-  const chip = page.getByTestId("home-actions-form").getByRole("button", { name: label });
-  if ((await chip.getAttribute("aria-pressed")) !== String(shown)) await chip.click();
-  await expect(chip).toHaveAttribute("aria-pressed", String(shown));
-  await expect(page.getByTestId("home-actions-status")).not.toHaveText("שומר…");
+  const chip = page.getByTestId("home-actions-form").getByRole("switch", { name: label });
+  if ((await chip.getAttribute("aria-checked")) === String(shown)) return;
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-checked", String(shown));
+  await expect(page.getByTestId("home-actions-status")).toHaveText("נשמר");
 }
 
 test("home: date, then the floor plan, then the quick buttons two per row; only ניהול at the bottom", async ({ page }) => {
@@ -38,14 +39,15 @@ test("ניהול → שלי: each person hides home buttons for themselves", asy
   try {
     await page.goto("/settings");
     const mine = page.getByTestId("mine");
-    await expect(mine.getByRole("heading", { name: "שלי" })).toBeVisible();
-    // Two fast taps both count.
-    await mine.getByRole("button", { name: "רשימת קניות" }).click();
-    await mine.getByRole("button", { name: "צילום קבלה" }).click();
-    await expect(mine.getByRole("button", { name: "רשימת קניות" })).toHaveAttribute("aria-pressed", "false");
-    await expect(mine.getByRole("button", { name: "להגיד במקום להקליד" })).toHaveCount(0);
-    await expect(mine.getByRole("button", { name: "צילום קבלה" })).toHaveAttribute("aria-pressed", "false");
+    await expect(mine.getByRole("heading", { name: "במסך הבית שלי" })).toBeVisible();
+    // Two fast taps both count; tapping the row (not only the switch) toggles.
+    await mine.getByRole("switch", { name: "רשימת קניות" }).click();
+    await mine.getByText("צילום קבלה", { exact: true }).click();
+    await expect(mine.getByRole("switch", { name: "רשימת קניות" })).toHaveAttribute("aria-checked", "false");
+    await expect(mine.getByRole("switch", { name: "להגיד במקום להקליד" })).toHaveCount(0);
+    await expect(mine.getByRole("switch", { name: "צילום קבלה" })).toHaveAttribute("aria-checked", "false");
     await expect(page.getByTestId("home-actions-status")).toHaveText("נשמר");
+    await shot(page, "home-switches");
 
     await page.goto("/");
     await expect(page.getByRole("link", { name: "+ הוספת הוצאה" })).toBeVisible();
