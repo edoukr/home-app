@@ -100,6 +100,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   says "עוד לא עודכן" everywhere.
 - **Notifications page** (Edo, 2026-12-16, #755): each type is a switch in the app's look (ink track, ochre fill
   when on), the whole row is the tap target, and "נשמר" shows after every change. No browser-default checkboxes.
+- **Disconnect and confirms** (Edo, 2026-12-16, #757): "נתק את המייל" (Gmail page and /privacy) is a quiet rose text
+  link at the bottom of the page, never a big button. Every confirm in the app reads "כן, <פועל>" / "לא, להשאיר"
+  (here "כן, לנתק").
 - **"מה האפליקציה למדה"** (Edo, 2026-12-16, #756): every learned row has "←" at its end. The item page has a row
   "לפריט במלאי ←" to the item in the pantry. One copy for the empty history: "כל ״נגמר״ או ״−״ במלאי נרשם כאן".
   Empty states link to adding an item ("להוספת פריט ←"). History rows show no names (rule 4).

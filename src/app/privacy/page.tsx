@@ -45,7 +45,7 @@ export default async function PrivacyPage({ searchParams }: Props) {
             </form>
           )}
           {view.state !== "none" && (
-            <ConfirmAction action={disconnectFromPrivacyAction} label="נתק" question="לנתק את המייל? קבלות חדשות לא ייקלטו" confirmLabel="נתק" />
+            <ConfirmAction action={disconnectFromPrivacyAction} label="נתק את המייל" question="לנתק את המייל? קבלות חדשות לא ייקלטו" confirmLabel="כן, לנתק" />
           )}
         </section>
       )}
