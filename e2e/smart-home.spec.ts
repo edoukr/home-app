@@ -315,3 +315,69 @@ test("the API needs a session", async ({ playwright }) => {
   expect([302, 303, 307, 401]).toContain(res.status());
   await anon.dispose();
 });
+
+// ---------- Graphs (/smart-home/graphs): Home Assistant's history, made up by the fake ----------
+
+/** Tap a timeline at a fraction of its width (0 = the start of the range, 1 = now). */
+async function tapAt(page: Page, track: ReturnType<Page["getByRole"]>, fraction: number) {
+  const box = (await track.boundingBox())!;
+  await track.click({ position: { x: box.width * fraction, y: box.height / 2 } });
+}
+
+test("graphs: from the ⋯ sheet; temperatures, ACs and lights over time; a tap reads a moment", async ({ page }) => {
+  await page.goto("/smart-home");
+  await page.getByTestId("room-more").click();
+  await page.getByTestId("more-sheet").getByRole("link", { name: "גרפים" }).click();
+  await expect(page).toHaveURL(/\/smart-home\/graphs/);
+  await expect(page.getByRole("heading", { name: "גרפים", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "טווח" }).getByRole("link", { name: "24 שעות" })).toHaveAttribute("aria-current", "page");
+
+  // Temperatures: one chart, a line per AC thermometer and outside. The office has no history: "אין נתון".
+  const temps = page.getByTestId("line-chart").filter({ has: page.getByRole("heading", { name: "טמפרטורה" }) });
+  const series = temps.getByTestId("series");
+  await expect(series.locator("strong")).toHaveText(["סלון", "חדר שינה", "משרד", "בחוץ"]);
+  await expect(series.filter({ hasText: "סלון" }).getByTestId("series-value")).toHaveText(/^1[78](\.5)?°$/);
+  await expect(series.filter({ hasText: "משרד" }).getByTestId("series-value")).toHaveText("אין נתון");
+  await expect(page.getByTestId("graphs-when")).toHaveText("עכשיו");
+  await shot(page, "smart-home-graphs");
+
+  // The fake AC was off for the first half of the day and has cooled since.
+  const livingAc = page.getByRole("img", { name: "סלון לאורך זמן" });
+  const acRow = page.getByTestId("timeline").filter({ has: livingAc });
+  await tapAt(page, livingAc, 0.25);
+  await expect(page.getByTestId("graphs-when")).toContainText("אתמול");
+  await expect(acRow.getByTestId("timeline-value")).toHaveText("כבוי");
+  await tapAt(page, livingAc, 0.75);
+  await expect(acRow.getByTestId("timeline-value")).toHaveText("קירור");
+  // The same moment shows on the temperature lines.
+  await expect(series.filter({ hasText: "סלון" }).getByTestId("series-value")).toHaveText(/°$/);
+
+  // Lights: bright from 40% of the range, dimmed from 60%, off from 80%.
+  const lamp = page.getByRole("img", { name: "ליד החלון לאורך זמן" }).first();
+  const lampRow = page.getByTestId("timeline").filter({ has: lamp });
+  await tapAt(page, lamp, 0.5);
+  await expect(lampRow.getByTestId("timeline-value")).toHaveText("דולק");
+  await tapAt(page, lamp, 0.7);
+  await expect(lampRow.getByTestId("timeline-value")).toHaveText("מעומעם");
+  await tapAt(page, lamp, 0.9);
+  await expect(lampRow.getByTestId("timeline-value")).toHaveText("כבוי");
+
+  await page.getByRole("button", { name: "חזרה לעכשיו" }).click();
+  await expect(page.getByTestId("graphs-when")).toHaveText("עכשיו");
+  await expect(lampRow.getByTestId("timeline-value")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "שבוע" }).click();
+  await expect(page).toHaveURL(/range=week/);
+  await expect(page.getByRole("link", { name: "שבוע" })).toHaveAttribute("aria-current", "page");
+  await expect(temps.getByTestId("series")).toHaveCount(4);
+});
+
+test("graphs: says when Home Assistant gives no history, or does not answer", async ({ page }) => {
+  await page.request.post(`${FAKE}/__ha/history?code=404`);
+  await page.goto("/smart-home/graphs");
+  await expect(page.getByTestId("graphs-off")).toContainText("אין היסטוריה מ-Home Assistant");
+
+  await page.request.post(`${FAKE}/__ha/status?code=502`);
+  await page.goto("/smart-home/graphs?range=week");
+  await expect(page.getByTestId("graphs-off")).toContainText("אין חיבור לבית כרגע");
+});

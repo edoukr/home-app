@@ -6,7 +6,7 @@ describe("roomSettings", () => {
     ["kitchen", "הגדרות המטבח", "/settings/stores?from=%2Finventory"],
     ["office", "הגדרות המשרד", "/settings/riseup?from=%2Fexpenses"],
     ["service", "הגדרות השירות", "/chores/pause?from=%2Fchores"],
-    ["smart", "הגדרות הבית החכם", "/media?from=%2Fsmart-home"],
+    ["smart", "הגדרות הבית החכם", "/smart-home/graphs?from=%2Fsmart-home"],
   ])("%s: titled sheet, framed groups, every row leads back to the room", (room, title, firstHref) => {
     const sheet = roomSettings(room);
     expect(sheet.title).toBe(title);
