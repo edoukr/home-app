@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSave, backLabel, backTarget, parseStack, popPath, previousPath, pushPath, safeFrom, saveExit, screenLabel, withFrom } from "./nav";
+import { afterSave, backLabel, backTarget, parseStack, popPath, previousPath, pushPath, safeFrom, saveExit, savedText, screenLabel, withFrom, withSaved } from "./nav";
 
 describe("safeFrom", () => {
   it("accepts same-origin paths", () => {
@@ -46,6 +46,27 @@ describe("withFrom", () => {
   });
   it("leaves the link alone for an unsafe from", () => {
     expect(withFrom("/a", "//evil.com")).toBe("/a");
+  });
+});
+
+describe("withSaved", () => {
+  it.each([
+    ["/chores/all", "/chores/all?saved=c1"],
+    ["/chores", "/chores?saved=c1"],
+    ["/chores?day=2026-12-01", "/chores?day=2026-12-01&saved=c1"],
+    ["/projects", "/projects"],
+    ["/chores/new", "/chores/new"],
+  ])("%s", (to, expected) => {
+    expect(withSaved(to, "c1")).toBe(expected);
+  });
+  it("encodes the id", () => {
+    expect(withSaved("/chores", "a b")).toBe("/chores?saved=a%20b");
+  });
+});
+
+describe("savedText", () => {
+  it("names the chore", () => {
+    expect(savedText("השקיית עציצים")).toBe("השקיית עציצים נשמרה");
   });
 });
 

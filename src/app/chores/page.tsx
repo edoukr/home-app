@@ -11,6 +11,8 @@ import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { OrderDayRow } from "./order-day-row";
 import { FutureView, PastView } from "./day-parts";
+import { SavedNotice } from "./saved-notice";
+import { loadSaved } from "./saved";
 import { TodayView } from "./today-view";
 import { WeekStrip } from "./week-strip";
 
@@ -21,6 +23,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
   const today = dayOf(now);
   const raw = (await props.searchParams).day;
   const day = parseDay(typeof raw === "string" ? raw : undefined, today);
+  const saved = await loadSaved(db, (await props.searchParams).saved);
   const { data, live, pause } = await loadServiceDay(db, day, now);
   const order = live?.today.cards.some((c) => c.chore.kind === "order") ? await loadOrder(db) : undefined;
 
@@ -73,6 +76,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
       {live?.today.empty && <BottomAction href={withFrom("/chores/new", "/chores")}>+ מטלה</BottomAction>}
       {data.kind === "past" &&<PastView key={day} day={day} logs={data.logs} choices={data.choices} />}
       {data.kind === "future" && <FutureView expected={data.expected} shabbat={data.shabbat} />}
+      <SavedNotice saved={saved} />
     </main>
   );
 }

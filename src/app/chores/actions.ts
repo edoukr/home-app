@@ -23,7 +23,7 @@ import {
 } from "@/lib/chores";
 import { getDb } from "@/lib/db";
 import { parseCardId, tickTask, untickTask } from "@/lib/meal-tasks";
-import { afterSave } from "@/lib/nav";
+import { afterSave, withSaved } from "@/lib/nav";
 import { saveOrder } from "@/lib/order-day";
 
 export type ChoreFormState = {
@@ -105,7 +105,7 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
   if ("notFound" in result) return { errors: { name: "המטלה נמחקה בינתיים" }, values };
   if (result.ok) {
     revalidatePath("/", "layout");
-    redirect(to, RedirectType.replace);
+    redirect(withSaved(to, result.chore.id), RedirectType.replace);
   }
   return { errors: result.errors, values };
 }

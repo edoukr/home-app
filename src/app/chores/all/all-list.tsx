@@ -26,7 +26,7 @@ export function AllList({ groups, done: doneIds }: { groups: ListGroup[]; done: 
               if (!r) return [];
               const isDone = overrides[r.id] ?? doneIds.includes(r.id);
               return (
-                <li key={r.id} className="chore-row" data-testid="chore-row" data-done={isDone}>
+                <li key={r.id} className="chore-row" data-testid="chore-row" data-chore-id={r.id} data-done={isDone}>
                   <Link href={withFrom(`/chores/${r.id}/edit`, "/chores/all")} prefetch={false} className="chore-info">
                     <span className="chore-name">{r.name}</span>
                     {isDone ? (
