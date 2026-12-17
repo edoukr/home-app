@@ -548,10 +548,12 @@ span.month-step { border-color: transparent; }
 /* Home quick buttons, two per row. A lone last one takes the whole row, and so does an open
    voice or receipt review (it needs the width). */
 .home-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-.home-quick > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.home-quick > :last-child:nth-child(odd), .home-quick > :nth-child(odd):has(+ .home-quick-note:last-child) { grid-column: 1 / -1; }
+.home-quick > .home-quick-note { grid-column: 1 / -1; display: grid; gap: 4px; justify-items: start; }
+.home-quick > .home-quick-note .field-error { margin: 0; }
 .home-quick .button { padding-inline: 8px; white-space: nowrap; }
 .home-quick .voice { margin-top: 0; }
-.home-quick > .voice:has(.flash, .field-error, .home-last) { grid-column: 1 / -1; }
+.home-quick > .voice:has(.flash, .home-last) { grid-column: 1 / -1; }
 .home-quick .voice-button:not(.voice-recording) { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); border-block-end: 4px solid var(--ink); }
 .home-last { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 /* Only the last-expense line is cut to one line: the Gmail lines have links that must stay reachable. */
