@@ -291,16 +291,31 @@ export async function writeSheet(tabs: Tab[], fetchFn: FetchFn = fetch): Promise
   return "ok";
 }
 
-/** The nightly job. True when done (also when the sheet is not shared, so it is not retried every tick). Never throws. */
-export async function runUsageSheet(db: Db, now: Date = new Date(), env: Env = process.env, fetchFn: FetchFn = fetch): Promise<boolean> {
+export type SheetRun = WriteResult | "error" | "skipped";
+
+/** What the "update now" button says for each result. */
+export const SHEET_RUN_TEXT: Record<SheetRun, string> = {
+  ok: "הגיליון עודכן",
+  "no-sheet": "לא נמצא גיליון ששותף עם האפליקציה",
+  error: "לא הצלחתי לכתוב לגיליון. אפשר לנסות שוב.",
+  skipped: "הגיליון נכתב רק כשהאפליקציה רצה בשרת",
+};
+
+/** Build and write the sheet now. Never throws. */
+export async function writeUsageSheetNow(db: Db, now: Date = new Date(), env: Env = process.env, fetchFn: FetchFn = fetch): Promise<SheetRun> {
   // Only on Cloud Run (it sets K_SERVICE): the metadata server is there. Local and test runs skip it.
-  if (!env.K_SERVICE) return true;
+  if (!env.K_SERVICE) return "skipped";
   try {
     const result = await writeSheet(await buildSheet(db, now), fetchFn);
     if (result === "no-sheet") console.error("usage-sheet: no sheet shared with the app");
-    return true;
+    return result;
   } catch (err) {
     console.error("usage-sheet: could not write", err instanceof Error ? err.message : "unknown");
-    return false;
+    return "error";
   }
+}
+
+/** The nightly job. True when done (also when the sheet is not shared, so it is not retried every tick). */
+export async function runUsageSheet(db: Db, now: Date = new Date(), env: Env = process.env, fetchFn: FetchFn = fetch): Promise<boolean> {
+  return (await writeUsageSheetNow(db, now, env, fetchFn)) !== "error";
 }
