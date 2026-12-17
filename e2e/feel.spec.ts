@@ -23,8 +23,8 @@ test("bottom bar: the tapped room lights up and opens at once, no empty loading 
   await nav.getByRole("link", { name: "שירות" }).click();
   await expect(nav.getByRole("link", { name: "שירות" })).toHaveAttribute("data-active", "true", { timeout: 150 });
   await expect(page.locator(".bottom-nav-mark")).toHaveAttribute("data-tab", "/chores", { timeout: 150 });
-  // The real page (its date, which the loading screen does not have), well before the held answer could come.
-  await expect(page.getByTestId("chores-date")).toBeVisible({ timeout: 500 });
+  // The real page (its day title, which the loading screen does not have), well before the held answer could come.
+  await expect(page.getByTestId("day-title")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("route-loading")).toHaveCount(0);
 });
 

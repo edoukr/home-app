@@ -128,7 +128,7 @@ test("delete a to-buy item and a project (each asks first), done projects are fo
   await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await page.goto("/projects");
   await expect(page.getByTestId("active-projects").getByText(name)).toHaveCount(0);
-  await page.getByText(/^הושלמו \(/).click();
+  await page.getByText("הושלמו", { exact: true }).click();
   await expect(page.getByTestId("done-projects").getByText(name)).toBeVisible();
 
   await page.getByRole("link", { name }).click();

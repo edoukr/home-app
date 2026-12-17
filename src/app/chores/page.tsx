@@ -31,18 +31,15 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
     <main>
       <RoomBand room="service" paint="rose" title="שירות" extra={<OrderDayRow />} />
       <RoomTabs room="service" current="today" />
-      <WeekStrip data={data} today={today} />
       <div className="day-head">
-        <div>
-          <h2 className="day-title" data-testid="day-title">{data.title}</h2>
-          <p className="day-sub" data-testid="chores-date">{data.sub}</p>
-        </div>
+        <h2 className="day-title" data-testid="day-title">{data.title}</h2>
         {data.kind !== "today" && (
           <Link href="/chores" className="button day-today" data-testid="to-today">
             להיום
           </Link>
         )}
       </div>
+      <WeekStrip data={data} today={today} />
       {pause && (
         <p className="pause-banner" data-testid="pause-banner">
           <span>{pauseText(pause, today)}</span>
@@ -65,13 +62,6 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
           idleText={idleText(live.today)}
           bonus={live.today.bonus && rowOf(live.today.bonus, live.now)}
         />
-      )}
-      {live && !pause && (
-        <div className="chore-more">
-          <Link href="/chores/pause" prefetch={false} className="text-button" data-testid="pause-link">
-            נוסעים? הפסקה במטלות ←
-          </Link>
-        </div>
       )}
       {live?.today.empty && <BottomAction href={withFrom("/chores/new", "/chores")}>+ מטלה</BottomAction>}
       {data.kind === "past" &&<PastView key={day} day={day} logs={data.logs} choices={data.choices} />}

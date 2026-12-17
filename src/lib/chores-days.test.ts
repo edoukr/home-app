@@ -3,7 +3,6 @@ import { getDb, resetDb } from "@/lib/db";
 import {
   DAY_MS,
   dayTitle,
-  daySub,
   expectedFor,
   getChore,
   isDay,
@@ -16,7 +15,6 @@ import {
   parseDay,
   undoLog,
   undoToday,
-  weekRangeText,
   weekStrip,
   type Chore,
   type ChoreLog,
@@ -64,33 +62,24 @@ describe("day helpers", () => {
     expect(parseDay("2030-01-01", "2026-12-02")).toBe("2026-12-02");
     expect(parseDay("2020-01-01", "2026-12-02")).toBe("2026-12-02");
   });
-  it("dayTitle says today, yesterday, tomorrow, else the weekday", () => {
+  it("dayTitle says today, yesterday, tomorrow, else the short weekday", () => {
     expect(dayTitle("2026-12-02", "2026-12-02")).toBe("היום");
     expect(dayTitle("2026-12-01", "2026-12-02")).toBe("אתמול");
     expect(dayTitle("2026-12-03", "2026-12-02")).toBe("מחר");
-    expect(dayTitle("2026-11-20", "2026-12-02")).toBe("יום שישי");
-    expect(dayTitle("2026-12-08", "2026-12-02")).toBe("יום שלישי");
+    // Every weekday, Sunday first (2026-11-29 is a Sunday).
+    const week = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"];
+    expect(week.map((d) => dayTitle(d, "2026-11-01"))).toEqual(["יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "יום ש׳"]);
   });
-  it("daySub is the date, with the weekday under היום/אתמול/מחר and the year only when it is not this year", () => {
-    expect(daySub("2026-12-02", "2026-12-02")).toBe("יום רביעי, 2 בדצמבר");
-    expect(daySub("2026-12-03", "2026-12-02")).toBe("יום חמישי, 3 בדצמבר");
-    expect(daySub("2026-12-08", "2026-12-02")).toBe("8 בדצמבר");
-    expect(daySub("2027-01-05", "2026-12-02")).toBe("5 בינואר 2027");
-  });
-  it("weekStrip is Sunday to Saturday with today, selected and done marked", () => {
-    const strip = weekStrip("2026-12-01", "2026-12-02", new Set(["2026-11-29", "2026-12-02"]));
+  it("weekStrip is Sunday to Saturday with today and selected marked", () => {
+    const strip = weekStrip("2026-12-01", "2026-12-02");
     expect(strip.map((d) => d.date)).toEqual(["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
     expect(strip.map((d) => d.label)).toEqual(["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"]);
     expect(strip.map((d) => d.num)).toEqual([29, 30, 1, 2, 3, 4, 5]);
     expect(strip.filter((d) => d.today).map((d) => d.date)).toEqual(["2026-12-02"]);
     expect(strip.filter((d) => d.selected).map((d) => d.date)).toEqual(["2026-12-01"]);
-    expect(strip.filter((d) => d.done).map((d) => d.date)).toEqual(["2026-11-29", "2026-12-02"]);
-  });
-  it("weekRangeText is the first and last day", () => {
-    expect(weekRangeText(weekStrip("2026-12-01", "2026-12-02", new Set()))).toBe("29/11 – 05/12");
   });
   it("weekStrip on a Sunday starts that day", () => {
-    expect(weekStrip("2026-11-29", "2026-12-02", new Set())[0].date).toBe("2026-11-29");
+    expect(weekStrip("2026-11-29", "2026-12-02")[0].date).toBe("2026-11-29");
   });
 });
 
@@ -276,10 +265,10 @@ describe("logsForDay and loadDay", () => {
     await loadChores(db, NOW);
     await markDoneOn(db, "starter-0", "2026-12-01", "dana@x.com", NOW);
     const data = await loadDay(db, "2026-12-01", NOW);
-    expect(data).toMatchObject({ day: "2026-12-01", kind: "past", title: "אתמול", sub: "יום שלישי, 1 בדצמבר", prevWeek: "2026-11-24", nextWeek: "2026-12-08", shabbat: false, expected: [] });
+    expect(data).toMatchObject({ day: "2026-12-01", kind: "past", title: "אתמול",prevWeek: "2026-11-24", nextWeek: "2026-12-08", shabbat: false, expected: [] });
     expect(data.logs).toEqual([{ id: expect.any(String), choreId: "starter-0", name: "כלים" }]);
-    expect(data.strip.find((d) => d.date === "2026-12-01")).toMatchObject({ done: true, selected: true });
-    expect(data.strip.find((d) => d.date === "2026-12-02")).toMatchObject({ done: false, today: true });
+    expect(data.strip.find((d) => d.date === "2026-12-01")).toMatchObject({ selected: true, today: false });
+    expect(data.strip.find((d) => d.date === "2026-12-02")).toMatchObject({ selected: false, today: true });
     await db.repo<Chore>("chores").set("zz", { ...chore("zz"), name: "כלים" });
     await db.repo<Chore>("chores").set("yy", { ...chore("yy"), name: "כלים" });
     expect((await loadDay(db, "2026-12-01", NOW)).choices.filter((c) => c.name === "כלים").map((c) => c.id)).toEqual(["yy", "zz"]);
