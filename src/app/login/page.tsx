@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { signIn } from "@/auth";
+import { safeNext } from "@/lib/mcp-oauth";
 import { FloorPlan } from "../floor-plan";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
+  const redirectTo = safeNext(next);
 
   return (
     <main className="login">
@@ -20,7 +22,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <form
         action={async () => {
           "use server";
-          await signIn("google", { redirectTo: "/" });
+          await signIn("google", { redirectTo });
         }}
       >
         <button className="button" type="submit">התחברות עם Google</button>
