@@ -106,6 +106,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **"מה האפליקציה למדה"** (Edo, 2026-12-16, #756): every learned row has "←" at its end. The item page has a row
   "לפריט במלאי ←" to the item in the pantry. One copy for the empty history: "כל ״נגמר״ או ״−״ במלאי נרשם כאן".
   Empty states link to adding an item ("להוספת פריט ←"). History rows show no names (rule 4).
+- **Saving in ניהול** (Edo, 2026-12-16, #758): one small shared helper (no new library) for the forms: it keeps
+  typed values, moves focus to the first field with an error, and shows one status line: "שומר…" then "נשמר".
+  Used by the five forms: name, settings, RiseUp account, card owners, home buttons.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)

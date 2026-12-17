@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { HOME_ACTIONS, type HomeAction } from "@/lib/home-actions";
+import { SaveStatus } from "./save-status";
 import { saveHomeHiddenAction } from "./actions";
 
 /**
@@ -38,9 +39,7 @@ export function HomeActionsForm({ hidden }: { hidden: HomeAction[] }) {
           );
         })}
       </div>
-      <p className="copy-status" role="status" data-testid="home-actions-status">
-        {pending ? "שומר…" : saved ? "נשמר" : ""}
-      </p>
+      <SaveStatus pending={pending} saved={saved} testId="home-actions-status" />
     </>
   );
 }

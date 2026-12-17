@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import type { AccountRow } from "@/lib/bank-inbox";
 import type { Payer } from "@/lib/users";
+import { SaveStatus } from "./save-status";
 import { saveCardOwnersAction } from "./actions";
 
 /** Who owns each card: a tap saves the whole list at once, so fast taps all count. */
@@ -40,7 +41,7 @@ export function CardOwnersForm({ rows, people }: { rows: AccountRow[]; people: P
           </div>
         </div>
       ))}
-      {(pending || saved) && <p className="copy-status" role="status">{pending ? "שומר…" : "נשמר"}</p>}
+      <SaveStatus pending={pending} saved={saved} />
     </section>
   );
 }

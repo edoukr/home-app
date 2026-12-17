@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import type { Payer } from "@/lib/users";
+import { SaveStatus } from "./save-status";
 import { saveRiseupAccountAction } from "./actions";
 
 /** Whose RiseUp account it is: a tap on a name saves at once; "נשמר" says it reached the server. */
@@ -33,7 +34,7 @@ export function RiseupAccountForm({ owner, people }: { owner: string; people: Pa
         ))}
       </div>
       {status.error && <small className="field-error" role="alert">{status.error}</small>}
-      {(pending || status.saved) && <p className="copy-status" role="status">{pending ? "שומר…" : "נשמר"}</p>}
+      <SaveStatus pending={pending} saved={status.saved} />
     </section>
   );
 }
