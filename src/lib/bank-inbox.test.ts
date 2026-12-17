@@ -12,6 +12,8 @@ import {
   rememberPayer,
   countPending,
   ignoreTransaction,
+  unignoreTransaction,
+  getTransaction,
   listPending,
   pendingText,
   groupByDay,
@@ -137,6 +139,18 @@ describe("approve / ignore", () => {
     expect(await ignoreTransaction(db, "a")).toBe("missing");
     expect((await repo.get("a"))?.status).toBe("ignored");
     expect(await db.repo<Expense>("expenses").list()).toHaveLength(0);
+  });
+  it("unignore puts an ignored one back to pending, once", async () => {
+    const repo = db.repo<BankTransaction>("bank-transactions");
+    await repo.set("a", tx());
+    expect(await unignoreTransaction(db, "a")).toBe("missing");
+    expect((await repo.get("a"))?.status).toBe("pending");
+    await ignoreTransaction(db, "a");
+    expect(await unignoreTransaction(db, "a")).toBe("ok");
+    expect((await repo.get("a"))?.status).toBe("pending");
+    expect(await unignoreTransaction(db, "none")).toBe("missing");
+    expect((await getTransaction(db, "a"))?.id).toBe("a");
+    expect(await getTransaction(db, "none")).toBeUndefined();
   });
   it("approve all counts only the ones that worked", async () => {
     const repo = db.repo<BankTransaction>("bank-transactions");

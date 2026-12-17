@@ -75,8 +75,20 @@ describe("deletedFlash / approvedFlash", () => {
 });
 
 describe("ignoredFlash", () => {
-  it("says the row was removed", () => {
-    expect(ignoredFlash()).toEqual({ text: "התנועה הוסרה מהרשימה" });
+  it("names the business and amount, with the id for undo", () => {
+    expect(ignoredFlash("t1", "מסעדה", "₪88.88")).toEqual({ text: "התעלמנו ממסעדה · ₪88.88", unignore: "t1" });
+  });
+  it("handles an empty or long name", () => {
+    expect(ignoredFlash("t1", "  ", "₪5").text).toBe("התעלמנו מללא שם · ₪5");
+    expect(ignoredFlash("t1", "x".repeat(60), "₪5").text).toBe("התעלמנו מ" + "x".repeat(40) + "… · ₪5");
+  });
+  it("round-trips through the cookie and rejects a bad id", () => {
+    const f = ignoredFlash("t1", "קפה", "₪50");
+    expect(parseFlash(encodeFlash(f))).toEqual(f);
+    const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+    for (const unignore of ["", "a/b", 5, "x".repeat(201)]) {
+      expect(parseFlash(enc({ text: "x", unignore }))).toBeUndefined();
+    }
   });
 });
 

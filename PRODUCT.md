@@ -109,6 +109,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Saving in ניהול** (Edo, 2026-12-16, #758): one small shared helper (no new library) for the forms: it keeps
   typed values, moves focus to the first field with an error, and shows one status line: "שומר…" then "נשמר".
   Used by the five forms: name, settings, RiseUp account, card owners, home buttons.
+- **Ignoring a bank transaction** (Edo, 2026-12-16, #871, option A): "התעלם" in the bank inbox shows the same dark toast
+  as deleting an expense: "התעלמנו מ<עסק> · <סכום>" with "ביטול". One tap puts the transaction back to pending.
+  No separate screen for ignored transactions.
 - **Receipt photo that fails** (Edo, 2026-12-16, #759): the message sits full width under the home buttons, so
   they never move, with a link under it "להקליד במקום ←" that opens a new expense.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).

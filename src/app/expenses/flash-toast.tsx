@@ -5,23 +5,25 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FLASH_COOKIE, FLASH_SECONDS, type Flash } from "@/lib/expense-flash";
 import { undoDeleteAction } from "./actions";
+import { undoIgnoreAction } from "./inbox/actions";
 
-/** The dark toast after save, delete or approve. Gone after 10 seconds, unless it has undo: then it stays until tapped or closed. Mount it with a new `key` per message. */
+/** The dark toast after save, delete, ignore or approve. Gone after 10 seconds, unless it has undo: then it stays until tapped or closed. Mount it with a new `key` per message. */
 export function FlashToast({ flash }: { flash: Flash }) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
+  const { undo, unignore } = flash;
+  const canUndo = Boolean(undo || unignore);
 
   useEffect(() => {
     // Shown once: a reload must not show it again.
     document.cookie = `${FLASH_COOKIE}=; path=/expenses; max-age=0`;
     // A toast with undo stays until tapped, closed or the page is left (WCAG 2.2.1).
-    if (flash.undo) return;
+    if (canUndo) return;
     const timer = setTimeout(() => setOpen(false), FLASH_SECONDS * 1000);
     return () => clearTimeout(timer);
-  }, [flash.undo]);
+  }, [canUndo]);
 
   if (!open) return null;
-  const { undo } = flash;
   return (
     <div className="toast" role="status" data-testid="flash-toast">
       {flash.href ? (
@@ -29,20 +31,21 @@ export function FlashToast({ flash }: { flash: Flash }) {
       ) : (
         <span>{flash.text}</span>
       )}
-      {undo && (
+      {canUndo && (
         <button
           type="button"
           className="toast-btn"
           onClick={async () => {
             setOpen(false);
-            await undoDeleteAction(undo);
+            if (undo) await undoDeleteAction(undo);
+            else if (unignore) await undoIgnoreAction(unignore);
             router.refresh();
           }}
         >
           ביטול
         </button>
       )}
-      {undo && (
+      {canUndo && (
         <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setOpen(false)}>✕</button>
       )}
     </div>

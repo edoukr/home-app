@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { approveAll, approveTransaction, rememberPayer, ignoreTransaction, listPending } from "@/lib/bank-inbox";
+import { approveAll, approveTransaction, rememberPayer, getTransaction, ignoreTransaction, listPending, unignoreTransaction } from "@/lib/bank-inbox";
 import { approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { approvedFlash, approvedLanding, ignoredFlash } from "@/lib/expense-flash";
+import { formatShekel } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
 import { loadOtherUsers, resolvePayer } from "@/lib/users";
 import { setFlash } from "../flash-cookie";
@@ -37,9 +38,19 @@ export async function approveAction(formData: FormData) {
 
 export async function ignoreAction(formData: FormData) {
   await me();
-  await ignoreTransaction(getDb(), String(formData.get("id") ?? ""));
-  await setFlash(ignoredFlash());
+  const db = getDb();
+  const id = String(formData.get("id") ?? "");
+  const tx = await getTransaction(db, id);
+  if (tx && (await ignoreTransaction(db, id)) === "ok") {
+    await setFlash(ignoredFlash(id, tx.businessName, formatShekel(tx.amount)));
+  }
   done();
+}
+
+/** "ביטול" on the ignored toast: the transaction goes back to the inbox. */
+export async function undoIgnoreAction(id: string): Promise<void> {
+  await me();
+  if ((await unignoreTransaction(getDb(), String(id))) === "ok") revalidatePath("/expenses", "layout");
 }
 
 /** Approve only the businesses approved before. */
