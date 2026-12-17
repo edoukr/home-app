@@ -11,6 +11,18 @@ const nextConfig: NextConfig = {
       { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/mcp/meta/server" },
     ];
   },
+  // The consent page grants Claude access: no other site may show it in a frame (clickjacking).
+  async headers() {
+    return [
+      {
+        source: "/mcp/authorize",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
   experimental: {
     // How long the phone keeps a page it already has (seconds).
     // static: pages prefetched in full (rooms, tabs, back). Short, since two people edit the same data;
