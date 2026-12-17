@@ -154,8 +154,12 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   show small inside the room, "21.5° · 48%", whether the AC is on or off (Edo, 2026-12-17, #1150).
 - **Room list** under the map: one row per room, painted with the same colors as the map, with a small
   line (lights, AC) and the room's temperature and humidity at the row's end. Tapping a row opens the
-  room's sheet: the room's readings first (temperature, humidity, AC power where Home Assistant has
-  them), then a switch for the whole room in the title, brightness sliders, AC with − / + and a switch.
+  room's sheet: a switch for the whole room in the title, the room's readings, then brightness sliders
+  and the AC with − / + and a switch.
+- **Readings in a room's sheet** (Edo, 2026-12-17, #1156): never rows in the device list (a row there is
+  something to switch). They are their own strip under the title: one small framed cell per reading,
+  the value large and its name small (טמפרטורה, לחות, צריכת חשמל). AC power shows only while it draws
+  some. Values with units read left to right ("450 W", "48%").
 - **Room readings** (Edo, 2026-12-17, #1150): a room's readings come from the sensors of its AC (or any
   sensor mapped to the room); without a sensor, from the AC's own current temperature and humidity.
   Outside readings are not a room's: the band shows the outside temperature.

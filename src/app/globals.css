@@ -1857,7 +1857,7 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .ha-map-room text { text-anchor: middle; pointer-events: none; fill: var(--ink); }
 .ha-map-room:is([data-paint="bright"], [data-paint="dim"]) text { fill: var(--on-paint); }
 .ha-map-name { font-size: 12px; font-weight: 700; }
-.ha-map-temp { font-size: 10px; }
+.ha-map-temp { font-size: 10px; direction: ltr; unicode-bidi: isolate; }
 .ha-map-wall { stroke: var(--ink); stroke-linecap: square; pointer-events: none; }
 .ha-rooms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ha-room-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
@@ -1867,6 +1867,12 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .ha-room-value { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ha-net-row { margin-block-start: 6px; }
 .ha-measure-value { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* A room's readings: their own strip above the device list, one cell each, value large and name small.
+   Not rows: a row in the device list is something to switch (Edo, 2026-12-17, #1156). */
+.ha-readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.ha-reading { display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 8px; border: 1.5px solid var(--ink-soft); border-radius: var(--radius); text-align: center; }
+.ha-reading dt { font-size: 0.875rem; color: var(--ink-soft); }
+.ha-reading dd { margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ha-room-row[data-paint="bright"] { background: var(--lit-bright); color: var(--on-paint); }
 .ha-room-row[data-paint="dim"] { background: var(--lit-dim); color: var(--on-paint); }
 .ha-link { color: var(--ink); text-decoration: none; }
