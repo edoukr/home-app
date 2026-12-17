@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { BackLink } from "@/app/back-link";
 import { MAX_NAME_LENGTH, PICKABLE_WEEKDAYS, PRESETS, WEEKDAY_NAMES, isPreset } from "@/lib/chores";
@@ -47,7 +48,17 @@ export function ChoreForm({
         <span>שם המטלה</span>
         <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} />
         <small className="field-hint">עד {MAX_NAME_LENGTH} תווים</small>
-        {e.name && <small className="field-error" role="alert">{e.name}</small>}
+        {e.name && (
+          <small className="field-error" role="alert">
+            {e.name}
+            {state.duplicate && (
+              <>
+                {" · "}
+                <Link href={`/chores/${state.duplicate.id}/edit${from ? `?from=${encodeURIComponent(from)}` : ""}`} className="text-button">לפתוח ←</Link>
+              </>
+            )}
+          </small>
+        )}
       </label>
 
       <input type="hidden" name="effort" value={v.effort} />
