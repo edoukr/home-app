@@ -48,6 +48,7 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   "היום" / "אתמול" / "יום ד׳", not the full date with the day name. (2026-12-12)
 - **Home screen top** (Edo, 2026-12-16, #1009, option A): "היי <שם>" is the page title; there is no date line
   under it (the phone shows the date). The floor plan and the three quick buttons sit higher.
+  My round photo sits at the inline-end of that title row and opens "שלי" (Edo, 2026-12-17).
 - **One layout for every room page**, top to bottom (2026-12-12):
   1. Band in the room's paint, 72px: the room name only, and a "⋯" button at its inline-end.
   2. Tabs right under the band (when the room has tabs).
@@ -136,7 +137,7 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   "התעלם (N)" and "אישור (N)". Approve uses each row's own category and payer and remembers them like a single approve.
   Ignoring several shows one toast "התעלמנו מ־N תנועות · <סכום>" with one "ביטול" for all. With none ticked, the bar
   stays "אישור הכול" / "אישור כל המוכרים".
-- **Home buttons in ניהול → שלי** (Edo, 2026-12-16, #1006, option A): under the title "במסך הבית שלי", three rows
+- **Home buttons in שלי** (Edo, 2026-12-16, #1006, option A; moved from ניהול to the page "שלי" 2026-12-17): under the title "במסך הבית שלי", three rows
   (הוספת הוצאה, רשימת קניות, צילום קבלה), each with the same switch as בית חכם at its end; the whole row toggles.
   No hint line. "נשמר" shows on the row that changed. No chips that look like action buttons.
 - **Stores list and privacy** (Edo, 2026-12-16, #1008, option A): "+ מקום קנייה" is the one primary action,
@@ -159,9 +160,22 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   are not prefetched, and a tick, undo or skip refreshes only the chore pages and the home tile, never the whole layout.
 - **Home "last expense" line** (Edo, 2026-12-16, #957, option A): never shows who paid (rule 4). With a note:
   "אחרונה: <note> ₪84.50 · <category> · היום"; without: "אחרונה: מכולת ₪84.50 · היום".
-- **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
+- **ניהול**: setup and health of the house (stores, budget, sync runs, what the app learned, decisions).
+  Each person's own things (name, connections, home buttons, notifications, sign out) are in "שלי" (2026-12-17).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
+
+## שלי: each person's own page (Edo, 2026-12-17)
+- Page `/me`, "שלי", opened from the person's round photo next to "היי <שם>" on the home screen. Sky band like ניהול.
+- Top: the photo (the Google account photo; without one, the first letter of the name on ink), the shown name and
+  the email used to sign in.
+- "השם שלי": each person sets only their own shown name.
+- "החיבורים שלי": only the person's own connections, each with its state and "←" to connect or fix it: their Gmail,
+  and RiseUp when the house's RiseUp token is theirs ("של מי החשבון" on the RiseUp page). The house has one RiseUp
+  account, so it shows on one person's page only; the bank inbox stays in משרד for both.
+  The other person's connections are never shown here; ניהול's "צריך טיפול" still says when theirs broke (rule 4).
+- "במסך הבית שלי" (home buttons) and התראות, then "התנתקות" at the bottom.
+- Nothing on it compares the two people (rule 3).
 
 ## Smart home page (Edo, 2026-12-12)
 - Band: "בית חכם", the outside temperature small, "⋯". No subtitle, no voice capture, no "פועל עכשיו"

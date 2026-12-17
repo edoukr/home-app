@@ -42,8 +42,8 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/gmail$/);
 
-  // Management links to the page. Not connected yet.
-  await page.goto("/settings");
+  // "שלי" links to the page. Not connected yet.
+  await page.goto("/me");
   await page.getByTestId("connections").getByRole("link", { name: /^מייל/ }).first().click();
   await expect(page).toHaveURL(/\/settings\/gmail$/);
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
@@ -62,8 +62,8 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   });
   await expect(page.getByRole("button", { name: "חבר Gmail" })).toHaveCount(0);
 
-  // Management agrees right away, before any sync run is logged.
-  await page.goto("/settings");
+  // "שלי" agrees right away, before any sync run is logged.
+  await page.goto("/me");
   await expect(page.getByTestId("conn-gmail")).not.toContainText("לא מחובר");
   await expect(page.getByTestId("conn-gmail")).toContainText("מייל");
 

@@ -3,14 +3,13 @@ import { countPending } from "@/lib/bank-inbox";
 import { loadBudgets, totalBudget } from "@/lib/budgets";
 import { formatShekel } from "@/lib/expense-month";
 import { withFrom } from "@/lib/nav";
-import { loadGmailView, type GmailView } from "@/lib/gmail-accounts";
 import { listItems } from "@/lib/inventory";
 import { loadSettings } from "@/lib/settings";
 import { cleanHidden, type HomeAction } from "@/lib/home-actions";
 import { userName, type Payer, type User } from "@/lib/users";
 import type { Store } from "@/lib/stores";
-import { ageText, buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
-import { SOURCE_NAMES, accountLabel, sourceText, type Source } from "@/lib/sync-log";
+import { buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
+import { accountLabel, type Source } from "@/lib/sync-log";
 
 /** At most this many lines in "צריך טיפול". */
 export const MAX_ATTENTION = 3;
@@ -28,7 +27,6 @@ export type Line = {
 
 export type ManageView = {
   attention: Line[];
-  connections: Line[];
   /** House settings, each with its current value. */
   home: Line[];
   /** Logs: things to look up, not to fix. */
@@ -71,40 +69,9 @@ export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | 
   return { ...base, title: c.title, text: `${failText(c.source, c.streak.result)} ${since}`, href: "/settings/syncs" };
 }
 
-/** One row per connection: how fresh it is, or what is wrong. */
-export function connectionRows(
-  lines: readonly ConnectionLine[],
-  me: string,
-  riseupOn: boolean,
-  now: Date,
-  gmail: GmailView["state"] = "none",
-): Line[] {
-  const rows = lines.map((c): Line => ({
-    key: c.key,
-    title: c.title,
-    text: c.streak ? `${failText(c.source, c.streak.result)} ${fromText(c.streak.startIso, now)}` : `עודכן ${ageText(c.lastAt, now)}`,
-    // Gmail is per person: another person's row must not open my own connect page.
-    href: c.source === "gmail" && c.account !== me ? "" : CONNECTION_HREF[c.source],
-    failed: c.failed,
-  }));
-  if (riseupOn && !lines.some((c) => c.source === "riseup")) {
-    rows.push({ key: "riseup", title: SOURCE_NAMES.riseup, text: "עוד לא עודכן", href: CONNECTION_HREF.riseup, failed: false });
-  }
-  if (!lines.some((c) => c.source === "gmail")) {
-    // No Gmail run yet: the connected account itself says what is true.
-    if (gmail === "connected") {
-      rows.push({ key: "gmail", title: sourceText("gmail", me), text: "מחובר · עוד לא עודכן", href: CONNECTION_HREF.gmail, failed: false });
-    } else {
-      const text = gmail === "reauth" ? "צריך לחבר מחדש" : "לא מחובר";
-      rows.push({ key: "gmail", title: SOURCE_NAMES.gmail, text, href: CONNECTION_HREF.gmail, failed: false });
-    }
-  }
-  return rows;
-}
-
 /** Everything ניהול shows, in the order it shows it. `me` is the viewer's first name. */
-export async function loadManageView(db: Db, me: string, riseupOn: boolean, now: Date = new Date(), email = ""): Promise<ManageView> {
-  return buildManageView(await fetchManageData(db, email), me, riseupOn, now);
+export async function loadManageView(db: Db, me: string, now: Date = new Date()): Promise<ManageView> {
+  return buildManageView(await fetchManageData(db), me, now);
 }
 
 export type ManageData = {
@@ -114,21 +81,19 @@ export type ManageData = {
   settings: Awaited<ReturnType<typeof loadSettings>>;
   itemCount: number;
   budgets: Awaited<ReturnType<typeof loadBudgets>>;
-  gmail: GmailView | undefined;
 };
 
 /** One parallel read of everything ניהול shows (no use history: the item row is only a count). */
-export async function fetchManageData(db: Db, email = ""): Promise<ManageData> {
-  const [runs, pending, stores, settings, items, budgets, gmail] = await Promise.all([
+export async function fetchManageData(db: Db): Promise<ManageData> {
+  const [runs, pending, stores, settings, items, budgets] = await Promise.all([
     loadRuns(db),
     countPending(db),
     db.repo<Store>("stores").list(),
     loadSettings(db),
     listItems(db),
     loadBudgets(db),
-    email ? loadGmailView(db, email) : undefined,
   ]);
-  return { runs, pending, stores, settings, itemCount: items.length, budgets, gmail };
+  return { runs, pending, stores, settings, itemCount: items.length, budgets };
 }
 
 /** The viewer's shown name, the people list and the viewer's hidden home buttons, from one users read. */
@@ -147,8 +112,8 @@ export function itemsText(n: number): string {
   return n === 1 ? "פריט אחד" : `${n} פריטים`;
 }
 
-export function buildManageView(data: ManageData, me: string, riseupOn: boolean, now: Date): ManageView {
-  const { runs, pending, stores, settings, itemCount, budgets, gmail } = data;
+export function buildManageView(data: ManageData, me: string, now: Date): ManageView {
+  const { runs, pending, stores, settings, itemCount, budgets } = data;
   const lines = buildConnections(runs, now);
   const attention: Line[] = [];
   if (pending > 0) {
@@ -160,7 +125,6 @@ export function buildManageView(data: ManageData, me: string, riseupOn: boolean,
   }
   return {
     attention: attention.slice(0, MAX_ATTENTION),
-    connections: connectionRows(lines, me, riseupOn, now, gmail?.state),
     home: [
       { key: "stores", title: "מקומות קנייה", text: String(stores.length), href: withFrom("/settings/stores", "/settings"), failed: false },
       { key: "budgets", title: "תקציב חודשי", text: budgetText(totalBudget(budgets)), href: withFrom("/expenses/budgets", "/settings"), failed: false },

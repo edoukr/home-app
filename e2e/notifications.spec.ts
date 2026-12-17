@@ -30,9 +30,9 @@ test("notifications: each person turns each type on or off for themselves", asyn
   await page.goto("/settings/notifications");
   for (const title of TITLES) await setType(page, title, true);
 
-  // Each person's own: under ניהול → שלי.
+  // Each person's own: on their page "שלי", opened from their photo on home.
   await page.goto("/");
-  await page.getByRole("link", { name: "ניהול" }).click();
+  await page.getByTestId("home-me").click();
   await page.getByTestId("mine-notifications").getByRole("link").click();
   await expect(page).toHaveURL(/\/settings\/notifications$/);
   await expect(page.getByRole("heading", { name: "התראות", level: 1 })).toBeVisible();
