@@ -21,6 +21,21 @@ export function afterSave(from: unknown, fallback: string): string {
   return safeFrom(from) ?? fallback;
 }
 
+/** Pages that can say "<name> נשמרה" after a chore save. */
+const SAVED_PAGES = new Set(["/chores", "/chores/all"]);
+
+/** `to` with `saved=<id>` when it is a chore page that shows the saved notice; else `to` unchanged. */
+export function withSaved(to: string, id: string): string {
+  const path = to.split(/[?#]/)[0];
+  if (!SAVED_PAGES.has(path)) return to;
+  return `${to}${to.includes("?") ? "&" : "?"}saved=${encodeURIComponent(id)}`;
+}
+
+/** The toast after a save. */
+export function savedText(name: string): string {
+  return `${name} נשמרה`;
+}
+
 /** `href` with a `from` query so the target screen knows where to return. */
 export function withFrom(href: string, from: string): string {
   const safe = safeFrom(from);

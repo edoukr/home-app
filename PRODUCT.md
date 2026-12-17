@@ -134,6 +134,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   project page asks "כמה שילמנו?" (prefilled with the price) with "שמירה" / "רק לסמן". Saving logs an expense in
   משרד (category בית, note "פרויקט: <name> · <item>") and the item's price becomes what was paid. "רק לסמן" logs
   nothing. Unticking removes that expense. Never logged silently (rule 8). Typed project costs: not yet.
+- **After saving a chore** (Edo, 2026-12-16, #965, option A): the list scrolls to the saved row, marks it for a
+  moment, and shows the dark toast "<name> נשמרה" (no "בטל"; closes by itself or with ✕). Saved from today's empty
+  state, the toast shows on /chores. The toast never says who saved (rule 2).
 - **Home "last expense" line** (Edo, 2026-12-16, #957, option A): never shows who paid (rule 4). With a note:
   "אחרונה: <note> ₪84.50 · <category> · היום"; without: "אחרונה: מכולת ₪84.50 · היום".
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
