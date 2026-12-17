@@ -680,12 +680,26 @@ export type ProjectSummary = {
   spent: number;
 };
 
-/** All projects, split active/done, each with its open counts. */
-export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSummary[]; done: ProjectSummary[] }> {
-  const [all, allItems, allCosts] = await Promise.all([listProjects(db), items(db).list(), costs(db).list()]);
+/**
+ * All projects, split active/done, each with its open counts. `all` is every project (one read).
+ * Items and costs are read only for open projects; done ones get empty counts and no spent.
+ */
+export async function loadProjectSummaries(
+  db: Db,
+): Promise<{ active: ProjectSummary[]; done: ProjectSummary[]; all: Project[] }> {
+  const all = await listProjects(db);
+  const { active, done } = splitProjects(all);
+  const data = new Map<string, { own: ProjectItem[]; typed: ProjectCost[] }>();
+  await Promise.all(
+    active.map(async (project) => {
+      const where = [{ field: "projectId", op: "==" as const, value: project.id }];
+      const [own, typed] = await Promise.all([items(db).list({ where }), costs(db).list({ where })]);
+      data.set(project.id, { own: own.map(withStore), typed });
+    }),
+  );
+  const dataOf = (project: Project) => data.get(project.id) ?? { own: [], typed: [] };
   const summary = (project: Project): ProjectSummary => {
-    const own = allItems.map(withStore).filter((i) => i.projectId === project.id);
-    const typed = allCosts.filter((c) => c.projectId === project.id);
+    const { own, typed } = dataOf(project);
     return {
       project,
       counts: countItems(own),
@@ -695,16 +709,11 @@ export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSum
       spent: spentTotal(typed, own),
     };
   };
-  const { active, done } = splitProjects(all);
   const withActivity = active.map((project) => ({
     project,
-    activity: lastActivity(
-      project,
-      allItems.filter((i) => i.projectId === project.id),
-      allCosts.filter((c) => c.projectId === project.id),
-    ),
+    activity: lastActivity(project, dataOf(project).own, dataOf(project).typed),
   }));
-  return { active: sortByActivity(withActivity).map((e) => summary(e.project)), done: done.map(summary) };
+  return { active: sortByActivity(withActivity).map((e) => summary(e.project)), done: done.map(summary), all };
 }
 
 /** Marks the project as touched now, so it rises in the list. Does not change the edit-form version. Skips a missing project. */

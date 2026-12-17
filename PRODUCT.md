@@ -134,6 +134,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   project page asks "כמה שילמנו?" (prefilled with the price) with "שמירה" / "רק לסמן". Saving logs an expense in
   משרד (category בית, note "פרויקט: <name> · <item>") and the item's price becomes what was paid. "רק לסמן" logs
   nothing. Unticking removes that expense. Never logged silently (rule 8). Typed project costs: not yet.
+- **Projects list reads** (Edo, 2026-12-16, #915, option A): `/projects` reads the projects once, and the tasks and
+  costs only of open projects. A done project's card shows its name only (no spent / budget line there); its page
+  still shows everything.
 - **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
