@@ -9,18 +9,6 @@ import { listMonthExpenses, todayIso, type Expense } from "@/lib/expenses";
 import { choresText } from "@/lib/chores";
 import { loadToday } from "@/lib/meal-tasks";
 
-const dateFormat = new Intl.DateTimeFormat("he-IL", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  timeZone: "Asia/Jerusalem",
-});
-
-/** "יום רביעי, 3 בדצמבר" (Asia/Jerusalem). */
-export function dateLine(now: Date): string {
-  return dateFormat.format(now);
-}
-
 /** "₪1,234 החודש", plus a second line with the budget state when a budget is set. */
 export function monthTotalText(expenses: Expense[], budgets: Budgets = {}): string {
   const total = expenses.reduce((t, e) => t + e.amount, 0);
@@ -58,7 +46,6 @@ export function lastExpenseText(
 }
 
 export type HomeInfo = {
-  date: string;
   /** Section slug -> the bold live line under the room title. */
   rooms: Record<string, string>;
   lastExpense?: string;
@@ -93,7 +80,6 @@ export async function loadHomeInfo(
   }
 
   return {
-    date: dateLine(now),
     rooms: {
       work: monthTotalText(monthExpenses, budgets),
       kitchen: missingItemsText(kitchenLines(sections), pantry.length),

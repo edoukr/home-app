@@ -52,8 +52,7 @@ export default async function Home({ searchParams }: Props) {
 
   return (
     <main>
-      <h1 className="greeting">{name ? `היי ${name}` : "היי"}</h1>
-      <p className="home-date" data-testid="home-date">{info.date}</p>
+      <h1 className="greeting" data-testid="home-greeting">{name ? `היי ${name}` : "היי"}</h1>
       {/* What needs you comes first, above the rooms. */}
       {pending > 0 && (
         <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">

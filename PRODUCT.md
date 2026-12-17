@@ -46,6 +46,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - **Less text.** If the screen already shows it, don't write it. No subtitles under titles, no hint
   lines ("לחצו ותגידו..."), no counts nobody acts on (how many projects, how many done). Dates are
   "היום" / "אתמול" / "יום ד׳", not the full date with the day name. (2026-12-12)
+- **Home screen top** (Edo, 2026-12-16, #1009, option A): "היי <שם>" is the page title; there is no date line
+  under it (the phone shows the date). The floor plan and the three quick buttons sit higher.
 - **One layout for every room page**, top to bottom (2026-12-12):
   1. Band in the room's paint, 72px: the room name only, and a "⋯" button at its inline-end.
   2. Tabs right under the band (when the room has tabs).

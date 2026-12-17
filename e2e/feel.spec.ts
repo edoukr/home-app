@@ -64,7 +64,7 @@ test("home opens at once from a room, rooms and numbers already there", async ({
   await page.waitForLoadState("networkidle");
   await hold(page, /localhost:\d+\/(\?|$)/);
   await home.click();
-  await expect(page.getByTestId("home-date")).toBeVisible({ timeout: 500 });
+  await expect(page.getByTestId("home-greeting")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("route-loading")).toHaveCount(0);
 });
 

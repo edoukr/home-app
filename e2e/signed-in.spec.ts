@@ -108,7 +108,8 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await expect(page).toHaveURL(/\/expenses$/);
 
   await page.goto("/");
-  await expect(page.getByTestId("home-date")).toHaveText(/^יום .+, \d{1,2} ב/);
+  await expect(page.getByTestId("home-greeting")).toBeVisible();
+  await expect(page.getByTestId("home-date")).toHaveCount(0);
   await expect(page.locator(".room-work .room-live")).toContainText("החודש");
   await expect(page.locator(".room-kitchen .room-live")).toHaveText(/במלאי|להיגמר|חסר/);
   await expect(page.getByTestId("last-expense")).toContainText("אחרונה: חניה בבית ₪12 · רכב · היום");
