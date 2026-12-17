@@ -16,7 +16,9 @@ import {
   OTHER_AREA,
   runUsageSheet,
   SHEET_NAME,
+  SHEET_RUN_TEXT,
   writeSheet,
+  writeUsageSheetNow,
   type Tab,
 } from "./usage-sheet";
 
@@ -265,5 +267,18 @@ describe("runUsageSheet", () => {
     expect(log).toHaveBeenLastCalledWith("usage-sheet: could not write", "google api 403");
     expect(await runUsageSheet(createMemoryDb(), NOW, env, vi.fn(() => Promise.reject("boom")))).toBe(false);
     expect(log).toHaveBeenLastCalledWith("usage-sheet: could not write", "unknown");
+  });
+});
+
+describe("writeUsageSheetNow", () => {
+  it("says what happened", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const env = { K_SERVICE: "home-app" };
+    expect(await writeUsageSheetNow(createMemoryDb(), NOW, {}, vi.fn())).toBe("skipped");
+    expect(await writeUsageSheetNow(createMemoryDb())).toBe("skipped");
+    expect(await writeUsageSheetNow(createMemoryDb(), NOW, env, google({ files: [{ id: "S1" }] }).fetchFn)).toBe("ok");
+    expect(await writeUsageSheetNow(createMemoryDb(), NOW, env, google().fetchFn)).toBe("no-sheet");
+    expect(await writeUsageSheetNow(createMemoryDb(), NOW, env, google({ fail: "/drive/" }).fetchFn)).toBe("error");
+    expect(Object.keys(SHEET_RUN_TEXT).sort()).toEqual(["error", "no-sheet", "ok", "skipped"]);
   });
 });

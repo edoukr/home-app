@@ -19,6 +19,8 @@ import { durationText, loadMeasures, percentText } from "@/lib/measures";
 import { todayIso } from "@/lib/expenses";
 import { dayHeading } from "@/lib/sync-history";
 import { failuresText, loadUsageView, runsText } from "@/lib/usage";
+import { SHEET_NAME } from "@/lib/usage-sheet";
+import { SheetButton } from "./sheet-button";
 
 type Props = { searchParams: Promise<{ period?: string }> };
 
@@ -225,6 +227,14 @@ export default async function MonitoringPage({ searchParams }: Props) {
         ) : (
           <p className="mon-note">אף אחד לא יצא מדף בחזרה תוך 5 שניות</p>
         )}
+      </section>
+
+      <h2 className="section-title">גיליון שימוש</h2>
+      <section className="mon-usage" data-testid="usage-sheet">
+        <p className="mon-note">
+          כל לילה ב־03:00 האפליקציה כותבת סיכום שימוש לגיליון <bdi>{SHEET_NAME}</bdi>.
+        </p>
+        <SheetButton />
       </section>
     </main>
   );

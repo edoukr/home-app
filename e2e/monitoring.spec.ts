@@ -78,3 +78,12 @@ test("partner can open monitoring", async ({ page }) => {
   await page.goto("/settings/monitoring");
   await expect(page).toHaveURL(/\/settings\/monitoring$/);
 });
+
+test("the usage sheet can be written now from monitoring", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/monitoring");
+  await expect(page.getByTestId("usage-sheet")).toContainText("כל לילה ב־03:00");
+  await page.getByTestId("usage-sheet-now").click();
+  // Outside Cloud Run the sheet is not written.
+  await expect(page.getByRole("status").filter({ hasText: "רק כשהאפליקציה רצה בשרת" })).toBeVisible();
+});

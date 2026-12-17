@@ -94,7 +94,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   is not in the repo). Tabs: כללי (when written, how much data), אזורים and דפים (visits in 7/30/90 days, last
   visit, quick backs), נתונים (how many of each thing, last change, changes in 30 days). House totals only:
   no names, no split by person, no bank amounts or transactions (rules 3 and 4). It is a tool for this
-  stage of building, not a feature of the app.
+  stage of building, not a feature of the app. ניהול → ניטור has "עדכן את הגיליון עכשיו" to write it at once
+  (Edo, 2026-12-17, #1192).
 - A proposal that breaks a rule in this file is not proposed. If an agent thinks a rule
   should change, that is its own deck section: "change rule N", with the reasons.
 - Research first: look at how leading apps solve it, then adapt to Edo and Dafna.
