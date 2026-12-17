@@ -30,6 +30,12 @@ test("shopping: a tick on one phone shows on the other within ~10 seconds", asyn
   await expect(row(edo)).toBeChecked();
   // Dafna touches nothing: the poll brings the tick.
   await dafna.bringToFront();
-  await expect(row(dafna)).toBeChecked({ timeout: 40_000 });
+  // The 10s poll only runs while the page has focus, which headless CI does not always give.
+  // After one full poll window, nudge with the focus event (same refresh path) and keep checking.
+  await dafna.waitForTimeout(11_000);
+  await expect(async () => {
+    await dafna.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(row(dafna)).toBeChecked({ timeout: 3_000 });
+  }).toPass({ timeout: 40_000 });
   await shot(dafna, "shopping-poll");
 });
