@@ -88,6 +88,13 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   A card picked on this visit stays in view until the filter changes. Besides the options, a proposal
   can be answered in words ("לענות במילים"): that counts as a decision like an option (approved, Edo's
   words go on the issue, the dev agent builds what he wrote), and can change until the build starts.
+- **Nightly usage sheet** (Edo, 2026-12-17, #1190): for the product-discovery interview about weak areas,
+  which runs with Claude outside the app, the app writes a usage summary every night at 03:00 to a Google
+  Sheet in Edo's Drive, "home-app — סיכום שימוש", found by name among the files shared with the app (its id
+  is not in the repo). Tabs: כללי (when written, how much data), אזורים and דפים (visits in 7/30/90 days, last
+  visit, quick backs), נתונים (how many of each thing, last change, changes in 30 days). House totals only:
+  no names, no split by person, no bank amounts or transactions (rules 3 and 4). It is a tool for this
+  stage of building, not a feature of the app.
 - A proposal that breaks a rule in this file is not proposed. If an agent thinks a rule
   should change, that is its own deck section: "change rule N", with the reasons.
 - Research first: look at how leading apps solve it, then adapt to Edo and Dafna.

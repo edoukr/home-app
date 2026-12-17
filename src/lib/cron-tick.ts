@@ -2,6 +2,7 @@
 // so the tick starts the build queue every time and the timed workflows when they are due.
 import type { Db } from "@/lib/db";
 import { dispatchWorkflow, type DispatchResult } from "@/lib/github-dispatch";
+import { runUsageSheet } from "@/lib/usage-sheet";
 
 type Env = Record<string, string | undefined>;
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -29,6 +30,14 @@ export const SLOTS: Slot[] = [
   { workflow: "claude-sre.yml", hour: 7, minute: 0 },
   { workflow: "claude-product.yml", hour: 8, minute: 0, weekday: 0 },
   { workflow: "notify.yml", hour: 20, minute: 0 }, // workflow_dispatch runs the daily summary
+];
+
+/** A job the app runs itself in the tick. `workflow` is its name (no .yml). Returns true when done. */
+export type AppJob = Slot & { run: (db: Db, now: Date, env: Env, fetchFn: FetchFn) => Promise<boolean> };
+
+export const APP_JOBS: AppJob[] = [
+  // Nightly usage summary to Edo's Google Sheet (2026-12-17).
+  { workflow: "usage-sheet", hour: 3, minute: 0, run: runUsageSheet },
 ];
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -88,23 +97,30 @@ export type TickResult = {
   failed: string[];
 };
 
-/** One tick: always start the queue; start each due workflow once per slot. */
+/** One tick: always start the queue; start each due workflow and run each due app job once per slot. */
 export async function runTick(
   db: Db,
   now: Date = new Date(),
   env: Env = process.env,
   fetchFn: FetchFn = fetch,
+  jobs: AppJob[] = APP_JOBS,
 ): Promise<TickResult> {
   const markers = db.repo<Marker>(MARKER_COLLECTION);
   const queue = await dispatchWorkflow(QUEUE_WORKFLOW, undefined, env, fetchFn);
   const fired: string[] = [];
   const failed: string[] = [];
-  for (const slot of dueSlots(now)) {
+  const due = [
+    ...dueSlots(now).map((slot) => ({ id: slot.id, run: async () => (await dispatchWorkflow(slot.workflow, undefined, env, fetchFn)) === "ok" })),
+    ...dueSlots(now, jobs).map((slot) => {
+      const job = jobs.find((j) => j.workflow === slot.workflow)!;
+      return { id: slot.id, run: () => job.run(db, now, env, fetchFn) };
+    }),
+  ];
+  for (const slot of due) {
     if (await markers.get(slot.id)) continue;
     // Mark first so a retried or overlapping tick does not fire it twice.
     await markers.set(slot.id, { at: now.toISOString() });
-    const result = await dispatchWorkflow(slot.workflow, undefined, env, fetchFn);
-    if (result === "ok") {
+    if (await slot.run()) {
       fired.push(slot.id);
     } else {
       await markers.delete(slot.id); // the next tick tries again
