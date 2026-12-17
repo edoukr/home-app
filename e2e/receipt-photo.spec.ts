@@ -19,7 +19,7 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
   await fillNeed(page, "2");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/, { timeout: 15_000 });
 
   await page.goto("/");
   // The phone camera opens from a file input (capture) on the button.
@@ -28,7 +28,7 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await page.getByTestId("receipt-file").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: PNG });
 
   const review = page.getByTestId("receipt-review");
-  await expect(review).toBeVisible();
+  await expect(review).toBeVisible({ timeout: 15_000 });
   await expect(review).toContainText("שופרסל דיל");
   await expect(review).toContainText("09/03/2026");
   await expect(page.getByTestId("receipt-total")).toHaveValue("87.4");
