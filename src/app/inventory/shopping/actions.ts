@@ -7,6 +7,12 @@ import { getDb } from "@/lib/db";
 import { addToShopping, finishShopping, saveBoughtToPantry, setLineChecked, undoFinish, type AddResult, type FinishResult } from "@/lib/shopping";
 import { loadMyName } from "@/lib/users";
 
+/** Only the pages that show a shopping change, not the whole layout: each extra page is a background render. */
+function refreshShopping(withExpenses = false) {
+  for (const path of ["/inventory/shopping", "/inventory", "/"]) revalidatePath(path);
+  if (withExpenses) revalidatePath("/expenses", "layout");
+}
+
 async function email(): Promise<string> {
   const me = (await auth())?.user?.email;
   if (!me) redirect("/login");
@@ -17,7 +23,8 @@ async function email(): Promise<string> {
 export async function checkLineAction(key: string, checked: boolean) {
   const me = await email();
   await setLineChecked(getDb(), key, checked, me);
-  revalidatePath("/", "layout");
+  // A tick shows only on the shopping page.
+  revalidatePath("/inventory/shopping");
 }
 
 /** The add box: a pantry name bumps that item, anything else is a one-off line. */
@@ -25,7 +32,7 @@ export async function addLineAction(name: string): Promise<AddResult> {
   const user = (await auth())?.user;
   if (!user?.email) redirect("/login");
   const result = await addToShopping(getDb(), name, await loadMyName(getDb(), user.email, user.name), new Date(), user.email);
-  if (result.ok) revalidatePath("/", "layout");
+  if (result.ok) refreshShopping();
   return result;
 }
 
@@ -33,7 +40,7 @@ export async function addLineAction(name: string): Promise<AddResult> {
 export async function finishAction(storeId: string, amount: string): Promise<FinishResult> {
   const me = await email();
   const result = await finishShopping(getDb(), { storeId, amount, paidBy: me });
-  if (result.ok) revalidatePath("/", "layout");
+  if (result.ok) refreshShopping(true);
   return result;
 }
 
@@ -42,7 +49,7 @@ export async function saveBoughtAction(names: string[]): Promise<number> {
   const user = (await auth())?.user;
   if (!user?.email) redirect("/login");
   const saved = await saveBoughtToPantry(getDb(), names, await loadMyName(getDb(), user.email, user.name), user.email);
-  revalidatePath("/", "layout");
+  refreshShopping();
   return saved;
 }
 
@@ -50,5 +57,5 @@ export async function saveBoughtAction(names: string[]): Promise<number> {
 export async function undoAction(undoId: string) {
   const me = await email();
   await undoFinish(getDb(), undoId, me);
-  revalidatePath("/", "layout");
+  refreshShopping(true);
 }
