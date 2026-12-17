@@ -69,15 +69,44 @@ test("its own room from the plan; band, scenes, map and room list", async ({ pag
   await expect(mapRoom(page, "kitchen")).toHaveAttribute("data-paint", "off");
   await expect(mapRoom(page, "bedroom")).toHaveAttribute("data-paint", "off");
   await expect(mapRoom(page, "office")).toHaveAttribute("data-paint", "plain");
-  await expect(mapRoom(page, "living")).toContainText("24°");
+  // The room's own temperature and humidity (from its AC), whether the AC is on or not.
+  await expect(mapRoom(page, "living")).toContainText("17° · 48%");
+  await expect(mapRoom(page, "bedroom")).toContainText("15.5°");
 
   // The list is painted the same way, with a small line.
   const rows = page.getByTestId("room-row");
   await expect(rows.filter({ hasText: /^סלון/ })).toHaveAttribute("data-paint", "dim");
   await expect(rows.filter({ hasText: /^סלון/ })).toContainText("1 מתוך 3 אורות דולקים · מזגן 24°");
+  await expect(rows.filter({ hasText: /^סלון/ }).getByTestId("room-climate")).toHaveText("17° · 48%");
+  await expect(rows.filter({ hasText: /^מטבח/ }).getByTestId("room-climate")).toHaveCount(0);
+
+  // The internet, from the speed test in Home Assistant.
+  await expect(page.getByTestId("internet-row")).toContainText("אינטרנט");
+  await expect(page.getByTestId("internet-row")).toContainText("הורדה 482 Mbps · העלאה 95 Mbps");
+  await expect(page.getByTestId("internet-row")).toContainText("מהיר מאוד");
   await expect(rows.filter({ hasText: /^מטבח/ })).toContainText("אור כבוי");
   await expect(rows.filter({ hasText: /^עוד/ })).toHaveAttribute("data-paint", "bright");
   await shot(page, "smart-home");
+});
+
+test("a room's sheet and the internet sheet show their readings", async ({ page }) => {
+  await page.goto("/smart-home");
+  await openRoom(page, "סלון");
+  const measures = sheet(page).getByTestId("measure");
+  await expect(measures).toHaveText(["טמפרטורה17°", "לחות48%", "צריכת חשמל450 W"]);
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("internet-row").click();
+  const net = page.getByTestId("internet-sheet");
+  await expect(net.getByRole("heading", { name: "אינטרנט", level: 2 })).toBeVisible();
+  await expect(net.getByTestId("measure")).toHaveText([
+    "איכותמהיר מאוד",
+    "הורדה482 Mbps",
+    "העלאה95 Mbps",
+    "פינג7 ms",
+    /^נבדק\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/,
+  ]);
+  await shot(page, "smart-home-internet");
 });
 
 test("a tap on a room switches all its lights; a tap again switches them off", async ({ page }) => {

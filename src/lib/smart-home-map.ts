@@ -9,7 +9,7 @@ import type { Db, Doc } from "@/lib/db";
 import { centroid } from "@/lib/house/geometry";
 import { validateHouse, wallThickness, type House, type Point } from "@/lib/house/model";
 import { TEST_PLAN } from "@/lib/house/test-plan";
-import type { AcView, Command, RoomView } from "@/lib/smart-home";
+import type { Command, RoomView } from "@/lib/smart-home";
 
 // ---------- Room paint ----------
 
@@ -37,11 +37,6 @@ export function roomToggleCommands(room: Pick<RoomView, "lights">): Command[] {
 /** True when the room has a light that can be switched, so a tap on it does something. */
 export function roomTappable(room: Pick<RoomView, "lights">): boolean {
   return room.lights.some((l) => l.available);
-}
-
-/** "24°" for each AC that is on and has a target; the small line inside the room on the map. */
-export function acTemps(acs: readonly Pick<AcView, "on" | "target">[], format: (v: number) => string): string[] {
-  return acs.filter((a) => a.on && a.target !== null).map((a) => format(a.target!));
 }
 
 /** "אור אחד", "3 אורות", with the ones that are on: "2 מתוך 3 אורות". */
