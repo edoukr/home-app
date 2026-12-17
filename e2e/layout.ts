@@ -120,4 +120,27 @@ export async function checkLayout(page: Page): Promise<void> {
   if (problems.length > 0) {
     throw new Error(`Layout problems on ${new URL(page.url()).pathname}:\n- ${problems.join("\n- ")}`);
   }
+  await checkLines(page);
+}
+
+/**
+ * Rows built with `<Line>` ("name · price", src/app/user-text.tsx): on one visual line, the parts
+ * must come in logical order, right to left. A name ending in English or digits must not swap
+ * with the price ("נורות ₪30 · LED").
+ */
+export async function checkLines(page: Page): Promise<void> {
+  const bad = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const line of document.querySelectorAll("[data-line]")) {
+      const parts = [...line.querySelectorAll("bdi")].map((b) => ({ text: b.textContent ?? "", r: b.getBoundingClientRect() }));
+      for (let i = 1; i < parts.length; i++) {
+        const a = parts[i - 1].r;
+        const b = parts[i].r;
+        if (a.width === 0 || b.width === 0 || Math.abs(a.top - b.top) > a.height) continue; // hidden, or wrapped
+        if (b.right > a.left + 1) out.push(`"${parts[i - 1].text}" and "${parts[i].text}" are in the wrong order`);
+      }
+    }
+    return out;
+  });
+  if (bad.length > 0) throw new Error(`Bidi problems on ${new URL(page.url()).pathname}:\n- ${bad.join("\n- ")}`);
 }

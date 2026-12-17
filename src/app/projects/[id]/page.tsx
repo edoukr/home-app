@@ -53,7 +53,7 @@ import { DeleteWithUndo, UndoHost } from "../undo-host";
 import { ProjectToast } from "../project-toast";
 import { StageButton } from "../stage-button";
 import { SavedToast } from "../saved-toast";
-import { NameAndPrice } from "../name-and-price";
+import { Line } from "../../user-text";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
 function List({
@@ -195,14 +195,14 @@ function Budget({ projectId, budget, costs, items, finished }: { projectId: stri
             const line = `${c.text} · ${formatShekel(c.amount)}`;
             return (
               <li key={c.id}>
-                <span className="todo-text"><NameAndPrice name={c.text} price={formatShekel(c.amount)} /></span>
+                <span className="todo-text"><Line parts={[c.text, formatShekel(c.amount)]} /></span>
                 <DeleteWithUndo action={deleteCostAction} kind="cost" fields={{ projectId, id: c.id }} label={`מחיקה: ${line}`} name={c.text} />
               </li>
             );
           })}
           {bought.map((b) => (
             <li key={`bought-${b.id}`} data-testid="bought-cost">
-              <span className="todo-text"><NameAndPrice name={b.text} price={formatShekel(b.amount)} /></span>
+              <span className="todo-text"><Line parts={[b.text, formatShekel(b.amount)]} /></span>
               <small className="todo-store">מהרשימה</small>
             </li>
           ))}

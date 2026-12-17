@@ -21,6 +21,7 @@ import {
   isKind,
   isStatus,
   itemLine,
+  itemParts,
   typedItemLine,
   typedPriceLabel,
   priceLabel,
@@ -208,6 +209,8 @@ describe("counts and totals", () => {
     expect(itemLine({ text: "צבע", price: null })).toBe("צבע");
     expect(itemLine({ text: "צבע", price: 12050 })).toBe("צבע · ₪120.50");
     expect(typedItemLine("צבע", "")).toBe("צבע");
+    expect(itemParts({ text: "נורות LED", price: 3000 })).toEqual(["נורות LED", "₪30"]);
+    expect(itemParts({ text: "אריחים 60x60", price: null })).toEqual(["אריחים 60x60"]);
   });
 
   it.each([
