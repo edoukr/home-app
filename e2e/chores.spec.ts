@@ -327,10 +327,28 @@ test("chores: order day card shows the list, then saves one expense per store", 
     // The typed text stays so one digit can be fixed.
     await expect(sheet.getByLabel(`${shop} (₪)`)).toHaveValue("abc");
     await sheet.getByLabel(`${shop} (₪)`).fill("1234.50");
-    await shot(page, "chores-order");
     await sheet.getByRole("button", { name: "שמירה" }).click();
     await expect(card).toHaveAttribute("data-done", "true");
     await expect(sheet).toHaveCount(0);
+
+    // The dark toast names the amount; "בטל" brings the card back and deletes the expense.
+    const toast = page.locator(".toast");
+    await expect(toast).toContainText("נרשמה הוצאה ₪1,234.50");
+    const undoOrder = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores"));
+    await toast.getByRole("button", { name: "בטל" }).click();
+    await undoOrder;
+    await expect(card).toHaveAttribute("data-done", "false");
+    await page.goto("/expenses?month=2026-12");
+    await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${shop}: ${rice}` })).toHaveCount(0);
+
+    // Order again: this one stays.
+    await page.goto("/chores");
+    await page.getByRole("button", { name: "סימון כבוצע: הזמנת סופר" }).click();
+    await sheet.getByLabel(`${shop} (₪)`).fill("1234.50");
+    await sheet.getByRole("button", { name: "שמירה" }).click();
+    await expect(card).toHaveAttribute("data-done", "true");
+    await expect(toast).toContainText("נרשמה הוצאה ₪1,234.50");
+    await shot(page, "chores-order");
 
     // Still done after a reload, and the expense is there for the store that was paid.
     await page.reload();

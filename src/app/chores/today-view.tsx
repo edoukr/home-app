@@ -56,7 +56,7 @@ function Card({
 }
 
 /** The order day card: flat ochre, the list one tap away, and the sheet after ordering. */
-function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; onOrdered: () => void }) {
+function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; onOrdered: (logId: string | null, total: number) => void }) {
   const [open, setOpen] = useState(false);
   const order = card.order!;
   const [pending, startTransition] = useTransition();
@@ -65,7 +65,7 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
     if (order.count > 0) return setOpen(true);
     startTransition(async () => {
       const result = await orderAction(card.id, {});
-      if (result.ok) onOrdered();
+      if (result.ok) onOrdered(result.logId, result.total);
     });
   }
   return (
@@ -97,9 +97,9 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
             choreId={card.id}
             stores={order.stores}
             onCancel={() => setOpen(false)}
-            onDone={() => {
+            onDone={(result) => {
               setOpen(false);
-              onOrdered();
+              onOrdered(result.logId, result.total);
             }}
           />
         </div>
@@ -125,8 +125,11 @@ export function TodayView({
   idleText: string;
   bonus?: ChoreRow;
 }) {
-  const { overrides, hidden, done, skip, undone, reset, toastView } = useDone(allCards.map((c) => c.id).join(","));
   const [ordered, setOrdered] = useState<string | null>(null);
+  const { overrides, hidden, done, ordered: showOrdered, skip, undone, reset, toastView } = useDone(
+    allCards.map((c) => c.id).join(","),
+    () => setOrdered(null),
+  );
   const isDone = (c: TodayCard) => c.id === ordered || (overrides[c.id] ?? c.done);
   // A tap changes the card, never where it sits, until you leave: the server's new order is ignored.
   const [order, setOrder] = useState(() => allCards.map((c) => c.id));
@@ -138,7 +141,7 @@ export function TodayView({
 
   const statusLine = cards.length === 0 ? idleText : more === 0 ? "הכול נקי להיום" : "";
   // A chore ticked on a card shows once, on the card. The list is only for ticks from elsewhere.
-  // The order card has no undo of its own (it records expenses), so its log keeps the list's "ביטול".
+  // The order card's toast has its own "בטל" (it removes the log and expenses); its log also keeps the list's "ביטול".
   const onCard = new Set(allCards.filter((c) => !c.order).map((c) => c.id));
   const offCard = doneToday.filter((l) => !onCard.has(l.choreId));
 
@@ -152,7 +155,10 @@ export function TodayView({
         <ul className="chore-cards" data-testid="chore-cards">
           {cards.map((c) =>
             c.order ? (
-              <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
+              <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={(logId, total) => {
+                  setOrdered(c.id);
+                  showOrdered(c.id, c.name, logId, total);
+                }} />
             ) : (
             <Card
               key={c.id}

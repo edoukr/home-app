@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { amountLabel, type OrderStore } from "@/lib/order-day";
-import { orderAction } from "./actions";
+import { orderAction, type OrderState } from "./actions";
 
 /** After the order: one amount per store, saved as one expense each. A store with mail receipts can stay empty. */
 export function OrderSheet({
@@ -13,7 +13,7 @@ export function OrderSheet({
 }: {
   choreId: string;
   stores: OrderStore[];
-  onDone: () => void;
+  onDone: (result: Extract<OrderState, { ok: true }>) => void;
   onCancel: () => void;
 }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -22,7 +22,7 @@ export function OrderSheet({
   function send(amounts: Record<string, string>) {
     startTransition(async () => {
       const result = await orderAction(choreId, amounts);
-      if (result.ok) onDone();
+      if (result.ok) onDone(result);
       else setErrors(result.errors);
     });
   }

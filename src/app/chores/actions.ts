@@ -110,7 +110,7 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
   return { errors: result.errors, values };
 }
 
-export type OrderState = { ok: true } | { ok: false; errors: Record<string, string> };
+export type OrderState = { ok: true; logId: string | null; total: number } | { ok: false; errors: Record<string, string> };
 
 /** "הוזמן": one expense per store with an amount, then the order chore is done. */
 export async function orderAction(choreId: string, amounts: Record<string, string>): Promise<OrderState> {
@@ -120,7 +120,7 @@ export async function orderAction(choreId: string, amounts: Record<string, strin
   const result = await saveOrder(getDb(), choreId, by, clean);
   if (result.ok || "notFound" in result) {
     revalidatePath("/", "layout");
-    return { ok: true };
+    return { ok: true, logId: "logId" in result ? result.logId : null, total: "total" in result ? result.total : 0 };
   }
   return { ok: false, errors: result.errors };
 }

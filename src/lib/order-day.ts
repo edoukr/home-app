@@ -1,5 +1,6 @@
 import { clock, dayOf, getChore, linkExpenses, logOnDay, markDone } from "@/lib/chores";
 import type { Db } from "@/lib/db";
+import { formatShekel } from "@/lib/expense-month";
 import { addExpense, validateExpense } from "@/lib/expenses";
 import { ERRORS, expenseNote, linesCategory, loadSections, sectionLines } from "@/lib/shopping";
 import { listStores } from "@/lib/stores";
@@ -21,6 +22,11 @@ export type OrderInfo = {
   text: string;
   stores: OrderStore[];
 };
+
+/** The toast after saving the order: the amount written to משרד, or just "done" when nothing was written. `total` is in agorot. */
+export function orderToastText(total: number): string {
+  return total > 0 ? `נרשמה הוצאה ${formatShekel(total)}` : "הזמנת סופר ✓";
+}
 
 /** "5 מוצרים ברשימה" (the card title already says it is order day). */
 export function orderText(count: number): string {
@@ -48,7 +54,8 @@ export async function loadOrder(db: Db): Promise<OrderInfo> {
 }
 
 export type OrderResult =
-  | { ok: true; expenses: number }
+  /** `logId` is the order's log (for "בטל"), null when ordered already; `total` is in agorot. */
+  | { ok: true; expenses: number; logId: string | null; total: number }
   | { ok: false; notFound: true }
   | { ok: false; errors: Record<string, string> };
 
@@ -67,7 +74,7 @@ export async function saveOrder(
   const chore = await getChore(db, choreId);
   if (chore?.kind !== "order") return { ok: false, notFound: true };
   // Ordered already today: nothing more to save (undo it first to order again).
-  if (await logOnDay(db, choreId, dayOf(now))) return { ok: true, expenses: 0 };
+  if (await logOnDay(db, choreId, dayOf(now))) return { ok: true, expenses: 0, logId: null, total: 0 };
 
   const sections = await loadSections(db);
   const date = new Date(now);
@@ -88,12 +95,15 @@ export async function saveOrder(
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const expenseIds: string[] = [];
+  let total = 0;
   for (const input of inputs) {
     const added = await addExpense(db, paidBy, input, date);
     // The amount was checked above, so this always saves.
-    expenseIds.push((added as Extract<typeof added, { ok: true }>).expense.id);
+    const { expense } = added as Extract<typeof added, { ok: true }>;
+    expenseIds.push(expense.id);
+    total += expense.amount;
   }
   const done = await markDone(db, choreId, paidBy, now);
   await linkExpenses(db, done!.logId, expenseIds);
-  return { ok: true, expenses: inputs.length };
+  return { ok: true, expenses: inputs.length, logId: done!.logId, total };
 }
