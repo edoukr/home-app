@@ -137,6 +137,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **After saving a chore** (Edo, 2026-12-16, #965, option A): the list scrolls to the saved row, marks it for a
   moment, and shows the dark toast "<name> נשמרה" (no "בטל"; closes by itself or with ✕). Saved from today's empty
   state, the toast shows on /chores. The toast never says who saved (rule 2).
+- **One chore per name** (Edo, 2026-12-16, #982, option A): the chore form (new and edit) refuses a name that matches
+  another chore after trim and space collapse. The error sits under the name: "כלים כבר במטלות · לפתוח ←", and
+  "לפתוח ←" opens that chore's edit page. No "save anyway". Meal task cards keep "same name = same task".
 - **Fewer background loads on chores** (Edo, 2026-12-16, #966, option A): the week-strip links and "הפסקה" on /chores
   are not prefetched, and a tick, undo or skip refreshes only the chore pages and the home tile, never the whole layout.
 - **Home "last expense" line** (Edo, 2026-12-16, #957, option A): never shows who paid (rule 4). With a note:

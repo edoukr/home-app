@@ -18,6 +18,7 @@ import {
   undoToday,
   unskip,
   updateChore,
+  type ChoreDuplicate,
   type ChoreField,
   type DoneResult,
 } from "@/lib/chores";
@@ -28,6 +29,8 @@ import { saveOrder } from "@/lib/order-day";
 
 export type ChoreFormState = {
   errors?: Partial<Record<ChoreField, string>>;
+  /** The chore that already has this name: the form links to it. */
+  duplicate?: ChoreDuplicate;
   /** Echoed back so a failed submit keeps what was typed. */
   values?: Record<string, string>;
 };
@@ -107,7 +110,7 @@ export async function saveChore(_prev: ChoreFormState, formData: FormData): Prom
     revalidatePath("/", "layout");
     redirect(withSaved(to, result.chore.id), RedirectType.replace);
   }
-  return { errors: result.errors, values };
+  return { errors: result.errors, values, ...("duplicate" in result && result.duplicate ? { duplicate: result.duplicate } : {}) };
 }
 
 export type OrderState = { ok: true } | { ok: false; errors: Record<string, string> };

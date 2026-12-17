@@ -807,8 +807,33 @@ export async function markDoneOn(db: Db, id: string, day: string, by: string, no
 
 export type SaveResult =
   | { ok: true; chore: Chore }
-  | { ok: false; errors: ChoreErrors }
+  | { ok: false; errors: ChoreErrors; duplicate?: ChoreDuplicate }
   | { ok: false; notFound: true };
+
+/** The chore that already has the typed name. */
+export type ChoreDuplicate = { id: string; name: string };
+
+/** A name for comparing: trimmed, inner runs of spaces collapsed, lower case for Latin. */
+export function normalizeChoreName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** "כלים כבר במטלות". */
+export function choreDuplicateText(name: string): string {
+  return `${normalizeChoreName(name)} כבר במטלות`;
+}
+
+/** The other chore with this name, if any. When editing, `exceptId` is the chore itself. */
+export function findChoreDuplicate(chores: readonly Chore[], name: string, exceptId = ""): ChoreDuplicate | undefined {
+  const key = normalizeChoreName(name);
+  const found = key ? chores.find((c) => c.id !== exceptId && normalizeChoreName(c.name) === key) : undefined;
+  return found && { id: found.id, name: found.name };
+}
+
+async function duplicateResult(db: Db, name: string, exceptId = ""): Promise<SaveResult | undefined> {
+  const duplicate = findChoreDuplicate(await choreRepo(db).list(), name, exceptId);
+  return duplicate && { ok: false, errors: { name: choreDuplicateText(name) }, duplicate };
+}
 
 /** "מתי נעשתה לאחרונה?" on a new chore. `never` (the default) is "מזמן": due now, "עוד לא נעשה". */
 export type LastDone = "never" | "today" | "week";
@@ -825,6 +850,8 @@ export function parseLastDone(value: unknown): LastDone {
 export async function addChore(db: Db, input: ChoreInput, now: number = clock(), actor = "", last: LastDone = "never"): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
+  const duplicate = await duplicateResult(db, result.value.name);
+  if (duplicate) return duplicate;
   const lastDoneAt = last === "today" ? now : last === "week" ? now - 7 * DAY_MS : null;
   const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt, createdAt: now });
   await logEvent(db, actor, "add", choreEntity(chore));
@@ -835,6 +862,9 @@ export async function addChore(db: Db, input: ChoreInput, now: number = clock(),
 export async function updateChore(db: Db, id: string, input: ChoreInput, actor = ""): Promise<SaveResult> {
   const result = validateChore(input);
   if (!result.ok) return result;
+  // A chore that is gone says so (below) before its name is compared.
+  const duplicate = (await choreRepo(db).get(id)) && (await duplicateResult(db, result.value.name, id));
+  if (duplicate) return duplicate;
   let before: Chore | undefined;
   const chore = await choreRepo(db).mutate(id, (c) => {
     before = c;
