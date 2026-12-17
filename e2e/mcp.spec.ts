@@ -58,6 +58,6 @@ test("Claude connects after the person approves", async ({ page }) => {
 test("a bad request shows an error and goes nowhere", async ({ page }) => {
   await signIn(page);
   await page.goto("/mcp/authorize?client_id=nope");
-  await expect(page.getByRole("alert")).toContainText("Claude");
+  await expect(page.getByRole("alert").filter({ hasText: "Claude" })).toBeVisible();
   await expect(page.getByRole("button", { name: "לאשר" })).toHaveCount(0);
 });
