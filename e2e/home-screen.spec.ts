@@ -18,15 +18,19 @@ test("home: date, then the floor plan, then the quick buttons two per row; only 
   await page.goto("/");
   await expect(page.getByText("לאיזה חדר נכנסים?")).toHaveCount(0);
   const quick = page.getByTestId("home-quick");
-  const add = (await quick.getByRole("link", { name: "+ הוספת הוצאה" }).boundingBox())!;
-  const list = (await quick.getByRole("link", { name: "רשימת קניות" }).boundingBox())!;
-  const photo = (await page.getByTestId("receipt-button").boundingBox())!;
-  // First row of two side by side, the receipt button alone on the next row.
-  expect(Math.abs(add.y - list.y)).toBeLessThan(2);
-  expect(photo.y).toBeGreaterThan(add.y + add.height);
+  await page.waitForLoadState("networkidle");
+  // Re-read all boxes together until the layout settles (plan/images/fonts can shift it).
+  await expect(async () => {
+    const add = (await quick.getByRole("link", { name: "+ הוספת הוצאה" }).boundingBox())!;
+    const list = (await quick.getByRole("link", { name: "רשימת קניות" }).boundingBox())!;
+    const photo = (await page.getByTestId("receipt-button").boundingBox())!;
+    const plan = (await page.locator(".plan").boundingBox())!;
+    // First row of two side by side, the receipt button alone on the next row.
+    expect(Math.abs(add.y - list.y)).toBeLessThan(2);
+    expect(photo.y).toBeGreaterThan(add.y + add.height);
+    expect(add.y).toBeGreaterThan(plan.y + plan.height);
+  }).toPass({ timeout: 10_000 });
   await expect(page.getByTestId("voice-button")).toHaveCount(0);
-  const plan = (await page.locator(".plan").boundingBox())!;
-  expect(add.y).toBeGreaterThan(plan.y + plan.height);
 
   const footer = page.locator(".home-footer");
   await expect(footer.getByRole("link", { name: "ניהול" })).toBeVisible();
