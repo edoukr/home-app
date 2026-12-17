@@ -3,13 +3,14 @@ import type { HaState } from "./ha";
 import {
   checkedText,
   climateText,
-  internetLine,
+  internetLineMeasures,
   internetView,
   measureOf,
   measureText,
   quality,
   roomKindOf,
   roomMeasures,
+  sheetMeasures,
 } from "./smart-home-readings";
 
 const sensor = (entity_id: string, state: string, attributes: Record<string, unknown> = {}, extra: Partial<HaState> = {}): HaState => ({
@@ -89,6 +90,14 @@ describe("room readings", () => {
     expect(measureText({ kind: "ping", value: 7.4, unit: "ms" })).toBe("7 ms");
   });
 
+  it("shows AC power in the sheet only while it draws some", () => {
+    const t = { kind: "temperature", value: 0 } as const;
+    const off = { kind: "power", value: 0 } as const;
+    const on = { kind: "power", value: 450 } as const;
+    expect(sheetMeasures([t, off])).toEqual([t]);
+    expect(sheetMeasures([t, on])).toEqual([t, on]);
+  });
+
   it("gives a room's climate as one short line", () => {
     expect(
       climateText([
@@ -150,16 +159,11 @@ describe("internet", () => {
   });
 
   it("puts the speeds on the small line, or the ping when there is no speed", () => {
-    expect(
-      internetLine({
-        measures: [
-          { id: "d", kind: "download", value: 482, unit: "Mbit/s" },
-          { id: "u", kind: "upload", value: 95, unit: "Mbit/s" },
-          { id: "p", kind: "ping", value: 7, unit: "ms" },
-        ],
-      }),
-    ).toBe("הורדה 482 Mbps · העלאה 95 Mbps");
-    expect(internetLine({ measures: [{ id: "p", kind: "ping", value: 7, unit: "ms" }] })).toBe("פינג 7 ms");
+    const d = { id: "d", kind: "download", value: 482, unit: "Mbit/s" } as const;
+    const u = { id: "u", kind: "upload", value: 95, unit: "Mbit/s" } as const;
+    const p = { id: "p", kind: "ping", value: 7, unit: "ms" } as const;
+    expect(internetLineMeasures({ measures: [d, u, p] })).toEqual([d, u]);
+    expect(internetLineMeasures({ measures: [p] })).toEqual([p]);
   });
 
   it("says when the test ran, in Jerusalem time", () => {
