@@ -6,7 +6,7 @@ import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
-import { cardLine, deletedProjectName, listProjects, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
+import { cardLine, deletedProjectName, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
 
 function Card({ s }: { s: ProjectSummary }) {
@@ -39,7 +39,7 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ show
   const deletedId = Array.isArray(params.deleted) ? params.deleted[0] : params.deleted;
   const deletedName = deletedId ? await deletedProjectName(db, deletedId) : undefined;
   const now = new Date();
-  const [{ active, done }, all] = await Promise.all([loadProjectSummaries(db), listProjects(db)]);
+  const { active, done, all } = await loadProjectSummaries(db);
   const counts = groupCounts(all, now);
   const shown = group ? filterGroup([...active, ...done], group, now) : undefined;
 
