@@ -45,7 +45,7 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   const partner = await partnerContext.newPage();
   await signIn(partner, "partner@example.com");
   await partner.goto("/");
-  await expect(partner.getByTestId("home-date")).toBeVisible();
+  await expect(partner.getByTestId("home-greeting")).toBeVisible();
   await partnerContext.close();
 
   // The admin adds an expense by hand.

@@ -286,7 +286,7 @@ test("Home: connecting from the line returns home with a note", async ({ page })
   // One-time note: the URL is clean, so reload shows no note.
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
-  await expect(page.getByTestId("home-date")).toBeVisible();
+  await expect(page.getByTestId("home-greeting")).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByTestId("gmail-connect")).toHaveCount(0);
   await page.goto("/settings/gmail");
