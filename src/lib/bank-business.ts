@@ -1,4 +1,4 @@
-import { approveTransaction, businessKey, listPending } from "@/lib/bank-inbox";
+import { approveTransaction, businessKey, getTransaction, listPending, rememberPayer, type InboxChoice } from "@/lib/bank-inbox";
 import type { Db } from "@/lib/db";
 import { isCategory } from "@/lib/expenses";
 import type { BankTransaction } from "@/lib/riseup";
@@ -50,4 +50,20 @@ export async function approveKnown(db: Db, known: string[], now: Date = new Date
     if (choice && (await approveTransaction(db, tx.id, choice.paidBy, choice.category, now)) === "ok") approved++;
   }
   return approved;
+}
+
+/**
+ * Approve the picked rows, each with the category and payer shown on its row, and remember both
+ * like a single approve does. Returns the dates of the ones this call approved.
+ */
+export async function approveChosen(db: Db, choices: InboxChoice[], now: Date = new Date()): Promise<string[]> {
+  const dates: string[] = [];
+  for (const choice of choices) {
+    const tx = await getTransaction(db, choice.id);
+    if (!tx || (await approveTransaction(db, choice.id, choice.paidBy, choice.category, now)) !== "ok") continue;
+    await rememberPayer(db, choice.id, choice.paidBy);
+    await rememberBusiness(db, choice.id, choice.category, choice.paidBy);
+    dates.push(tx.date);
+  }
+  return dates;
 }

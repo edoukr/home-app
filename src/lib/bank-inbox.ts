@@ -126,6 +126,57 @@ export async function unignoreTransaction(db: Db, id: string): Promise<DecisionR
   return restored ? "ok" : "missing";
 }
 
+/** Ignore every pending one of `ids` (each once). Returns the ones this call ignored, in the order asked. */
+export async function ignoreMany(db: Db, ids: string[]): Promise<BankTransaction[]> {
+  const out: BankTransaction[] = [];
+  for (const id of new Set(ids)) {
+    const tx = await claim(db, id, "ignored");
+    if (tx) out.push(tx);
+  }
+  return out;
+}
+
+/** Undo a multi-row "התעלם": every one of `ids` that is still ignored goes back to pending. Returns how many. */
+export async function unignoreMany(db: Db, ids: string[]): Promise<number> {
+  let count = 0;
+  for (const id of new Set(ids)) if ((await unignoreTransaction(db, id)) === "ok") count++;
+  return count;
+}
+
+/** "נבחרו 3 תנועות" above the multi-row buttons. */
+export function pickedText(count: number): string {
+  return count === 1 ? "נבחרה תנועה אחת" : `נבחרו ${count} תנועות`;
+}
+
+/** A picked inbox row: its id with the category and payer shown on it. */
+export type InboxChoice = { id: string; category: string; paidBy: string };
+
+/** The most rows one multi-row decision takes. */
+export const MAX_PICKED = 500;
+
+const okId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200 && !v.includes("/");
+
+/** Picked ids from a client call. Anything odd is dropped; repeats are kept once. */
+export function parsePickedIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter(okId))].slice(0, MAX_PICKED);
+}
+
+/** Picked rows from a client call. Rows with a bad id are dropped; a bad category or payer becomes "". */
+export function parseChoices(raw: unknown): InboxChoice[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: InboxChoice[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const { id, category, paidBy } = item as Record<string, unknown>;
+    if (!okId(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, category: typeof category === "string" ? category : "", paidBy: typeof paidBy === "string" ? paidBy : "" });
+  }
+  return out.slice(0, MAX_PICKED);
+}
+
 /** One transaction by id, for the message after a decision. */
 export function getTransaction(db: Db, id: string): Promise<BankTransaction | undefined> {
   return repoOf(db).get(id);

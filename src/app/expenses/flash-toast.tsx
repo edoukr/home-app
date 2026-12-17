@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FLASH_COOKIE, FLASH_SECONDS, type Flash } from "@/lib/expense-flash";
 import { undoDeleteAction } from "./actions";
-import { undoIgnoreAction } from "./inbox/actions";
+import { undoIgnoreAction, undoIgnoreAllAction } from "./inbox/actions";
 
 /** The dark toast after save, delete, ignore or approve. Gone after 10 seconds, unless it has undo: then it stays until tapped or closed. Mount it with a new `key` per message. */
 export function FlashToast({ flash }: { flash: Flash }) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
-  const { undo, unignore } = flash;
-  const canUndo = Boolean(undo || unignore);
+  const { undo, unignore, unignoreAll } = flash;
+  const canUndo = Boolean(undo || unignore || unignoreAll);
 
   useEffect(() => {
     // Shown once: a reload must not show it again.
@@ -39,6 +39,7 @@ export function FlashToast({ flash }: { flash: Flash }) {
             setOpen(false);
             if (undo) await undoDeleteAction(undo);
             else if (unignore) await undoIgnoreAction(unignore);
+            else if (unignoreAll) await undoIgnoreAllAction(unignoreAll);
             router.refresh();
           }}
         >

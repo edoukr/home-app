@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { businessKey, listPending } from "./bank-inbox";
-import { approveKnown, knownChoice, listKnownPending, loadBusinessChoices, rememberBusiness } from "./bank-business";
+import { approveChosen, approveKnown, knownChoice, listKnownPending, loadBusinessChoices, rememberBusiness } from "./bank-business";
 import { createMemoryDb } from "@/lib/db/memory";
 import type { Expense } from "@/lib/expenses";
 import type { BankTransaction } from "./riseup";
@@ -80,5 +80,35 @@ describe("business memory", () => {
     await rememberBusiness(db, "old", "בית", "edo@x.com");
     await repo.set("bad", tx({ businessName: "x".repeat(300) }));
     expect(await approveKnown(db, PEOPLE, NOW)).toBe(0);
+  });
+});
+
+describe("approving picked rows (#1148)", () => {
+  it("uses each row's category and payer, remembers them, and skips what is gone", async () => {
+    const repo = db.repo<BankTransaction>("bank-transactions");
+    await repo.set("a", tx({ accountNickname: "ויזה" }));
+    await repo.set("b", tx({ businessName: "קפה", date: "2026-11-30" }));
+    await repo.set("bad", tx({ businessName: "x".repeat(300) }));
+    await repo.set("done", tx({ status: "approved" }));
+    const dates = await approveChosen(
+      db,
+      [
+        { id: "a", category: "בית", paidBy: "dafna@x.com" },
+        { id: "b", category: "לא קטגוריה", paidBy: "edo@x.com" },
+        { id: "bad", category: "בית", paidBy: "edo@x.com" },
+        { id: "done", category: "בית", paidBy: "edo@x.com" },
+        { id: "none", category: "בית", paidBy: "edo@x.com" },
+      ],
+      NOW,
+    );
+    expect(dates).toEqual(["2026-12-03", "2026-11-30"]);
+    const expenses = await db.repo<Expense>("expenses").list();
+    expect(expenses.map((e) => [e.note, e.category, e.paidBy]).sort()).toEqual([
+      ["קפה", "מכולת", "edo@x.com"],
+      ["שופרסל", "בית", "dafna@x.com"],
+    ]);
+    expect((await loadBusinessChoices(db))["שופרסל"]).toEqual({ category: "בית", paidBy: "dafna@x.com" });
+    expect((await listPending(db)).map((t) => t.id)).toEqual(["bad"]);
+    expect(await approveChosen(db, [])).toEqual([]);
   });
 });

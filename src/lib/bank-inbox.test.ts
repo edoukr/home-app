@@ -12,6 +12,12 @@ import {
   rememberPayer,
   countPending,
   ignoreTransaction,
+  ignoreMany,
+  unignoreMany,
+  parseChoices,
+  parsePickedIds,
+  pickedText,
+  MAX_PICKED,
   unignoreTransaction,
   getTransaction,
   listPending,
@@ -211,5 +217,48 @@ describe("approve / ignore", () => {
     expect(defaultPayer("v", { v: "she" }, known, "me")).toBe("she");
     expect(defaultPayer("v", { v: "gone" }, known, "me")).toBe("me");
     expect(defaultPayer("w", { v: "she" }, known, "me")).toBe("me");
+  });
+});
+
+describe("picked rows (#1148)", () => {
+  it("ignores several pending ones once each, and undo brings them all back", async () => {
+    const repo = db.repo<BankTransaction>("bank-transactions");
+    await repo.set("a", tx());
+    await repo.set("b", tx({ businessName: "קפה" }));
+    await repo.set("c", tx({ status: "approved" }));
+    const ignored = await ignoreMany(db, ["a", "b", "a", "c", "none"]);
+    expect(ignored.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(ignored[1].businessName).toBe("קפה");
+    expect(await countPending(db)).toBe(0);
+    expect(await db.repo<Expense>("expenses").list()).toHaveLength(0);
+    expect(await unignoreMany(db, ["a", "b", "b", "c", "none"])).toBe(2);
+    expect(await countPending(db)).toBe(2);
+    expect((await repo.get("c"))?.status).toBe("approved");
+  });
+  it("counts the picked ones in words", () => {
+    expect(pickedText(1)).toBe("נבחרה תנועה אחת");
+    expect(pickedText(3)).toBe("נבחרו 3 תנועות");
+  });
+  it("reads picked ids from a client call, dropping anything odd", () => {
+    expect(parsePickedIds("a")).toEqual([]);
+    expect(parsePickedIds(["a", "a", "", "x/y", 5, null, "x".repeat(201), "b"])).toEqual(["a", "b"]);
+    expect(parsePickedIds(Array.from({ length: MAX_PICKED + 5 }, (_, i) => `t${i}`))).toHaveLength(MAX_PICKED);
+  });
+  it("reads picked rows from a client call", () => {
+    expect(parseChoices({})).toEqual([]);
+    expect(
+      parseChoices([
+        { id: "a", category: "בית", paidBy: "me" },
+        { id: "a", category: "אחר", paidBy: "x" },
+        { id: "b", category: 3, paidBy: null },
+        { id: "a/b", category: "בית", paidBy: "me" },
+        null,
+        "c",
+      ]),
+    ).toEqual([
+      { id: "a", category: "בית", paidBy: "me" },
+      { id: "b", category: "", paidBy: "" },
+    ]);
+    expect(parseChoices(Array.from({ length: MAX_PICKED + 5 }, (_, i) => ({ id: `t${i}` })))).toHaveLength(MAX_PICKED);
   });
 });
