@@ -195,6 +195,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - A tick refreshes only the shopping page. Adding, undo and finishing refresh only the pages that show the
   change (shopping, pantry, home, and expenses for finish and undo), never the whole app.
 
+## Shopping list amounts (Edo, 2026-12-16, #782)
+- An amount shows only when it is not a single unit: "מלפפונים 1 ק״ג" and "ביצים ×6" stay, "לחם ×1" is just
+  "לחם". "העתקה כטקסט" follows the same rule (no "×1").
+
 ## Shopping trip expense title (Edo, 2026-12-16, #781)
 - "סיימנו קניות" titles the expense "<store>: <first 3 names> ועוד N", e.g. "שופרסל: לחם, קוטג׳, אורז ועוד 2".
   Without a store: "קניות: לחם, קוטג׳, אורז". At most 120 characters. Not "קניות: 3 פריטים".

@@ -82,7 +82,8 @@ describe("linesCategory (#728)", () => {
 
 describe("texts", () => {
   it("qtyText follows the unit", () => {
-    expect(qtyText(item("a"))).toBe("×1");
+    expect(qtyText(item("a"))).toBe("");
+    expect(qtyText(item("a", { unit: "ק״ג", amount: 0, want: 1 }))).toBe("1 ק״ג");
     expect(qtyText(item("a", { amount: 1, want: 4 }))).toBe("×3");
     expect(qtyText(item("a", { want: 1.5 }))).toBe("×1.5");
     expect(qtyText(item("a", { unit: "ק״ג", amount: 0.5, want: 2 }))).toBe("1.5 ק״ג");
