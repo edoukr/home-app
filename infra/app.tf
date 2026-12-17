@@ -66,7 +66,7 @@ resource "random_password" "mail_ingest_key" {
 }
 
 resource "google_secret_manager_secret" "app" {
-  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN", "HA_LIGHTS", "TMDB_TOKEN", "MEDIA_BRIDGE_TOKEN"])
+  for_each  = toset(["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "RISEUP_PAT", "MAIL_INGEST_KEY", "GITHUB_FEEDBACK_TOKEN", "HA_TOKEN", "HA_LIGHTS", "TMDB_TOKEN", "MEDIA_BRIDGE_TOKEN", "ALLOWED_EMAILS", "ADMIN_EMAILS"])
   secret_id = each.value
   replication {
     auto {}
@@ -86,6 +86,21 @@ import {
 import {
   to = google_secret_manager_secret.app["TMDB_TOKEN"]
   id = "projects/${var.project_id}/secrets/TMDB_TOKEN"
+}
+
+# ALLOWED_EMAILS / ADMIN_EMAILS (comma-separated Google accounts: who may sign in, and
+# who sees ניהול) are personal data, so they live only in Secret Manager, never in the
+# repo or a tfvars file. They are created by hand with the real lists as version 1
+# (see the allowlist_secrets_command output) and adopted here. No placeholder version:
+# it would become "latest" and lock everyone out.
+import {
+  to = google_secret_manager_secret.app["ALLOWED_EMAILS"]
+  id = "projects/${var.project_id}/secrets/ALLOWED_EMAILS"
+}
+
+import {
+  to = google_secret_manager_secret.app["ADMIN_EMAILS"]
+  id = "projects/${var.project_id}/secrets/ADMIN_EMAILS"
 }
 
 resource "random_password" "media_bridge_token" {
@@ -158,14 +173,6 @@ resource "google_cloud_run_v2_service" "app" {
         startup_cpu_boost = true
       }
 
-      env {
-        name  = "ALLOWED_EMAILS"
-        value = var.allowed_emails
-      }
-      env {
-        name  = "ADMIN_EMAILS"
-        value = var.admin_emails
-      }
       env {
         name  = "AUTH_TRUST_HOST"
         value = "true"

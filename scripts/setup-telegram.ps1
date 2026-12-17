@@ -43,11 +43,16 @@ try {
   gcloud secrets versions add TELEGRAM_BOT_TOKEN "--data-file=$tmp" --project $project | Out-Null
 } finally { Remove-Item $tmp }
 
-# Terraform reads the chat id from the (git-ignored) tfvars file.
-$tfvars = Join-Path $PSScriptRoot "..\infra\terraform.tfvars"
-if (-not (Select-String -Path $tfvars -Pattern '^telegram_chat_id' -Quiet)) {
-  Add-Content -Encoding ascii $tfvars "telegram_chat_id = `"$chatId`""
+# GCP: chat id for the kill switch, in Secret Manager so Terraform needs no tfvars.
+gcloud secrets describe TELEGRAM_CHAT_ID --project $project 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+  gcloud secrets create TELEGRAM_CHAT_ID --replication-policy=automatic --project $project | Out-Null
 }
+$tmp = New-TemporaryFile
+try {
+  [IO.File]::WriteAllText($tmp, $chatId)
+  gcloud secrets versions add TELEGRAM_CHAT_ID "--data-file=$tmp" --project $project | Out-Null
+} finally { Remove-Item $tmp }
 
 $body = @{ chat_id = $chatId; text = "✅ הבוט מחובר. מעכשיו תקבל כאן רק עדכונים חשובים." } | ConvertTo-Json
 Invoke-RestMethod -Method Post -ContentType "application/json; charset=utf-8" `

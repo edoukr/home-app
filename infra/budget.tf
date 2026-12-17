@@ -92,8 +92,11 @@ resource "google_cloudfunctions2_function" "killswitch" {
     max_instance_count    = 1
     available_memory      = "256Mi"
     service_account_email = google_service_account.killswitch.email
-    environment_variables = {
-      TELEGRAM_CHAT_ID = var.telegram_chat_id
+    secret_environment_variables {
+      key        = "TELEGRAM_CHAT_ID"
+      project_id = var.project_id
+      secret     = google_secret_manager_secret.telegram_chat_id.secret_id
+      version    = "latest"
     }
     secret_environment_variables {
       key        = "TELEGRAM_BOT_TOKEN"
@@ -111,5 +114,9 @@ resource "google_cloudfunctions2_function" "killswitch" {
     service_account_email = google_service_account.killswitch.email
   }
 
-  depends_on = [google_project_iam_member.killswitch, google_secret_manager_secret_iam_member.telegram_killswitch]
+  depends_on = [
+    google_project_iam_member.killswitch,
+    google_secret_manager_secret_iam_member.telegram_killswitch,
+    google_secret_manager_secret_iam_member.telegram_chat_id_killswitch,
+  ]
 }
