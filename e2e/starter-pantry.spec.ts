@@ -53,6 +53,9 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   for (const name of ["חלב", "ביצים", "נייר טואלט"]) {
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   }
+  // Not counted: rows show a state, never a bare amount.
+  await expect(page.getByRole("listitem").filter({ hasText: "נייר טואלט" }).first()).toContainText("יש");
+  await expect(page.getByRole("listitem").filter({ hasText: "ביצים" }).first()).toContainText("נגמר");
 
   // Again: the same names are skipped, new ones are added.
   await page.goto("/inventory/starter");

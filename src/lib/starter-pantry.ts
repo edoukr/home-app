@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/db";
-import { addItem, CATEGORIES, listItems, type Category, type Place } from "@/lib/inventory";
+import { addItem, CATEGORIES, listItems, setState, type Category, type Place } from "@/lib/inventory";
 import { findDuplicate, normalizeName, suggestPlace } from "@/lib/inventory-add";
 import type { Unit } from "@/lib/units";
 
@@ -67,8 +67,8 @@ export type StarterResult = { added: number; skipped: number };
 
 /**
  * Add the ticked basics. Names that are not in the list, repeated, or already in the pantry are skipped.
- * Items we have start with a normal amount (1, want 1): not on the shopping list.
- * Items named in `missing` start at 0 (want 1): out, and on the shopping list.
+ * Basics start as not counted (Edo, 2026-12-16, #902): "יש" is not on the shopping list.
+ * Items named in `missing` start as "נגמר", so they are on the shopping list. Counting is opt-in on the item page.
  */
 export async function addStarterItems(db: Db, names: readonly string[], missing: readonly string[] = [], now: Date = new Date(), addedBy = "", actor = ""): Promise<StarterResult> {
   const wanted = new Set(names.map(normalizeName));
@@ -82,7 +82,8 @@ export async function addStarterItems(db: Db, names: readonly string[], missing:
       skipped++;
       continue;
     }
-    await addItem(db, { name: item.name, place: starterPlace(item), category: item.category, amount: out.has(normalizeName(item.name)) ? "0" : "1", unit: item.unit, want: "1", counted: "yes" }, now, addedBy, actor);
+    const result = await addItem(db, { name: item.name, place: starterPlace(item), category: item.category, amount: "", unit: item.unit, want: "1", counted: "no" }, now, addedBy, actor);
+    if (result.ok && out.has(normalizeName(item.name))) await setState(db, result.item.id, "out", actor, now);
     added++;
   }
   return { added, skipped };
