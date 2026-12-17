@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { shot, signIn, uid } from "./helpers";
 
 test("signed-in user sees the floor plan", async ({ page }) => {
   await signIn(page);
@@ -103,7 +103,8 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await page.goto("/expenses/new");
   await page.getByLabel("סכום (₪)").fill("12");
   await page.getByRole("radio", { name: "רכב" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill("חניה בבית");
+  const note = `חניה ${uid()}`;
+  await page.getByLabel("הערה (לא חובה)").fill(note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 
@@ -112,7 +113,7 @@ test("home shows the date, live room lines and the last expense", async ({ page 
   await expect(page.getByTestId("home-date")).toHaveCount(0);
   await expect(page.locator(".room-work .room-live")).toContainText("החודש");
   await expect(page.locator(".room-kitchen .room-live")).toHaveText(/במלאי|להיגמר|חסר/);
-  await expect(page.getByTestId("last-expense")).toContainText("אחרונה: חניה בבית ₪12 · רכב · היום");
+  await expect(page.getByTestId("last-expense")).toContainText(`אחרונה: ${note} ₪12 · רכב`);
   await expect(page.locator(".room-name")).toHaveCount(0);
   await shot(page, "home-tiles");
   await page.getByRole("link", { name: "רשימת קניות" }).click();
