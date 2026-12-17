@@ -38,6 +38,8 @@ export type Project = {
   createdAt: string;
   /** Set on every edit. With createdAt it is the version an edit form was loaded with. */
   updatedAt?: string;
+  /** Last time something on the project changed (task, purchase, cost, photo). Not a form version. Missing for old projects. */
+  activityAt?: string;
   /** Set when the project was deleted: hidden everywhere, can be restored, purged after a week. "" or missing when live. */
   deletedAt?: string;
 };
@@ -374,6 +376,29 @@ export function sortProjects(projects: readonly Project[]): Project[] {
   );
 }
 
+/** The newest time the project was touched: its own edit, or its newest item, cost or photo. */
+export function lastActivity(
+  project: Pick<Project, "createdAt" | "updatedAt" | "activityAt">,
+  own: readonly Pick<ProjectItem, "createdAt">[] = [],
+  ownCosts: readonly Pick<ProjectCost, "createdAt">[] = [],
+): string {
+  return [project.createdAt, project.updatedAt, project.activityAt, ...own.map((i) => i.createdAt), ...ownCosts.map((c) => c.createdAt)]
+    .filter((t): t is string => !!t)
+    .reduce((a, b) => (b > a ? b : a), "");
+}
+
+/** Projects "בעבודה" by last activity, newest first. Everything else keeps `sortProjects` order (also breaks a tie). */
+export function sortByActivity<T extends { project: Project; activity: string }>(entries: readonly T[]): T[] {
+  const idx = new Map(sortProjects(entries.map((e) => e.project)).map((p, i) => [p.id, i]));
+  const rank = (e: T) => idx.get(e.project.id) as number;
+  return [...entries].sort((a, b) => {
+    if (a.project.status === ACTIVE_STATUS && b.project.status === ACTIVE_STATUS && a.activity !== b.activity) {
+      return a.activity < b.activity ? 1 : -1;
+    }
+    return rank(a) - rank(b);
+  });
+}
+
 /** Active projects (sorted) and done projects (sorted, shown folded at the bottom). */
 export function splitProjects(projects: readonly Project[]): { active: Project[]; done: Project[] } {
   const sorted = sortProjects(projects);
@@ -671,7 +696,21 @@ export async function loadProjectSummaries(db: Db): Promise<{ active: ProjectSum
     };
   };
   const { active, done } = splitProjects(all);
-  return { active: active.map(summary), done: done.map(summary) };
+  const withActivity = active.map((project) => ({
+    project,
+    activity: lastActivity(
+      project,
+      allItems.filter((i) => i.projectId === project.id),
+      allCosts.filter((c) => c.projectId === project.id),
+    ),
+  }));
+  return { active: sortByActivity(withActivity).map((e) => summary(e.project)), done: done.map(summary) };
+}
+
+/** Marks the project as touched now, so it rises in the list. Does not change the edit-form version. Skips a missing project. */
+export async function touchProject(db: Db, id: string, now: Date = new Date()): Promise<void> {
+  // mutate: a project that is gone is skipped, no error.
+  await db.repo<StoredProject>(PROJECTS).mutate(id, () => ({ activityAt: now.toISOString() }));
 }
 
 /** How many projects are "בעבודה". */
@@ -825,6 +864,7 @@ export async function addProjectCost(
   const result = validateCost(input);
   if (!result.ok) return result;
   const cost = await costs(db).create({ ...result.value, projectId, createdAt: now.toISOString() });
+  await touchProject(db, projectId, now);
   await logProject(db, actor, "add", project, costLabel(project, cost.text, formatShekel(cost.amount)), [], now);
   return { ok: true, cost };
 }
@@ -834,6 +874,7 @@ export async function deleteProjectCost(db: Db, projectId: string, id: string, a
   const cost = await costs(db).get(id);
   if (cost?.projectId !== projectId) return undefined;
   await costs(db).delete(id);
+  await touchProject(db, projectId);
   const project = await projects(db).get(projectId);
   if (project) await logProject(db, actor, "delete", project, costLabel(project, cost.text, formatShekel(cost.amount)));
   return cost;
@@ -846,6 +887,7 @@ export async function restoreProjectCost(db: Db, projectId: string, cost: unknow
   if (!c || !project) return false;
   const { id, ...data } = c;
   await costs(db).set(id, { ...data, projectId });
+  await touchProject(db, projectId);
   await logProject(db, actor, "add", project, costLabel(project, c.text, formatShekel(c.amount)));
   return true;
 }
@@ -882,6 +924,7 @@ export async function addProjectItem(
     checked: false,
     createdAt: now.toISOString(),
   });
+  await touchProject(db, projectId, now);
   await logProject(db, actor, "add", project, itemLabel(project, kind, item.text), [], now);
   return { ok: true, item: withStore(item) };
 }
@@ -903,6 +946,7 @@ export async function updateProjectItem(
   const result = validateItem(item.kind, input);
   if (!result.ok) return result;
   await items(db).update(id, result.value);
+  await touchProject(db, projectId, now);
   const before = withStore(item);
   const changes: Change[] = [];
   if (before.text !== result.value.text) changes.push({ field: "text", from: before.text, to: result.value.text });
@@ -920,10 +964,11 @@ export function itemFormValues(item: Pick<ProjectItem, "text" | "price" | "store
 }
 
 /** Only touches an item that belongs to the given project. */
-export async function setItemDone(db: Db, projectId: string, id: string, done: boolean, actor = ""): Promise<void> {
+export async function setItemDone(db: Db, projectId: string, id: string, done: boolean, actor = "", now: Date = new Date()): Promise<void> {
   const item = await items(db).get(id);
   if (item?.projectId !== projectId) return;
   await items(db).update(id, done || !item.expenseId ? { done } : { done, expenseId: "" });
+  await touchProject(db, projectId, now);
   // Unticking (the undo too) takes back the expense that the tick logged.
   if (!done && item.expenseId) await removeTickExpense(db, item.expenseId, actor);
   const project = await projects(db).get(projectId);
@@ -961,6 +1006,7 @@ export async function buyProjectItem(db: Db, projectId: string, id: string, amou
   // The amount, category and note were checked above, so the expense is valid.
   const expenseId = (added as { expense: { id: string } }).expense.id;
   await items(db).update(id, { done: true, price: agorot, expenseId });
+  await touchProject(db, projectId, now);
   await logProject(db, actor, "tick", project, itemLabel(project, item.kind, item.text), [], now);
   return { ok: true };
 }
@@ -970,6 +1016,7 @@ export async function deleteProjectItem(db: Db, projectId: string, id: string, a
   const item = await items(db).get(id);
   if (item?.projectId !== projectId) return undefined;
   await items(db).delete(id);
+  await touchProject(db, projectId);
   const project = await projects(db).get(projectId);
   if (project) await logProject(db, actor, "delete", project, itemLabel(project, item.kind, item.text));
   return withStore(item);
@@ -982,6 +1029,7 @@ export async function restoreProjectItem(db: Db, projectId: string, item: unknow
   if (!i || !project) return false;
   const { id, ...data } = i;
   await items(db).set(id, { ...data, projectId });
+  await touchProject(db, projectId);
   await logProject(db, actor, "add", project, itemLabel(project, i.kind, i.text));
   return true;
 }

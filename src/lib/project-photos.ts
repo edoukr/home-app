@@ -1,6 +1,6 @@
 import { logProject, photoLabel } from "@/lib/audit-projects";
 import type { Db } from "@/lib/db";
-import { getProject, isStatus, STATUSES, type Status } from "@/lib/projects";
+import { getProject, isStatus, STATUSES, touchProject, type Status } from "@/lib/projects";
 import type { PhotoStore } from "@/lib/photo-store";
 
 export const PHOTOS = "project-photos";
@@ -93,6 +93,7 @@ export async function addProjectPhoto(
   if (upload.thumb && upload.thumb.length > 0 && upload.thumb.length <= MAX_THUMB_BYTES) {
     await store.put(thumbKey(projectId, photo.id), upload.thumb, "image/jpeg");
   }
+  await touchProject(db, projectId, now);
   await logProject(db, actor, "add", project, photoLabel(project, upload.stage), [], now);
   return { ok: true, photo };
 }
@@ -113,7 +114,10 @@ export async function deleteProjectPhoto(db: Db, store: PhotoStore, projectId: s
   await store.delete(thumbKey(projectId, id));
   await repo.delete(id);
   const project = await getProject(db, projectId);
-  if (project) await logProject(db, actor, "delete", project, photoLabel(project, photo.stage));
+  if (project) {
+    await touchProject(db, projectId);
+    await logProject(db, actor, "delete", project, photoLabel(project, photo.stage));
+  }
 }
 
 export async function deleteAllProjectPhotos(db: Db, store: PhotoStore, projectId: string): Promise<void> {
