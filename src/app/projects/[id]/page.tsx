@@ -130,28 +130,29 @@ function Timeline({ project }: { project: { status: (typeof STATUSES)[number]; s
 function Photos({ projectId, status, photos }: { projectId: string; status: (typeof STATUSES)[number]; photos: ProjectPhoto[] }) {
   return (
     <section aria-labelledby="photos-title" data-testid="photos">
-      <h2 id="photos-title" className="section-title">תמונות</h2>
+      <div className="section-head">
+        <h2 id="photos-title" className="section-title">תמונות</h2>
+        <PhotoAdd projectId={projectId} stage={status} />
+      </div>
       {photoStages(status).map((stage) => {
         const list = photosForStage(photos, stage);
+        if (list.length === 0) return null;
         return (
           <div key={stage} className="photo-stage" data-testid={`photos-${stage}`}>
             <h3>{stage}</h3>
-            {list.length > 0 && (
-              <PhotoStrip
-                photos={list.map((p, i) => ({ id: p.id, alt: `${stage}: תמונה ${i + 1}` }))}
-                actions={list.map((p, i) => (
-                  <ConfirmDelete
-                    key={p.id}
-                    compact
-                    action={deletePhotoAction}
-                    fields={{ projectId, id: p.id }}
-                    label={`מחיקת תמונה ${i + 1}: ${stage}`}
-                    question="למחוק?"
-                  />
-                ))}
-              />
-            )}
-            <PhotoAdd projectId={projectId} stage={stage} />
+            <PhotoStrip
+              photos={list.map((p, i) => ({ id: p.id, alt: `${stage}: תמונה ${i + 1}` }))}
+              actions={list.map((p, i) => (
+                <ConfirmDelete
+                  key={p.id}
+                  compact
+                  action={deletePhotoAction}
+                  fields={{ projectId, id: p.id }}
+                  label={`מחיקת תמונה ${i + 1}: ${stage}`}
+                  question="למחוק?"
+                />
+              ))}
+            />
           </div>
         );
       })}

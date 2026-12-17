@@ -203,6 +203,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   the tabs. A hint under a chip sits on its own line, 4px below it. Consecutive buttons on a form are 12px apart.
 - פרויקטים order (Edo, 2026-12-16, #913, option A): "בעבודה" is ordered by last activity, newest first: a task,
   a purchase, a cost, a photo or an edit. Ideas stay A–Z, done stays by stage order. No sort control.
+- Project photos (Edo, 2026-12-16, #946, option A): one "הוספת תמונה" button next to the "תמונות" title; the photo goes
+  to the project's current stage. Only stages that hold photos are shown, no empty stage blocks.
 - פרויקטים: the project list first (בעבודה, רעיונות, הושלמו folded). No status tiles, no counts in
   headers. "+ פרויקט" at the bottom.
 
