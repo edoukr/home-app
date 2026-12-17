@@ -55,7 +55,7 @@ describe("missingItemsText", () => {
 
 describe("lastExpenseText", () => {
   it("is undefined with no expenses", () => {
-    expect(lastExpenseText([], {}, "2026-12-03")).toBeUndefined();
+    expect(lastExpenseText([],"2026-12-03")).toBeUndefined();
   });
   it("picks the newest by date, then creation time, then id", () => {
     const list = [
@@ -63,14 +63,14 @@ describe("lastExpenseText", () => {
       e("2", { note: "early" }),
       e("3", { note: "late", createdAt: "2026-12-03T09:00:00.000Z" }),
     ];
-    expect(lastExpenseText(list, {}, "2026-12-03")).toBe("אחרונה: late ₪45.90 · מכולת · היום");
-    expect(lastExpenseText([e("a"), e("b")], {}, "2026-12-03")).toContain("חלב");
+    expect(lastExpenseText(list, "2026-12-03")).toBe("אחרונה: late ₪45.90 · מכולת · היום");
+    expect(lastExpenseText([e("a"), e("b")], "2026-12-03")).toContain("חלב");
   });
-  it("falls back to who paid when there is no note", () => {
-    expect(lastExpenseText([e("1", { note: "" })], { "a@x.com": "דנה" }, "2026-12-04")).toBe(
-      "אחרונה: מכולת ₪45.90 · דנה · אתמול",
+  it("shows category and day, never who paid, when there is no note (#957)", () => {
+    expect(lastExpenseText([e("1", { note: "" })], "2026-12-04")).toBe("אחרונה: מכולת ₪45.90 · אתמול");
+    expect(lastExpenseText([e("1", { note: "", paidBy: "dana@x.com" })], "2026-12-03")).toBe(
+      "אחרונה: מכולת ₪45.90 · היום",
     );
-    expect(lastExpenseText([e("1", { note: "" })], {}, "2026-12-04")).toContain("· a ·");
   });
 });
 
@@ -108,7 +108,7 @@ describe("loadHomeInfo", () => {
       service: serviceLine,
     });
     // Two expenses share the same time here, so either can be "last"; lastExpenseText's own tests check the exact text.
-    expect(info.lastExpense).toMatch(/^אחרונה: \S.* ₪[\d.,]+ · .+ · אתמול$/);
+    expect(info.lastExpense).toMatch(/^אחרונה: \S.* ₪[\d.,]+ (· .+ )?· אתמול$/);
   });
 
   it("the kitchen line names what is on the shopping list, one-offs too (#333)", async () => {
