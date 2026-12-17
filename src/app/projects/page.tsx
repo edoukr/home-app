@@ -6,7 +6,7 @@ import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
-import { cardLine, deletedProjectName,loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
+import { cardLine, deletedProjectName, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
 import { filterGroup, GROUP_HINTS, GROUP_LABELS, GROUPS, groupCounts, groupHref, parseGroup } from "@/lib/projects-stats";
 
 function Card({ s }: { s: ProjectSummary }) {

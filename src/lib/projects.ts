@@ -597,7 +597,8 @@ export function droppedDatesText(dropped: readonly string[]): string {
 /** Card line: "הבא: X · 3 לקנות · ₪2,250 מתוך ₪2,500". Ideas: just the first task. Done: no "הבא". */
 export function cardLine(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent">): string {
   const { project, counts, next, spent } = s;
-  if (project.status === DONE_STATUS) return budgetText(project.budget, spent);
+  // Done projects are not read for items and costs (#915): their card is the name only.
+  if (project.status === DONE_STATUS) return "";
   const parts: string[] = [];
   if (next) parts.push(`הבא: ${next}`);
   if (project.status !== "רעיון") {

@@ -103,8 +103,8 @@ describe("cardLine", () => {
   it("idea: first task only", () => {
     expect(cardLine({ project: project("a", { budget: 1000 }), counts, next: "לתכנן", spent: 0 })).toBe("הבא: לתכנן");
   });
-  it("done: no next", () => {
-    expect(cardLine({ project: project("a", { status: "הושלם", budget: 100000 }), counts, next: "ללטש", spent: 50000 })).toBe("₪500 מתוך ₪1,000");
+  it("done: name only, even with a budget", () => {
+    expect(cardLine({ project: project("a", { status: "הושלם", budget: 100000 }), counts, next: "ללטש", spent: 0 })).toBe("");
   });
 });
 
