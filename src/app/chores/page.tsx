@@ -46,7 +46,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
       {pause && (
         <p className="pause-banner" data-testid="pause-banner">
           <span>{pauseText(pause, today)}</span>
-          <Link href="/chores/pause" className="text-button">
+          <Link href="/chores/pause" prefetch={false} className="text-button">
             שינוי
           </Link>
         </p>
@@ -68,7 +68,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
       )}
       {live && !pause && (
         <div className="chore-more">
-          <Link href="/chores/pause" className="text-button" data-testid="pause-link">
+          <Link href="/chores/pause" prefetch={false} className="text-button" data-testid="pause-link">
             נוסעים? הפסקה במטלות ←
           </Link>
         </div>

@@ -129,14 +129,14 @@ export async function orderAction(choreId: string, amounts: Record<string, strin
 export async function skipAction(id: string): Promise<boolean> {
   if (!(await email()) || parseCardId(id)) return false;
   const ok = await skipToday(getDb(), id);
-  revalidatePath("/", "layout");
+  revalidateChores();
   return ok;
 }
 
 export async function unskipAction(id: string): Promise<void> {
   if (!(await email())) return;
   await unskip(getDb(), id);
-  revalidatePath("/", "layout");
+  revalidateChores();
 }
 
 export type PauseFormState = { errors?: PauseErrors; values?: { from: string; to: string } };
