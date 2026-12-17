@@ -1995,3 +1995,6 @@ main:not([aria-busy="true"]) > .bottom-action { animation: none; }
 
 /* After a chore save: the saved row is marked for a moment. */
 .chore-row[data-saved="true"] { outline: 3px solid var(--rose); outline-offset: 2px; }
+
+/* MCP consent (/mcp/authorize). */
+.mcp-consent { display: flex; flex-direction: column; gap: 12px; }

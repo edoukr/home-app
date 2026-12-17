@@ -296,6 +296,15 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - An action (tick a task, a chore, a pantry item) refreshes only the page the person is on. Other pages
   load fresh when opened. Saves phone data and Firestore reads.
 
+## Claude connector (MCP) (Edo, 2026-12-17, #1201)
+- The smart work (planning a meal, finding recipes, turning them into tasks and a shopping list) happens in
+  Claude, on Edo's own subscription, not inside the app. The app holds the data and the actions and makes no
+  AI calls for this. It exposes them as an MCP server at `/api/mcp`, added in Claude as a custom connector.
+- Sign-in is the app's own: the same Google login and allowlist, then a consent screen ("חיבור Claude",
+  "לאשר" / "לא עכשיו"). Nothing is reachable without it. Either of the two can connect their own Claude.
+- First tools: shopping list, inventory, meals and chores (#1201 is sign-in only; tools follow). Not exposed:
+  bank data and expenses, smart home, deletes, unless Edo asks.
+
 ## Priorities (2026-12-07; voice input dropped 2026-12-12)
 Now: smart home; notifications (no Friday summary);
 house book (warranties, technicians, maintenance); bills; settings both can do.
