@@ -57,7 +57,9 @@ test("Claude connects after the person approves", async ({ page }) => {
 
 test("a bad request shows an error and goes nowhere", async ({ page }) => {
   await signIn(page);
-  await page.goto("/mcp/authorize?client_id=nope");
+  const res = await page.goto("/mcp/authorize?client_id=nope");
+  expect(res?.headers()["x-frame-options"]).toBe("DENY");
+  expect(res?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   await expect(page.getByRole("alert").filter({ hasText: "Claude" })).toBeVisible();
   await expect(page.getByRole("button", { name: "לאשר" })).toHaveCount(0);
 });
