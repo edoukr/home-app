@@ -313,6 +313,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   the pantry (matched by name) shows ticked, sage, with "במלאי" in place of "יש לנו / חסר", and cannot be changed. The
   button counts only new ones; when all are in it reads "הכול כבר במלאי" and is disabled. Not hidden.
 
+- **A unit never switches counting** (Edo, 2026-12-17, #1093, option A): on the new-item form, picking a unit (גרם,
+  מ״ל…) never changes "לספור כמויות?" or hides the amounts. Counting starts from the category (תבלינים, ניקיון = לא;
+  the rest = כן) until it is picked by hand. The amount boxes show the unit ("יש עכשיו · גרם").
+
 ## Project stage button (Edo, 2026-12-17, #703, option A)
 - The closed "סיימנו" button looks exactly like "התחלנו": dark, full width, centered label, no frame,
   whether or not tasks are open. The frame shows only while the sheet is open, with "נשארו …" and

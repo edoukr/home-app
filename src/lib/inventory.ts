@@ -47,12 +47,12 @@ export const STOCK_STATES = ["have", "soon", "out"] as const;
 export type StockState = (typeof STOCK_STATES)[number];
 export const STATE_LABELS: Record<StockState, string> = { have: "יש", soon: "נגמר בקרוב", out: "נגמר" };
 
-/** Weighed or poured by the 100: we do not count these by default. */
-export const COUNTED_UNITS: readonly Unit[] = ["יח׳", "ליטר", "ק״ג"];
+/** Nobody counts these: new items in them start as "יש / נגמר". The unit never decides. */
+export const UNCOUNTED_CATEGORIES: readonly string[] = ["תבלינים", "ניקיון"];
 
-/** Whether new items in this unit are counted by default. */
-export function defaultCounted(unit: Unit): boolean {
-  return COUNTED_UNITS.includes(unit);
+/** Whether new items in this category are counted by default. */
+export function defaultCounted(category: string): boolean {
+  return !UNCOUNTED_CATEGORIES.includes(category);
 }
 
 export function isStockState(value: string): value is StockState {
@@ -168,7 +168,7 @@ export function validateItem(input: ItemInput): ItemValidation {
 
   const countedRaw = (input.counted ?? "").trim();
   if (countedRaw !== "" && countedRaw !== "yes" && countedRaw !== "no") errors.counted = ERRORS.counted;
-  const counted = countedRaw === "yes" || (countedRaw !== "no" && (!isUnit(unit) || defaultCounted(unit)));
+  const counted = countedRaw === "yes" || (countedRaw !== "no" && defaultCounted(category));
 
   // Not counted items have no amounts: ignore what was typed.
   const amount = counted ? parseQuantity(input.amount ?? "") : 0;

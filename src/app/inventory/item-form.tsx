@@ -26,7 +26,7 @@ export type ItemValues = {
   note: string;
 };
 
-export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "", lastPlace = null, oneOff = "" }: { /** The list line this item replaces. */ oneOff?: string; places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string; /** Place of the last item added. */ lastPlace?: string | null }) {
+export function ItemForm({ places, categories, units, uncountedCategories, initial, id, from, stores, defaults, oldStore = "", lastPlace = null, oneOff = "" }: { /** The list line this item replaces. */ oneOff?: string; places: readonly string[]; categories: readonly string[]; units: readonly string[]; uncountedCategories: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string; /** Place of the last item added. */ lastPlace?: string | null }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   useSaveExit(state.done);
   const v = state.values ?? initial;
@@ -38,13 +38,14 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const [storeId, setStoreId] = useState(v.storeId);
   const [unit, setUnit] = useState(v.unit);
   const [counted, setCounted] = useState(v.counted === "yes");
-  // Adding: counting follows the unit until the user chooses.
+  // Adding: counting follows the category (spices, cleaning: no) until the user chooses. Never the unit.
   const [countedPicked, setCountedPicked] = useState(!!id);
   const [place, setPlace] = useState(v.place);
   // Adding: the place follows the category until the user picks one.
   const [placePicked, setPlacePicked] = useState(!!id);
   const follow = (c: string) => {
     setCategory(c);
+    if (!countedPicked) setCounted(!uncountedCategories.includes(c));
     if (!placePicked) setPlace(suggestPlace(c, lastPlace));
   };
   const guess = (name: string) => {
@@ -140,10 +141,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
                 name="unit"
                 value={u}
                 checked={unit === u}
-                onChange={() => {
-                  setUnit(u);
-                  if (!countedPicked) setCounted(countedUnits.includes(u));
-                }}
+                onChange={() => setUnit(u)}
                 required
               />
               <span>{u}</span>
@@ -178,18 +176,18 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
       {counted && (
         <>
           <label className="field">
-            <span>יש עכשיו</span>
+            <span>יש עכשיו<span aria-hidden="true"> · {unit}</span></span>
             <input name="amount" inputMode="decimal" autoComplete="off" defaultValue={v.amount} required aria-invalid={!!e.amount} />
             {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
           </label>
           <div className="field-row">
             <label className="field">
-              <span>צריך</span>
+              <span>צריך<span aria-hidden="true"> · {unit}</span></span>
               <input name="min" inputMode="decimal" autoComplete="off" defaultValue={v.min} aria-invalid={!!e.min} aria-describedby="min-hint" />
               {e.min && <small className="field-error" role="alert">{e.min}</small>}
             </label>
             <label className="field">
-              <span>משלימים עד</span>
+              <span>משלימים עד<span aria-hidden="true"> · {unit}</span></span>
               <input name="want" inputMode="decimal" autoComplete="off" defaultValue={v.want} aria-invalid={!!e.want} />
               {e.want && <small className="field-error" role="alert">{e.want}</small>}
             </label>

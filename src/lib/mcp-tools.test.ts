@@ -21,8 +21,8 @@ const call = (name: string, args: Record<string, unknown> = {}) => {
 };
 const fails = (name: string, args: Record<string, unknown>, message: string | RegExp) => expect(call(name, args)).rejects.toThrow(message);
 
-async function item(name: string, unit = "יח׳", amount = "2", storeId = "") {
-  const r = await addItem(ctx.db, { name, place: "מזווה", category: "אחר", unit, amount, want: "3", storeId }, NOW);
+async function item(name: string, unit = "יח׳", amount = "2", storeId = "", category = "אחר") {
+  const r = await addItem(ctx.db, { name, place: "מזווה", category, unit, amount, want: "3", storeId }, NOW);
   if (!r.ok) throw new Error(JSON.stringify(r.errors));
   return r.item;
 }
@@ -76,7 +76,7 @@ describe("inventory", () => {
     const store = await addStore(ctx.db, { name: "שופרסל", kind: "חנות" });
     if (!store.ok) throw new Error("store");
     await item("חלב", "יח׳", "0", store.store.id);
-    await item("כמון", "גרם");
+    await item("כמון", "גרם", "2", "", "תבלינים");
     const { items } = (await call("list_inventory")) as { items: Record<string, unknown>[] };
     expect(items.find((i) => i.name === "חלב")).toMatchObject({ counted: true, amount: 0, unit: "יח׳", buyUpTo: 3, store: "שופרסל", onShoppingList: true });
     expect(items.find((i) => i.name === "כמון")).toMatchObject({ counted: false, state: "יש", store: "", onShoppingList: false });
@@ -91,7 +91,7 @@ describe("inventory", () => {
 
   it("sets the amount of a counted item and the state of another", async () => {
     const milk = await item("חלב");
-    const cumin = await item("כמון", "גרם");
+    const cumin = await item("כמון", "גרם", "2", "", "תבלינים");
     expect(await call("update_inventory_item", { itemId: milk.id, amount: "5" })).toMatchObject({ amount: 5 });
     expect(await call("update_inventory_item", { itemId: cumin.id, state: "out" })).toMatchObject({ state: "נגמר" });
     expect((await getItem(ctx.db, milk.id))?.amount).toBe(5);
@@ -99,7 +99,7 @@ describe("inventory", () => {
 
   it("explains a wrong update", async () => {
     const milk = await item("חלב");
-    const cumin = await item("כמון", "גרם");
+    const cumin = await item("כמון", "גרם", "2", "", "תבלינים");
     await fails("update_inventory_item", { itemId: "nope", amount: 1 }, "No pantry item");
     await fails("update_inventory_item", { itemId: milk.id }, "send `amount`");
     await fails("update_inventory_item", { itemId: milk.id, amount: -1 }, "send `amount`");

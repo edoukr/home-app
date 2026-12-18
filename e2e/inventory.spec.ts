@@ -421,25 +421,32 @@ test("a failed save keeps the picked place, unit and category, and saves them", 
   await expect(page.getByRole("group", { name: "קטגוריה" }).getByText("קטגוריה: מוצרי חלב וביצים")).toBeVisible();
 });
 
-test("the form: counting follows the unit until you choose, and hides the amounts", async ({ page }) => {
+test("the form: a unit never changes counting; the category does, until you choose", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory/new");
   await page.getByText("עוד פרטים").click();
   const counted = page.getByRole("group", { name: "לספור כמויות?" });
   await expect(counted.getByRole("radio", { name: "כן" })).toBeChecked();
-  await expect(page.getByLabel("יש עכשיו", { exact: true })).toBeVisible();
 
+  for (const unit of ["גרם", "מ״ל", "ליטר", "יח׳"]) {
+    await page.getByRole("radio", { name: unit }).check();
+    await expect(counted.getByRole("radio", { name: "כן" })).toBeChecked();
+    await expect(page.getByLabel("יש עכשיו", { exact: true })).toBeVisible();
+  }
   await page.getByRole("radio", { name: "גרם" }).check();
+  await expect(page.getByText("יש עכשיו · גרם")).toBeVisible();
+  await shot(page, "kitchen-new-item");
+
+  await page.getByText("קטגוריה: ").click();
+  await page.getByRole("radio", { name: "תבלינים" }).check({ force: true });
   await expect(counted.getByRole("radio", { name: "לא, רק יש / נגמר" })).toBeChecked();
   await expect(page.getByLabel("יש עכשיו", { exact: true })).toHaveCount(0);
 
-  await page.getByRole("radio", { name: "ליטר" }).check();
+  // After a choice by hand, the category stops deciding.
+  await counted.getByRole("radio", { name: "כן" }).check();
+  await page.getByText("קטגוריה: ").click();
+  await page.getByRole("radio", { name: "ניקיון" }).check({ force: true });
   await expect(counted.getByRole("radio", { name: "כן" })).toBeChecked();
-
-  // After a choice by hand, the unit stops deciding.
-  await counted.getByRole("radio", { name: "לא, רק יש / נגמר" }).check();
-  await page.getByRole("radio", { name: "ק״ג" }).check();
-  await expect(counted.getByRole("radio", { name: "לא, רק יש / נגמר" })).toBeChecked();
 });
 
 test("units: flour in kg goes on the shopping list with its unit", async ({ page }) => {
