@@ -51,6 +51,7 @@ export function inboxHref(from: string): string {
 const LABELS: Record<string, string> = {
   "/": "כל החדרים",
   "/settings": "ניהול",
+  "/me": "שלי",
   "/settings/stores": "מקומות קנייה",
   "/settings/syncs": "היסטוריית עדכונים",
   "/settings/audit": "פעולות",

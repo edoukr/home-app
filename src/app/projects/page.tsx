@@ -6,10 +6,10 @@ import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
-import { cardLine, deletedProjectName, loadProjectSummaries, plannedText, progressText, type ProjectSummary } from "@/lib/projects";
+import { cardLine, deletedProjectName, loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
 
 function Card({ s }: { s: ProjectSummary }) {
-  const { project, progress, planned } = s;
+  const { project, progress } = s;
   const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
   const line = cardLine(s);
   const full = project.status === "בעבודה";
@@ -24,7 +24,6 @@ function Card({ s }: { s: ProjectSummary }) {
             <small>{progressText(progress)}</small>
           </span>
         )}
-        {full && planned !== null && <span className="proj-next" data-testid="card-planned"><bdi>{plannedText(planned)}</bdi></span>}
       </Link>
     </li>
   );

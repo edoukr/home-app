@@ -3,6 +3,10 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { boughtText, QTY_ERROR } from "@/lib/inventory";
+import { DEFAULT_CATEGORY } from "@/lib/category-hints";
+import { normalizeName } from "@/lib/inventory-add";
+import { guessCategory } from "@/lib/inventory-category";
+import { DEFAULT_UNIT, stepFor } from "@/lib/units";
 import { matchesSearch } from "@/lib/inventory-search";
 import { boughtAction } from "./actions";
 
@@ -17,7 +21,7 @@ export type BoughtRow = {
   sub: string;
 };
 
-type Line = BoughtRow & { on: boolean; typed: string };
+type Line = BoughtRow & { on: boolean; typed: string; isNew?: boolean };
 
 /**
  * "קניתי": what is on the list, ticked, with the amount that was missing. Change it to what you bought,
@@ -26,8 +30,8 @@ type Line = BoughtRow & { on: boolean; typed: string };
 export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRow[] }) {
   const [lines, setLines] = useState<Line[]>(listed.map((r) => ({ ...r, on: true, typed: r.qty })));
   const [name, setName] = useState("");
-  const [addError, setAddError] = useState("");
   const [badId, setBadId] = useState("");
+  const [fresh, setFresh] = useState(0);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const pathname = usePathname();
@@ -38,19 +42,24 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
     const typed = name.trim();
     if (!typed) return;
     const found = all.find((r) => r.name === typed) ?? all.find((r) => matchesSearch(r.name, typed));
+    setName("");
     if (!found) {
-      setAddError("אין פריט כזה במלאי");
+      // Not in the pantry: a new row; "עדכון המלאי" creates it.
+      const same = lines.find((l) => l.isNew && normalizeName(l.name) === normalizeName(typed));
+      if (same) return set(same.id, { on: true });
+      setFresh(fresh + 1);
+      const qty = String(stepFor(DEFAULT_UNIT));
+      const sub = `חדש · ${guessCategory(typed) ?? DEFAULT_CATEGORY}`;
+      setLines((ls) => [...ls, { id: `new-${fresh}`, name: typed, counted: true, unit: DEFAULT_UNIT, qty, typed: qty, sub, on: true, isNew: true }]);
       return;
     }
-    setAddError("");
-    setName("");
     if (lines.some((l) => l.id === found.id)) set(found.id, { on: true });
     else setLines((ls) => [...ls, { ...found, on: true, typed: found.qty }]);
   };
 
   const save = () =>
     startTransition(async () => {
-      const result = await boughtAction(ticked.map((l) => ({ id: l.id, qty: l.typed })));
+      const result = await boughtAction(ticked.map((l) => (l.isNew ? { id: l.id, qty: l.typed, name: l.name } : { id: l.id, qty: l.typed })));
       if (!result.ok) {
         setBadId(result.badId);
         return;
@@ -107,10 +116,7 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
           placeholder="קניתי עוד משהו? שם הפריט"
           value={name}
           autoComplete="off"
-          onChange={(e) => {
-            setName(e.target.value);
-            setAddError("");
-          }}
+          onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -125,10 +131,11 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
           <option key={r.id} value={r.name} />
         ))}
       </datalist>
-      {addError && <p className="field-error" role="alert">{addError}</p>}
-      <button type="button" className="button inv-bought-save" disabled={pending || ticked.length === 0} onClick={save}>
-        {pending ? "שומר…" : `עדכון המלאי (${ticked.length})`}
-      </button>
+      <div className="bottom-action">
+        <button type="button" className="button" disabled={pending || ticked.length === 0} onClick={save}>
+          {pending ? "שומר…" : `עדכון המלאי (${ticked.length})`}
+        </button>
+      </div>
     </div>
   );
 }

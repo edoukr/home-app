@@ -57,6 +57,12 @@ export function starterGroups(): StarterGroup[] {
   return CATEGORIES.map((category) => ({ category, items: STARTER_ITEMS.filter((i) => i.category === category) })).filter((g) => g.items.length > 0);
 }
 
+/** Names of the basics that are already in the pantry (matched by `normalizeName`). */
+export async function starterInPantry(db: Db): Promise<string[]> {
+  const existing = await listItems(db);
+  return STARTER_ITEMS.filter((i) => findDuplicate(existing, i.name)).map((i) => i.name);
+}
+
 export function starterPlace(item: StarterItem): Place {
   return suggestPlace(item.category, null);
 }
@@ -100,7 +106,11 @@ export function starterStateText(missing: boolean): string {
   return missing ? "חסר" : "יש לנו";
 }
 
-/** Button text: "הוספת 3 פריטים". */
-export function starterButtonText(count: number): string {
+/** Label that replaces the have/missing switch on a basic that is already in the pantry. */
+export const STARTER_IN_PANTRY = "במלאי";
+
+/** Button text: "הוספת 3 פריטים". With `allIn` (every basic is already in the pantry): "הכול כבר במלאי". */
+export function starterButtonText(count: number, allIn = false): string {
+  if (allIn) return "הכול כבר במלאי";
   return count === 0 ? "בחרו פריטים" : count === 1 ? "הוספת פריט אחד" : `הוספת ${count} פריטים`;
 }

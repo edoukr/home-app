@@ -104,8 +104,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         }
       />
       <RoomTabs room="kitchen" current="inventory" />
-      <BottomAction href="/inventory/new">+ פריט</BottomAction>
-
       {query.undo && query.gone && <DeleteToast key={query.undo} undoId={query.undo} text={query.gone.slice(0, 80)} />}
       {query.bought && query.done && <DeleteToast key={query.bought} kind="bought" undoId={query.bought} text={query.done.slice(0, 80)} />}
 
@@ -119,6 +117,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <div className="inv-actions">
             <Link href="/inventory/starter" className="button button-quiet" data-testid="starter-link">{STARTER_TITLE}</Link>
           </div>
+          <BottomAction href="/inventory/new">+ פריט</BottomAction>
         </div>
       ) : (
         <>
@@ -130,7 +129,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           ))}
         </nav>
         {mode === "count" ? (
-          <CountList groups={grouped.map((g) => ({ key: g.key, rows: g.items.map(countRow) }))} />
+          <>
+            <CountList groups={grouped.map((g) => ({ key: g.key, rows: g.items.map(countRow) }))} />
+            <BottomAction href="/inventory/new">+ פריט</BottomAction>
+          </>
         ) : mode === "bought" ? (
           <BoughtList
             key={query.bought ?? "bought"}

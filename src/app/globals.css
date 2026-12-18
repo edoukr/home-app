@@ -18,8 +18,21 @@
   --nav-h: 64px;
 }
 
+/* Dark: picked in "שלי" (html data-theme="dark"), or following the phone when nothing is picked. */
+:root[data-theme="dark"] {
+  --paper: #0f2e4a;
+  --ink: #fff8ec;
+  --ink-soft: #a9bccd;
+  --ochre: #ffd447;
+  --sage: #3dd68c;
+  --sky: #22b5e6;
+  --rose: #ff8fab;
+  --lilac: #b9a6ff;
+  --rose-text: #ff8fab;
+  --on-paint: #0f2e4a;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #0f2e4a;
     --ink: #fff8ec;
     --ink-soft: #a9bccd;
@@ -72,6 +85,32 @@ a { color: inherit; }
  
   margin: 8px 0 6px;
 }
+
+/* Home title row: "היי <שם>" and my photo at the inline-end, which opens "שלי". */
+.greeting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.greeting-row .greeting { min-width: 0; }
+.greeting-me { flex: none; display: grid; place-items: center; min-width: 48px; min-height: 48px; border-radius: 50%; }
+
+/* A person's photo, round, or their first letter on ink. Not decoration: it is the person. */
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  object-fit: cover;
+  background: var(--paper);
+}
+.avatar[data-size="large"] { inline-size: 72px; block-size: 72px; }
+.avatar-letter { background: var(--ink); color: var(--paper); font-weight: 700; font-size: 1.1rem; }
+.avatar-letter[data-size="large"] { font-size: 2rem; }
+
+/* "שלי": photo, name and email at the top. */
+.me-card { display: flex; align-items: center; gap: 16px; margin: 20px 0 8px; }
+.me-who { display: grid; gap: 2px; min-width: 0; }
+.me-who strong { font-size: 1.4rem; overflow-wrap: anywhere; }
+.me-who span { color: var(--ink-soft); overflow-wrap: anywhere; text-align: start; }
 
 .lede {
   color: var(--ink-soft);
@@ -665,7 +704,6 @@ span.month-step { border-color: transparent; }
 .inv-state-out[aria-pressed="true"] { background: var(--rose); }
 .inv-tick { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--ink); }
 .inv-bought-add { margin-top: 16px; }
-.inv-bought-save { width: 100%; margin-top: 16px; }
 .inv-search { display: flex; gap: 8px; margin-bottom: 8px; }
 .inv-search .chip-btn { flex: none; min-height: 48px; }
 .inv-search input { flex: 1; min-width: 0; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; }
@@ -1393,6 +1431,9 @@ details.sync-details > summary { flex-wrap: wrap; }
 .meal-dish-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .meal-dish h3 { margin: 0; font-size: 1.05rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .meal-ingredients { margin: 4px 0 0; color: var(--ink-soft); overflow-wrap: anywhere; }
+/* A dish's name and ingredients are one tap that opens it for editing. */
+.meal-dish .dish-tap { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: start; min-height: 44px; overflow-wrap: anywhere; cursor: pointer; }
+.meal-dish .meal-ingredients .dish-tap { min-height: 0; }
 .meal-list-link { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 700; color: var(--ink); }
 .meal-stepper { display: flex; align-items: center; gap: 8px; }
 .meal-stepper output { min-inline-size: 40px; text-align: center; font-weight: 700; font-size: 1.15rem; }
@@ -1467,10 +1508,9 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .inv-filter { margin: 8px 0 0; }
 .inv-pick { justify-content: flex-start; cursor: pointer; }
 .inv-pick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
-.inv-select-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); display: grid; gap: 8px; padding: 12px 0; background: var(--paper); border-top: 1.5px solid var(--ink); }
-.inv-select-bar p { margin: 0; font-weight: 700; }
-.inv-select-actions { display: flex; gap: 8px; }
-.inv-select-actions .button { flex: 1; }
+.inv-select-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.inv-select-info p { margin: 0; font-weight: 700; }
+.bottom-action .confirm-inline { max-inline-size: 560px; margin-inline: auto; }
 .inv-filter a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .starter-group { border: 0; padding: 0; margin: 0 0 16px; }
@@ -1482,11 +1522,15 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .starter-row { display: flex; gap: 4px; align-items: center; }
 .starter-state { min-height: 44px; min-width: 56px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); font: inherit; cursor: pointer; }
 .starter-state[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+.starter-item:has(input:disabled) { background: var(--sage); font-weight: 700; cursor: default; }
+.starter-state.starter-in-pantry { display: inline-flex; align-items: center; justify-content: center; background: var(--sage); font-weight: 700; cursor: default; }
 .starter-bar { position: sticky; inset-block-end: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding: 12px 0; background: var(--paper); }
 .starter-bar .button { width: 100%; }
 .stage-form, .stage-sheet { margin: 8px 0; }
 .stage-sheet { display: grid; gap: 8px; padding: 8px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .stage-sheet summary { cursor: pointer; text-align: center; list-style: none; }
+.stage-sheet:not([open]) { padding: 0; border: 0; background: none; }
+.stage-sheet summary.button { justify-content: center; }
 .proj-line { margin: 4px 0 8px; }
 
 /* ---------- House book ---------- */
@@ -1937,8 +1981,9 @@ main:not([aria-busy="true"]) > .bottom-action { animation: none; }
 /* ---------- Smart home graphs (/smart-home/graphs) ---------- */
 /* Line colors: four categorical slots, checked for color blindness on paper (light) and ink (dark). */
 :root { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --hg-off: color-mix(in srgb, var(--ink) 14%, transparent); }
+:root[data-theme="dark"] { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
 @media (prefers-color-scheme: dark) {
-  :root { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
+  :root:not([data-theme="light"]) { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
 }
 .hg-when { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0; background: var(--paper); border-bottom: 1.5px solid var(--ink-soft); }
 .hg-when .text-button { color: var(--ink); font-weight: 700; padding-inline: 8px; }

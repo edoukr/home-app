@@ -25,9 +25,9 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 
-  // RiseUp page (from ניהול): update now.
-  await page.goto("/settings");
-  await page.getByRole("link", { name: /^רייזאפ/ }).first().click();
+  // RiseUp page (from "שלי": the house's token is mine): update now.
+  await page.goto("/me");
+  await page.getByTestId("conn-riseup").getByRole("link", { name: /^רייזאפ/ }).click();
   await expect(page).toHaveURL(/\/settings\/riseup$/);
   await expect(page.getByTestId("riseup-status")).toContainText(/עוד לא עודכן|הטוקן תקין/);
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
@@ -193,17 +193,17 @@ test("RiseUp settings: the owner is one of the people", async ({ page }) => {
   await expect(page.getByTestId("riseup-account").getByRole("status")).toHaveText("נשמר");
 });
 
-test("People: a display name shows on home, in connections and in sync history", async ({ page }) => {
+test("People: my display name, set in שלי, shows on home and in sync history", async ({ page }) => {
   await signIn(page);
   await page.request.post(`${FAKE}/__reset?year=2015`);
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
   await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
 
-  await page.goto("/settings");
-  const people = page.getByTestId("people");
-  await expect(people.getByLabel("שם באפליקציה")).toHaveCount(2);
-  const mine = people.locator("form").filter({ has: page.locator('input[value="e2e@example.com"]') });
+  // Each person names only themselves: one name field, on their own page.
+  await page.goto("/me");
+  const mine = page.getByTestId("me-name-form");
+  await expect(mine.getByLabel("שם באפליקציה")).toHaveCount(1);
   await mine.getByLabel("שם באפליקציה").fill("a@b.com");
   await mine.getByRole("button", { name: "שמירת שם" }).click();
   await expect(mine.locator(".field-error")).toHaveText("בלי @");
@@ -216,23 +216,23 @@ test("People: a display name shows on home, in connections and in sync history",
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("היי עידו");
-  await page.goto("/settings");
-  await expect(page.getByTestId("connections")).toContainText("רייזאפ · עידו");
-  await expect(page.getByTestId("connections")).not.toContainText("· —");
+  await page.goto("/me");
+  await expect(page.getByTestId("me-name")).toHaveText("עידו");
   await shot(page, "people-names");
   await page.goto("/settings/syncs");
   await expect(page.getByTestId("card-riseup-עידו")).toContainText("רייזאפ · עידו");
   await expect(page.getByTestId("sync-list")).not.toContainText("· —");
 
-  // Both people see the list of people.
+  // The other person's page has their own name, not mine.
   await signIn(page, "partner@example.com");
-  await page.goto("/settings");
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByTestId("people")).toBeVisible();
+  await page.goto("/me");
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.getByTestId("me-name")).not.toHaveText("עידו");
+  await expect(page.getByTestId("me-email")).toHaveText("partner@example.com");
   await signIn(page);
 
   // Back to the Google name, so other tests see "Test".
-  await page.goto("/settings");
+  await page.goto("/me");
   await mine.getByLabel("שם באפליקציה").fill("Test");
   await mine.getByRole("button", { name: "שמירת שם" }).click();
   await expect(mine.getByRole("status")).toHaveText("נשמר");
@@ -240,7 +240,7 @@ test("People: a display name shows on home, in connections and in sync history",
 
 test("The Hebrew spelling is רייזאפ everywhere", async ({ page }) => {
   await signIn(page);
-  for (const path of ["/", "/settings", "/settings/riseup", "/settings/syncs", "/settings/audit", "/settings/monitoring", "/privacy"]) {
+  for (const path of ["/", "/settings", "/me", "/settings/riseup", "/settings/syncs", "/settings/audit", "/settings/monitoring", "/privacy"]) {
     await page.goto(path);
     const text = await page.locator("body").innerText();
     expect(text, path).not.toContain("ריסאפ");
@@ -280,8 +280,11 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await page.goto("/settings");
   await expect(page.getByTestId("attention")).toContainText("רייזאפ");
   await expect(page.getByTestId("attention")).toContainText("צריך טוקן חדש");
-  await expect(page.getByTestId("conn-riseup|e2e@example.com")).toContainText("צריך טוקן חדש");
   await shot(page, "manage-overview");
+  // The token is mine: "שלי" says it too.
+  await page.goto("/me");
+  await expect(page.getByTestId("conn-riseup")).toContainText("צריך טוקן חדש");
+  await page.goto("/settings");
   await page.getByRole("link", { name: "היסטוריית עדכונים" }).click();
   await expect(page).toHaveURL(/\/settings\/syncs$/);
 

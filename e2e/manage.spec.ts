@@ -5,13 +5,14 @@ test("ניהול: grouped by task, values on the rows, version in ניטור", a
   await signIn(page);
   await page.goto("/settings");
 
-  // Groups in order: connections, people, the house (with values), logs.
-  await expect(page.getByRole("heading", { name: "חיבורים", level: 2 })).toBeVisible();
-  const groups = ["חיבורים", "אנשים", "הבית", "יומנים"];
+  // Groups in order: the house (with values), the app, logs. People and connections live in "שלי".
+  await expect(page.getByRole("heading", { name: "הבית", level: 2 })).toBeVisible();
+  const groups = ["הבית", "האפליקציה", "יומנים"];
   await expect
     .poll(async () => (await page.getByRole("heading", { level: 2 }).allTextContents()).filter((t) => groups.includes(t)))
     .toEqual(groups);
-  await expect(page.getByTestId("connections").getByRole("link", { name: /היסטוריית עדכונים|ניטור|פעולות/ })).toHaveCount(0);
+  for (const gone of ["חיבורים", "אנשים", "במסך הבית שלי"]) await expect(page.getByRole("heading", { name: gone })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "התנתקות" })).toHaveCount(0);
 
   const house = page.getByTestId("home-settings");
   await expect(house.getByTestId("home-budgets")).toContainText(/₪[\d,.]+|לא הוגדר/);

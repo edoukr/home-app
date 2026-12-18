@@ -687,14 +687,15 @@ test("select mode: pick several items and delete them together (at once, with un
 
   await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await expect(page.getByTestId("picked-count")).toHaveText("לא נבחרו פריטים");
-  await expect(page.getByRole("button", { name: "מחיקה", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "מחיקה (0)", exact: true })).toBeDisabled();
+  await expect(page.getByTestId("bottom-action")).toHaveCount(0);
   await page.getByRole("checkbox", { name: `בחירה: ${names[0]}` }).check();
   await page.getByRole("checkbox", { name: `בחירה: ${names[1]}` }).check();
   await expect(page.getByTestId("picked-count")).toHaveText("נבחרו 2 פריטים");
   await shot(page, "inventory-select");
 
   // Up to 5 items delete at once, with an undo toast.
-  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "מחיקה (2)", exact: true }).click();
   await expect(page.getByRole("alertdialog", { name: "אישור מחיקה" })).toHaveCount(0);
   await expect(page.getByTestId("delete-toast")).toContainText("נמחקו 2 פריטים");
   await shot(page, "inventory-deleted-undo");
@@ -717,8 +718,26 @@ test("select mode: pick several items and delete them together (at once, with un
   await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await page.getByRole("button", { name: "בחירת הכול" }).click();
   await expect(page.getByTestId("picked-count")).toHaveText("נבחרו 3 פריטים");
-  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "מחיקה (3)", exact: true }).click();
   await expect(page.getByTestId("no-match")).toBeVisible();
+});
+
+test("one button at the bottom in every mode", async ({ page }) => {
+  await signIn(page);
+  const name = `כפתור תחתון ${Date.now()}`;
+  await addItem(page, { name, place: "מזווה" });
+  for (const mode of ["", "?mode=count"]) {
+    await page.goto(`/inventory${mode}`);
+    await expect(page.getByTestId("bottom-action")).toHaveText("+ פריט");
+  }
+  await page.goto("/inventory?mode=bought");
+  await expect(page.getByTestId("bottom-action")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^עדכון המלאי \(\d+\)$/ })).toBeVisible();
+  await page.goto("/inventory");
+  await page.getByRole("button", { name: "בחירה", exact: true }).click();
+  await expect(page.getByRole("button", { name: "מחיקה (0)", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "סיום בחירה" }).click();
+  await expect(page.getByTestId("bottom-action")).toHaveText("+ פריט");
 });
 
 test("select mode: deleting more than 5 items asks first", async ({ page }) => {
@@ -730,13 +749,13 @@ test("select mode: deleting more than 5 items asks first", async ({ page }) => {
   await page.getByRole("searchbox", { name: "חיפוש במלאי" }).fill(String(id));
   await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await page.getByRole("button", { name: "בחירת הכול" }).click();
-  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "מחיקה (6)", exact: true }).click();
   await expect(page.getByRole("alertdialog", { name: "אישור מחיקה" })).toContainText("למחוק 6 פריטים?");
   // Bulk delete can be undone, so the confirm must not say it cannot.
   await expect(page.getByRole("alertdialog")).not.toContainText("אי אפשר לבטל");
   await page.getByRole("button", { name: "לא, להשאיר" }).click();
   await expect(page.getByRole("checkbox", { name: `בחירה: ${names[0]}` })).toBeVisible();
-  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "מחיקה (6)", exact: true }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page.getByTestId("delete-toast")).toContainText("נמחקו 6 פריטים");
   await page.getByTestId("delete-toast").getByRole("button", { name: "ביטול" }).click();
@@ -744,7 +763,7 @@ test("select mode: deleting more than 5 items asks first", async ({ page }) => {
   // Clean up.
   await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await page.getByRole("button", { name: "בחירת הכול" }).click();
-  await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("button", { name: "מחיקה (6)", exact: true }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(page.getByTestId("no-match")).toBeVisible();
 });
@@ -818,4 +837,22 @@ test("a count at or above 'צריך' takes a hand-marked item off the shopping l
   await page.getByRole("button", { name: "קניות", exact: true }).click();
   await expect(page.getByTestId("shopping-list")).not.toContainText(eggs);
   await removeItem(page, eggs);
+});
+
+test("קניתי: a name that is not in the pantry becomes a new item", async ({ page }) => {
+  await signIn(page);
+  const name = `אבוקדו ${uid()}`;
+  await page.goto("/inventory?mode=bought");
+  const list = page.getByTestId("bought-list");
+  await page.getByLabel("קניתי עוד משהו").fill(name);
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
+  await expect(page.getByText("אין פריט כזה במלאי")).toHaveCount(0);
+  await expect(list.getByText("חדש ·").last()).toBeVisible();
+  await list.getByLabel(`כמה קניתי: ${name}`, { exact: true }).fill("4");
+  await shot(page, "kitchen-bought-new");
+  await page.getByRole("button", { name: /^עדכון המלאי/ }).click();
+  await expect(page.getByTestId("bought-toast")).toBeVisible();
+  await page.goto("/inventory");
+  await expect(chip(page, name)).toHaveText("4 יח׳");
+  await removeItem(page, name);
 });

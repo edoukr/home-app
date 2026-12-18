@@ -49,6 +49,7 @@ export const AREAS: Area[] = [
   { name: "גרפים", paths: ["/smart-home/graphs"] },
   { name: "סרטים וסדרות", paths: ["/media"] },
   { name: "הגדרות", paths: ["/settings"] },
+  { name: "שלי", paths: ["/me"] },
 ];
 export const OTHER_AREA = "אחר";
 

@@ -54,10 +54,8 @@ describe("stage button", () => {
     expect(nextStage("הושלם")).toBeUndefined();
   });
   it("status line shows the date when there is one", () => {
-    expect(statusLine(project("a", { status: "בעבודה", stageDates: { בעבודה: "2026-12-05" } }), "₪300 מתוך ₪1,000")).toBe(
-      "בעבודה מאז 05/12 · ₪300 מתוך ₪1,000",
-    );
-    expect(statusLine(project("a", { status: "בעבודה" }), "")).toBe("בעבודה");
+    expect(statusLine(project("a", { status: "בעבודה", stageDates: { בעבודה: "2026-12-05" } }))).toBe("בעבודה מאז 05/12");
+    expect(statusLine(project("a", { status: "בעבודה" }))).toBe("בעבודה");
   });
   it.each([
     ["2026-12-13", "הושלם היום"],
@@ -65,11 +63,10 @@ describe("stage button", () => {
     ["2026-12-01", "הושלם ב־01/12/2026"],
   ])("finished on %s reads %s", (date, text) => {
     const p = project("a", { status: "הושלם", stageDates: { הושלם: date } });
-    expect(statusLine(p, "", "2026-12-13")).toBe(text);
-    expect(statusLine(p, "₪5 מתוך ₪9", "2026-12-13")).toBe(`${text} · ₪5 מתוך ₪9`);
+    expect(statusLine(p, "2026-12-13")).toBe(text);
   });
   it("finished without today uses the full date", () => {
-    expect(statusLine(project("a", { status: "הושלם", stageDates: { הושלם: "2026-12-01" } }), "")).toBe("הושלם ב־01/12/2026");
+    expect(statusLine(project("a", { status: "הושלם", stageDates: { הושלם: "2026-12-01" } }))).toBe("הושלם ב־01/12/2026");
   });
   it("says what is left open", () => {
     expect(openItemsText({ openTasks: 0, toBuy: 0 })).toBe("");
@@ -93,18 +90,19 @@ describe("stage button", () => {
 
 describe("cardLine", () => {
   const counts = { openTasks: 2, toBuy: 3 };
-  it("active: next, to buy, budget", () => {
+  it("active: next, to buy, money", () => {
     const p = project("a", { status: "בעבודה", budget: 250000 });
-    expect(cardLine({ project: p, counts, next: "ללטש", spent: 225000 })).toBe("הבא: ללטש · 3 לקנות · ₪2,250 מתוך ₪2,500");
+    expect(cardLine({ project: p, counts, next: "ללטש", spent: 225000, planned: 10000 })).toBe("הבא: ללטש · 3 לקנות · ₪2,250 / ₪2,500 · עוד ₪100");
+    expect(cardLine({ project: p, counts, next: "ללטש", spent: 225000, planned: null })).toBe("הבא: ללטש · 3 לקנות · ₪2,250 / ₪2,500");
   });
   it("active without anything", () => {
-    expect(cardLine({ project: project("a", { status: "בעבודה" }), counts: { openTasks: 0, toBuy: 0 }, next: undefined, spent: 0 })).toBe("");
+    expect(cardLine({ project: project("a", { status: "בעבודה" }), counts: { openTasks: 0, toBuy: 0 }, next: undefined, spent: 0, planned: null })).toBe("");
   });
   it("idea: first task only", () => {
-    expect(cardLine({ project: project("a", { budget: 1000 }), counts, next: "לתכנן", spent: 0 })).toBe("הבא: לתכנן");
+    expect(cardLine({ project: project("a", { budget: 1000 }), counts, next: "לתכנן", spent: 0, planned: 500 })).toBe("הבא: לתכנן");
   });
-  it("done: no next", () => {
-    expect(cardLine({ project: project("a", { status: "הושלם", budget: 100000 }), counts, next: "ללטש", spent: 50000 })).toBe("₪500 מתוך ₪1,000");
+  it("done: no next, nothing left to buy", () => {
+    expect(cardLine({ project: project("a", { status: "הושלם", budget: 100000 }), counts, next: "ללטש", spent: 50000, planned: 700 })).toBe("₪500 / ₪1,000");
   });
 });
 

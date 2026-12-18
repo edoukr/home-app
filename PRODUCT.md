@@ -48,6 +48,7 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   "היום" / "אתמול" / "יום ד׳", not the full date with the day name. (2026-12-12)
 - **Home screen top** (Edo, 2026-12-16, #1009, option A): "היי <שם>" is the page title; there is no date line
   under it (the phone shows the date). The floor plan and the three quick buttons sit higher.
+  My round photo sits at the inline-end of that title row and opens "שלי" (Edo, 2026-12-17).
 - **One layout for every room page**, top to bottom (2026-12-12):
   1. Band in the room's paint, 72px: the room name only, and a "⋯" button at its inline-end.
   2. Tabs right under the band (when the room has tabs).
@@ -108,8 +109,15 @@ The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **משרד** (ochre): expenses, budgets, bills, trends, bank and Gmail sync.
   Month screen (Edo, 2026-12-12): the month switch (→ דצמבר ←) is small under the tabs, not in the band; no "מי שילם" section (rule 4); Gmail and bank lines show only when someone must act.
+  **Payer name on expense rows stays** (Edo, 2026-12-16, #1020, option C): the small line under an expense keeps the payer's first name next to the category ("Test · מכולת"). This is Edo's decision and an exception to rule 4 for expense rows only; nothing else shows "paid by" (no "מי שילם" section, no per-person totals). Do not propose removing it again.
 - **מטבח** (sage): pantry, shopping list, meals.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
+- **Project money: one line** (Edo, 2026-12-17, #704, option A): each project shows its money once. On the page, under the
+  status line: "שולם ₪6,140 מתוך ₪5,000 · עוד ₪1,340 לקנות" (rose bar when over; without a budget "שולם ₪6,140 · עוד ₪1,340 לקנות"),
+  then the bar. On the card: "₪6,140 / ₪5,000 · עוד ₪1,340". "עוד … לקנות" is the priced open to-buy items; a finished project
+  has none. No "סה״כ לקנות" under לקנות, no "צפוי", and "תקציב ועלויות" keeps only the add-cost row and the list.
+- **Edit a cost in place** (Edo, 2026-12-17, #705, option A): in "תקציב ועלויות", tapping a cost row opens the edit
+  right there (description, ₪, שמירה, ביטול), like a to-buy item. A row marked "מהרשימה" opens the edit of the item itself.
 - **בית חכם** (lilac): devices and scenes. One page, no tabs. Its plan tile shows how many
   devices are on; with Home Assistant unreachable it shows no live line.
 - **רייזאפ page** (Edo, 2026-12-16, #754): "של מי החשבון" and "של מי כל כרטיס" are chips, saved on tap with
@@ -136,7 +144,7 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   "התעלם (N)" and "אישור (N)". Approve uses each row's own category and payer and remembers them like a single approve.
   Ignoring several shows one toast "התעלמנו מ־N תנועות · <סכום>" with one "ביטול" for all. With none ticked, the bar
   stays "אישור הכול" / "אישור כל המוכרים".
-- **Home buttons in ניהול → שלי** (Edo, 2026-12-16, #1006, option A): under the title "במסך הבית שלי", three rows
+- **Home buttons in שלי** (Edo, 2026-12-16, #1006, option A; moved from ניהול to the page "שלי" 2026-12-17): under the title "במסך הבית שלי", three rows
   (הוספת הוצאה, רשימת קניות, צילום קבלה), each with the same switch as בית חכם at its end; the whole row toggles.
   No hint line. "נשמר" shows on the row that changed. No chips that look like action buttons.
 - **Stores list and privacy** (Edo, 2026-12-16, #1008, option A): "+ מקום קנייה" is the one primary action,
@@ -159,9 +167,30 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   are not prefetched, and a tick, undo or skip refreshes only the chore pages and the home tile, never the whole layout.
 - **Home "last expense" line** (Edo, 2026-12-16, #957, option A): never shows who paid (rule 4). With a note:
   "אחרונה: <note> ₪84.50 · <category> · היום"; without: "אחרונה: מכולת ₪84.50 · היום".
-- **ניהול**: setup and health (stores, connections, sync runs, what the app learned).
+- **ניהול**: setup and health of the house (stores, budget, sync runs, what the app learned, decisions).
+  Each person's own things (name, connections, home buttons, notifications, sign out) are in "שלי" (2026-12-17).
   Open to both. ניטור shows the house as one unit: totals only, never opens, taps, expenses,
   errors or "last seen" per person (rules 3 and 4). (#999, 2026-12-15)
+
+## שלי: each person's own page (Edo, 2026-12-17)
+- Page `/me`, "שלי", opened from the person's round photo next to "היי <שם>" on the home screen. Sky band like ניהול.
+- Top: the photo (the Google account photo; without one, the first letter of the name on ink), the shown name and
+  the email used to sign in.
+- "השם שלי": each person sets only their own shown name.
+- "החיבורים שלי": only the person's own connections, each with its state and "←" to connect or fix it: their Gmail,
+  and RiseUp when the house's RiseUp token is theirs ("של מי החשבון" on the RiseUp page). The house has one RiseUp
+  account, so it shows on one person's page only; the bank inbox stays in משרד for both.
+  The other person's connections are never shown here; ניהול's "צריך טיפול" still says when theirs broke (rule 4).
+  Claude (Edo, 2026-12-17, #1219, part of his ask for each person's own connections in שלי): "מחובר" while the person's own Claude connector holds a working token, with
+  "נתק את Claude" (asks first) that removes it, so Claude has to be approved again. "לא מחובר" shows the address
+  to add in Claude as a custom connector.
+- "במסך הבית שלי" (home buttons) and התראות.
+- "מראה" (Edo, 2026-12-17): a segmented control "כמו בטלפון" / "בהיר" / "כהה". Default is like the phone. A tap
+  repaints at once and says "נשמר". The choice is the person's own: saved on their user record and on the phone, so
+  each page paints in it from the start, and a choice made on one phone reaches their other phones when they next
+  open the home screen.
+- "התנתקות" at the bottom.
+- Nothing on it compares the two people (rule 3).
 
 ## Smart home page (Edo, 2026-12-12)
 - Band: "בית חכם", the outside temperature small, "⋯". No subtitle, no voice capture, no "פועל עכשיו"
@@ -262,21 +291,54 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - Top of the מלאי tab: only the mode switch (one segmented control). No "נגמר" tiles and no "n לקנות"
   line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
   "+ פריט" at the bottom. (2026-12-12)
+- **One button at the bottom** (Edo, 2026-12-16, #1031, option A): the pantry always has exactly one full-width button
+  above the bottom nav: "+ פריט" in מה יש and ספירה, "עדכון המלאי (n)" in קניתי, "מחיקה (n)" in select mode (it
+  replaces "+ פריט" while selecting). In select mode the count and "בחירת הכול" / "ניקוי הבחירה" sit under the search row.
+- **קניתי adds new names** (Edo, 2026-12-16, #1033, option A): a name typed in "קניתי עוד משהו" that is not in the
+  pantry becomes a new row ("חדש · <קטגוריה>") with an amount box (1 יח׳). "עדכון המלאי" creates it as a counted item,
+  category and place by guess (`guessCategory`, `suggestPlace`); no error "אין פריט כזה במלאי". Undo removes it.
 - **Search first** (Edo, 2026-12-16, #785): in מה יש the search box (with "בחירה") sits right under the mode
   switch, above "אולי נגמר?" and the list. Chosen in the decision deck, option A.
 
 - **Starter basics are not counted** (Edo, 2026-12-16, #902, option A): "מוצרי בסיס" adds items as יש / נגמר בקרוב / נגמר
   (a picked "חסר" starts as נגמר, on the shopping list). Counting is opt-in per item, on its page.
+- **Starter list shows what is already in** (Edo, 2026-12-16, #1035, option A): in "מוצרי בסיס" a basic that is already in
+  the pantry (matched by name) shows ticked, sage, with "במלאי" in place of "יש לנו / חסר", and cannot be changed. The
+  button counts only new ones; when all are in it reads "הכול כבר במלאי" and is disabled. Not hidden.
+
+## Project stage button (Edo, 2026-12-17, #703, option A)
+- The closed "סיימנו" button looks exactly like "התחלנו": dark, full width, centered label, no frame,
+  whether or not tasks are open. The frame shows only while the sheet is open, with "נשארו …" and
+  the buttons inside. No question line at the top of the sheet.
+
+## Meal page taps answer at once (Edo, 2026-12-16, #1034, option A)
+- The ingredient chip (לקנות / נקנה) and the prep/house task tick flip on tap, like the pantry rows; the
+  server's answer replaces them. Meal actions refresh only the meal page, the meals list, the shopping list
+  and the home page (plus the pantry or שירות when they changed), never the whole app.
 
 ## Meals list status (Edo, 2026-12-16, #784)
 - A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
   "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
+
+## A meal that is over (Edo, 2026-12-16, #1062, option A)
+- The page of a past meal shows "כמה עלתה" at the top (the cost, and the form to set it), then the dishes as plain
+  text. It hides the prep, house and shopping sections and the dish forms. "עריכה" stays.
+
+## Meal dishes: edit in place, undo instead of asking (Edo, 2026-12-16, #1032, option A)
+- A tap on a dish in the meal page opens it for editing right there (name, ingredients, שמירה, ביטול).
+- Removing a dish and deleting a meal do not ask first. Both show the same dark toast as the pantry
+  ("הוסרה: <מנה>" / "נמחקה: <ארוחה>") with "ביטול" for 10 seconds; one tap brings it back, in its place.
+  A deleted meal's toast shows on the meals list.
 
 ## Shopping list refresh (Edo, 2026-12-16, #778)
 - While the קניות tab is open and in focus, the list looks again quietly every 10 seconds, so the other
   phone's ticks show up. About 6 requests a minute only during shopping; no new infrastructure.
 - It pauses when the app is in the background, while the finish sheet, the save offer or the add box is in
   use, and for one round after a tick on this phone. The pantry page does not poll.
+
+## Recent chips on the shopping list (Edo, 2026-12-16, #1061, option A)
+- "קנינו לאחרונה" and its chips show only while the add box is focused, and always when the list is empty.
+  Otherwise the list starts right under the add box. A chip still puts the item back in one tap.
 
 ## Shopping refresh scope (Edo, 2026-12-16, #779)
 - A tick refreshes only the shopping page. Adding, undo and finishing refresh only the pages that show the

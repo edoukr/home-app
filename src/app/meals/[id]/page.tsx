@@ -3,21 +3,20 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
-import { loadMealPage, onListText, statusText } from "@/lib/meals";
+import { loadMealPage, onListText, statusText, UNDO_SECONDS } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { costText, costValue, dishesWithoutPrep, hasAllHouseDefaults, hasHouseDefaults, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
   addDishPrepAction,
   addHouseDefaultsAction,
   addTaskAction,
-  removeDishAction,
   removeTaskAction,
-  toggleIngredientAction,
-  toggleTaskAction,
 } from "../actions";
+import { IngredientChip, TaskTick } from "../toggles";
 import { CostForm } from "../cost-form";
 import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
+import { DishList } from "../dish-list";
 import { DeleteMeal } from "../delete-meal";
 
 /** Prep or house tasks: ticks, a small add form, and what the section needs on top. */
@@ -43,14 +42,7 @@ function TaskSection({
         <ul className="inv-list" data-testid={`tasks-${group}`}>
           {tasks.map((t) => (
             <li key={t.id} className="meal-ing-row">
-              <form action={toggleTaskAction}>
-                <input type="hidden" name="mealId" value={id} />
-                <input type="hidden" name="taskId" value={t.id} />
-                <input type="hidden" name="done" value={t.done ? "1" : "0"} />
-                <button type="submit" className="chore-done" aria-pressed={t.done} aria-label={`סימון כבוצע: ${t.name}`}>
-                  {t.done ? "✓" : ""}
-                </button>
-              </form>
+              <TaskTick mealId={id} taskId={t.id} name={t.name} done={t.done} />
               <span className="meal-info">
                 <span className="meal-name">{t.name}</span>
                 <span className="meal-sub">{t.line}</span>
@@ -108,28 +100,35 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         </p>
       </header>
 
+      {over && (
+        <section aria-labelledby="meal-after">
+          <h2 id="meal-after" className="section-title">כמה עלתה</h2>
+          {meal.cost ? <p data-testid="meal-cost">{costText(meal)}</p> : null}
+          <CostForm mealId={id} value={costValue(meal)} />
+        </section>
+      )}
+
       <section aria-labelledby="meal-dishes">
         <h2 id="meal-dishes" className="section-title">מנות</h2>
-        {meal.dishes.length > 0 && (
-          <ul className="inv-list" data-testid="dishes">
-            {meal.dishes.map((d) => (
-              <li key={d.id} className="meal-dish">
-                <div className="meal-dish-head">
-                  <h3>{d.name}</h3>
-                  <form action={removeDishAction}>
-                    <input type="hidden" name="mealId" value={id} />
-                    <input type="hidden" name="dishId" value={d.id} />
-                    <button type="submit" className="text-button text-button-danger" aria-label={`הסרת המנה ${d.name}`}>הסרה</button>
-                  </form>
-                </div>
-                {d.ingredients.length > 0 && <p className="meal-ingredients">{d.ingredients.join(" · ")}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-        <DishForm mealId={id} open={meal.dishes.length === 0} />
-        {copyFrom.length > 0 && (
-          <CopyDishesForm mealId={id} meals={copyFrom} />
+        {over ? (
+          meal.dishes.length > 0 && (
+            <ul className="inv-list" data-testid="dishes-text">
+              {meal.dishes.map((d) => (
+                <li key={d.id} className="meal-dish">
+                  <span className="meal-name">{d.name}</span>
+                  {d.ingredients.length > 0 && <span className="meal-sub">{d.ingredients.join(", ")}</span>}
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <>
+            <DishList mealId={id} dishes={meal.dishes} seconds={UNDO_SECONDS} />
+            <DishForm mealId={id} open={meal.dishes.length === 0} />
+            {copyFrom.length > 0 && (
+              <CopyDishesForm mealId={id} meals={copyFrom} />
+            )}
+          </>
         )}
       </section>
 
@@ -143,18 +142,14 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
                   {r.name}
                   {r.pantry && <span className="inv-sub" data-testid={`pantry-${r.name}`}> · {r.pantry}</span>}
                 </span>
-                <form action={toggleIngredientAction}>
-                  <input type="hidden" name="mealId" value={id} />
-                  <input type="hidden" name="key" value={r.key} />
-                  <button
-                    type="submit"
-                    className={r.status === "buy" ? "inv-chip inv-chip-low" : "inv-chip"}
-                    data-testid={`ing-${r.name}`}
-                    aria-label={`${r.name}: ${statusText(r)}`}
-                  >
-                    {statusText(r)}
-                  </button>
-                </form>
+                <IngredientChip
+                  mealId={id}
+                  ingKey={r.key}
+                  name={r.name}
+                  buy={r.status === "buy"}
+                  labelBuy={statusText({ ...r, status: "buy" })}
+                  labelHave={statusText({ ...r, status: "have" })}
+                />
               </li>
             ))}
           </ul>
@@ -166,6 +161,8 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         </section>
       )}
 
+      {!over && (
+      <>
       <TaskSection id={id} group="prep" title="הכנות" tasks={taskViews(meal, "prep")} whenDefault="dayBefore">
         {dishesWithoutPrep(meal).length > 0 && (
           <>
@@ -192,13 +189,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
           </form>
         )}
       </TaskSection>
-
-      {over && (
-        <section aria-labelledby="meal-after">
-          <h2 id="meal-after" className="section-title">אחרי</h2>
-          {meal.cost ? <p data-testid="meal-cost">{costText(meal)}</p> : null}
-          <CostForm mealId={id} value={costValue(meal)} />
-        </section>
+      </>
       )}
 
       <div className="field">

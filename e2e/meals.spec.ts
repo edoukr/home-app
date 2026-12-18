@@ -81,8 +81,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   // Delete (asks first) takes the lines off the list.
   await row.click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await expect(page.getByRole("link", { name: /ארוחת שישי/ })).toHaveCount(0);
   await page.goto("/inventory/shopping");
   await expect(page.getByText("לארוחת שישי")).toHaveCount(0);
@@ -133,8 +132,7 @@ test("meals say 'tomorrow', the form shows the weekday, and home shows the next 
   await page.goto("/meals");
   await page.getByRole("link", { name: /ארוחת ערב/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/");
   await expect(page.getByTestId("home-meal")).toHaveCount(0);
 });
@@ -209,8 +207,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
 
   // Clean up.
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/inventory");
   await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
@@ -267,8 +264,7 @@ test("two meals share the pantry: the earlier one uses the stock first (#1026)",
   for (const name of [friday, pasta]) {
     await page.getByRole("link", { name: new RegExp(name) }).click();
     await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
-    await expect(page).toHaveURL(/\/meals$/);
+    await expect(page).toHaveURL(/\/meals(\?|$)/);
   }
   await page.goto("/inventory");
   await page.getByRole("link", { name: lemon, exact: true }).first().click();
@@ -307,8 +303,7 @@ test("amounts written after the name or in words reach the list as amounts", asy
   await page.goto("/meals");
   await page.getByRole("link", { name: new RegExp(meal) }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
 });
 
 test("copying dishes twice does not duplicate them", async ({ page }) => {
@@ -342,12 +337,12 @@ test("copying dishes twice does not duplicate them", async ({ page }) => {
   await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);
 });
 
-test("a meal that is over has no shopping section", async ({ page }) => {
+test("a meal that is over shows the cost first, dishes as text, and no forms", async ({ page }) => {
   await signIn(page);
   const tag = uid();
   await page.goto("/meals/new");
   await page.getByLabel("שם הארוחה").fill(`ערב ישן ${tag}`);
-  await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
   await page.getByLabel("שעה").fill("20:00");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/meals\/[^/?]+/);
@@ -356,6 +351,24 @@ test("a meal that is over has no shopping section", async ({ page }) => {
   await page.getByLabel(/מרכיבים/).fill(`עגבניה ${tag}`);
   await page.getByRole("button", { name: "הוספה", exact: true }).click();
   await expect(page.getByTestId("dishes")).toContainText(`עגבניה ${tag}`);
+  await expect(page.getByRole("button", { name: "הכנה למנה מנה" })).toBeVisible();
+
+  // Move the meal to the past: the page turns into a record.
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name: "כמה עלתה" })).toBeVisible();
+  await expect(page.getByTestId("dishes-text")).toContainText(`עגבניה ${tag}`);
+  await expect(page.getByTestId("dishes")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "קניות" })).toHaveCount(0);
   await expect(page.getByTestId("ingredients")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "הכנות" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "הבית", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /הוספת משימות הבית/ })).toHaveCount(0);
+  await expect(page.getByText("+ מנה")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "עריכה ←" })).toBeVisible();
+  await shot(page, "meal-past");
+
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
 });

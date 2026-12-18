@@ -65,7 +65,8 @@ export type NameFormState = { error?: string; saved?: boolean; value?: string };
 export async function saveDisplayNameAction(_prev: NameFormState, formData: FormData): Promise<NameFormState> {
   const actor = await requireAdmin();
   const value = String(formData.get("displayName") ?? "");
-  const result = await saveDisplayName(getDb(), String(formData.get("email") ?? ""), value, actor);
+  // Each person sets their own name only.
+  const result = await saveDisplayName(getDb(), actor, value, actor);
   if (!result.ok) return { error: result.error, value };
   revalidatePath("/", "layout");
   return { saved: true, value: result.name };
@@ -76,7 +77,7 @@ export async function saveHomeHiddenAction(keys: string[]): Promise<void> {
   const email = await requireAdmin();
   await saveHiddenActions(getDb(), email, keys);
   revalidatePath("/");
-  revalidatePath("/settings");
+  revalidatePath("/me");
 }
 
 export async function syncNowAction(): Promise<{ text: string; href: string }> {

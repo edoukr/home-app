@@ -46,8 +46,8 @@ async function remove(page: Page, path: string, link: string, button: string) {
   if ((await target.count()) === 0) return;
   await target.click();
   await page.getByRole("button", { name: button }).click();
-  // Pantry items delete at once (with an undo toast); the rest still ask.
-  if (button !== "מחיקת פריט") await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Pantry items and meals delete at once (with an undo toast); the rest still ask.
+  if (button !== "מחיקת פריט" && button !== "מחיקת הארוחה") await page.getByRole("button", { name: "כן, למחוק" }).click();
   // Leaving the deleted page takes a moment (back or replace): don't navigate away in the middle of it.
   await page.waitForURL((u) => !/^\/(inventory|meals)\/[^/]+$/.test(u.pathname));
 }
@@ -374,7 +374,8 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   // By the real clock the meal is over, so the cost field is there.
   await page.goto("/meals/new");
   await page.getByLabel("שם הארוחה").fill("ארוחת שבת");
-  await page.getByLabel("תאריך", { exact: true }).fill("03/12/2026");
+  // It starts in the future, so the prep and house sections are open; the date moves to 03/12/2026 below.
+  await page.getByLabel("תאריך", { exact: true }).fill("03/12/2036");
   await page.getByLabel("שעה").fill("20:00");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByRole("heading", { name: "ארוחת שבת" })).toBeVisible();
@@ -394,9 +395,15 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   // All four are on the meal: the button and its line are gone.
   await expect(page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ })).toHaveCount(0);
   await expect(page.getByTestId("tasks-house")).toContainText("שירותים");
-  await expect(page.getByTestId("tasks-house")).toContainText("יום לפני · היום");
-  await expect(page.getByTestId("tasks-house")).toContainText("בבוקר · מחר");
-  await shot(page, "meal-task-days");
+
+  // Move the meal to Thursday 03/12/2026: the server clock is Wednesday, so "a day before" is today.
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await page.getByLabel("תאריך", { exact: true }).fill("03/12/2026");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name: "כמה עלתה" })).toBeVisible();
+  // It is over by the real clock: no prep or house sections on the page.
+  await expect(page.getByTestId("tasks-house")).toHaveCount(0);
+  await expect(page.getByTestId("tasks-prep")).toHaveCount(0);
 
   // In שירות the two day-before tasks come first, with the meal name on the card.
   await page.goto("/chores");
@@ -410,22 +417,11 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(cards.nth(1)).toContainText("ארוחת שבת");
   await shot(page, "meal-chores");
 
-  // Tick the card: the meal page shows it ticked.
+  // Tick a card, then untick it.
   await page.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
   await expect(cards.nth(0)).toHaveAttribute("data-done", "true");
-  await page.goto("/meals");
-  await page.getByRole("link", { name: /ארוחת שבת/ }).click();
-  await expect(page.getByTestId("tasks-house").getByRole("button", { name: "סימון כבוצע: שירותים" })).toHaveAttribute("aria-pressed", "true");
-
-  // Tick from the meal page: the card follows. Untick works the same way.
-  const vacuum = page.getByTestId("tasks-house").getByRole("button", { name: "סימון כבוצע: שואב אבק" });
-  await vacuum.click();
-  // Wait for the server action to save before leaving the page.
-  await expect(vacuum).toHaveAttribute("aria-pressed", "true");
-  await page.goto("/chores");
-  await expect(page.getByTestId("chore-card").nth(1)).toHaveAttribute("data-done", "true");
-  await page.getByRole("button", { name: "סימון כבוצע: שואב אבק" }).click();
-  await expect(page.getByTestId("chore-card").nth(1)).toHaveAttribute("data-done", "false");
+  await page.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
+  await expect(cards.nth(0)).toHaveAttribute("data-done", "false");
 
   // After the meal: one amount makes an expense, and the row on the tab shows it.
   await page.goto("/meals");
@@ -452,9 +448,8 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.goto("/meals");
   await page.getByRole("link", { name: /ארוחת שבת/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
   // Wait for the delete to finish before leaving the page.
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
 });

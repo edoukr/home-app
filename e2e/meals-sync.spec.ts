@@ -24,8 +24,12 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
 
   // A meal that already happened puts nothing on the list.
   const old = `ארוחה ישנה ${id}`;
-  await newMeal(old, "28/11/2020");
+  await newMeal(old, "11/12/2036");
   await addDish("מנה", `סוכר ${id}`);
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name: "כמה עלתה" })).toBeVisible();
   await page.goto("/inventory/shopping");
   await expect(page.getByText(`ארוחה: ${old}`)).toHaveCount(0);
 
@@ -93,7 +97,6 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   for (const name of [meal, old]) {
     await page.getByRole("link", { name: new RegExp(name) }).click();
     await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
-    await expect(page).toHaveURL(/\/meals$/);
+    await expect(page).toHaveURL(/\/meals(\?|$)/);
   }
 });

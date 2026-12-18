@@ -318,16 +318,20 @@ export function spentTotal(typed: readonly Pick<ProjectCost, "amount">[], list: 
   return costTotal(typed) + costTotal(boughtCosts(list));
 }
 
-/** "₪300 מתוך ₪1,000", "₪300" when no budget, "" when nothing to show. */
-export function budgetText(budget: number | null, spent: number): string {
-  if (budget === null) return spent > 0 ? formatShekel(spent) : "";
-  const p = budgetParts(budget, spent);
-  return `${p.spent} מתוך ${p.budget}`;
-}
-
-/** The two amounts of the budget line, each on its own: "₪300" and "₪1,000". */
-export function budgetParts(budget: number, spent: number): { spent: string; budget: string } {
-  return { spent: formatShekel(spent), budget: formatShekel(budget) };
+/**
+ * The one money line of a project (Edo, 2026-12-17, #704). Page: "שולם ₪300 מתוך ₪1,000 · עוד ₪120 לקנות".
+ * Card (short): "₪300 / ₪1,000 · עוד ₪120". `toBuy` is the priced open to-buy total, null when none.
+ * "" when there is nothing to show.
+ */
+export function moneyLine(budget: number | null, spent: number, toBuy: number | null, short = false): string {
+  const parts: string[] = [];
+  if (budget !== null) {
+    parts.push(short ? `${formatShekel(spent)} / ${formatShekel(budget)}` : `שולם ${formatShekel(spent)} מתוך ${formatShekel(budget)}`);
+  } else if (spent > 0) {
+    parts.push(short ? formatShekel(spent) : `שולם ${formatShekel(spent)}`);
+  }
+  if (toBuy !== null) parts.push(short ? `עוד ${formatShekel(toBuy)}` : `עוד ${formatShekel(toBuy)} לקנות`);
+  return parts.join(" · ");
 }
 
 /** True when costs pass the budget. */
@@ -449,11 +453,6 @@ export function plannedTotal(items: readonly ProjectItem[]): number | null {
   return hasBuyPrice(items) ? buyTotal(items) : null;
 }
 
-/** "צפוי ₪1,200", "" when there is no plan. */
-export function plannedText(planned: number | null): string {
-  return planned === null ? "" : `צפוי ${formatShekel(planned)}`;
-}
-
 /** True when at least one open to-buy item has a price. Without one the total would read as a fact. */
 export function hasBuyPrice(items: readonly ProjectItem[]): boolean {
   return items.some((i) => i.kind === "buy" && !i.done && i.price !== null);
@@ -555,17 +554,15 @@ export function nextStage(status: Status): { stage: Status; label: string } | un
   return undefined;
 }
 
-/** "בעבודה מאז 05/12 · ₪300 מתוך ₪1,000": the one status line under the title. */
-export function statusLine(project: Pick<Project, "status" | "stageDates">, budgetLine: string, today = ""): string {
+/** "בעבודה מאז 05/12": the status line under the title. Money has its own line (moneyLine). */
+export function statusLine(project: Pick<Project, "status" | "stageDates">, today = ""): string {
   const date = project.stageDates[project.status];
   if (project.status === DONE_STATUS && date) {
     // A finished thing has a date it ended, not a "since". Today and yesterday read as words.
     const when = today ? dateText(date, today) : formatDate(date);
-    const done = when === "היום" || when === "אתמול" ? `${project.status} ${when}` : `${project.status} ב־${when}`;
-    return budgetLine ? `${done} · ${budgetLine}` : done;
+    return when === "היום" || when === "אתמול" ? `${project.status} ${when}` : `${project.status} ב־${when}`;
   }
-  const since = date ? `${project.status} מאז ${formatDate(date).slice(0, 5)}` : project.status;
-  return budgetLine ? `${since} · ${budgetLine}` : since;
+  return date ? `${project.status} מאז ${formatDate(date).slice(0, 5)}` : project.status;
 }
 
 /** "נשארו 3 משימות ו-10 דברים לקנות" for the sheet before finishing; "" when nothing is open. */
@@ -595,15 +592,15 @@ export function droppedDatesText(dropped: readonly string[]): string {
 }
 
 /** Card line: "הבא: X · 3 לקנות · ₪2,250 מתוך ₪2,500". Ideas: just the first task. Done: no "הבא". */
-export function cardLine(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent">): string {
-  const { project, counts, next, spent } = s;
-  if (project.status === DONE_STATUS) return budgetText(project.budget, spent);
+export function cardLine(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent" | "planned">): string {
+  const { project, counts, next, spent, planned } = s;
+  if (project.status === DONE_STATUS) return moneyLine(project.budget, spent, null, true);
   const parts: string[] = [];
   if (next) parts.push(`הבא: ${next}`);
   if (project.status !== "רעיון") {
     if (counts.toBuy > 0) parts.push(`${counts.toBuy} לקנות`);
-    const budget = budgetText(project.budget, spent);
-    if (budget) parts.push(budget);
+    const money = moneyLine(project.budget, spent, planned, true);
+    if (money) parts.push(money);
   }
   return parts.join(" · ");
 }
@@ -867,6 +864,31 @@ export async function addProjectCost(
   await touchProject(db, projectId, now);
   await logProject(db, actor, "add", project, costLabel(project, cost.text, formatShekel(cost.amount)), [], now);
   return { ok: true, cost };
+}
+
+export type EditCostResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: CostErrors };
+
+/** Changes the text and amount of a typed cost. Only touches a cost that belongs to the given project. */
+export async function updateProjectCost(
+  db: Db,
+  projectId: string,
+  id: string,
+  input: CostInput,
+  actor = "",
+  now: Date = new Date(),
+): Promise<EditCostResult> {
+  const cost = await costs(db).get(id);
+  const project = await projects(db).get(projectId);
+  if (!project || cost?.projectId !== projectId) return { ok: false, notFound: true };
+  const result = validateCost(input);
+  if (!result.ok) return result;
+  await costs(db).update(id, result.value);
+  await touchProject(db, projectId, now);
+  const changes: Change[] = [];
+  if (cost.text !== result.value.text) changes.push({ field: "text", from: cost.text, to: result.value.text });
+  if (cost.amount !== result.value.amount) changes.push({ field: "amount", from: formatShekel(cost.amount), to: formatShekel(result.value.amount) });
+  if (changes.length > 0) await logProject(db, actor, "edit", project, costLabel(project, result.value.text, formatShekel(result.value.amount)), changes, now);
+  return { ok: true };
 }
 
 /** Only deletes a cost that belongs to the given project. */

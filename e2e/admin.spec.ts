@@ -8,6 +8,7 @@ test("partner has ניהול and opens every screen under it", async ({ page }) 
   await expect(page.getByRole("link", { name: /ניהול/ })).toBeVisible();
   for (const path of [
     "/settings",
+    "/me",
     "/settings/stores",
     "/settings/stores/new",
     "/settings/syncs",
