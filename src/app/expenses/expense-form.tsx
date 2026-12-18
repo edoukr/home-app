@@ -196,10 +196,12 @@ export function ExpenseForm({
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 
-      <button className="button" type="submit" disabled={pending}>
-        {pending ? "שומר…" : "שמירה"}
-      </button>
       <BackLink href="/expenses" from={from} label="ביטול" className="text-button" />
+      <div className="bottom-action">
+        <button className="button" type="submit" disabled={pending}>
+          {pending ? "שומר…" : "שמירה"}
+        </button>
+      </div>
     </form>
   );
 }
