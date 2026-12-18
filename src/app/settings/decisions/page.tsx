@@ -29,7 +29,6 @@ export default async function DecisionsPage({ searchParams }: { searchParams: Pr
           <p className="manage-hint" data-testid="deck-summary">
             הצעות מ{dayHeading(deck.id, todayIso(new Date()))}. {openText(deck, picks)}.
           </p>
-          <p className="manage-hint">כל הצעה: למה, למי זה טוב, איך זה ייראה, ואפשרויות. בחירה באפשרות שולחת אותה לבנייה.</p>
           <DeckList deck={deck} picks={picks} initial={filter} />
         </>
       )}

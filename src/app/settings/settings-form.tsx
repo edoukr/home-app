@@ -26,7 +26,6 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
         <label className="field">
           <span>להכניס לרשימה מה שייגמר בתוך כמה ימים</span>
           <input name="soonDays" inputMode="numeric" autoComplete="off" defaultValue={values.soonDays} aria-invalid={!!errors.soonDays} />
-          <small className="field-hint">למשל 3: מה שצפוי להיגמר בשלושת הימים הקרובים עולה לרשימה. 1 עד 14. ברירת מחדל: 3</small>
           {errors.soonDays && <small className="field-error" role="alert">{errors.soonDays}</small>}
         </label>
         <details className="more" open={advancedOpen || !!errors.windowDays} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}>
@@ -34,7 +33,6 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
           <label className="field">
             <span>כמה ימים אחורה להסתכל כדי להבין כמה מהר נגמר</span>
             <input name="windowDays" inputMode="numeric" autoComplete="off" defaultValue={values.windowDays} aria-invalid={!!errors.windowDays} />
-            <small className="field-hint">רוב האנשים לא צריכים לשנות. 14 עד 180. ברירת מחדל: 60</small>
             {errors.windowDays && <small className="field-error" role="alert">{errors.windowDays}</small>}
           </label>
         </details>
