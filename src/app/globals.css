@@ -950,7 +950,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .shop-item[data-checked="true"] .shop-line { color: var(--ink-soft); }
 .shop-item[data-checked="true"] .shop-name { text-decoration: line-through; font-weight: 400; }
 .shop-item[data-checked="true"] .shop-box { background: var(--sage); color: var(--on-paint); border-color: var(--sage); }
-.shop-finish { position: sticky; bottom: calc(12px + var(--nav-h) + env(safe-area-inset-bottom)); padding-top: 12px; }
+.shop-finish { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding: 12px 0; background: var(--paper); }
 .shop-finish { display: grid; gap: 8px; }
 .shop-finish .button { width: 100%; box-shadow: 0 0 0 2px var(--paper); }
 .shop-sheet { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
