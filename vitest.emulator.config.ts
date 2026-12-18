@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.emulator.test.ts"],
-    testTimeout: 15000,
+    testTimeout: 60000,
     coverage: {
       provider: "v8",
       include: ["src/lib/db/firestore.ts"],
