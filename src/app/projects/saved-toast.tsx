@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { droppedDatesText } from "@/lib/projects";
 import { undoStageAction } from "./actions";
+import { useCleanUrl } from "./use-clean-url";
 
 const SECONDS = 4;
 
@@ -12,16 +13,13 @@ const SECONDS = 4;
  */
 export function SavedToast({ projectId, dropped = [], undo = "" }: { projectId: string; dropped?: readonly string[]; undo?: string }) {
   const [open, setOpen] = useState(true);
+  // Shown once: a reload must not show it again.
+  useCleanUrl(["saved", "undo"]);
   const withUndo = dropped.length > 0 && undo !== "";
 
   useEffect(() => {
     document.querySelector("details.proj-edit")?.removeAttribute("open");
     window.scrollTo(0, 0);
-    // Shown once: a reload must not show it again.
-    const url = new URL(window.location.href);
-    url.searchParams.delete("saved");
-    url.searchParams.delete("undo");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search);
     // A toast with undo stays until tapped or closed (WCAG 2.2.1).
     if (withUndo) return;
     const timer = setTimeout(() => setOpen(false), SECONDS * 1000);

@@ -78,3 +78,25 @@ test("project-added toast shows once, on one line, and can be closed", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(toast).toHaveCount(0);
 });
+
+test("stage toast shows once: a tick and a reload never bring it or its undo back", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(`חד פעמית ${Date.now()}`);
+  await page.getByRole("radio", { name: "רעיון" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await page.getByRole("button", { name: "התחלנו" }).click();
+  const toast = page.getByTestId("project-toast");
+  await expect(toast).toContainText("התחלנו לעבוד");
+  await expect(page).not.toHaveURL(/moved=|undo=/);
+
+  // A server action refreshes the page: the toast stays, the URL stays clean.
+  await page.getByTestId("list-task").getByLabel("משימה חדשה").fill("לתכנן");
+  await page.getByTestId("list-task").getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByTestId("list-task").getByText("לתכנן")).toBeVisible();
+  await expect(page).not.toHaveURL(/moved=|undo=/);
+
+  await page.reload();
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה");
+  await expect(toast).toHaveCount(0);
+});
