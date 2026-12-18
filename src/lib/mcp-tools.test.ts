@@ -143,7 +143,7 @@ describe("shopping list", () => {
 });
 
 describe("meals", () => {
-  it("plans a meal with a dish and a task, and its ingredients reach the list", async () => {
+  it("plans a meal with a dish and a task, and its ingredients wait for a person to send them to the list", async () => {
     const m = await meal();
     expect(m).toMatchObject({ name: "ארוחת שישי", date: "2026-12-16", time: "20:00", guests: 4 });
     expect(await call("add_dish", { mealId: m.id, name: "שקשוקה", ingredients: ["6 ביצים", "רסק עגבניות"] })).toEqual({ added: "שקשוקה", ingredients: ["6 ביצים", "רסק עגבניות"] });
@@ -152,7 +152,7 @@ describe("meals", () => {
     const full = await call("get_meal", { mealId: m.id });
     expect(full).toMatchObject({ name: "ארוחת שישי", dishes: [{ name: "שקשוקה" }], tasks: [{ name: "לקנות פרחים", when: "בבוקר", group: "house", done: false }] });
     expect((full.ingredients as { status: string }[]).every((r) => r.status === "buy")).toBe(true);
-    expect(JSON.stringify(await call("get_shopping_list"))).toContain("לארוחת שישי");
+    expect(JSON.stringify(await call("get_shopping_list"))).not.toContain("לארוחת שישי");
 
     const meals = (await call("list_meals")) as { upcoming: { id: string }[]; past: unknown[] };
     expect(meals.upcoming.map((x) => x.id)).toContain(m.id);

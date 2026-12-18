@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openAdd, shot, signIn, uid } from "./helpers";
 
-test("meal chips and ticks answer at once; one tap refreshes few pages", async ({ page }) => {
+test("meal ingredient ticks and task ticks answer at once; one tap refreshes few pages", async ({ page }) => {
   await signIn(page);
   const meal = `ארוחה ${uid()}`;
   const pepper = `פפריקה ${uid()}`;
@@ -16,7 +16,7 @@ test("meal chips and ticks answer at once; one tap refreshes few pages", async (
   await page.getByLabel(/מרכיבים/).fill(pepper);
   await page.getByRole("button", { name: "הוספה", exact: true }).click();
   const chip = page.getByTestId(`ing-${pepper}`);
-  await expect(chip).toHaveText("לקנות");
+  await expect(chip).toBeChecked();
 
   // Hold every server answer back: the chip must flip before the server answers.
   let release: () => void = () => {};
@@ -30,10 +30,10 @@ test("meal chips and ticks answer at once; one tap refreshes few pages", async (
     if (req.method() === "GET" && req.headers()["rsc"]) gets.push(req.url());
   });
   await chip.click();
-  await expect(chip).toHaveText("נקנה");
+  await expect(chip).not.toBeChecked();
   await shot(page, "meal-chip-instant");
   release();
-  await expect(chip).toHaveText("נקנה");
+  await expect(chip).not.toBeChecked();
   await page.waitForTimeout(1000);
   // The bottom bar's prefetch of other rooms is the shared #707 issue; count the rest (was 19 in all).
   // Next repeats some prefetches itself, so count distinct pages.
@@ -41,7 +41,7 @@ test("meal chips and ticks answer at once; one tap refreshes few pages", async (
   expect(own.size, [...own].join("\n")).toBeLessThanOrEqual(5);
   await page.unroute("**/meals/**");
   await page.reload();
-  await expect(page.getByTestId(`ing-${pepper}`)).toHaveText("נקנה");
+  await expect(page.getByTestId(`ing-${pepper}`)).not.toBeChecked();
 });
 
 test("a prep task ticks at once", async ({ page }) => {

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { ONE_OFFS, type OneOff } from "@/lib/shopping";
 import {
-  addDish,
+  addDish as addDishOnly,
+  confirmMealList,
   addMeal,
   deleteMealWithUndo,
   ERRORS,
@@ -13,6 +14,13 @@ import {
   undoRemoveDish,
   updateDish,
 } from "./meals";
+
+/** A dish, then the person taps "הוספה לרשימה": these tests look at the list after that. */
+async function addDish(...args: Parameters<typeof addDishOnly>) {
+  const r = await addDishOnly(...args);
+  await confirmMealList(args[0], args[1]);
+  return r;
+}
 
 const NOW = new Date("2026-12-04T10:00:00Z");
 beforeEach(() => {
@@ -55,6 +63,9 @@ describe("updateDish", () => {
     await addDish(db, m.id, "א", "בצל");
     const [dish] = (await getMeal(db, m.id))!.dishes;
     await updateDish(db, m.id, dish.id, "א", "שום");
+    // The old line goes with the old ingredient; the new one waits for a tap.
+    expect(await oneOffs()).toHaveLength(0);
+    await confirmMealList(db, m.id);
     expect((await oneOffs()).map((o) => o.name)).toEqual(["שום"]);
   });
 
@@ -85,6 +96,9 @@ describe("remove a dish with undo", () => {
     expect(await oneOffs()).toHaveLength(2);
     expect(await undoRemoveDish(db, offer!.undoId, "me@x.com", NOW)).toBe(true);
     expect((await getMeal(db, m.id))!.dishes.map((d) => d.name)).toEqual(["א", "ב", "ג"]);
+    // The dish's ingredient is a ticked suggestion again; one tap sends it.
+    expect(await oneOffs()).toHaveLength(2);
+    await confirmMealList(db, m.id, NOW);
     expect(await oneOffs()).toHaveLength(3);
     // One undo per record.
     expect(await undoRemoveDish(db, offer!.undoId, "me@x.com", NOW)).toBe(false);

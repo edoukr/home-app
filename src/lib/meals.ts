@@ -27,6 +27,8 @@ export type Meal = {
   dishes: Dish[];
   /** Taps on the shopping part: ingredient key -> forced state. */
   overrides: Record<string, "have" | "buy">;
+  /** Ingredient keys a person sent to the shopping list ("הוספה לרשימה"). Nothing goes on the list without it. */
+  listed?: string[];
   /** Prep and house tasks. Missing on meals from before tasks. */
   tasks?: MealTask[];
   /** What the meal cost, in agorot, once it was saved after the meal. */
@@ -282,11 +284,6 @@ export function chipText(meal: Pick<Meal, "dishes" | "overrides">, items: readon
   return buy === 0 ? { text: "הכול מוכן", ready: true } : { text: `${buy} לקנות`, ready: false };
 }
 
-/** "אחד נכנס לרשימת הקניות", "3 נכנסו לרשימת הקניות". */
-export function onListText(n: number): string {
-  return n === 1 ? "אחד נכנס לרשימת הקניות" : `${n} נכנסו לרשימת הקניות`;
-}
-
 export const mealGroup = (name: string) => `ארוחה: ${name}`;
 
 const repo = (db: Db) => db.repo<Meal>(COLLECTION);
@@ -322,10 +319,17 @@ export async function syncShopping(db: Db, mealId: string, now: Date = new Date(
   const meal = found && isUpcoming(found, now) ? found : undefined;
   const pantry = new Map(items.map((i) => [normalizeName(i.name), i]));
   // A pantry item that is low or out is on the list already as its own line (it shows the meal): no second line.
-  const wanted = (meal ? ingredientRows(meal, pantryFor(meal, allMeals, items, now)).filter((x) => x.status === "buy") : []).filter((r) => {
+  const rows = meal ? ingredientRows(meal, pantryFor(meal, allMeals, items, now)) : [];
+  const confirmed = new Set(meal?.listed ?? []);
+  // Only what a person sent to the list (rule 8: never add silently).
+  const wanted = rows.filter((x) => x.status === "buy" && confirmed.has(x.key)).filter((r) => {
     const item = pantry.get(r.key);
     return !item || !needsBuying(item);
   });
+  // A confirmation ends when the ingredient is no longer missing: it comes back as a suggestion, not by itself.
+  const stale = [...confirmed].filter((k) => !rows.some((x) => x.key === k && x.status === "buy"));
+  // (`stale` is empty without a meal, and a confirmed key means the list exists.)
+  if (stale.length > 0) await repo(db).mutate(mealId, (m) => ({ listed: m.listed!.filter((k) => !stale.includes(k)) }));
   const keys = new Set(wanted.map((r) => r.key));
   for (const o of mine) if (!keys.has(o.mealKey ?? "")) await oneOffs.delete(o.id);
   if (!meal) return;
@@ -357,9 +361,37 @@ export async function loadSyncedSections(db: Db, now: Date = new Date(), known: 
   return loadSections(db, pantryMealNames(meals, items, now), items);
 }
 
+/** Missing ingredients that wait for "הוספה לרשימה": ticked, not sent yet. Pantry lines are on the list already. */
+function pendingRows(meal: Meal, rows: readonly IngredientRow[], items: readonly Item[]): IngredientRow[] {
+  const sent = new Set(meal.listed ?? []);
+  const pantry = new Map(items.map((i) => [normalizeName(i.name), i]));
+  return rows.filter((r) => r.status === "buy" && !sent.has(r.key) && !(pantry.get(r.key) && needsBuying(pantry.get(r.key)!)));
+}
+
 /** How many of the meal's ingredients are on the shopping list now (none once the meal is over). */
-export function onListCount(meal: Meal, rows: readonly IngredientRow[], now: Date): number {
-  return isUpcoming(meal, now) ? rows.filter((r) => r.status === "buy").length : 0;
+export function onListCount(meal: Meal, rows: readonly IngredientRow[], now: Date, items: readonly Item[] = []): number {
+  return isUpcoming(meal, now) ? rows.filter((r) => r.status === "buy").length - pendingRows(meal, rows, items).length : 0;
+}
+
+/** "הוספה לרשימה (3)": the one confirm under the קניות section. */
+export function addToListText(n: number): string {
+  return `הוספה לרשימה (${n})`;
+}
+
+/** "ברשימה (3)": the link to the list once they are sent. */
+export function onListLinkText(n: number): string {
+  return `ברשימה (${n})`;
+}
+
+/** The one confirm: send the ticked, missing ingredients to the shopping list. Returns how many went. */
+export async function confirmMealList(db: Db, mealId: string, now: Date = new Date()): Promise<number> {
+  const [meal, meals, items] = await Promise.all([getMeal(db, mealId), listMeals(db), listItems(db)]);
+  if (!meal || !isUpcoming(meal, now)) return 0;
+  const pending = pendingRows(meal, ingredientRows(meal, pantryFor(meal, meals, items, now)), items).map((r) => r.key);
+  if (pending.length === 0) return 0;
+  await repo(db).mutate(mealId, (m) => ({ listed: [...new Set([...(m.listed ?? []), ...pending])] }));
+  await syncAllMeals(db, now);
+  return pending.length;
 }
 
 export type SaveMealResult = { ok: true; meal: Meal } | { ok: false; errors: MealErrors };
@@ -512,7 +544,8 @@ export async function toggleIngredient(db: Db, mealId: string, key: string, now:
   const row = ingredientRows(meal, pantryFor(meal, meals, items, now)).find((r) => r.key === key);
   if (!row) return;
   const status = row.status === "buy" ? "have" : "buy";
-  await repo(db).mutate(mealId, (m) => ({ overrides: { ...m.overrides, [key]: status } }));
+  // Unticking takes the line off the list; ticking again makes it a suggestion, not a line.
+  await repo(db).mutate(mealId, (m) => ({ overrides: { ...m.overrides, [key]: status }, listed: (m.listed ?? []).filter((k) => k !== key) }));
   await syncAllMeals(db, now);
 }
 
@@ -554,6 +587,8 @@ export type MealPage = {
   line: string;
   rows: IngredientRow[];
   onList: number;
+  /** Ticked, missing, not sent yet: what "הוספה לרשימה" sends. */
+  pending: number;
   /** Other meals with dishes, latest first, to copy from. */
   copyFrom: { id: string; label: string }[];
 };
@@ -569,5 +604,6 @@ export async function loadMealPage(db: Db, id: string, now: Date = new Date()): 
     .sort((a, b) => byTime(b, a))
     .map((m) => ({ id: m.id, label: `${m.name} · ${formatDate(m.date)}` }));
   const rows = ingredientRows(meal!, pantryFor(meal!, all, items, now));
-  return { meal: meal!, line: mealLine(meal!, todayIso(now)), rows, onList: onListCount(meal!, rows, now), copyFrom };
+  const pending = isUpcoming(meal!, now) ? pendingRows(meal!, rows, items).length : 0;
+  return { meal: meal!, line: mealLine(meal!, todayIso(now)), rows, onList: onListCount(meal!, rows, now, items), pending, copyFrom };
 }

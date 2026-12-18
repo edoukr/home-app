@@ -1,44 +1,66 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
-import { toggleIngredientAction, toggleTaskAction } from "./actions";
+import { confirmMealListAction, toggleIngredientAction, toggleTaskAction } from "./actions";
 
-/** The ingredient chip (לקנות / נקנה). It flips at once on tap; the server's answer replaces it. */
-export function IngredientChip({
+/** The tick of an ingredient: ticked = missing, goes on the list at "הוספה לרשימה". It flips at once on tap. */
+export function IngredientTick({
   mealId,
   ingKey,
   name,
   buy,
-  labelBuy,
-  labelHave,
+  sub,
 }: {
   mealId: string;
   ingKey: string;
   name: string;
   buy: boolean;
-  labelBuy: string;
-  labelHave: string;
+  sub: string;
 }) {
   const [, start] = useTransition();
   const [isBuy, setBuy] = useOptimistic(buy);
-  const text = isBuy ? labelBuy : labelHave;
+  return (
+    <label className="meal-ing-pick">
+      <input
+        type="checkbox"
+        checked={isBuy}
+        data-testid={`ing-${name}`}
+        aria-label={name}
+        onChange={() =>
+          start(async () => {
+            setBuy(!isBuy);
+            const form = new FormData();
+            form.set("mealId", mealId);
+            form.set("key", ingKey);
+            await toggleIngredientAction(form);
+          })
+        }
+      />
+      <span className="meal-name">
+        {name}
+        {sub && <span className="inv-sub" data-testid={`pantry-${name}`}> · {sub}</span>}
+      </span>
+    </label>
+  );
+}
+
+/** One full-width button under the section: sends the ticked, missing ingredients to the shopping list. */
+export function AddToListButton({ mealId, label }: { mealId: string; label: string }) {
+  const [pending, start] = useTransition();
   return (
     <button
       type="button"
-      className={isBuy ? "inv-chip inv-chip-low" : "inv-chip"}
-      data-testid={`ing-${name}`}
-      aria-label={`${name}: ${text}`}
+      className="button"
+      disabled={pending}
       onClick={() =>
         start(async () => {
-          setBuy(!isBuy);
           const form = new FormData();
           form.set("mealId", mealId);
-          form.set("key", ingKey);
-          await toggleIngredientAction(form);
+          await confirmMealListAction(form);
         })
       }
     >
-      {text}
+      {label}
     </button>
   );
 }

@@ -319,9 +319,19 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   the buttons inside. No question line at the top of the sheet.
 
 ## Meal page taps answer at once (Edo, 2026-12-16, #1034, option A)
-- The ingredient chip (לקנות / נקנה) and the prep/house task tick flip on tap, like the pantry rows; the
+- The ingredient tick (see the next section) and the prep/house task tick flip on tap, like the pantry rows; the
   server's answer replaces them. Meal actions refresh only the meal page, the meals list, the shopping list
   and the home page (plus the pantry or שירות when they changed), never the whole app.
+
+## Meal ingredients go on the list only after one confirm (Edo, 2026-12-17, #1092, option A)
+- Rule 8 applies to meals: a saved dish never puts anything on the shopping list by itself.
+- The meal page's "קניות" section lists every ingredient with a checkbox. Missing ones are ticked up front,
+  ingredients in stock are not; a person changes the ticks. Under the section one full-width button,
+  "הוספה לרשימה (n)", sends the ticked ones (grouped "לארוחת <name>" as before). Then a link "ברשימה (n) ←"
+  opens the list.
+- After that, a new dish, new guests or a changed pantry show new missing lines as ticked suggestions with
+  the same button. Lines already on the list stay. Unticking a sent line takes it off the list.
+- Dishes added from Claude follow the same rule: their ingredients wait on the meal page.
 
 ## Meals list status (Edo, 2026-12-16, #784)
 - A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
@@ -372,8 +382,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - Sign-in is the app's own: the same Google login and allowlist, then a consent screen ("חיבור Claude",
   "לאשר" / "לא עכשיו"). Nothing is reachable without it. Either of the two can connect their own Claude.
 - First tools (#1203): read the shopping list, pantry, meals, today's chores and stores; add to the list,
-  set a pantry amount or state, add a pantry item, plan a meal, add dishes (their ingredients reach the
-  list) and meal tasks. A change made from Claude shows in the app at once. Not exposed:
+  set a pantry amount or state, add a pantry item, plan a meal, add dishes (their ingredients wait on
+  the meal page for "הוספה לרשימה", #1092) and meal tasks. A change made from Claude shows in the app at once. Not exposed:
   bank data and expenses, smart home, deletes, unless Edo asks.
 
 ## Priorities (2026-12-07; voice input dropped 2026-12-12)

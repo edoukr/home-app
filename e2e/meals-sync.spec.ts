@@ -37,6 +37,12 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   const meal = `ארוחת חג ${id}`;
   await newMeal(meal, "11/12/2036");
   await addDish("שקשוקה", `${lemon}, ${butter}`);
+  // Nothing is on the list until a person sends it.
+  await page.goto("/inventory/shopping");
+  await expect(page.getByRole("checkbox", { name: lemon })).toHaveCount(0);
+  await page.goBack();
+  await page.getByRole("button", { name: "הוספה לרשימה (2)" }).click();
+  await expect(page.getByRole("link", { name: "ברשימה (2) ←" })).toBeVisible();
   await page.goto("/inventory/shopping");
   await page.getByText(lemon, { exact: true }).click();
   await expect(page.getByRole("checkbox", { name: lemon })).toBeChecked();
@@ -54,9 +60,11 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   // Another dish: the bought ones do not come back.
   await page.goto("/meals");
   await page.getByRole("link", { name: new RegExp(meal) }).click();
-  await expect(page.getByRole("button", { name: `${lemon}: נקנה` })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: lemon, exact: true })).not.toBeChecked();
   await addDish("לחם שום", bread);
-  await expect(page.getByRole("link", { name: "אחד נכנס לרשימת הקניות ←" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "הוספה לרשימה (1)" })).toBeVisible();
+  await page.getByRole("button", { name: "הוספה לרשימה (1)" }).click();
+  await expect(page.getByRole("link", { name: "ברשימה (1) ←" })).toBeVisible();
   await shot(page, "meal-bought");
   await page.goto("/inventory/shopping");
   await expect(page.getByRole("checkbox", { name: bread })).toBeVisible();

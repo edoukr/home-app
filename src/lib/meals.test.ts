@@ -3,8 +3,11 @@ import { getDb, resetDb } from "@/lib/db";
 import { addItem, type Item } from "@/lib/inventory";
 import { loadSections, ONE_OFFS, type OneOff } from "@/lib/shopping";
 import {
-  addDish,
+  addDish as addDishOnly,
   addMeal,
+  addToListText,
+  confirmMealList,
+  onListLinkText,
   chipText,
   copyDishes,
   deleteMeal,
@@ -20,7 +23,6 @@ import {
   MAX_INGREDIENTS,
   mealLine,
   normalizeName,
-  onListText,
   parseDateInput,
   parseIngredients,
   pantryFor,
@@ -52,6 +54,13 @@ afterEach(() => vi.useRealTimers());
 const input = { name: "ארוחת שישי", date: "11/12/2026", time: "20:00", guests: "8" };
 const oneOffs = () => getDb().repo<OneOff>(ONE_OFFS).list();
 const pantry = (name: string) => addItem(getDb(), { name, place: "מזווה", category: "אחר", amount: "2", want: "1" });
+
+/** A dish, then the person taps "הוספה לרשימה": the old tests below look at the list after that. */
+async function addDish(...args: Parameters<typeof addDishOnly>) {
+  const r = await addDishOnly(...args);
+  await confirmMealList(args[0], args[1]);
+  return r;
+}
 
 async function newMeal(o: Partial<typeof input> = {}) {
   const r = await addMeal(getDb(), { ...input, ...o }, new Date("2026-12-04T10:00:00Z"));
@@ -137,8 +146,8 @@ describe("texts", () => {
     expect(guestsText(8)).toBe("8 אנשים");
     expect(mealLine({ date: "2026-12-11", time: "20:00", guests: 8 }, "2026-12-04")).toBe("יום שישי, 11/12 · 20:00 · 8 אנשים");
     expect(mealLine({ date: "2026-12-04", time: "20:00", guests: 1 }, "2026-12-04")).toBe("היום · 20:00 · אדם אחד");
-    expect(onListText(1)).toBe("אחד נכנס לרשימת הקניות");
-    expect(onListText(3)).toBe("3 נכנסו לרשימת הקניות");
+    expect(addToListText(3)).toBe("הוספה לרשימה (3)");
+    expect(onListLinkText(3)).toBe("ברשימה (3)");
   });
   it("timeOf is 24h in Jerusalem", () => {
     expect(timeOf(new Date("2026-12-04T18:05:00Z"))).toBe("20:05");
@@ -294,6 +303,9 @@ describe("pantry matching", () => {
     const lines = async () => (await oneOffs()).map((o) => [o.mealId === a.id ? "a" : "b", o.name, o.amount]);
     expect(await lines()).toEqual([]);
     await addDish(db, b.id, "עוף", "1.1 ק״ג חזה עוף");
+    // The earlier meal now takes the stock: the later one only gets a suggestion until it is sent.
+    expect((await oneOffs()).map((o) => o.mealId === a.id)).toEqual([false]);
+    await confirmMealList(db, a.id);
     expect((await lines()).sort()).toEqual([["a", "חזה עוף", 0.8], ["b", "חזה עוף", 0.1]]);
     const page = await loadMealPage(db, a.id, new Date("2026-12-04T10:00:00Z"));
     expect(page!.rows[0]).toMatchObject({ status: "buy", missing: 0.8 });
@@ -374,6 +386,8 @@ describe("dishes and the shopping list", () => {
     await addDish(db, m.id, "א", "מלח, בצל");
     expect((await oneOffs()).map((o) => o.name)).toEqual(["בצל"]);
     await toggleIngredient(db, m.id, "מלח");
+    expect((await oneOffs()).map((o) => o.name)).toEqual(["בצל"]);
+    await confirmMealList(db, m.id);
     expect((await oneOffs()).map((o) => o.name).sort()).toEqual(["בצל", "מלח"]);
     await toggleIngredient(db, m.id, "בצל");
     expect((await oneOffs()).map((o) => o.name)).toEqual(["מלח"]);
@@ -439,6 +453,8 @@ describe("dishes and the shopping list", () => {
     const now = await newMeal();
     await addDish(db, past.id, "סלט", "בצל, שום");
     expect(await copyDishes(db, now.id, past.id)).toBe(1);
+    expect(await oneOffs()).toHaveLength(0);
+    await confirmMealList(db, now.id);
     const copy = (await getMeal(db, now.id))!.dishes;
     expect(copy).toMatchObject([{ name: "סלט", ingredients: ["בצל", "שום"] }]);
     expect(copy[0].id).not.toBe((await getMeal(db, past.id))!.dishes[0].id);
