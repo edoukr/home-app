@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "id": "2026-12-18",
+  "createdAt": "2026-12-18T10:58:51.443Z",
+  "waiting": 0,
+  "sections": [
+    {
+      "issue": 1170,
+      "title": "פס לכל קטגוריה עם תקציב בלבד",
+      "url": "https://github.com/edoukr/home-app/issues/1170",
+      "why": "בחודש, אותו פס אומר שני דברים: בקטגוריה עם תקציב הוא \"כמה מהתקציב\", ובלי תקציב הוא \"כמה ביחס לקטגוריה הגדולה\". לכן \"אחר\" נראה מלא כאילו נגמר לו התקציב, למרות שאין לו תקציב בכלל.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "YNAB progress bars: פס תמיד אומר דבר אחד, הוצאה מול הסכום שהוקצה לקטגוריה",
+          "url": "https://support.ynab.com/en_us/progress-bars-a-guide-SkDEhot09.md"
+        },
+        {
+          "text": "Monarch budgets: קטגוריה בלי תקציב יורדת לתחתית הקבוצה, בלי פס",
+          "url": "https://help.monarch.com/hc/en-us/articles/360048883631-Creating-Your-Budget-in-Monarch"
+        },
+        {
+          "text": "Copilot Money categories: פס לכל קטגוריה מול התקציב שלה",
+          "url": "https://help.copilot.money/en/articles/9504513-categories-tab-overview"
+        },
+        {
+          "text": "Apple HIG, Progress indicators: פס התקדמות מראה התקדמות לסכום ידוע אחד",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/progress-indicators"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "קטגוריות עם תקציב קודם, עם פס; אחריהן השאר בלי פס (שם, סכום, ←). בלי תקציבים בכלל, נשאר כמו היום.",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "פס לכולן, אבל קטגוריה בלי תקציב מקבלת פס דק ואפור במקום צהוב",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אף אחד לא שואל \"למה 'אחר' מלא?\"; כשפותחים את החודש, הקטגוריות עם התקציב הן הראשונות שרואים ומה שחורג בולט מיד.",
+      "kind": "design",
+      "route": "/expenses",
+      "today": "1170-today.png",
+      "mock": "1170-mock.png"
+    },
+    {
+      "issue": 1171,
+      "title": "שורת התקציב בשתי שורות: כמה נשאר, ואז מתוך כמה",
+      "url": "https://github.com/edoukr/home-app/issues/1171",
+      "why": "היום זה משפט ארוך אחד, וכולו מודגש. בטלפון הוא נשבר באמצע (\"נשארו\" בשורה אחת והסכום בשורה הבאה), וב-320 פיקסלים \"ימים\" יושב לבד בשורה שלישית. המספר שבאמת חשוב, כמה נשאר, קבור באמצע.",
+      "gains": "dafna",
+      "basedOn": [
+        {
+          "text": "Copilot Money, Free to Spend: קודם מספר אחד גדול של כמה נשאר, ומתחתיו הפירוט",
+          "url": "https://help.copilot.money/en/articles/6045480-dashboard-tab-overview"
+        },
+        {
+          "text": "YNAB progress bars: קודם \"Available\", ומתחת ההוצאה מול היעד",
+          "url": "https://www.ynab.com/progress-bars"
+        },
+        {
+          "text": "WCAG 2.2 SC 1.4.10 Reflow: טקסט שנקרא טוב גם ב-320 פיקסלים",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "שתי שורות: \"נשארו ₪91.57 ל-14 ימים\" מודגש, ומתחת \"₪3,508.93 מתוך ₪3,600.50\" קטן",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "אותו משפט, אבל בלי שבירה בין מילה לסכום שלה (רק nowrap על כל חלק)",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בכל רוחב מסך שורת התקציב לא נשברת באמצע, ו\"כמה נשאר\" הוא הדבר הראשון שקוראים מתחת לסך החודש.",
+      "kind": "design",
+      "route": "/expenses",
+      "today": "1171-today.png",
+      "mock": "1171-mock.png"
+    },
+    {
+      "issue": 1172,
+      "title": "לא לטעון מראש כל שורת הוצאה ברשימה",
+      "url": "https://github.com/edoukr/home-app/issues/1172",
+      "why": "כשפותחים את החודש וגוללים, האפליקציה מכינה מראש את דף העריכה של כל הוצאה: 52 בקשות לשרת על חודש של 18 הוצאות. בחודש אמיתי זה מאות פעמים ביום, על דף שנפתח אולי פעם בשבוע. זה עולה בגלישה ובסוללה, ובשרת קר זה עוד מעכב את הלחיצה האמיתית.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Next.js, Prefetching guide: Preventing too many prefetches: ברשימה ארוכה של קישורים, לטעון מראש רק בנגיעה או בריחוף",
+          "url": "https://nextjs.org/docs/app/guides/prefetching"
+        },
+        {
+          "text": "web.dev, Route prefetching in Next.js: טעינה מראש היא הימור, ועדיף לשמור אותה לקישורים שבאמת לוחצים עליהם",
+          "url": "https://web.dev/articles/route-prefetching-in-nextjs"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "טעינה מראש רק כשהאצבע נוגעת בשורה (בשורות ההוצאות ובחשבונות)",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "בלי טעינה מראש בכלל בשורות; דף העריכה נטען אחרי הלחיצה (עם מסך טעינה)",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "פתיחה וגלילה של החודש עושות 0 בקשות לדפי עריכה עד שנוגעים בשורה, ולחיצה על שורה עדיין פותחת את הדף מהר.",
+      "kind": "dev"
+    },
+    {
+      "issue": 1173,
+      "title": "הודעה אחרי מחיקה ואישור אומרת מה, כמה, ונותנת ביטול",
+      "url": "https://github.com/edoukr/home-app/issues/1173",
+      "why": "אחרי \"התעלם\" כתוב ממה התעלמנו ויש ביטול. אחרי \"אישור\" כתוב רק \"נוספה הוצאה אחת\", בלי ביטול, ואחרי מחיקה רק \"ההוצאה נמחקה\". מי שאישר בטעות צריך לחפש את ההוצאה בחודש הנכון ולמחוק אותה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material Design, Snackbars: הודעה קצרה שאומרת מה קרה, עם פעולה אחת \"בטל\"",
+          "url": "https://material.io/components/snackbars"
+        },
+        {
+          "text": "Android, Snackbar with an action: בטל צמוד להודעה על הפעולה שהיא מבטלת",
+          "url": "https://developer.android.com/training/snackbar/action"
+        },
+        {
+          "text": "ההחלטה של אידו על \"התעלם\" (#871): אותה הודעה כהה, עם שם העסק, הסכום ו\"ביטול\""
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "אישור של שורה אחת: \"נוספה: <עסק> · <סכום>\" עם ביטול שמחזיר אותה לאישור. מחיקה: \"נמחקה: <הערה> · <סכום>\" עם ביטול",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק שם וסכום בשתי ההודעות, בלי ביטול לאישור",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אישור בטעות מתבטל בלחיצה אחת מההודעה, ואחרי מחיקה רואים בהודעה בדיוק מה נמחק.",
+      "kind": "ux",
+      "route": "/expenses/inbox",
+      "today": "1173-today.png",
+      "mock": "1173-mock.png"
+    },
+    {
+      "issue": 1237,
+      "title": "בחירת הכול במוצרי בסיס",
+      "url": "https://github.com/edoukr/home-app/issues/1237",
+      "why": "ביום הראשון צריך לסמן ידנית עד 40 פריטים אחד אחד. רוב הבית כבר יש, אז זה הרבה הקשות לפני שיש ערך מהאפליקציה.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material Design: selection controls: a list of many checkboxes gets a \"select all\" parent control",
+          "url": "https://m3.material.io/components/checkbox/guidelines"
+        },
+        {
+          "text": "Gmail / Google Photos multi-select: \"select all\" first, then untick the exceptions",
+          "url": "https://support.google.com/mail/answer/6576"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "כפתור \"בחירת הכול\" / \"ניקוי\" קטן מעל הרשימה (כמו בבחירה במלאי). הכול מסומן \"יש לנו\", ומסירים מה שאין",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "\"בחירת הכול\" לכל קטגוריה בנפרד, ליד שם הקטגוריה",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שהוא",
+          "recommended": false
+        }
+      ],
+      "howToTell": "יותר בתים שמסיימים את ההתחלה (הוספת מוצרי בסיס) ופחות נטישה במסך הזה; מספר ההקשות עד מלאי מלא יורד מ-40 לכמה בודדות.",
+      "kind": "ux",
+      "route": "/inventory/starter",
+      "today": "1237-today.png",
+      "mock": "1237-mock.png"
+    },
+    {
+      "issue": 1250,
+      "title": "כרטיסי פרויקטים בצבע של שירות",
+      "url": "https://github.com/edoukr/home-app/issues/1250",
+      "why": "ברשימת הפרויקטים הכרטיסים צבועים בתכלת, צהוב (הצבע של משרד) וירוק (של מטבח), בתוך חדר ורוד. רעיון עם שם בלבד הוא בלוק צהוב גבוה, ושישה רעיונות ממלאים יותר ממסך.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Things 3: רשימת פרויקטים כשורות קומפקטיות עם עיגול התקדמות קטן, בלי בלוקים צבעוניים לפרויקטים שמחכים",
+          "url": "https://apps.apple.com/app/things-3/id904237743"
+        },
+        {
+          "text": "Material 3 color roles: צבע אחד לכל תפקיד; לא משתמשים בצבע של אזור אחר",
+          "url": "https://m3.material.io/styles/color/roles"
+        },
+        {
+          "text": "`.claude/agents/design.md` - לכל חדר צבע משלו"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "כרטיסים על רקע נייר עם קו דיו; פרויקט בעבודה עם פס ורוד בצד; רעיון עם שם בלבד הוא שורה של 56px; הצ'יפ הנבחר בטופס ורוד",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "כל הכרטיסים בוורוד מלא, בגובה של היום",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "ב־/projects עם 6 רעיונות ו־4 פרויקטים בעבודה, כולם נראים במסך אחד או קצת יותר; אין צהוב, תכלת או ירוק בשום מסך של פרויקטים (בהיר וכהה).",
+      "kind": "design",
+      "route": "/projects",
+      "today": "1250-today.png",
+      "mock": "1250-mock.png"
+    },
+    {
+      "issue": 1251,
+      "title": "מהוצאה של פרויקט אל הפרויקט",
+      "url": "https://github.com/edoukr/home-app/issues/1251",
+      "why": "קנייה בפרויקט נרשמת כהוצאה במשרד, אבל מההוצאה אי אפשר להגיע לפרויקט. בסגירת החודש צריך לחפש את הפרויקט ידנית.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Houzz Pro budget: כל הוצאה מקושרת לשורה בתקציב של הפרויקט, ולוחצים כדי לעבור ביניהן",
+          "url": "https://pro.houzz.com/pro-help/r/how-to-manage-your-project-budget"
+        },
+        {
+          "text": "Monarch tags: הוצאה שומרת את הקטגוריה וגם תגית של פרויקט/מטרה",
+          "url": "https://help.monarch.com/hc/en-us/articles/4409690120596-Organizing-Transactions-with-Tags"
+        },
+        {
+          "text": "HomeZada: הוצאות פרויקט מחוברות להוצאות הבית",
+          "url": "https://homezada.com/homeowners/home-improvement"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "שורה \"מפרויקט: <שם> ←\" בדף ההוצאה, ו\"מהרשימה · במשרד\" בפרויקט",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק השורה בדף ההוצאה",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מהוצאה של פרויקט מגיעים לפרויקט בלחיצה אחת; בסגירת חודש אין צורך לחפש פרויקט ידנית.",
+      "kind": "ux",
+      "route": "/expenses",
+      "today": "1251-today.png",
+      "mock": "1251-mock.png"
+    },
+    {
+      "issue": 1252,
+      "title": "דף פרויקט חדש פחות עמוס",
+      "url": "https://github.com/edoukr/home-app/issues/1252",
+      "why": "בפרויקט חדש רואים 7 שדות, 4 כפתורים ושלוש שורות \"אין…\" לפני שהתחלנו. השורות חוזרות על מה שהשדה הריק כבר אומר.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Todoist Quick Add: נפתח נקי; שדות נוספים מופיעים רק אחרי שמתחילים להקליד",
+          "url": "https://www.todoist.com/help/articles/a-cleaner-simpler-quick-add-june-29-PuIpiLmLh"
+        },
+        {
+          "text": "Apple HIG: Text fields: טקסט מקום (placeholder) שמתאר מה להקליד",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/text-fields"
+        },
+        {
+          "text": "PRODUCT.md \"Less text\""
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "בלי שורות \"אין…\", ומחיר וחנות מופיעים אחרי שמקלידים שם",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק להוריד את שורות \"אין…\"",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "בפרויקט חדש הדף כולו נכנס במסך אחד בלי גלילה; זמן עד המשימה הראשונה קצר יותר.",
+      "kind": "ux",
+      "route": "/projects",
+      "today": "1252-today.png",
+      "mock": "1252-mock.png"
+    },
+    {
+      "issue": 1253,
+      "title": "מחיקת פרויקט בלחיצה אחת עם ביטול",
+      "url": "https://github.com/edoukr/home-app/issues/1253",
+      "why": "מחיקת פרויקט שואלת \"למחוק?\" וגם אחר כך מציעה \"ביטול\". בארוחות ובמשימות כבר מוחקים בלחיצה אחת עם ביטול.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Material 3 snackbar: פעולה הפיכה מקבלת \"ביטול\" בהודעה, בלי חלון אישור",
+          "url": "https://m3.material.io/components/snackbar/guidelines"
+        },
+        {
+          "text": "Gmail undo: מחיקה מיידית עם אפשרות לבטל",
+          "url": "https://support.google.com/mail/answer/9019868"
+        },
+        {
+          "text": "PRODUCT.md \"Meal dishes: undo instead of asking\" (#1032)"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "מחיקה מיידית ו\"ביטול\" ברשימה, כמו בארוחות",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "להשאיר את השאלה ולהוריד את ה\"ביטול\"",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "מחיקת פרויקט היא לחיצה אחת; אין בקשות לשחזר פרויקט שנמחק בטעות שלא הצליחו.",
+      "kind": "ux",
+      "route": "/projects",
+      "today": "1253-today.png",
+      "mock": "1253-mock.png"
+    },
+    {
+      "issue": 1254,
+      "title": "שמירה בפרויקט מרעננת רק את דפי הפרויקטים",
+      "url": "https://github.com/edoukr/home-app/issues/1254",
+      "why": "כל שמירה או \"סיימנו\" בפרויקט מוחקת את כל מה שהטלפון כבר טען בכל החדרים, ואז הכול נטען שוב. זה איטי יותר ועולה בנתונים.",
+      "gains": "both",
+      "basedOn": [
+        {
+          "text": "Next.js revalidatePath: אפשר לרענן נתיב מסוים במקום את כל ה־layout",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/revalidatePath"
+        },
+        {
+          "text": "#1065 (מלאי), #1034 (ארוחות) - אותו תיקון בחדרים אחרים"
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "רענון רק של דפי הפרויקטים, הבית ושירות",
+          "recommended": true
+        },
+        {
+          "key": "B",
+          "text": "רק לפעולות \"סיימנו\" וביטול",
+          "recommended": false
+        },
+        {
+          "key": "C",
+          "text": "להשאיר כמו שזה",
+          "recommended": false
+        }
+      ],
+      "howToTell": "אחרי \"שמירה\" בפרויקט וחזרה לרשימה אין שלד טעינה; פחות בקשות רקע בלשונית הרשת.",
+      "kind": "dev"
+    }
+  ]
+}
