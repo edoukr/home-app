@@ -3,17 +3,20 @@
 import { BackLink } from "@/app/back-link";
 import { useSaveExit } from "@/app/use-save-exit";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { fillFromAverage, type BudgetHint } from "@/lib/budgets";
+import { LOADED_PREFIX, fillFromAverage, type BudgetHint } from "@/lib/budgets";
 import { saveBudgetsAction, type BudgetFormState } from "./actions";
 
 export function BudgetForm({
   categories,
   initial,
+  saved,
   hints,
   from,
 }: {
   categories: readonly string[];
   initial: Record<string, string>;
+  /** What is stored now (not the average prefill): the base the server compares against. */
+  saved: Record<string, string>;
   hints: Record<string, BudgetHint>;
   from?: string | null;
 }) {
@@ -38,6 +41,9 @@ export function BudgetForm({
   return (
     <form ref={formRef} action={action} className="expense-form" key={filled?.version ?? 0}>
       {from && <input type="hidden" name="from" value={from} />}
+      {categories.map((c) => (
+        <input key={c} type="hidden" name={LOADED_PREFIX + c} value={saved[c] ?? ""} readOnly />
+      ))}
       {canFill && (
         <button
           type="button"

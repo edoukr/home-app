@@ -8,6 +8,9 @@ export type Budgets = Partial<Record<string, number>>;
 
 export const BUDGET_DOC = "household";
 
+/** Hidden form field prefix: the value each category had when the form opened. */
+export const LOADED_PREFIX = "loaded:";
+
 export const BUDGET_ERROR = "הסכום צריך להיות מספר גדול מאפס, עד שתי ספרות אחרי הנקודה, למשל 12.50";
 export const BUDGET_TOO_BIG = "הסכום גדול מדי, המקסימום הוא ₪1,000,000";
 
@@ -43,13 +46,32 @@ export async function loadBudgets(db: Db): Promise<Budgets> {
 
 export type SaveBudgetsResult = { ok: true } | { ok: false; errors: Record<string, string> };
 
-/** Validate and replace the household budgets. */
-export async function saveBudgets(db: Db, input: Record<string, string>, actor = "", now: Date = new Date()): Promise<SaveBudgetsResult> {
-  const result = validateBudgets(input);
+/**
+ * Validate and save the household budgets.
+ * With `loaded` (what the form showed when it opened), only categories the person changed are
+ * written; the rest keep what is stored now, so a second person's save does not erase the first's.
+ * Without it, every category is replaced (an empty one means no budget).
+ */
+export async function saveBudgets(
+  db: Db,
+  input: Record<string, string>,
+  actor = "",
+  now: Date = new Date(),
+  loaded?: Record<string, string>,
+): Promise<SaveBudgetsResult> {
+  const changed = (c: string) => !loaded || (input[c] ?? "").trim() !== (loaded[c] ?? "").trim();
+  const touched: Record<string, string> = {};
+  for (const c of CATEGORIES) if (changed(c)) touched[c] = input[c] ?? "";
+  const result = validateBudgets(touched);
   if (!result.ok) return result;
-  const before = actor ? await loadBudgets(db) : {};
-  await db.repo<BudgetDoc>("budgets").set(BUDGET_DOC, result.value);
-  if (actor) await logBudgets(db, actor, before, result.value, now);
+  const before = loaded || actor ? await loadBudgets(db) : {};
+  const value: Budgets = {};
+  for (const c of CATEGORIES) {
+    const v = c in touched ? result.value[c] : before[c];
+    if (v !== undefined) value[c] = v;
+  }
+  await db.repo<BudgetDoc>("budgets").set(BUDGET_DOC, value);
+  if (actor) await logBudgets(db, actor, before, value, now);
   return { ok: true };
 }
 
