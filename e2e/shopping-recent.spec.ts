@@ -21,10 +21,19 @@ test("shopping: recently bought chips put an item back in one tap", async ({ pag
   await box.fill(name);
   await box.press("Enter");
   await expect(line(page, name)).toBeVisible();
+  // Another open item, so the list is not empty (an empty list always shows the chips).
+  const keep = `שמן ${Date.now()}`;
+  await box.fill(keep);
+  await box.press("Enter");
+  await expect(line(page, keep)).toBeVisible();
   await buyIt(page, name);
 
   const chips = page.getByRole("group", { name: "נקנו לאחרונה" });
   const chip = chips.getByRole("button", { name: `להחזיר לרשימה: ${name}` });
+  // Hidden until the add box is touched (#1061), so the list starts right under it.
+  await expect(chip).toHaveCount(0);
+  await expect(page.getByText("קנינו לאחרונה:")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "הוספה לרשימה" }).focus();
   await expect(chip).toBeVisible();
   await expect(page.getByText("קנינו לאחרונה:")).toBeVisible();
   await shot(page, "shopping-recent-chips");
@@ -55,6 +64,7 @@ test("shopping: after undo the item is on the list, so it has no recent chip (#7
   await expect(line(page, name)).toBeChecked();
   await expect(page.getByRole("button", { name: `להחזיר לרשימה: ${name}` })).toHaveCount(0);
   // Typing with the chips row on screen: the label must not touch the add box.
+  await box.focus();
   await box.fill(name.slice(0, 3));
   await shot(page, "shopping-recent-typing");
   await box.fill("");

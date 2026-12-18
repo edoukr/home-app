@@ -161,6 +161,9 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   const [undo, setUndo] = useState<string | null>(null);
   const [offer, setOffer] = useState<string[]>([]);
   const [status, setStatus] = useState("");
+  const [adding, setAdding] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
   const headings = showStoreHeadings(shown);
 
   // Both phones see the same ticks: look again when the app comes back to the front.
@@ -211,8 +214,14 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
 
   return (
     <>
-      <AddBox suggestions={suggestions} status={status} onResult={added} onFocusChange={(f) => (typing.current = f)} />
-      {recent.length > 0 && (
+      <AddBox suggestions={suggestions} status={status} onResult={added} onFocusChange={(f) => {
+        typing.current = f;
+        // Hide a moment after blur: a tap on a list row blurs first, and the list must not jump before the tap lands.
+        clearTimeout(hideTimer.current);
+        if (f) setAdding(true);
+        else hideTimer.current = setTimeout(() => setAdding(false), 400);
+      }} />
+      {recent.length > 0 && (adding || shown.length === 0) && (
         <>
         <p className="field-hint recent-label" id="recent-label">קנינו לאחרונה:</p>
         <div className="chips" role="group" aria-label="נקנו לאחרונה">
@@ -221,6 +230,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
               key={n}
               type="button"
               className="chip-btn"
+              onMouseDown={(e) => e.preventDefault()}
               aria-label={`להחזיר לרשימה: ${n}`}
               onClick={() =>
                 startTransition(async () => {
