@@ -11,9 +11,8 @@ import {
   addHouseDefaultsAction,
   addTaskAction,
   removeTaskAction,
-  toggleIngredientAction,
-  toggleTaskAction,
 } from "../actions";
+import { IngredientChip, TaskTick } from "../toggles";
 import { CostForm } from "../cost-form";
 import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
@@ -43,14 +42,7 @@ function TaskSection({
         <ul className="inv-list" data-testid={`tasks-${group}`}>
           {tasks.map((t) => (
             <li key={t.id} className="meal-ing-row">
-              <form action={toggleTaskAction}>
-                <input type="hidden" name="mealId" value={id} />
-                <input type="hidden" name="taskId" value={t.id} />
-                <input type="hidden" name="done" value={t.done ? "1" : "0"} />
-                <button type="submit" className="chore-done" aria-pressed={t.done} aria-label={`סימון כבוצע: ${t.name}`}>
-                  {t.done ? "✓" : ""}
-                </button>
-              </form>
+              <TaskTick mealId={id} taskId={t.id} name={t.name} done={t.done} />
               <span className="meal-info">
                 <span className="meal-name">{t.name}</span>
                 <span className="meal-sub">{t.line}</span>
@@ -127,18 +119,14 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
                   {r.name}
                   {r.pantry && <span className="inv-sub" data-testid={`pantry-${r.name}`}> · {r.pantry}</span>}
                 </span>
-                <form action={toggleIngredientAction}>
-                  <input type="hidden" name="mealId" value={id} />
-                  <input type="hidden" name="key" value={r.key} />
-                  <button
-                    type="submit"
-                    className={r.status === "buy" ? "inv-chip inv-chip-low" : "inv-chip"}
-                    data-testid={`ing-${r.name}`}
-                    aria-label={`${r.name}: ${statusText(r)}`}
-                  >
-                    {statusText(r)}
-                  </button>
-                </form>
+                <IngredientChip
+                  mealId={id}
+                  ingKey={r.key}
+                  name={r.name}
+                  buy={r.status === "buy"}
+                  labelBuy={statusText({ ...r, status: "buy" })}
+                  labelHave={statusText({ ...r, status: "have" })}
+                />
               </li>
             ))}
           </ul>
