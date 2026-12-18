@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { boughtText, QTY_ERROR } from "@/lib/inventory";
+import { boughtText, quantityError } from "@/lib/inventory";
 import { DEFAULT_CATEGORY } from "@/lib/category-hints";
 import { normalizeName } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
@@ -101,7 +101,7 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
                     />
                     <span>{l.unit}</span>
                   </label>
-                  {badId === l.id && <small className="field-error" role="alert">{QTY_ERROR}</small>}
+                  {badId === l.id && <small className="field-error" role="alert">{quantityError(l.qty)}</small>}
                 </span>
               )}
             </div>
