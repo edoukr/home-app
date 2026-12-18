@@ -30,6 +30,7 @@ import { CountList, type CountRow } from "./count-list";
 import { BoughtList, type BoughtRow } from "./bought-list";
 import { ItemGroups } from "./item-groups";
 import { DeleteToast } from "./delete-toast";
+import { StarterNote } from "./starter-note";
 
 /** A "מה יש" row: the name, the amount chip and "⋯". No small line under the name (less text, 2026-12-12). */
 function rowData(item: Item): RowData {
@@ -109,7 +110,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       {query.bought && query.done && <DeleteToast key={query.bought} kind="bought" undoId={query.bought} text={query.done.slice(0, 80)} />}
 
       {query.starter && (
-        <p className="field-hint" role="status" data-testid="starter-done">{query.starter.slice(0, 80)}</p>
+        <StarterNote text={query.starter.slice(0, 80)} />
       )}
 
       {items.length === 0 ? (

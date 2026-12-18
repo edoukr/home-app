@@ -50,6 +50,10 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
 
   await expect(page).toHaveURL(/\/inventory\?starter=/);
   await expect(page.getByTestId("starter-done")).toContainText("נוספו 3 פריטים");
+  // Shown once: the query is dropped, so a reload does not repeat the note.
+  await expect(page).not.toHaveURL(/starter=/);
+  await page.reload();
+  await expect(page.getByTestId("starter-done")).toHaveCount(0);
   for (const name of ["חלב", "ביצים", "נייר טואלט"]) {
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   }
