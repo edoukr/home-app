@@ -141,6 +141,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Pantry save says what happened** (Edo, 2026-12-17, #1094, option A): after a pantry save (add from search, copy, edit)
   the list shows the same dark toast "נשמר: <שם>" (no "ביטול") and scrolls to that row. Still to build from this
   decision: "לא היה מה לשנות" for a save with no change, and "המנות כבר כאן" for copying dishes already there.
+- **Deleting an expense is one tap** (Edo, 2026-12-17, #1129, option A): "מחיקת הוצאה" on the expense page is a quiet rose
+  text link at the bottom, not a button, and deletes at once with no confirm. The toast "ההוצאה נמחקה" with "ביטול" stays and brings it back.
 - **ניהול loads in one step** (Edo, 2026-12-16, #1007, option A): the page reads its data in parallel, the users once.
   The row "פריטים במלאי" shows only the item count ("14 פריטים"); known/learning stays on /settings/learned.
 - **Saving in ניהול** (Edo, 2026-12-16, #758): one small shared helper (no new library) for the forms: it keeps

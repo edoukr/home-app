@@ -25,7 +25,6 @@ async function removeBills(page: Page, month: string) {
     if ((await rows.count()) === 0) return;
     await rows.first().click();
     await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
     await expect(page).toHaveURL(/\/expenses(\?month=.*)?$/);
   }
 }
@@ -66,7 +65,6 @@ test("bills: the toast and undo show on the bills tab, and not later on the mont
   const row = page.getByTestId("bill-row").filter({ hasText: "ארנונה" });
   await row.getByRole("link").click();
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
 
   await expect(page).toHaveURL(/\/expenses\/bills/);
   const toast = page.getByTestId("flash-toast");
