@@ -98,6 +98,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   // The one primary action is at the bottom, with no other button above the list.
   const bar = page.getByTestId("inbox-actions");
   expect((await bar.boundingBox())!.y).toBeGreaterThan((await rows.first().boundingBox())!.y);
+  // The bar is solid paper, so rows never show through its buttons (#1164).
+  await expect(bar).toHaveCSS("background-color", "rgb(255, 248, 236)");
   // The same card now defaults to the last payer chosen for it.
   await expect(rows.filter({ hasText: "קפה" }).getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
   // "התעלם" is in plain sight on the row, next to "אישור": no ⋯ menu (#1148).
