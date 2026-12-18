@@ -6,6 +6,7 @@ import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
+import { ToastKeeper } from "./toast-keeper";
 import { cardLine, deletedProjectName, loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
 
 function Card({ s }: { s: ProjectSummary }) {
@@ -39,7 +40,9 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ dele
 
   return (
     <main>
-      {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
+      <ToastKeeper toastKey={deletedId && deletedName ? deletedId : ""}>
+        {deletedId && deletedName && <DeletedToast key={deletedId} id={deletedId} name={deletedName} />}
+      </ToastKeeper>
       <RoomBand room="service" paint="rose" title="שירות" extra={<OrderDayRow />} />
       <RoomTabs room="service" current="projects" />
       <BottomAction href="/projects/new">+ פרויקט</BottomAction>
