@@ -28,7 +28,6 @@ export default async function GmailPage({ searchParams }: Props) {
       <BackLink href="/me" noHistory={Boolean(message)} />
       <header className="room-header" data-paint="sky">
         <h1>מייל</h1>
-        <p>חשבוניות מהמייל שלך, רק משולחים של חנויות</p>
       </header>
 
       {message && <OneTimeNote text={message} cleanPath="/settings/gmail" className="copy-status" />}

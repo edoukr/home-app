@@ -16,7 +16,6 @@ export default async function NotificationsPage() {
       <BackLink href="/me" />
       <header className="room-header" data-paint="sky">
         <h1>התראות</h1>
-        <p>הודעות לטלפון, רק כשיש משהו שחשוב לדעת</p>
       </header>
       <NotificationSettings
         publicKey={process.env.VAPID_PUBLIC_KEY?.trim() ?? ""}

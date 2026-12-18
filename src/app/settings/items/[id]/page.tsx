@@ -19,7 +19,6 @@ export default async function ItemHistoryPage(props: PageProps<"/settings/items/
       <BackLink href="/settings/learned" from={from} />
       <header className="room-header" data-paint="sky">
         <h1>{history.name}</h1>
-        <p>היסטוריית שימושים</p>
       </header>
       <Link href={withFrom(`/inventory/${id}`, `/settings/items/${id}`)} className="manage-row">
         <span className="manage-main"><strong>לפריט במלאי</strong></span>

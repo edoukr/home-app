@@ -5,7 +5,7 @@ async function addStore(page: Page, f: { name: string; kind?: string; website?: 
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill(f.name);
   if (f.kind) await page.getByRole("radio", { name: f.kind }).check();
-  if (f.website) await page.getByLabel("אתר (לא חובה)").fill(f.website);
+  if (f.website) await page.getByLabel("אתר", { exact: true }).fill(f.website);
   for (const c of f.categories ?? []) await page.getByRole("checkbox", { name: c }).check();
   if (f.projectDefault) await page.getByRole("checkbox", { name: "ברירת מחדל לקניות של פרויקטים" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -47,7 +47,7 @@ test("stores: add, validate, a category belongs to one store, edit", async ({ pa
     await page.goto("/settings/stores/new");
     await page.getByLabel("שם", { exact: true }).fill(a);
     await page.getByRole("radio", { name: "חנות" }).check();
-    await page.getByLabel("אתר (לא חובה)").fill("nope");
+    await page.getByLabel("אתר", { exact: true }).fill("nope");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error").first()).toBeVisible();
     await expect(page.getByText("כבר יש מקום קנייה בשם הזה")).toBeVisible();
@@ -240,12 +240,12 @@ test("stores: saving a store the other person deleted says so and keeps the form
     await other.getByRole("button", { name: "כן, למחוק" }).click();
     await expect(other).toHaveURL(/\/settings\/stores$/);
 
-    await page.getByLabel("הערה (לא חובה)").fill("הערה שלא תאבד");
+    await page.getByLabel("הערה", { exact: true }).fill("הערה שלא תאבד");
     await page.getByRole("button", { name: "שמירה" }).click();
     const gone = page.getByRole("alert").filter({ hasText: "מקום הקנייה הזה נמחק בינתיים" });
     await expect(gone).toBeVisible();
     await expect(page).toHaveURL(url);
-    await expect(page.getByLabel("הערה (לא חובה)")).toHaveValue("הערה שלא תאבד");
+    await expect(page.getByLabel("הערה")).toHaveValue("הערה שלא תאבד");
     await gone.getByRole("link", { name: "חזרה לרשימה" }).click();
     await expect(page).toHaveURL(/\/settings\/stores$/);
   } finally {
@@ -260,7 +260,7 @@ test("stores: edit sender emails", async ({ page }) => {
   try {
     await addStore(page, { name, kind: "אונליין" });
     await row(page, name).click();
-    const senders = page.getByLabel("שולחי חשבוניות במייל (לא חובה)");
+    const senders = page.getByLabel("שולחי חשבוניות במייל");
     await senders.fill("nope");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.getByText("כתובת שולח לא תקינה")).toBeVisible();
@@ -285,7 +285,7 @@ test("stores: a failed save keeps the ticked categories", async ({ page }) => {
     await page.getByRole("radio", { name: "אונליין" }).check();
     const chip = page.getByRole("checkbox", { name: "קפואים" });
     await chip.check();
-    const senders = page.getByLabel("שולחי חשבוניות במייל (לא חובה)");
+    const senders = page.getByLabel("שולחי חשבוניות במייל");
     await senders.fill("nope");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.getByText("כתובת שולח לא תקינה")).toBeVisible();
