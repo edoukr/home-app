@@ -3,7 +3,7 @@ import { CATEGORIES, isCategory, type Expense } from "@/lib/expenses";
 import { firstName } from "@/lib/users";
 
 /** How many of the newest rows show right under the total. */
-export const RECENT_COUNT = 5;
+export const RECENT_COUNT = 3;
 
 /** "2026-03" if the text is a real month, else undefined. */
 export function parseMonth(raw: string | undefined): string | undefined {
@@ -89,6 +89,8 @@ export type MonthView = {
   /** `color` is a stable slot per person (0 ochre, 1 sky, 2 sage), the same every month. */
   payers: { key: string; name: string; amount: string; share: number; color: number }[];
   categories: { name: string; amount: string; ratio: number; over: boolean }[];
+  /** The month as one bar: each spent category's share of the total (0-1), biggest first, five at most plus "שאר". */
+  shares: { name: string; share: number }[];
   /** "נשאר ₪N מהתקציב" or "חריגה של ₪N". Only when budgets are set. */
   budgetLine?: { text: string; over: boolean };
   /** The newest rows, for the top of the screen. */
@@ -142,6 +144,21 @@ function budgetLine(expenses: Expense[], budgets: Budgets, month: string, today:
   const left = daysInMonth(month) - Number(today.slice(8));
   const rest = `נשארו ${formatShekel(total - spent)} ${daysLeftText(left)}`;
   return { text: `בתקציב: ${formatShekel(spent)} מתוך ${formatShekel(total)} · ${rest}`, over: false };
+}
+
+const SHARE_PARTS = 5;
+
+/** Category shares for the one-bar chart. Categories past the fifth join "שאר". */
+export function categoryShares(expenses: Expense[]): MonthView["shares"] {
+  const totals = new Map<string, number>();
+  for (const e of expenses) totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
+  const all = sum(expenses);
+  if (all <= 0) return [];
+  const rows = [...totals].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const head = rows.slice(0, SHARE_PARTS);
+  const rest = all - head.reduce((t, [, v]) => t + v, 0);
+  const parts = head.map(([name, v]) => ({ name, share: v / all }));
+  return rest > 0 ? [...parts, { name: "שאר", share: rest / all }] : parts;
 }
 
 function categoryBars(expenses: Expense[], budgets: Budgets): MonthView["categories"] {
@@ -233,6 +250,7 @@ export function buildMonthView(
     summary: summaryLine(expenses.length, total, previous, month, today),
     payers: expenses.length ? payerSplit(expenses, total, names, payerOrder) : [],
     categories: expenses.length ? categoryBars(expenses, budgets) : [],
+    shares: categoryShares(expenses),
     budgetLine: budgetLine(expenses, budgets, month, today),
     ...splitRecent(days),
   };

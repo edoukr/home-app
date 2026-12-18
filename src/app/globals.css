@@ -509,6 +509,15 @@ span.month-step { border-color: transparent; }
 .split-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 700; }
 .swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; background: var(--ochre); border: 1.5px solid var(--ink); border-radius: var(--radius); }
 
+/* The month as one bar: each category's share, in steps of ochre. */
+.share-bar { display: flex; gap: 2px; height: 16px; margin-bottom: 12px; }
+.share-part { display: block; flex-basis: 0; min-width: 4px; background: var(--ochre); border-radius: var(--radius); }
+.share-part[data-slot="1"] { opacity: 0.8; }
+.share-part[data-slot="2"] { opacity: 0.6; }
+.share-part[data-slot="3"] { opacity: 0.45; }
+.share-part[data-slot="4"] { opacity: 0.3; }
+.share-part[data-slot="5"] { background: color-mix(in srgb, var(--ink) 25%, var(--paper)); }
+.more-recent summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .cat-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .cat-link {
   display: grid;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCategoryView,
   buildMonthView,
+  categoryShares,
   categoryHref,
   payerColor,
   dayLabel,
@@ -102,7 +103,7 @@ describe("buildMonthView", () => {
 
   it("is empty with no expenses", () => {
     const v = buildMonthView("2026-03", [], [], names, "2026-03-10");
-    expect(v).toMatchObject({ total: "₪0", count: 0, summary: "אין הוצאות החודש", payers: [], categories: [], recent: [], earlier: [] });
+    expect(v).toMatchObject({ total: "₪0", count: 0, summary: "אין הוצאות החודש", payers: [], categories: [], shares: [], recent: [], earlier: [] });
   });
 
   it("totals, delta, split, categories and days", () => {
@@ -127,11 +128,10 @@ describe("buildMonthView", () => {
       { name: "בית", amount: "₪10", ratio: 0.2, over: false },
       { name: "אחר", amount: "₪10", ratio: 0.2, over: false },
     ]);
-    expect(v.earlier).toEqual([]);
+    expect(v.earlier.map((d) => [d.label, d.items.length, d.continued])).toEqual([["2 במרץ", 1, false]]);
     expect(v.recent.map((d) => [d.label, d.items.length])).toEqual([
       ["היום", 2],
       ["אתמול", 1],
-      ["2 במרץ", 1],
     ]);
     // newest first inside a day
     expect(v.recent[0].items.map((i) => [i.note, i.who])).toEqual([
@@ -262,11 +262,11 @@ describe("buildMonthView", () => {
     expect(only.payers[0].color).toBe(0);
   });
 
-  it("recent has the newest five rows", () => {
+  it("recent has the newest three rows", () => {
     const list = Array.from({ length: 7 }, (_, i) => exp({ id: "e" + i, date: "2026-03-0" + (i + 1) }));
     const v = buildMonthView("2026-03", list, [], {}, "2026-03-10");
-    expect(v.recent.flatMap((d) => d.items.map((r) => r.id))).toEqual(["e6", "e5", "e4", "e3", "e2"]);
-    expect(v.earlier.flatMap((d) => d.items.map((r) => r.id))).toEqual(["e1", "e0"]);
+    expect(v.recent.flatMap((d) => d.items.map((r) => r.id))).toEqual(["e6", "e5", "e4"]);
+    expect(v.earlier.flatMap((d) => d.items.map((r) => r.id))).toEqual(["e3", "e2", "e1", "e0"]);
     expect(v.earlier[0].continued).toBe(false);
   });
 
@@ -276,9 +276,22 @@ describe("buildMonthView", () => {
     );
     const v = buildMonthView("2026-03", list, [], {}, "2026-03-10");
     expect(v.recent).toHaveLength(1);
-    expect(v.recent[0].items).toHaveLength(5);
+    expect(v.recent[0].items).toHaveLength(3);
     expect(v.earlier[0]).toMatchObject({ continued: true, label: "היום" });
-    expect(v.earlier[0].items).toHaveLength(2);
+    expect(v.earlier[0].items).toHaveLength(4);
+  });
+
+  it("shares: biggest first, five parts plus the rest, none when nothing is spent", () => {
+    const cats = ["מכולת", "בית", "רכב", "בריאות", "חשבונות", "בילויים", "אחר"] as const;
+    const list = cats.map((category, i) => exp({ id: "s" + i, category, amount: (7 - i) * 100 }));
+    const shares = categoryShares(list);
+    expect(shares.map((s) => s.name)).toEqual(["מכולת", "בית", "רכב", "בריאות", "חשבונות", "שאר"]);
+    expect(shares.reduce((t, s) => t + s.share, 0)).toBeCloseTo(1);
+    expect(shares[0].share).toBeCloseTo(700 / 2800);
+    expect(categoryShares(list.slice(0, 2)).map((s) => s.name)).toEqual(["מכולת", "בית"]);
+    expect(categoryShares([])).toEqual([]);
+    expect(categoryShares([exp({ id: "z", amount: 0 })])).toEqual([]);
+    expect(buildMonthView("2026-03", list, [], {}, "2026-03-10").shares).toHaveLength(6);
   });
 
   it("one category view and its link", () => {
