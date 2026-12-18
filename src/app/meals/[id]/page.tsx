@@ -100,12 +100,35 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         </p>
       </header>
 
+      {over && (
+        <section aria-labelledby="meal-after">
+          <h2 id="meal-after" className="section-title">כמה עלתה</h2>
+          {meal.cost ? <p data-testid="meal-cost">{costText(meal)}</p> : null}
+          <CostForm mealId={id} value={costValue(meal)} />
+        </section>
+      )}
+
       <section aria-labelledby="meal-dishes">
         <h2 id="meal-dishes" className="section-title">מנות</h2>
-        <DishList mealId={id} dishes={meal.dishes} seconds={UNDO_SECONDS} />
-        <DishForm mealId={id} open={meal.dishes.length === 0} />
-        {copyFrom.length > 0 && (
-          <CopyDishesForm mealId={id} meals={copyFrom} />
+        {over ? (
+          meal.dishes.length > 0 && (
+            <ul className="inv-list" data-testid="dishes-text">
+              {meal.dishes.map((d) => (
+                <li key={d.id} className="meal-dish">
+                  <span className="meal-name">{d.name}</span>
+                  {d.ingredients.length > 0 && <span className="meal-sub">{d.ingredients.join(", ")}</span>}
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <>
+            <DishList mealId={id} dishes={meal.dishes} seconds={UNDO_SECONDS} />
+            <DishForm mealId={id} open={meal.dishes.length === 0} />
+            {copyFrom.length > 0 && (
+              <CopyDishesForm mealId={id} meals={copyFrom} />
+            )}
+          </>
         )}
       </section>
 
@@ -138,6 +161,8 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         </section>
       )}
 
+      {!over && (
+      <>
       <TaskSection id={id} group="prep" title="הכנות" tasks={taskViews(meal, "prep")} whenDefault="dayBefore">
         {dishesWithoutPrep(meal).length > 0 && (
           <>
@@ -164,13 +189,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
           </form>
         )}
       </TaskSection>
-
-      {over && (
-        <section aria-labelledby="meal-after">
-          <h2 id="meal-after" className="section-title">אחרי</h2>
-          {meal.cost ? <p data-testid="meal-cost">{costText(meal)}</p> : null}
-          <CostForm mealId={id} value={costValue(meal)} />
-        </section>
+      </>
       )}
 
       <div className="field">

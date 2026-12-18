@@ -337,12 +337,12 @@ test("copying dishes twice does not duplicate them", async ({ page }) => {
   await expect(page.getByTestId("dishes").getByRole("heading")).toHaveCount(3);
 });
 
-test("a meal that is over has no shopping section", async ({ page }) => {
+test("a meal that is over shows the cost first, dishes as text, and no forms", async ({ page }) => {
   await signIn(page);
   const tag = uid();
   await page.goto("/meals/new");
   await page.getByLabel("שם הארוחה").fill(`ערב ישן ${tag}`);
-  await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
   await page.getByLabel("שעה").fill("20:00");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/meals\/[^/?]+/);
@@ -351,6 +351,24 @@ test("a meal that is over has no shopping section", async ({ page }) => {
   await page.getByLabel(/מרכיבים/).fill(`עגבניה ${tag}`);
   await page.getByRole("button", { name: "הוספה", exact: true }).click();
   await expect(page.getByTestId("dishes")).toContainText(`עגבניה ${tag}`);
+  await expect(page.getByRole("button", { name: "הכנה למנה מנה" })).toBeVisible();
+
+  // Move the meal to the past: the page turns into a record.
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name: "כמה עלתה" })).toBeVisible();
+  await expect(page.getByTestId("dishes-text")).toContainText(`עגבניה ${tag}`);
+  await expect(page.getByTestId("dishes")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "קניות" })).toHaveCount(0);
   await expect(page.getByTestId("ingredients")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "הכנות" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "הבית", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /הוספת משימות הבית/ })).toHaveCount(0);
+  await expect(page.getByText("+ מנה")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "עריכה ←" })).toBeVisible();
+  await shot(page, "meal-past");
+
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
 });
