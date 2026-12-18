@@ -38,7 +38,7 @@ test("bills: what came this month, what is missing, compared to last month", asy
 
   await page.goto("/expenses");
   await page.getByRole("button", { name: "חשבונות", exact: true }).click();
-  await expect(page).toHaveURL(/\/expenses\/bills\?from=%2F$/);
+  await expect(page).toHaveURL(/\/expenses\/bills$/);
 
   const rows = page.getByTestId("bill-row");
   await expect(rows).toHaveCount(2);

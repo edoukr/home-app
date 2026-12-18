@@ -375,6 +375,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 ## Background loading (Edo, 2026-12-16, #707)
 - The home tab loads the home screen in full (with its numbers) only when a finger touches the tab,
   not in the background on every screen.
+- **Room tabs the same way** (Edo, 2026-12-17, #1132, option A): in every room, the other tabs get the light
+  prefetch on mount; a tab loads in full (data too) only when a finger touches it. Tab URLs carry no
+  `from=/` (one cache key per tab).
 - An action (tick a task, a chore, a pantry item) refreshes only the page the person is on. Other pages
   load fresh when opened. Saves phone data and Firestore reads.
 
