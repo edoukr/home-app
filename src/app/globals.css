@@ -299,7 +299,8 @@ a.button:visited {
 .room-header[data-paint="sky"] { background: var(--sky); }
 .room-header[data-paint="rose"] { background: var(--rose); }
 .room-header[data-paint="lilac"] { background: var(--lilac); }
-.room-header h1 { margin: 0; font-size: 2.4rem; line-height: 1.05; }
+/* Titles can be a name someone typed (a project): a long word wraps instead of widening the page. */
+.room-header h1 { margin: 0; font-size: 2.4rem; line-height: 1.05; overflow-wrap: anywhere; }
 .room-header p { margin: 4px 0 0; opacity: 0.8; }
 
 .empty {
@@ -818,6 +819,9 @@ fieldset.field > .field { margin-top: 8px; }
 .confirm-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .todo-items li:has(.confirm-inline) { flex-wrap: wrap; padding-block: 8px; }
 .todo-items li .confirm-inline { flex-basis: 100%; }
+/* The "what was paid" form opens under the row, not squeezed beside the buttons (it made the page 1px too wide). */
+.todo-items li:has(.proj-add-cost) { flex-wrap: wrap; padding-block: 8px; }
+.todo-items li .proj-add-cost { flex: 1 1 100%; min-width: 0; margin-bottom: 0; }
 /* Numbers read left-to-right (so -5 is not shown as 5-); the text stays at the inline start. */
 input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-align: end; }
 .confirm-inline .button, .confirm-inline .text-button { min-height: 44px; padding-inline: 12px; }

@@ -35,8 +35,11 @@ test("ticking a priced to-buy item asks what was paid and logs an office expense
   await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).toBeChecked();
   await buy.getByRole("checkbox", { name: new RegExp(item) }).click();
   await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).not.toBeChecked();
-  await page.goto("/expenses");
-  await expect(page.getByText(`פרויקט: ${name} · ${item}`)).toHaveCount(0);
+  // The untick shows at once; the server removes the expense a moment later, so look again until it is gone.
+  await expect(async () => {
+    await page.goto("/expenses");
+    await expect(page.getByText(`פרויקט: ${name} · ${item}`)).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
 });
 
 test("a bad amount shows an error and ticks nothing", async ({ page }) => {
