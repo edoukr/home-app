@@ -822,6 +822,9 @@ fieldset.field > .field { margin-top: 8px; }
 .confirm-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .todo-items li:has(.confirm-inline) { flex-wrap: wrap; padding-block: 8px; }
 .todo-items li .confirm-inline { flex-basis: 100%; }
+/* The paid form opens on its own line under the item, so the name keeps its width (#1240). */
+.todo-items li:has(> .proj-add-cost) { flex-wrap: wrap; padding-block: 8px; }
+.todo-items li > .proj-add-cost { flex-basis: 100%; }
 /* Numbers read left-to-right (so -5 is not shown as 5-); the text stays at the inline start. */
 input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-align: end; }
 .confirm-inline .button, .confirm-inline .text-button { min-height: 44px; padding-inline: 12px; }
