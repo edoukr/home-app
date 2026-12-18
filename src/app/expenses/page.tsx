@@ -40,7 +40,7 @@ function DayList({ days, back }: { days: MonthView["recent"]; back: string }) {
     <>
       {days.map((d) => (
         <div key={d.date} className="day">
-          <h3 className="day-title">{d.continued ? `${d.label} (המשך)` : d.label}</h3>
+          <h3 className="expense-day-title">{d.continued ? `${d.label} (המשך)` : d.label}</h3>
           <ul className="expense-list">
             {d.items.map((item) => (
               <ExpenseRow key={item.id} item={item} back={back} />

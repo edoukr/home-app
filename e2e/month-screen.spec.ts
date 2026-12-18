@@ -111,8 +111,14 @@ test("month screen: a day split between recent and the rest keeps a date heading
     await add(page, { amount: "10", category: "מכולת", note: `יום עמוס ${i}`, date: `${y}-03-10` });
   }
   await page.goto(`/expenses?month=${y}-03`);
-  await expect(page.getByTestId("recent-list").locator(".day-title")).toHaveCount(1);
-  const rest = page.locator(".day-title", { hasText: "(המשך)" });
+  await expect(page.getByTestId("recent-list").locator(".expense-day-title")).toHaveCount(1);
+  const rest = page.locator(".expense-day-title", { hasText: "(המשך)" });
   await expect(rest).toHaveCount(1);
   await expect(rest).toContainText("10");
+  // Day headings are small and soft, under the section titles (not the chores 24px title).
+  const sizes = await page.evaluate(() => {
+    const px = (s: string) => parseFloat(getComputedStyle(document.querySelector(s)!).fontSize);
+    return { day: px(".expense-day-title"), section: px(".section-title") };
+  });
+  expect(sizes.day).toBeLessThan(sizes.section);
 });

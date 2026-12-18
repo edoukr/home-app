@@ -542,7 +542,7 @@ span.month-step { border-color: transparent; }
 .cat-track { grid-column: 1 / -1; display: block; height: 10px; }
 .cat-fill { display: block; height: 100%; background: var(--ochre); border-radius: var(--radius); }
 
-.day-title { margin: 16px 0 4px; font-size: 0.95rem; color: var(--ink-soft); font-weight: 700; }
+.expense-day-title { margin: 16px 0 4px; font-size: 0.95rem; color: var(--ink-soft); font-weight: 700; }
 .expense-list { list-style: none; margin: 0; padding: 0; }
 .expense-row {
   display: flex;
