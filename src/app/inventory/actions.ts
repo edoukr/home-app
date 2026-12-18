@@ -6,7 +6,7 @@ import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { afterSave, safeFrom } from "@/lib/nav";
-import { addAnotherUrl, duplicateOf, LAST_PLACE_COOKIE, type DuplicateInfo } from "@/lib/inventory-add";
+import { addAnotherUrl, savedItemUrl, duplicateOf, LAST_PLACE_COOKIE, type DuplicateInfo } from "@/lib/inventory-add";
 import {
   addItem,
   addBought,
@@ -98,8 +98,9 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
       if (!from && !asNew) redirect(addAnotherUrl(values.name, new Date()), RedirectType.replace);
     }
     // "Add it again": the edit page of the deleted item is gone, so leave from the server.
-    if (asNew) redirect(afterSave(from, "/inventory"), RedirectType.replace);
-    return { done: afterSave(from, "/inventory") };
+    const to = savedItemUrl(afterSave(from, "/inventory"), added?.ok ? added.item.id : id, values.name);
+    if (asNew) redirect(to, RedirectType.replace);
+    return { done: to };
   }
   return { errors: result.errors, values };
 }

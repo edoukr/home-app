@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CATEGORIES } from "@/lib/inventory";
 import { getDb, resetDb } from "@/lib/db";
 import { addItem, type Item } from "@/lib/inventory";
-import { addAnotherUrl, addedName, duplicateOf, duplicateText, FALLBACK_PLACE, findDuplicate, normalizeName, suggestPlace } from "./inventory-add";
+import { addAnotherUrl, addedName, duplicateOf, duplicateText, FALLBACK_PLACE, findDuplicate, normalizeName, savedItemText, savedItemUrl, suggestPlace } from "./inventory-add";
 
 describe("duplicates", () => {
   const item = (id: string, name: string) => ({ id, name }) as Item;
@@ -70,6 +70,23 @@ describe("suggestPlace", () => {
 describe("addAnotherUrl", () => {
   it("opens a fresh form and names what was added", () => {
     expect(addAnotherUrl(" חלב ", new Date(5))).toBe(`/inventory/new?added=${encodeURIComponent("חלב")}&t=5`);
+  });
+});
+
+describe("saved toast", () => {
+  const said = new URLSearchParams({ said: "נשמר: קינואה" }).toString();
+  it("names the item", () => {
+    expect(savedItemText("  קינואה ")).toBe("נשמר: קינואה");
+  });
+  it.each([
+    ["/inventory", `/inventory?saved=i1&${said}`],
+    ["/inventory?mode=count", `/inventory?mode=count&saved=i1&${said}`],
+    ["/inventory?saved=old&said=x", `/inventory?saved=i1&${said}`],
+  ])("adds the toast to %s", (to, want) => {
+    expect(savedItemUrl(to, "i1", "קינואה")).toBe(want);
+  });
+  it.each(["/inventory/shopping", "/meals/m1", "/inventory/new?x=1", "/inventory#top"])("leaves %s alone", (to) => {
+    expect(savedItemUrl(to, "i1", "קינואה")).toBe(to);
   });
 });
 
