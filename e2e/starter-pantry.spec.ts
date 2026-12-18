@@ -57,12 +57,21 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await expect(page.getByRole("listitem").filter({ hasText: "נייר טואלט" }).first()).toContainText("יש");
   await expect(page.getByRole("listitem").filter({ hasText: "ביצים" }).first()).toContainText("נגמר");
 
-  // Again: the same names are skipped, new ones are added.
+  // Again: what is already in shows ticked, locked, "במלאי"; the button counts only new ones.
   await page.goto("/inventory/starter");
-  await page.getByLabel("חלב", { exact: true }).check();
+  const milk = page.getByLabel("חלב", { exact: true });
+  await expect(milk).toBeChecked();
+  await expect(milk).toBeDisabled();
+  const milkRow = page.locator(".starter-row").filter({ has: milk });
+  await expect(milkRow.locator(".starter-in-pantry")).toHaveText("במלאי");
+  await expect(milkRow.getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".starter-bar .button")).toBeDisabled();
   await page.getByLabel("קפה", { exact: true }).check();
+  await expect(page.locator(".starter-bar .button")).toHaveText("הוספת פריט אחד");
+  await shot(page, "starter-in-pantry");
   await page.locator(".starter-bar .button").click();
-  await expect(page.getByTestId("starter-done")).toContainText("נוסף פריט אחד (1 כבר במלאי)");
+  await expect(page.getByTestId("starter-done")).toContainText("נוסף פריט אחד");
+  await expect(page.getByTestId("starter-done")).not.toContainText("כבר במלאי");
 
   // Only the missing one is on the shopping list and in the kitchen tile.
   await page.goto("/inventory/shopping");

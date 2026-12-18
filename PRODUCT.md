@@ -302,6 +302,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 
 - **Starter basics are not counted** (Edo, 2026-12-16, #902, option A): "מוצרי בסיס" adds items as יש / נגמר בקרוב / נגמר
   (a picked "חסר" starts as נגמר, on the shopping list). Counting is opt-in per item, on its page.
+- **Starter list shows what is already in** (Edo, 2026-12-16, #1035, option A): in "מוצרי בסיס" a basic that is already in
+  the pantry (matched by name) shows ticked, sage, with "במלאי" in place of "יש לנו / חסר", and cannot be changed. The
+  button counts only new ones; when all are in it reads "הכול כבר במלאי" and is disabled. Not hidden.
 
 ## Project stage button (Edo, 2026-12-17, #703, option A)
 - The closed "סיימנו" button looks exactly like "התחלנו": dark, full width, centered label, no frame,

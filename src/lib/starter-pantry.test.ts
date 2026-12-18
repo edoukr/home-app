@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { addItem, CATEGORIES, isCategory, isPlace, listItems } from "@/lib/inventory";
 import { isUnit } from "@/lib/units";
-import { addStarterItems, starterButtonText, starterGroups, starterPlace, starterResultText, starterStateText, STARTER_ITEMS } from "./starter-pantry";
+import { addStarterItems, starterInPantry, STARTER_IN_PANTRY, starterButtonText, starterGroups, starterPlace, starterResultText, starterStateText, STARTER_ITEMS } from "./starter-pantry";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -76,5 +76,20 @@ describe("texts", () => {
     expect(starterButtonText(0)).toBe("בחרו פריטים");
     expect(starterButtonText(1)).toBe("הוספת פריט אחד");
     expect(starterButtonText(3)).toBe("הוספת 3 פריטים");
+  });
+});
+
+describe("starterInPantry", () => {
+  it("lists the basics already in the pantry, matched by normalized name", async () => {
+    const db = getDb();
+    expect(await starterInPantry(db)).toEqual([]);
+    await addItem(db, { name: "  חלב ", place: "מקרר", category: "מוצרי חלב וביצים", amount: "", unit: "יח׳", want: "1", counted: "no" });
+    await addStarterItems(db, ["קוטג׳"]);
+    expect(await starterInPantry(db)).toEqual(["חלב", "קוטג׳"]);
+  });
+  it("labels and the all-in button", () => {
+    expect(STARTER_IN_PANTRY).toBe("במלאי");
+    expect(starterButtonText(0, true)).toBe("הכול כבר במלאי");
+    expect(starterButtonText(2, false)).toBe("הוספת 2 פריטים");
   });
 });
