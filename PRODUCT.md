@@ -308,6 +308,11 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   whether or not tasks are open. The frame shows only while the sheet is open, with "נשארו …" and
   the buttons inside. No question line at the top of the sheet.
 
+## Meal page taps answer at once (Edo, 2026-12-16, #1034, option A)
+- The ingredient chip (לקנות / נקנה) and the prep/house task tick flip on tap, like the pantry rows; the
+  server's answer replaces them. Meal actions refresh only the meal page, the meals list, the shopping list
+  and the home page (plus the pantry or שירות when they changed), never the whole app.
+
 ## Meals list status (Edo, 2026-12-16, #784)
 - A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
   "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
