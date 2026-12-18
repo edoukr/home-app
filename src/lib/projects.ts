@@ -866,6 +866,31 @@ export async function addProjectCost(
   return { ok: true, cost };
 }
 
+export type EditCostResult = { ok: true } | { ok: false; notFound: true } | { ok: false; errors: CostErrors };
+
+/** Changes the text and amount of a typed cost. Only touches a cost that belongs to the given project. */
+export async function updateProjectCost(
+  db: Db,
+  projectId: string,
+  id: string,
+  input: CostInput,
+  actor = "",
+  now: Date = new Date(),
+): Promise<EditCostResult> {
+  const cost = await costs(db).get(id);
+  const project = await projects(db).get(projectId);
+  if (!project || cost?.projectId !== projectId) return { ok: false, notFound: true };
+  const result = validateCost(input);
+  if (!result.ok) return result;
+  await costs(db).update(id, result.value);
+  await touchProject(db, projectId, now);
+  const changes: Change[] = [];
+  if (cost.text !== result.value.text) changes.push({ field: "text", from: cost.text, to: result.value.text });
+  if (cost.amount !== result.value.amount) changes.push({ field: "amount", from: formatShekel(cost.amount), to: formatShekel(result.value.amount) });
+  if (changes.length > 0) await logProject(db, actor, "edit", project, costLabel(project, result.value.text, formatShekel(result.value.amount)), changes, now);
+  return { ok: true };
+}
+
 /** Only deletes a cost that belongs to the given project. */
 export async function deleteProjectCost(db: Db, projectId: string, id: string, actor = ""): Promise<ProjectCost | undefined> {
   const cost = await costs(db).get(id);

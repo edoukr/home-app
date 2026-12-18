@@ -28,7 +28,7 @@ export type ItemRowData = {
   pending?: boolean;
 };
 
-type Stores = { stores: readonly StoreOption[]; defaultStore?: string };
+export type Stores ={ stores: readonly StoreOption[]; defaultStore?: string };
 
 /** A short error at the bottom of the screen that goes away by itself. */
 function ErrorToast({ message, onDone }: { message: string; onDone: () => void }) {
@@ -44,7 +44,7 @@ function ErrorToast({ message, onDone }: { message: string; onDone: () => void }
 }
 
 /** Tap a line to change it: the same fields as the add row, with שמירה / ביטול. */
-function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRowData; onClose: () => void } & Stores) {
+export function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRowData; onClose: () => void } & Stores) {
   const [errors, setErrors] = useState<Partial<Record<ItemField, string>>>({});
   const [pending, start] = useTransition();
   const buy = item.kind === "buy";

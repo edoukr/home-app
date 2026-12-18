@@ -41,15 +41,15 @@ import { todayIso } from "@/lib/expenses";
 import { listProjectPhotos, photosForStage, photoStages, type ProjectPhoto } from "@/lib/project-photos";
 import { PhotoAdd } from "../photo-add";
 import { PhotoStrip } from "../photo-strip";
-import { deletePhotoAction, deleteCostAction, deleteProjectAction } from "../actions";
+import { deletePhotoAction, deleteProjectAction } from "../actions";
 import { ItemSection } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
-import { DeleteWithUndo, UndoHost } from "../undo-host";
+import { UndoHost } from "../undo-host";
 import { ProjectToast } from "../project-toast";
 import { StageButton } from "../stage-button";
 import { SavedToast } from "../saved-toast";
-import { NameAndPrice } from "../name-and-price";
+import { CostList } from "../cost-list";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
 function List({
@@ -176,9 +176,10 @@ function MoneyLine({ budget, costs, items, finished }: { budget: number | null; 
   );
 }
 
-function Budget({ projectId, costs, items }: { projectId: string; costs: ProjectCost[]; items: ProjectItem[] }) {
+function Budget({ projectId, costs, items, stores }: { projectId: string; costs: ProjectCost[]; items: ProjectItem[]; stores: Store[] }) {
   // Bought to-buy items with a price count here without typing them again.
-  const bought = boughtCosts(items);
+  const boughtIds = new Set(boughtCosts(items).map((b) => b.id));
+  const bought = items.filter((i) => boughtIds.has(i.id));
   return (
     <section aria-labelledby="costs-title" data-testid="costs">
       <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
@@ -186,23 +187,29 @@ function Budget({ projectId, costs, items }: { projectId: string; costs: Project
       {costs.length === 0 && bought.length === 0 ? (
         <p className="todo-empty">אין עלויות.</p>
       ) : (
-        <ul className="todo-items">
-          {costs.map((c) => {
-            const line = `${c.text} · ${formatShekel(c.amount)}`;
-            return (
-              <li key={c.id}>
-                <span className="todo-text"><NameAndPrice name={c.text} price={formatShekel(c.amount)} /></span>
-                <DeleteWithUndo action={deleteCostAction} kind="cost" fields={{ projectId, id: c.id }} label={`מחיקה: ${line}`} name={c.text} />
-              </li>
-            );
-          })}
-          {bought.map((b) => (
-            <li key={`bought-${b.id}`} data-testid="bought-cost">
-              <span className="todo-text"><NameAndPrice name={b.text} price={formatShekel(b.amount)} /></span>
-              <small className="todo-store">מהרשימה</small>
-            </li>
-          ))}
-        </ul>
+        <CostList
+          costs={costs.map((c) => ({
+            id: c.id,
+            projectId,
+            text: c.text,
+            amount: String(c.amount / 100),
+            amountLabel: formatShekel(c.amount),
+            line: `${c.text} · ${formatShekel(c.amount)}`,
+          }))}
+          bought={bought.map((i) => ({
+            id: i.id,
+            projectId: i.projectId,
+            done: i.done,
+            createdAt: i.createdAt,
+            line: itemLine(i),
+            priceLabel: priceLabel(i.price),
+            store: "",
+            kind: i.kind,
+            ...itemFormValues(i),
+          }))}
+          stores={stores.map((s) => ({ id: s.id, name: s.name }))}
+          defaultStore={projectDefaultStore(stores)?.name}
+        />
       )}
     </section>
   );
@@ -273,7 +280,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         items={items.filter((i) => i.kind === "buy")}
       />
 
-      <Budget projectId={id} costs={costs} items={items} />
+      <Budget projectId={id} costs={costs} items={items} stores={stores} />
       <Photos projectId={id} status={project.status} photos={photos} />
 
       <details className="proj-edit">
