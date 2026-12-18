@@ -320,6 +320,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
   "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
 
+## A meal that is over (Edo, 2026-12-16, #1062, option A)
+- The page of a past meal shows "כמה עלתה" at the top (the cost, and the form to set it), then the dishes as plain
+  text. It hides the prep, house and shopping sections and the dish forms. "עריכה" stays.
+
 ## Meal dishes: edit in place, undo instead of asking (Edo, 2026-12-16, #1032, option A)
 - A tap on a dish in the meal page opens it for editing right there (name, ingredients, שמירה, ביטול).
 - Removing a dish and deleting a meal do not ask first. Both show the same dark toast as the pantry
