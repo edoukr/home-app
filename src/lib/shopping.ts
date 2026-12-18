@@ -284,8 +284,8 @@ export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map(),
   return buildSections(items, shown, stores, oneOffs, pantryMeals);
 }
 
-/** Tick or untick a line (shared by both phones). */
-export async function setLineChecked(db: Db, key: string, checked: boolean, actor = "", now: Date = new Date()): Promise<void> {
+/** Tick or untick a line (shared by both phones). False when the line is gone (the other phone deleted or finished it). */
+export async function setLineChecked(db: Db, key: string, checked: boolean, actor = "", now: Date = new Date()): Promise<boolean> {
   const [kind, id] = [key.slice(0, 2), key.slice(2)];
   let was = null as boolean | null;
   const set = (doc: { checked: boolean }) => {
@@ -296,9 +296,15 @@ export async function setLineChecked(db: Db, key: string, checked: boolean, acto
   if (kind === "i:") name = (await db.repo<Item>(INVENTORY).mutate(id, set))?.name;
   else if (kind === "p:") name = (await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, set))?.text;
   else if (kind === "o:") {
-    for (const one of oneOffIds(key)) name = (await db.repo<OneOff>(ONE_OFFS).mutate(one, set))?.name;
+    for (const one of oneOffIds(key)) name = (await db.repo<OneOff>(ONE_OFFS).mutate(one, set))?.name ?? name;
   }
   if (name !== undefined && was !== checked) await log(db, actor, checked ? "tick" : "untick", { section: "inventory", id, name }, [], now);
+  return name !== undefined;
+}
+
+/** The note when a tick found its line gone: a pantry item was deleted, anything else left the list. */
+export function goneLineText(line: Pick<Line, "key" | "name">): string {
+  return line.key.startsWith("i:") ? `${line.name} נמחק מהמלאי בינתיים` : `${line.name} כבר לא ברשימה`;
 }
 
 /** `already`: it was on the list and not ticked, so nothing changed. `store`: where it will be bought. */
