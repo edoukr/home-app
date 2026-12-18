@@ -11,7 +11,7 @@ import { DayLogList } from "./day-parts";
 import { OrderSheet } from "./order-sheet";
 import { useDone } from "./use-done";
 
-export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo; skippable?: boolean };
+export type TodayCard = ChoreRow & { done: boolean; order?: OrderInfo; skippable?: boolean; mealHref?: string };
 
 function Card({
   card,
@@ -21,7 +21,7 @@ function Card({
   onSkip,
   testId = "chore-card",
 }: {
-  card: ChoreRow;
+  card: ChoreRow & { mealHref?: string };
   done: boolean;
   onDone: () => void;
   onUndo?: () => void;
@@ -33,7 +33,13 @@ function Card({
     <li className="chore-card" data-done={done} data-testid={testId}>
       <span className="chore-info">
         <span className="chore-name">{card.name}</span>
-        {card.sub && <small className="chore-sub">{card.sub}</small>}
+        {card.sub && card.mealHref ? (
+          <Link href={card.mealHref} className="chore-sub chore-sub-link" data-testid="meal-link">
+            {card.sub} ←
+          </Link>
+        ) : (
+          card.sub && <small className="chore-sub">{card.sub}</small>
+        )}
         <ChoreBar tone={card.tone} fill={card.fill} fixed={card.fixed} />
         {onSkip && !done && (
           <button type="button" className="text-button chore-skip" aria-label={`לא היום: ${card.name}`} onClick={onSkip}>

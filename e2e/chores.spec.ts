@@ -417,6 +417,13 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(cards.nth(1)).toContainText("ארוחת שבת");
   await shot(page, "meal-chores");
 
+  // The meal name is a link to the meal; Back returns to היום.
+  await cards.nth(0).getByTestId("meal-link").click();
+  await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+  await expect(page.getByRole("heading", { name: "ארוחת שבת" })).toBeVisible();
+  await page.getByRole("link", { name: /שירות|חזרה/ }).first().click();
+  await expect(page).toHaveURL(/\/chores$/);
+
   // Tick a card, then untick it.
   await page.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
   await expect(cards.nth(0)).toHaveAttribute("data-done", "true");
