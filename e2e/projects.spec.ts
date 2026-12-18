@@ -12,14 +12,14 @@ test("a finished project shows no expected spend and says when it finished", asy
   await buy.getByLabel("פריט לקנייה").fill("צבע");
   await buy.getByLabel("מחיר (₪, לא חובה)").fill("450.5");
   await buy.getByRole("button", { name: "הוספה" }).click();
-  await expect(page.getByTestId("planned-text")).toHaveText("צפוי ₪450.50");
+  await expect(page.getByTestId("budget-text")).toHaveText("עוד ₪450.50 לקנות");
 
   await page.getByText("עריכת פרויקט").click();
   await page.getByRole("radio", { name: "הושלם" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await expect(page.getByTestId("status-line")).not.toContainText("מאז");
-  await expect(page.getByTestId("planned-text")).toHaveCount(0);
+  await expect(page.getByTestId("budget-text")).toHaveCount(0);
   await expect(page.getByTestId("buy-total")).toHaveCount(0);
   await expect(page.getByTestId("list-buy").getByText("צבע")).toBeVisible();
 });
@@ -62,7 +62,8 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
     await buy.getByRole("button", { name: "הוספה" }).click();
     await expect(buy.getByText(text)).toBeVisible();
   }
-  await expect(page.getByTestId("buy-total")).toContainText("₪135.50");
+  await expect(page.getByTestId("budget-text")).toHaveText("עוד ₪135.50 לקנות");
+  await expect(page.getByTestId("buy-total")).toHaveCount(0);
 
   // A bad price shows an error and adds nothing.
   await buy.getByLabel("פריט לקנייה").fill("מסמרים");
@@ -82,13 +83,14 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await buy.getByRole("checkbox", { name: "לוח עץ · ₪120" }).click();
   await buy.getByRole("button", { name: "רק לסמן" }).click();
   await expect(buy.getByRole("checkbox", { name: "לוח עץ · ₪120" })).toBeChecked();
-  await expect(page.getByTestId("buy-total")).toContainText("₪15.50");
-  await expect(page.getByTestId("planned-text")).toHaveText("צפוי ₪15.50");
+  await expect(page.getByTestId("buy-total")).toHaveCount(0);
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪120 · עוד ₪15.50 לקנות");
   await shot(page, "project-planned-spend");
 
   await page.goto("/projects");
   const card = page.getByRole("link", { name }).first();
-  await expect(card.getByTestId("card-planned")).toHaveText("צפוי ₪15.50");
+  await expect(card.getByTestId("card-line")).toContainText("₪120 · עוד ₪15.50");
+  await expect(card).not.toContainText("צפוי");
   await expect(card).toContainText("2 לקנות");
   await expect(card).toContainText("לקדוח");
   await expect(card).toContainText("1 מתוך 2");
@@ -173,12 +175,12 @@ test("a bought item with a price counts as spent without typing it again", async
   await buy.getByRole("button", { name: "רק לסמן" }).click();
   await expect(page.getByTestId("bought-cost")).toContainText("מדף אלון · ₪180");
   await expect(page.getByTestId("bought-cost")).toContainText("מהרשימה");
-  await expect(page.getByTestId("budget-text")).toHaveText("₪180 מתוך ₪1,000");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪180 מתוך ₪1,000");
   await shot(page, "project-bought-cost");
 
   await buy.getByRole("checkbox", { name: /מדף אלון/ }).click();
   await expect(page.getByTestId("bought-cost")).toHaveCount(0);
-  await expect(page.getByTestId("budget-text")).toHaveText("₪0 מתוך ₪1,000");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪0 מתוך ₪1,000 · עוד ₪180 לקנות");
 });
 
 test("task error clears on typing and when another form succeeds", async ({ page }) => {
@@ -232,7 +234,7 @@ test("timeline with stage dates, budget and costs", async ({ page }) => {
   await expect(timeline.locator('[data-state="current"]')).toContainText("רעיון");
   await expect(timeline.locator('[data-state="current"] small')).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
   await expect(timeline.locator('[data-state="future"]')).toHaveCount(2);
-  await expect(page.getByTestId("budget-text")).toHaveText("₪0 מתוך ₪5,000");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪0 מתוך ₪5,000");
 
   // Move to "in progress" with a typed date for the idea stage; the idea folds into one row.
   await page.getByText("עריכת פרויקט").click();
@@ -256,21 +258,21 @@ test("timeline with stage dates, budget and costs", async ({ page }) => {
   await costs.getByLabel("סכום (₪)").fill("3200");
   await costs.getByRole("button", { name: "הוספה" }).click();
   await expect(costs.getByText("ארונות · ₪3,200")).toBeVisible();
-  await expect(page.getByTestId("budget-text")).toHaveText("₪3,200 מתוך ₪5,000");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪3,200 מתוך ₪5,000");
   await costs.getByLabel("תיאור העלות").fill("שיש");
   await costs.getByLabel("סכום (₪)").fill("abc");
   await costs.getByRole("button", { name: "הוספה" }).click();
   await expect(costs.locator(".field-error")).toContainText("הסכום");
   await costs.getByLabel("סכום (₪)").fill("2000.50");
   await costs.getByRole("button", { name: "הוספה" }).click();
-  await expect(page.getByTestId("budget-text")).toContainText("₪5,200.50 מתוך ₪5,000");
-  await expect(page.getByTestId("budget-text")).toContainText("חריגה");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪5,200.50 מתוך ₪5,000");
+  await expect(page.getByTestId("budget-text")).toHaveAttribute("data-over", "true");
   await shot(page, "project-timeline");
 
   await costs.getByRole("button", { name: "מחיקה: שיש · ₪2,000.50" }).click();
-  await expect(page.getByTestId("budget-text")).toHaveText("₪3,200 מתוך ₪5,000");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪3,200 מתוך ₪5,000");
   await page.getByTestId("undo-toast").getByRole("button", { name: "ביטול" }).click();
-  await expect(page.getByTestId("budget-text")).toContainText("₪5,200.50 מתוך ₪5,000");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪5,200.50 מתוך ₪5,000");
   await costs.getByRole("button", { name: "מחיקה: שיש · ₪2,000.50" }).click();
-  await expect(page.getByTestId("budget-text")).toHaveText("₪3,200 מתוך ₪5,000");
+  await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪3,200 מתוך ₪5,000");
 });

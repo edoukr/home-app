@@ -101,7 +101,7 @@ test("edit a task and a to-buy line in place; the store stays for the next item"
     await shot(page, "project-edit-buy-line");
     await editing.getByRole("button", { name: "שמירה" }).click();
     await expect(buy.getByText("ברגים 5 מ״מ · ₪210")).toBeVisible();
-    await expect(buy.getByTestId("buy-total")).toContainText("₪210");
+    await expect(page.getByTestId("budget-text")).toContainText("עוד ₪210 לקנות");
     await expect(buy.locator("li", { hasText: "ברגים 5 מ״מ" }).locator(".todo-store")).toHaveText(b);
     // Same place: still first.
     await expect(buy.getByRole("checkbox").first()).toHaveAccessibleName("ברגים 5 מ״מ · ₪210");

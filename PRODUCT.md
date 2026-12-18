@@ -111,6 +111,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   Month screen (Edo, 2026-12-12): the month switch (→ דצמבר ←) is small under the tabs, not in the band; no "מי שילם" section (rule 4); Gmail and bank lines show only when someone must act.
 - **מטבח** (sage): pantry, shopping list, meals.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
+- **Project money: one line** (Edo, 2026-12-17, #704, option A): each project shows its money once. On the page, under the
+  status line: "שולם ₪6,140 מתוך ₪5,000 · עוד ₪1,340 לקנות" (rose bar when over; without a budget "שולם ₪6,140 · עוד ₪1,340 לקנות"),
+  then the bar. On the card: "₪6,140 / ₪5,000 · עוד ₪1,340". "עוד … לקנות" is the priced open to-buy items; a finished project
+  has none. No "סה״כ לקנות" under לקנות, no "צפוי", and "תקציב ועלויות" keeps only the add-cost row and the list.
 - **בית חכם** (lilac): devices and scenes. One page, no tabs. Its plan tile shows how many
   devices are on; with Home Assistant unreachable it shows no live line.
 - **רייזאפ page** (Edo, 2026-12-16, #754): "של מי החשבון" and "של מי כל כרטיס" are chips, saved on tap with

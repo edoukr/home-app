@@ -5,7 +5,6 @@ import {
   addProject,
   addProjectItem,
   buyTotal,
-  plannedText,
   plannedTotal,
   countActive,
   countItems,
@@ -198,8 +197,6 @@ describe("counts and totals", () => {
     expect(plannedTotal(all)).toBe(1000);
     expect(plannedTotal([])).toBeNull();
     expect(plannedTotal([item("4", { kind: "buy" }), item("5", { kind: "buy", price: 500, done: true })])).toBeNull();
-    expect(plannedText(125050)).toBe("צפוי ₪1,250.50");
-    expect(plannedText(null)).toBe("");
   });
   it("writes the texts", () => {
     expect(countsText({ openTasks: 3, toBuy: 2 })).toBe("3 משימות פתוחות · 2 לקנות");
