@@ -135,6 +135,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Disconnect and confirms** (Edo, 2026-12-16, #757): "נתק את המייל" (Gmail page and /privacy) is a quiet rose text
   link at the bottom of the page, never a big button. Every confirm in the app reads "כן, <פועל>" / "לא, להשאיר"
   (here "כן, לנתק").
+- **Finish sheet follows the confirm form** (#1243, 2026-12-18): "סיימנו" with open items asks "כן, לסיים ולסמן הכול" /
+  "כן, לסיים בלי לסמן" / "לא, להשאיר". "לא, להשאיר" only closes the sheet; it never finishes the project.
 - **"מה האפליקציה למדה"** (Edo, 2026-12-16, #756): every learned row has "←" at its end. The item page has a row
   "לפריט במלאי ←" to the item in the pantry. One copy for the empty history: "כל ״נגמר״ או ״−״ במלאי נרשם כאן".
   Empty states link to adding an item ("להוספת פריט ←"). History rows show no names (rule 4).

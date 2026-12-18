@@ -1,4 +1,5 @@
 import { advanceStageAction } from "./actions";
+import { CloseSheetButton } from "./close-sheet-button";
 
 /**
  * The one-tap stage button under the title. Finishing with open tasks or to-buy items asks first:
@@ -15,13 +16,14 @@ export function StageButton({ projectId, label, finishing, openText, hasTasks, h
           <form action={advanceStageAction}>
             <input type="hidden" name="id" value={projectId} />
             <input type="hidden" name="markAll" value="true" />
-            <button type="submit" className="button">לסמן את המשימות כבוצעות</button>
+            <button type="submit" className="button">כן, לסיים ולסמן הכול</button>
           </form>
         )}
         <form action={advanceStageAction}>
           <input type="hidden" name="id" value={projectId} />
-          <button type="submit" className="text-button">להשאיר</button>
+          <button type="submit" className="button button-quiet">{hasTasks ? "כן, לסיים בלי לסמן" : "כן, לסיים"}</button>
         </form>
+        <CloseSheetButton label="לא, להשאיר" />
       </details>
     );
   }
