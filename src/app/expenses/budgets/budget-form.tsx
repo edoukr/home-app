@@ -70,8 +70,10 @@ export function BudgetForm({
           {errors[c] && <small className="field-error" role="alert">{errors[c]}</small>}
         </label>
       ))}
-      <button type="submit" className="button" disabled={pending}>{pending ? "שומר…" : "שמירה"}</button>
       <BackLink href="/expenses" from={from} label="ביטול" />
+      <div className="bottom-action">
+        <button type="submit" className="button" disabled={pending}>{pending ? "שומר…" : "שמירה"}</button>
+      </div>
     </form>
   );
 }
