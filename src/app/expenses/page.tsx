@@ -141,15 +141,15 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
         </section>
       ) : (
         <>
-          <section aria-labelledby="recent">
-            <h2 id="recent" className="section-title">אחרונות</h2>
-            <div data-testid="recent-list">
-              <DayList days={view.recent} back={href(month)} />
-            </div>
-          </section>
-
           <section aria-labelledby="by-category">
             <h2 id="by-category" className="section-title">לפי קטגוריה</h2>
+            {view.shares.length > 1 && (
+              <div className="share-bar" data-testid="share-bar" aria-hidden="true">
+                {view.shares.map((p, i) => (
+                  <span key={p.name} className="share-part" data-slot={i} style={{ flexGrow: p.share }} />
+                ))}
+              </div>
+            )}
             <ul className="cat-bars">
               {view.categories.map((c) => (
                 <li key={c.name} data-over={c.over}>
@@ -166,12 +166,18 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
             </ul>
           </section>
 
-          {view.earlier.length > 0 && (
-            <section aria-labelledby="all-expenses">
-              <h2 id="all-expenses" className="section-title">שאר ההוצאות</h2>
-              <DayList days={view.earlier} back={href(month)} />
-            </section>
-          )}
+          <section aria-labelledby="recent">
+            <h2 id="recent" className="section-title">אחרונות</h2>
+            <div data-testid="recent-list">
+              <DayList days={view.recent} back={href(month)} />
+            </div>
+            {view.earlier.length > 0 && (
+              <details className="more-recent" data-testid="more-recent">
+                <summary>עוד</summary>
+                <DayList days={view.earlier} back={href(month)} />
+              </details>
+            )}
+          </section>
         </>
       )}
 

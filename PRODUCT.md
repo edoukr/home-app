@@ -109,6 +109,9 @@ The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **משרד** (ochre): expenses, budgets, bills, trends, bank and Gmail sync.
   Month screen (Edo, 2026-12-12): the month switch (→ דצמבר ←) is small under the tabs, not in the band; no "מי שילם" section (rule 4); Gmail and bank lines show only when someone must act.
+  Order under the month switch (Edo, 2026-12-17, #901, option A, his words: "like you proposed, maybe with a chart"):
+  "לפי קטגוריה" first, with one stacked share bar (top 5 categories + "שאר") above the tappable category bars;
+  then "אחרונות" folded to 3 rows with "עוד" for the rest. No separate "שאר ההוצאות" section.
 - **מטבח** (sage): pantry, shopping list, meals.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
 - **Project money: one line** (Edo, 2026-12-17, #704, option A): each project shows its money once. On the page, under the

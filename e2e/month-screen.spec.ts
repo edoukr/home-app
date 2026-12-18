@@ -34,12 +34,22 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await page.goto(`/expenses?month=${y}-03`);
   // Order: total, then the newest rows, then categories, who paid, full list.
   const recent = page.getByTestId("recent-list").locator(".expense-row");
-  await expect(recent).toHaveCount(5);
+  await expect(recent).toHaveCount(3);
+  await expect(page.getByTestId("share-bar")).toBeVisible();
+  // The breakdown comes first: its first row is on screen without scrolling, above the recent list.
+  const firstCat = (await page.locator(".cat-bars li").first().boundingBox())!;
+  expect(firstCat.y).toBeLessThan(page.viewportSize()!.height);
+  expect(firstCat.y).toBeLessThan((await recent.first().boundingBox())!.y);
+  // Older rows hide behind "עוד".
+  const more = page.getByTestId("more-recent");
+  await expect(more.locator(".expense-row").first()).toBeHidden();
+  await more.locator("summary").click();
+  await expect(more.locator(".expense-row").first()).toBeVisible();
   await expect(recent.first()).toContainText("חלב");
   await expect(recent.first().locator("strong").first()).toHaveText("חלב");
   await expect(recent.first().locator("small")).toHaveText(/^מכולת · .+/);
   const order = await page.locator("main h2.section-title").allTextContents();
-  expect(order).toEqual(["אחרונות", "לפי קטגוריה", "שאר ההוצאות"]);
+  expect(order).toEqual(["לפי קטגוריה", "אחרונות"]);
   // No row hides under the add button when scrolled to the end.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const last = await page.locator(".expense-row").last().boundingBox();
