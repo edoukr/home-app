@@ -240,11 +240,11 @@ export default async function AuditPage({ searchParams }: Props) {
         <h1>פעולות</h1>
       </header>
 
-      <nav className="sync-chips" aria-label="תצוגה">
-        <Link replace href="/settings/audit?tab=history" className="sync-chip" aria-current={tab === "history" ? "page" : undefined}>היסטוריה</Link>
-        <Link replace href="/settings/audit?tab=all" className="sync-chip" aria-current={tab === "all" ? "page" : undefined}>כל ההוצאות</Link>
-        <Link replace href="/settings/audit?tab=items" className="sync-chip" aria-current={tab === "items" ? "page" : undefined}>כל המוצרים</Link>
-        <Link replace href="/settings/audit?tab=projects" className="sync-chip" aria-current={tab === "projects" ? "page" : undefined}>כל הפרויקטים</Link>
+      <nav className="seg seg-tight" aria-label="תצוגה">
+        <Link replace href="/settings/audit?tab=history" aria-current={tab === "history" ? "page" : undefined}>היסטוריה</Link>
+        <Link replace href="/settings/audit?tab=all" aria-current={tab === "all" ? "page" : undefined}>הוצאות</Link>
+        <Link replace href="/settings/audit?tab=items" aria-current={tab === "items" ? "page" : undefined}>מוצרים</Link>
+        <Link replace href="/settings/audit?tab=projects" aria-current={tab === "projects" ? "page" : undefined}>פרויקטים</Link>
       </nav>
 
       {tab === "history" ? (

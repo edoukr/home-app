@@ -21,9 +21,9 @@ test("filter chips do not add history: the back link leaves in one tap", async (
   await expect(page).toHaveURL(/\/settings$/);
 
   await page.getByRole("link", { name: "פעולות" }).click();
-  await page.getByRole("link", { name: "כל ההוצאות" }).click();
+  await page.getByRole("link", { name: "הוצאות", exact: true }).click();
   await expect(page).toHaveURL(/tab=all/);
-  await page.getByRole("link", { name: "כל המוצרים" }).click();
+  await page.getByRole("link", { name: "מוצרים", exact: true }).click();
   await expect(page).toHaveURL(/tab=items/);
   await page.getByRole("link", { name: "→ ניהול" }).click();
   await expect(page).toHaveURL(/\/settings$/);
