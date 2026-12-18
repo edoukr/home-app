@@ -92,6 +92,12 @@ resource "google_cloudfunctions2_function" "killswitch" {
     max_instance_count    = 1
     available_memory      = "256Mi"
     service_account_email = google_service_account.killswitch.email
+    # Set explicitly so the old plain TELEGRAM_CHAT_ID is removed: with the attribute
+    # left out, the provider keeps whatever plain env vars are live. LOG_EXECUTION_ID
+    # is added by Cloud Functions itself.
+    environment_variables = {
+      LOG_EXECUTION_ID = "true"
+    }
     secret_environment_variables {
       key        = "TELEGRAM_CHAT_ID"
       project_id = var.project_id
