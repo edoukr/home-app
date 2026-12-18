@@ -11,6 +11,8 @@ test("שלי: my photo on home opens my own page, with my name, connections and 
   const me = page.getByTestId("home-me");
   await expect(me).toHaveAttribute("aria-label", "שלי");
   await expect(me.getByTestId("avatar-letter")).toHaveText("P");
+  await expect(page.getByTestId("home-greeting")).toBeVisible();
+  await expect(me).toBeVisible();
   const title = (await page.getByTestId("home-greeting").boundingBox())!;
   const photo = (await me.boundingBox())!;
   expect(Math.abs(photo.y + photo.height / 2 - (title.y + title.height / 2))).toBeLessThan(title.height);
