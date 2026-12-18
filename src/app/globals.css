@@ -389,7 +389,11 @@ a.button:visited {
   border-radius: var(--radius);
   cursor: pointer;
 }
-.chip input:checked + span { background: var(--ochre); color: var(--on-paint); font-weight: 700; }
+/* Picked chips take the room's paint (#1063); ochre in משרד and ניהול. */
+main:has(.room-header[data-paint="sage"]) { --room-paint: var(--sage); }
+main:has(.room-header[data-paint="rose"]) { --room-paint: var(--rose); }
+main:has(.room-header[data-paint="lilac"]) { --room-paint: var(--lilac); }
+.chip input:checked + span { background: var(--room-paint, var(--ochre)); color: var(--on-paint); font-weight: 700; }
 .chip input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 .amount-box { display: flex; align-items: center; gap: 8px; font-size: 1.6rem; font-weight: 700; }
@@ -404,7 +408,7 @@ a.button:visited {
   font: inherit;
   cursor: pointer;
 }
-.chip-btn[aria-pressed="true"] { background: var(--ochre); color: var(--on-paint); font-weight: 700; }
+.chip-btn[aria-pressed="true"] { background: var(--room-paint, var(--ochre)); color: var(--on-paint); font-weight: 700; }
 /* Beats `.field input:not([type="radio"])` (width: 100%), which made the page scroll sideways. */
 .field input.date-picker { position: absolute; inset-inline-start: 0; opacity: 0; width: 1px; min-width: 0; height: 1px; padding: 0; border: 0; pointer-events: none; }
 .field-error { color: var(--ink); padding-inline-start: 10px; border-inline-start: var(--wall) solid var(--rose); }

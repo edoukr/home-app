@@ -58,6 +58,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   the tabs, not in the band. (#866, 2026-12-13)
   4. One primary action ("+ פרויקט", "+ פריט", "+ הוצאה"), full width at the bottom, above the
      bottom nav. Never at the top of the page.
+- **Picked chips use the room's paint** (Edo, 2026-12-16, #1063, option A): a chosen chip is sage in מטבח, rose in שירות,
+  lilac in בית חכם, ochre in משרד (and on ניהול pages), like the selected tab. Text stays ink.
 - **Settings live under "⋯"**, never on the main screen. "⋯" opens the room's settings as a bottom
   sheet: groups in a frame with a small title above; a row is a name, an optional small line, and a
   switch or "←" at the end. Same sheet in every room. (2026-12-12)
