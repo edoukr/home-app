@@ -47,6 +47,7 @@ export function ExpenseForm({
   const e = state.errors ?? {};
   const [date, setDate] = useState(v.date);
   const [category, setCategory] = useState(v.category || hints?.preselect || "");
+  const [note, setNote] = useState(v.note);
   const picked = useRef(!!v.category); // true once the user chose a category by hand
   const picker = useRef<HTMLInputElement>(null);
   const yesterday = shiftDay(today, -1);
@@ -93,6 +94,26 @@ export function ExpenseForm({
         </span>
         {e.amount && <small className="field-error" role="alert">{e.amount}</small>}
       </label>
+
+      {hints && hints.recent.length > 0 && (
+        <div className="chips" data-testid="recent-notes">
+          {hints.recent.map((r) => (
+            <button
+              key={r.note}
+              type="button"
+              className="chip-btn"
+              aria-pressed={note === r.note}
+              onClick={() => {
+                setNote(r.note);
+                picked.current = true;
+                setCategory(r.category);
+              }}
+            >
+              {r.note}
+            </button>
+          ))}
+        </div>
+      )}
 
       <fieldset className="field">
         <legend>קטגוריה</legend>
@@ -185,9 +206,10 @@ export function ExpenseForm({
           name="note"
           dir="auto"
           maxLength={200}
-          defaultValue={v.note}
+          value={note}
           autoComplete="off"
           onChange={(ev) => {
+            setNote(ev.target.value);
             if (!hints || picked.current) return;
             const match = categoryForNote(ev.target.value, hints.notes);
             if (match) setCategory(match);
