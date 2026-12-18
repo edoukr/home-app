@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { clock, dayOf, idleText, parseDay, rowOf } from "@/lib/chores";
 import { pauseText } from "@/lib/chore-pause";
 import { getDb } from "@/lib/db";
-import { loadServiceDay } from "@/lib/meal-tasks";
+import { loadServiceDay, parseCardId } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
 import { withFrom } from "@/lib/nav";
 import { BottomAction } from "../bottom-action";
@@ -15,6 +15,12 @@ import { SavedNotice } from "./saved-notice";
 import { loadSaved } from "./saved";
 import { TodayView } from "./today-view";
 import { WeekStrip } from "./week-strip";
+
+/** A meal task's small line links to its meal; Back there returns to היום. */
+function mealHref(cardId: string): string | undefined {
+  const parsed = parseCardId(cardId);
+  return parsed ? withFrom(`/meals/${parsed.mealId}`, "/chores") : undefined;
+}
 
 export default async function ChoresTodayPage(props: PageProps<"/chores">) {
   await connection();
@@ -54,6 +60,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
             ...rowOf(c.chore, live.now),
             done: c.done,
             order: c.chore.kind === "order" ? order : undefined,
+            mealHref: mealHref(c.chore.id),
             skippable: c.chore.kind !== "meal" && c.chore.kind !== "order",
           }))}
           doneToday={data.logs}
