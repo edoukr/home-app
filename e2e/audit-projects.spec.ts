@@ -31,7 +31,7 @@ test("projects: create, rename, change stage, task, delete: events and the full 
   // Alive: in the full list with its stage.
   await page.goto("/settings");
   await page.getByRole("link", { name: "פעולות" }).click();
-  await page.getByRole("link", { name: "כל הפרויקטים" }).click();
+  await page.getByRole("link", { name: "פרויקטים", exact: true }).click();
   await expect(page).toHaveURL(/tab=projects/);
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();

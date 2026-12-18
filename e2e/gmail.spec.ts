@@ -201,7 +201,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   await expect(list).toContainText("מייל · Test");
   await expect(list).toContainText("מייל · Partner");
 
-  const chips = page.getByTestId("filters");
+  const chips = page.getByTestId("people-filters");
   // One chip and one row per person, however many runs there are.
   await expect(chips.getByRole("link", { name: "Partner" })).toHaveCount(1);
   await expect(chips.getByRole("link", { name: "Test" })).toHaveCount(1);

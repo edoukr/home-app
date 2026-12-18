@@ -690,6 +690,7 @@ span.month-step { border-color: transparent; }
 .seg > * { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; }
 .seg > * + * { border-inline-start: 1.5px solid var(--ink); }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.seg.seg-tight > * { padding: 0 2px; }
 .inv-qty-wrap { display: grid; justify-items: end; gap: 4px; flex: none; }
 .inv-qty { display: flex; align-items: center; min-height: 44px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .inv-qty input { width: 4.5em; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-align: center; }

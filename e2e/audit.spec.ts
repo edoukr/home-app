@@ -16,7 +16,7 @@ test("add, edit and delete an expense: three events and the full list", async ({
   // The full list has it, however old, and opens it. Save returns to the list.
   await page.goto("/settings");
   await page.getByRole("link", { name: "פעולות" }).click();
-  await page.getByRole("link", { name: "כל ההוצאות" }).click();
+  await page.getByRole("link", { name: "הוצאות", exact: true }).click();
   // Wait for the all-expenses tab first: text typed on the old tab is lost when the new one swaps in.
   await expect(page).toHaveURL(/tab=all/);
   await expect(page.getByTestId("all-filters")).toBeVisible();
