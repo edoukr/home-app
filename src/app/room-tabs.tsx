@@ -16,9 +16,9 @@ export function RoomTabs<R extends RoomKey>({ room, current }: { room: R; curren
   const [shown, setShown] = useOptimistic<string>(current);
   const [pending, startTransition] = useTransition();
   const { title, paint, tabs } = ROOMS[room];
-  // Fetch the other tabs in full now (data too), so a tap shows the real page at once.
+  // Shell-only prefetch of the other tabs (their loading band), so a tap answers at once.
   useEffect(() => {
-    for (const t of tabs as readonly RoomTab[]) if (t.key !== current) router.prefetch(tabTarget(t), { kind: "full" });
+    for (const t of tabs as readonly RoomTab[]) if (t.key !== current) router.prefetch(tabTarget(t));
   }, [router, tabs, current]);
   return (
     <div className="room-tabs" role="group" aria-label={title} data-paint={paint} aria-busy={pending || undefined}>
@@ -28,6 +28,11 @@ export function RoomTabs<R extends RoomKey>({ room, current }: { room: R; curren
           type="button"
           className="room-tab"
           aria-pressed={t.key === shown}
+          // Shell-only prefetch runs on mount. The data is fetched in full only when a finger
+          // touches the tab, not for every tab on every visit (#1132, like the home tab, #707).
+          onPointerDown={() => {
+            if (t.key !== current) router.prefetch(tabTarget(t), { kind: "full" });
+          }}
           onClick={() => {
             if (t.key === shown) return;
             // Switching replaces the page: drop it from this tab's trail too, so back links see the page before the room.

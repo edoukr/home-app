@@ -106,7 +106,7 @@ test("trends: tapping a bar keeps the scroll and adds no history", async ({ page
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await page.getByRole("button", { name: "מגמות", exact: true }).click();
-  await expect(page).toHaveURL(/\/expenses\/trends\?from=%2F$/);
+  await expect(page).toHaveURL(/\/expenses\/trends$/);
   await page.getByTestId("trend-detail").scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   await page.getByTestId("trend-bar").first().click();

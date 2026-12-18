@@ -45,11 +45,15 @@ test("משרד: a tab lights up and its page shows at once; back leaves the room
   await page.locator(".plan").getByRole("link", { name: /משרד/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await page.waitForLoadState("networkidle");
+  // The tab loads in full when a finger touches it (#1132).
+  await page.getByRole("button", { name: "מגמות", exact: true }).dispatchEvent("pointerdown");
+  await page.waitForTimeout(1500);
+  await page.waitForLoadState("networkidle");
   await hold(page, /\/expenses\/trends/);
 
   await page.getByRole("button", { name: "מגמות", exact: true }).click();
   await expect(page.getByRole("button", { name: "מגמות", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 150 });
-  await expect(page).toHaveURL(/\/expenses\/trends\?from=%2F$/, { timeout: 500 });
+  await expect(page).toHaveURL(/\/expenses\/trends$/, { timeout: 500 });
   await expect(page.locator("main:not([aria-busy])")).toBeVisible({ timeout: 500 });
   await expect(page.getByTestId("expenses-loading")).toHaveCount(0);
   await expect(page.locator("a.back")).toHaveCount(0);
@@ -74,13 +78,13 @@ test("שירות: tabs switch pages in place and back goes home", async ({ page 
   await page.getByRole("navigation", { name: "חדרים" }).getByRole("link", { name: "שירות" }).click();
   await expect(page).toHaveURL(/\/chores$/);
   await page.getByRole("button", { name: "כל המטלות", exact: true }).click();
-  await expect(page).toHaveURL(/\/chores\/all\?from=%2F$/);
+  await expect(page).toHaveURL(/\/chores\/all$/);
   await page.getByRole("button", { name: "פרויקטים", exact: true }).click();
-  await expect(page).toHaveURL(/\/projects\?from=%2F$/);
+  await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole("heading", { name: "שירות", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "פרויקטים", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "ספר הבית", exact: true }).click();
-  await expect(page).toHaveURL(/\/house-book\?from=%2F$/);
+  await expect(page).toHaveURL(/\/house-book$/);
   await expect(page.getByRole("heading", { name: "שירות", level: 1 })).toBeVisible();
   await shot(page, "service-house-book-tab");
   // Tabs replace each other, so back never walks through them: it leaves the room.
