@@ -435,6 +435,7 @@ test("the form: a unit never changes counting; the category does, until you choo
   }
   await page.getByRole("radio", { name: "גרם" }).check();
   await expect(page.getByText("יש עכשיו · גרם")).toBeVisible();
+  await shot(page, "kitchen-new-item");
 
   await page.getByText("קטגוריה: ").click();
   await page.getByRole("radio", { name: "תבלינים" }).check({ force: true });
