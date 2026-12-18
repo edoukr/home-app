@@ -40,8 +40,8 @@ test("a dish opens for editing in place and saves", async ({ page }) => {
   await form.getByRole("button", { name: "שמירה" }).click();
   await expect(dishes.getByRole("heading", { name: "שקשוקה חריפה" })).toBeVisible();
   await expect(dishes).toContainText("6 ביצים · פלפל חריף");
-  await expect(page.getByRole("button", { name: "פלפל חריף: לקנות" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "עגבניות: לקנות" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "פלפל חריף", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "עגבניות", exact: true })).toHaveCount(0);
 
   // An empty name is refused and the form stays.
   await dishes.getByRole("button", { name: "שקשוקה חריפה", exact: true }).click();
@@ -72,7 +72,7 @@ test("removing a dish shows a toast with ביטול that puts it back", async ({
   await expect(toast).toHaveCount(0);
   // Back in its place (first).
   await expect(dishes.getByRole("heading").first()).toHaveText("אורז");
-  await expect(page.getByRole("button", { name: "מלפפון: לקנות" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "מלפפון", exact: true })).toBeChecked();
 
   // Without undo the toast closes by itself.
   await page.getByRole("button", { name: "הסרת המנה סלט" }).click();

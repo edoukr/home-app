@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import {
   addDish,
   addMeal,
+  confirmMealList,
   copyDishes,
   deleteMealWithUndo,
   removeDishWithUndo,
@@ -130,6 +131,13 @@ export async function addDishAction(_prev: DishFormState, formData: FormData): P
 export async function toggleIngredientAction(formData: FormData) {
   await signedIn();
   await toggleIngredient(getDb(), text(formData, "mealId"), text(formData, "key"));
+  revalidateMeal(text(formData, "mealId"));
+}
+
+/** "הוספה לרשימה": send the ticked, missing ingredients to the shopping list. */
+export async function confirmMealListAction(formData: FormData) {
+  await signedIn();
+  await confirmMealList(getDb(), text(formData, "mealId"));
   revalidateMeal(text(formData, "mealId"));
 }
 

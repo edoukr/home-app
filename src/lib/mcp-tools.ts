@@ -294,7 +294,7 @@ export const TOOLS: readonly Tool[] = [
     name: "add_dish",
     title: "מנה לארוחה",
     description:
-      'Add a dish to a meal with its ingredients, one per entry, with an amount when it matters ("2 ק״ג תפוחי אדמה", "שמן זית"; no commas inside an entry). Ingredients the pantry lacks go on the shopping list by themselves, marked "ל<meal name>".',
+      'Add a dish to a meal with its ingredients, one per entry, with an amount when it matters ("2 ק״ג תפוחי אדמה", "שמן זית"; no commas inside an entry). The ingredients do not go on the shopping list by themselves: they show on the meal page as ticked suggestions, and a person sends them with "הוספה לרשימה".',
     inputSchema: {
       type: "object",
       properties: { mealId: { type: "string" }, name: { type: "string" }, ingredients: { type: "array", items: { type: "string" } } },

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
-import { loadMealPage, onListText, statusText, UNDO_SECONDS } from "@/lib/meals";
+import { addToListText, loadMealPage, onListLinkText, UNDO_SECONDS } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { costText, costValue, dishesWithoutPrep, hasAllHouseDefaults, hasHouseDefaults, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
@@ -12,7 +12,7 @@ import {
   addTaskAction,
   removeTaskAction,
 } from "../actions";
-import { IngredientChip, TaskTick } from "../toggles";
+import { AddToListButton, IngredientTick, TaskTick } from "../toggles";
 import { CostForm } from "../cost-form";
 import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
@@ -85,7 +85,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
   const from = safeFrom((await props.searchParams).from);
   const page = await loadMealPage(getDb(), id);
   if (!page) notFound();
-  const { meal, rows, onList, copyFrom } = page;
+  const { meal, rows, onList, pending, copyFrom } = page;
   const here = `/meals/${id}`;
   const over = isOver(meal, new Date());
 
@@ -138,24 +138,14 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
           <ul className="inv-list" data-testid="ingredients">
             {rows.map((r) => (
               <li key={r.key} className="meal-ing-row">
-                <span className="meal-name">
-                  {r.name}
-                  {r.pantry && <span className="inv-sub" data-testid={`pantry-${r.name}`}> · {r.pantry}</span>}
-                </span>
-                <IngredientChip
-                  mealId={id}
-                  ingKey={r.key}
-                  name={r.name}
-                  buy={r.status === "buy"}
-                  labelBuy={statusText({ ...r, status: "buy" })}
-                  labelHave={statusText({ ...r, status: "have" })}
-                />
+                <IngredientTick mealId={id} ingKey={r.key} name={r.name} buy={r.status === "buy"} sub={r.pantry} />
               </li>
             ))}
           </ul>
+          {pending > 0 && <AddToListButton mealId={id} label={addToListText(pending)} />}
           {onList > 0 && (
             <Link href={withFrom("/inventory/shopping", here)} className="meal-list-link">
-              {onListText(onList)} ←
+              {onListLinkText(onList)} ←
             </Link>
           )}
         </section>
