@@ -343,7 +343,9 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await page.reload();
     await expect(page.getByTestId("order-card")).toHaveAttribute("data-done", "true");
     await page.goto("/expenses?month=2026-12");
-    const expense = page.getByRole("link", { name: /₪1,234\.50/ }).filter({ hasText: `${shop}: ${rice}` });
+    // Older rows are folded under "עוד".
+    await page.getByTestId("more-recent").locator("summary").click({ timeout: 1000 }).catch(() => {});
+    const expense =page.getByRole("link", { name: /₪1,234\.50/ }).filter({ hasText: `${shop}: ${rice}` });
     await expect(expense).toBeVisible();
     await expect(expense).toContainText("מכולת");
     await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${mail}: ${soap}` })).toHaveCount(0);
