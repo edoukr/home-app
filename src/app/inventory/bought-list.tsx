@@ -126,9 +126,11 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
         ))}
       </datalist>
       {addError && <p className="field-error" role="alert">{addError}</p>}
-      <button type="button" className="button inv-bought-save" disabled={pending || ticked.length === 0} onClick={save}>
-        {pending ? "שומר…" : `עדכון המלאי (${ticked.length})`}
-      </button>
+      <div className="bottom-action">
+        <button type="button" className="button" disabled={pending || ticked.length === 0} onClick={save}>
+          {pending ? "שומר…" : `עדכון המלאי (${ticked.length})`}
+        </button>
+      </div>
     </div>
   );
 }

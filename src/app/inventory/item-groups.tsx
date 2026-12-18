@@ -8,6 +8,7 @@ import { matchesSearch } from "@/lib/inventory-search";
 import { deleteItemsAction } from "./actions";
 import { addStatusText } from "@/lib/shopping";
 import { addLineAction } from "./shopping/actions";
+import { BottomAction } from "@/app/bottom-action";
 import { ItemRow, type RowData } from "./item-row";
 
 export type RowGroup = { key: string; rows: RowData[] };
@@ -63,6 +64,14 @@ export function ItemGroups({ groups, children }: { groups: RowGroup[]; children?
           setStatus("");
         }} autoComplete="off" />
       </div>
+      {selecting && (
+        <div className="inv-select-info">
+          <p role="status" data-testid="picked-count">{selectedText(picked.size)}</p>
+          <button type="button" className="text-button" disabled={shownIds.length === 0} onClick={() => setPicked(allPicked ? new Set() : new Set([...picked, ...shownIds]))}>
+            {allPicked ? "ניקוי הבחירה" : "בחירת הכול"}
+          </button>
+        </div>
+      )}
       {children}
       {shown.length === 0 && (
         <div className="empty" data-testid="no-match">
@@ -100,9 +109,8 @@ export function ItemGroups({ groups, children }: { groups: RowGroup[]; children?
           </ul>
         </section>
       ))}
-      {selecting && (
-        <div className="inv-select-bar" role="region" aria-label="פעולות על הנבחרים">
-          <p role="status" data-testid="picked-count">{selectedText(picked.size)}</p>
+      {selecting ? (
+        <div className="bottom-action" role="region" aria-label="פעולות על הנבחרים">
           {asking ? (
             <div className="confirm-inline" role="alertdialog" aria-label="אישור מחיקה">
               <strong>{bulkDeleteQuestion(picked.size)}</strong>
@@ -110,14 +118,13 @@ export function ItemGroups({ groups, children }: { groups: RowGroup[]; children?
               <button type="button" className="text-button" onClick={() => setAsking(false)}>לא, להשאיר</button>
             </div>
           ) : (
-            <div className="inv-select-actions">
-              <button type="button" className="button button-quiet" disabled={shownIds.length === 0} onClick={() => setPicked(allPicked ? new Set() : new Set([...picked, ...shownIds]))}>
-                {allPicked ? "ניקוי הבחירה" : "בחירת הכול"}
-              </button>
-              <button type="button" className="button button-danger" disabled={picked.size === 0} onClick={() => (needsBulkConfirm(picked.size) ? setAsking(true) : deletePicked())}>מחיקה</button>
-            </div>
+            <button type="button" className="button button-danger" disabled={picked.size === 0 || pending} onClick={() => (needsBulkConfirm(picked.size) ? setAsking(true) : deletePicked())}>
+              {`מחיקה (${picked.size})`}
+            </button>
           )}
         </div>
+      ) : (
+        <BottomAction href="/inventory/new">+ פריט</BottomAction>
       )}
     </>
   );

@@ -291,6 +291,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - Top of the מלאי tab: only the mode switch (one segmented control). No "נגמר" tiles and no "n לקנות"
   line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
   "+ פריט" at the bottom. (2026-12-12)
+- **One button at the bottom** (Edo, 2026-12-16, #1031, option A): the pantry always has exactly one full-width button
+  above the bottom nav: "+ פריט" in מה יש and ספירה, "עדכון המלאי (n)" in קניתי, "מחיקה (n)" in select mode (it
+  replaces "+ פריט" while selecting). In select mode the count and "בחירת הכול" / "ניקוי הבחירה" sit under the search row.
 - **Search first** (Edo, 2026-12-16, #785): in מה יש the search box (with "בחירה") sits right under the mode
   switch, above "אולי נגמר?" and the list. Chosen in the decision deck, option A.
 

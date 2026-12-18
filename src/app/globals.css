@@ -704,7 +704,6 @@ span.month-step { border-color: transparent; }
 .inv-state-out[aria-pressed="true"] { background: var(--rose); }
 .inv-tick { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--ink); }
 .inv-bought-add { margin-top: 16px; }
-.inv-bought-save { width: 100%; margin-top: 16px; }
 .inv-search { display: flex; gap: 8px; margin-bottom: 8px; }
 .inv-search .chip-btn { flex: none; min-height: 48px; }
 .inv-search input { flex: 1; min-width: 0; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; }
@@ -1506,10 +1505,9 @@ details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
 .inv-filter { margin: 8px 0 0; }
 .inv-pick { justify-content: flex-start; cursor: pointer; }
 .inv-pick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
-.inv-select-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); display: grid; gap: 8px; padding: 12px 0; background: var(--paper); border-top: 1.5px solid var(--ink); }
-.inv-select-bar p { margin: 0; font-weight: 700; }
-.inv-select-actions { display: flex; gap: 8px; }
-.inv-select-actions .button { flex: 1; }
+.inv-select-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.inv-select-info p { margin: 0; font-weight: 700; }
+.bottom-action .confirm-inline { max-inline-size: 560px; margin-inline: auto; }
 .inv-filter a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .starter-group { border: 0; padding: 0; margin: 0 0 16px; }
