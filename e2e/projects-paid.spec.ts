@@ -76,6 +76,28 @@ test("the paid form opens under the item and the name stays on one line (#1240)"
   await shot(page, "project-paid-form-layout");
 });
 
+test("the paid form never makes the page scroll sideways, even on a small phone (#1295)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  const name = `שירותים ${uid()}`;
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const buy = page.getByTestId("list-buy");
+  const item = `אסלה תלויה ${uid()}`;
+  await buy.getByLabel("פריט לקנייה").fill(item);
+  await buy.getByLabel("מחיר (₪, לא חובה)").fill("1890");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await expect(buy.getByText(item)).toBeVisible();
+  await buy.getByRole("checkbox", { name: new RegExp(item) }).click();
+  await expect(page.getByTestId("paid-form")).toBeVisible();
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `${width}px wide phone`).toBeLessThanOrEqual(0);
+  }
+});
+
 test("editing or deleting a bought item keeps the office expense in step (#1267)", async ({ page }) => {
   await signIn(page);
   const name = `דבק ${uid()}`;
