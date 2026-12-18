@@ -7,6 +7,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { guessCategory } from "@/lib/inventory-category";
 import { duplicateText, suggestPlace } from "@/lib/inventory-add";
 import { useSaveExit } from "@/app/use-save-exit";
+import { useFieldErrors } from "@/app/use-field-errors";
 import { saveItem, type ItemFormState } from "./actions";
 
 export type ItemValues = {
@@ -30,7 +31,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   useSaveExit(state.done);
   const v = state.values ?? initial;
-  const e = state.errors ?? {};
+  const { e, onChange: clearOnChange, edited } = useFieldErrors(state, state.errors);
   const [category, setCategory] = useState(v.category || "אחר");
   const [catOpen, setCatOpen] = useState(false);
   // Adding: follow the name until the user picks a category by hand.
@@ -61,7 +62,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const moreErrors = (["unit", "counted", "amount", "want", "min", "storeId", "price", "note"] as const).some((k) => e[k]);
 
   return (
-    <form onSubmit={submit} noValidate className="expense-form">
+    <form onSubmit={submit} onChange={clearOnChange} noValidate className="expense-form">
       {!id && <OpenTimer />}
       {state.gone && (
         <div className="confirm" role="alert" data-testid="gone">
@@ -79,7 +80,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         <span>שם</span>
         <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} onChange={(ev) => guess(ev.target.value)} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
-        {state.duplicate && (
+        {state.duplicate && !edited("name") && (
           <small className="field-error" role="alert" data-testid="duplicate">
             {duplicateText(state.duplicate.name)}{" "}
             <Link href={`/inventory/${state.duplicate.id}${from ? `?from=${encodeURIComponent(from)}` : ""}`} className="text-button">לפתיחת הפריט</Link>
