@@ -612,13 +612,14 @@ describe("items saved before \"want\"", () => {
 });
 
 describe("new item fields", () => {
-  it("counting follows the unit by default", () => {
-    expect(defaultCounted("יח׳")).toBe(true);
-    expect(defaultCounted("ליטר")).toBe(true);
-    expect(defaultCounted("ק״ג")).toBe(true);
-    expect(defaultCounted("גרם")).toBe(false);
-    expect(defaultCounted("מ״ל")).toBe(false);
-    expect(validateItem({ ...good, unit: "גרם", amount: "" })).toMatchObject({ ok: true, value: { counted: false, amount: 0 } });
+  it("counting follows the category by default, never the unit", () => {
+    for (const c of CATEGORIES) expect(defaultCounted(c)).toBe(c !== "תבלינים" && c !== "ניקיון");
+    for (const unit of ["יח׳", "ליטר", "ק״ג", "גרם", "מ״ל"]) {
+      expect(validateItem({ ...good, unit, amount: "250" })).toMatchObject({ ok: true, value: { counted: true, amount: 250 } });
+    }
+    expect(validateItem({ ...good, category: "תבלינים", unit: "גרם", amount: "" })).toMatchObject({ ok: true, value: { counted: false, amount: 0 } });
+    expect(validateItem({ ...good, category: "ניקיון", unit: "יח׳" })).toMatchObject({ ok: true, value: { counted: false } });
+    expect(validateItem({ ...good, category: "תבלינים", counted: "yes" })).toMatchObject({ ok: true, value: { counted: true } });
     expect(validateItem({ ...good, unit: "גרם", counted: "yes" })).toMatchObject({ ok: true, value: { counted: true, amount: 2 } });
     expect(validateItem({ ...good, counted: "no", want: "x" })).toMatchObject({ ok: true, value: { counted: false, amount: 0, want: 1 } });
     expect(validateItem({ ...good, unit: "x", counted: "yes" })).toMatchObject({ ok: false });

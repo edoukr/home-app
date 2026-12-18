@@ -6,7 +6,7 @@ import { guessCategory } from "@/lib/inventory-category";
 import { addedName, LAST_PLACE_COOKIE, suggestPlace } from "@/lib/inventory-add";
 import { getDb } from "@/lib/db";
 import { categoryDefaults, listStores } from "@/lib/stores";
-import { CATEGORIES, COUNTED_UNITS, DEFAULT_WANT, getItem, MAX_NAME_LENGTH, PLACES, priceInputText } from "@/lib/inventory";
+import { CATEGORIES, DEFAULT_WANT, getItem, MAX_NAME_LENGTH, PLACES, priceInputText, UNCOUNTED_CATEGORIES, defaultCounted } from "@/lib/inventory";
 import { DEFAULT_UNIT, UNITS } from "@/lib/units";
 import { ItemForm } from "../item-form";
 
@@ -39,11 +39,11 @@ export default async function NewItemPage(props: PageProps<"/inventory/new">) {
         places={PLACES}
         categories={CATEGORIES}
         units={UNITS}
-        countedUnits={COUNTED_UNITS}
+        uncountedCategories={UNCOUNTED_CATEGORIES}
         initial={
           copy
             ? { name, place: copy.place, category: copy.category, amount: String(copy.amount), unit: copy.unit, want: String(copy.want), min: String(copy.min), counted: copy.counted ? "yes" : "no", storeId: copy.storeId, price: priceInputText(copy.price), note: copy.note }
-            : { name, place: suggestPlace(category, lastPlace), category, amount: oneOff ? "0" : "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), min: String(DEFAULT_WANT), counted: "yes", storeId: "", price: "", note: "" }
+            : { name, place: suggestPlace(category, lastPlace), category, amount: oneOff ? "0" : "1", unit: DEFAULT_UNIT, want: String(DEFAULT_WANT), min: String(DEFAULT_WANT), counted: defaultCounted(category) ? "yes" : "no", storeId: "", price: "", note: "" }
         }
         stores={stores}
         defaults={categoryDefaults(stores)}
