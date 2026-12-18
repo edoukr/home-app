@@ -376,3 +376,22 @@ test("a long English note shows its start in the row and keeps its direction in 
   await title.click();
   await expect(page.getByLabel("הערה (לא חובה)")).toHaveAttribute("dir", "auto");
 });
+
+test("recent note chip fills the note and its category; saving needs שמירה", async ({ page }) => {
+  await signIn(page);
+  const note = `שופרסל ${uid()}`;
+  for (let i = 0; i < 6; i++) await addExpense(page, { amount: "20", category: "בית", note });
+  await page.goto("/expenses/new");
+  const chip = page.getByTestId("recent-notes").getByRole("button", { name: note });
+  await expect(chip).toBeVisible();
+  await page.getByLabel("סכום (₪)").fill("45");
+  await page.getByRole("radio", { name: "רכב" }).check();
+  await chip.click();
+  await expect(page.getByLabel("הערה (לא חובה)")).toHaveValue(note);
+  await expect(page.getByRole("radio", { name: "בית" })).toBeChecked();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await shot(page, "recent-note-chips");
+  // Nothing is saved before שמירה.
+  await page.goto("/expenses");
+  await expect(page.getByRole("link", { name: new RegExp(note) })).toHaveCount(6);
+});

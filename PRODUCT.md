@@ -144,6 +144,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   "התעלם (N)" and "אישור (N)". Approve uses each row's own category and payer and remembers them like a single approve.
   Ignoring several shows one toast "התעלמנו מ־N תנועות · <סכום>" with one "ביטול" for all. With none ticked, the bar
   stays "אישור הכול" / "אישור כל המוכרים".
+- **Recent notes on a new expense** (Edo, 2026-12-16, #1021, option A): under the amount, up to 4 chips of the notes used
+  most in the last 60 days. Tapping one fills the note and the category last used with it. Nothing is saved until "שמירה"
+  (rule 8); typing a note stays possible. New expense only, not edit.
 - **Home buttons in שלי** (Edo, 2026-12-16, #1006, option A; moved from ניהול to the page "שלי" 2026-12-17): under the title "במסך הבית שלי", three rows
   (הוספת הוצאה, רשימת קניות, צילום קבלה), each with the same switch as בית חכם at its end; the whole row toggles.
   No hint line. "נשמר" shows on the row that changed. No chips that look like action buttons.

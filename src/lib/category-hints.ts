@@ -11,6 +11,11 @@ export const TOP_DAYS = 30;
 /** Days of history searched for a matching note. */
 export const NOTE_DAYS = 90;
 
+/** Days of history used to find the most used notes. */
+export const RECENT_DAYS = 60;
+/** How many recent-note chips are shown. */
+export const RECENT_COUNT = 4;
+
 export type Hint = Pick<Expense, "category" | "note" | "date">;
 
 export type CategoryHints = {
@@ -20,6 +25,8 @@ export type CategoryHints = {
   preselect: string;
   /** Past notes with their category, newest first. */
   notes: { note: string; category: string }[];
+  /** Most used notes of the last RECENT_DAYS days, each with its latest category. */
+  recent: { note: string; category: string }[];
 };
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
@@ -51,7 +58,34 @@ export function buildCategoryHints(expenses: Hint[], categories: readonly string
     .filter((e) => norm(e.note) !== "")
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((e) => ({ note: e.note, category: e.category }));
-  return { ordered, preselect: top[0] ?? DEFAULT_CATEGORY, notes };
+  return { ordered, preselect: top[0] ?? DEFAULT_CATEGORY, notes, recent: recentNotes(expenses, categories, today) };
+}
+
+const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
+
+/** Up to RECENT_COUNT notes used most in the last RECENT_DAYS days; the category is the latest one used. */
+export function recentNotes(expenses: Hint[], categories: readonly string[], today: string): CategoryHints["recent"] {
+  const since = shiftDay(today, -RECENT_DAYS);
+  const groups = new Map<string, { note: string; category: string; n: number; last: string }>();
+  for (const e of expenses) {
+    const key = norm(e.note);
+    if (key === "" || e.date < since || e.date > today || !categories.includes(e.category)) continue;
+    const g = groups.get(key);
+    if (!g) {
+      groups.set(key, { note: tidy(e.note), category: e.category, n: 1, last: e.date });
+      continue;
+    }
+    g.n += 1;
+    if (e.date > g.last) {
+      g.last = e.date;
+      g.category = e.category;
+      g.note = tidy(e.note);
+    }
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.n - a.n || b.last.localeCompare(a.last) || a.note.localeCompare(b.note))
+    .slice(0, RECENT_COUNT)
+    .map(({ note, category }) => ({ note, category }));
 }
 
 /** Category of the newest past expense whose note equals (or starts with) the typed note. */
