@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { addToShopping, finishShopping, saveBoughtToPantry, setLineChecked, undoFinish, type AddResult, type FinishResult } from "@/lib/shopping";
+import { refreshKitchen } from "@/lib/kitchen-paths";
 import { loadMyName } from "@/lib/users";
 
 /** Only the pages that show a shopping change, not the whole layout: each extra page is a background render. */
 function refreshShopping(withExpenses = false) {
-  for (const path of ["/inventory/shopping", "/inventory", "/"]) revalidatePath(path);
+  refreshKitchen(revalidatePath);
   if (withExpenses) revalidatePath("/expenses", "layout");
 }
 

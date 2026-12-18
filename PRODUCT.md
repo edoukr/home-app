@@ -106,6 +106,11 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - Research first: look at how leading apps solve it, then adapt to Edo and Dafna.
   Every proposal has a `Based on:` line. (2026-12-05)
 
+## Refresh after changes
+- **Pantry actions refresh only the kitchen and home pages** (Edo, 2026-12-16, #1065, option A): adding, counting,
+  editing, deleting and buying pantry items refresh the kitchen pages (מלאי, קניות, ארוחות) and the home screen,
+  not every page, like the "צריך לקנות" tick already does.
+
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
