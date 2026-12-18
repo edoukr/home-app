@@ -3,14 +3,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
-import { loadMealPage, onListText, statusText } from "@/lib/meals";
+import { loadMealPage, onListText, statusText, UNDO_SECONDS } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { costText, costValue, dishesWithoutPrep, hasAllHouseDefaults, hasHouseDefaults, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
   addDishPrepAction,
   addHouseDefaultsAction,
   addTaskAction,
-  removeDishAction,
   removeTaskAction,
   toggleIngredientAction,
   toggleTaskAction,
@@ -18,6 +17,7 @@ import {
 import { CostForm } from "../cost-form";
 import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
+import { DishList } from "../dish-list";
 import { DeleteMeal } from "../delete-meal";
 
 /** Prep or house tasks: ticks, a small add form, and what the section needs on top. */
@@ -110,23 +110,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
 
       <section aria-labelledby="meal-dishes">
         <h2 id="meal-dishes" className="section-title">מנות</h2>
-        {meal.dishes.length > 0 && (
-          <ul className="inv-list" data-testid="dishes">
-            {meal.dishes.map((d) => (
-              <li key={d.id} className="meal-dish">
-                <div className="meal-dish-head">
-                  <h3>{d.name}</h3>
-                  <form action={removeDishAction}>
-                    <input type="hidden" name="mealId" value={id} />
-                    <input type="hidden" name="dishId" value={d.id} />
-                    <button type="submit" className="text-button text-button-danger" aria-label={`הסרת המנה ${d.name}`}>הסרה</button>
-                  </form>
-                </div>
-                {d.ingredients.length > 0 && <p className="meal-ingredients">{d.ingredients.join(" · ")}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
+        <DishList mealId={id} dishes={meal.dishes} seconds={UNDO_SECONDS} />
         <DishForm mealId={id} open={meal.dishes.length === 0} />
         {copyFrom.length > 0 && (
           <CopyDishesForm mealId={id} meals={copyFrom} />

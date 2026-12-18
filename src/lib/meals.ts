@@ -397,6 +397,52 @@ export async function deleteMeal(db: Db, id: string): Promise<void> {
   await syncAllMeals(db);
 }
 
+export const TRASH = "meals-trash";
+/** The undo toast lasts this long; the server allows undo a little longer. */
+export const UNDO_SECONDS = 10;
+const TRASH_KEEP_MS = 60 * 60 * 1000;
+
+/** What one delete took away: a whole meal, or one dish (with where it sat). */
+type TrashRecord = { id: string; by: string; createdAt: string; meal?: Meal; mealId?: string; dish?: Dish; index?: number };
+export type UndoOffer = { text: string; undoId: string };
+
+async function putInTrash(db: Db, by: string, now: Date, what: Pick<TrashRecord, "meal" | "mealId" | "dish" | "index">): Promise<string> {
+  const trash = db.repo<TrashRecord>(TRASH);
+  // Old records are of no use: clear them here, no extra job.
+  for (const old of await trash.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - TRASH_KEEP_MS).toISOString() }] })) {
+    await trash.delete(old.id);
+  }
+  return (await trash.create({ by, createdAt: now.toISOString(), ...what })).id;
+}
+
+/** One try per record, only by the same person and soon after. The record goes first, so a second tap never restores twice. */
+async function takeFromTrash(db: Db, undoId: string, by: string, now: Date): Promise<TrashRecord | undefined> {
+  const trash = db.repo<TrashRecord>(TRASH);
+  const record = await trash.get(String(undoId));
+  if (!record || record.by !== by) return undefined;
+  await trash.delete(record.id);
+  return now.getTime() - Date.parse(record.createdAt) > (UNDO_SECONDS + 20) * 1000 ? undefined : record;
+}
+
+/** Delete the meal (and its shopping lines) and keep it so "ביטול" brings it back. Undefined when it is gone already. */
+export async function deleteMealWithUndo(db: Db, id: string, by: string, now: Date = new Date()): Promise<UndoOffer | undefined> {
+  const meal = await getMeal(db, id);
+  if (!meal) return undefined;
+  const undoId = await putInTrash(db, by, now, { meal });
+  await deleteMeal(db, id);
+  return { text: `נמחקה: ${meal.name}`, undoId };
+}
+
+/** Bring a deleted meal back with the same id; its shopping lines come back with the sync. */
+export async function undoDeleteMeal(db: Db, undoId: string, by: string, now: Date = new Date()): Promise<boolean> {
+  const record = await takeFromTrash(db, undoId, by, now);
+  if (!record?.meal) return false;
+  const { id, ...rest } = record.meal;
+  await repo(db).set(id, rest);
+  await syncAllMeals(db, now);
+  return true;
+}
+
 export type DishResult = { ok: true } | { ok: false; error: string };
 
 /** Add a dish. `ingredients` is free text: one per line or comma separated. */
@@ -418,6 +464,45 @@ export async function addDish(db: Db, mealId: string, name: string, ingredients:
 export async function removeDish(db: Db, mealId: string, dishId: string): Promise<void> {
   await repo(db).mutate(mealId, (m) => ({ dishes: m.dishes.filter((d) => d.id !== dishId) }));
   await syncAllMeals(db);
+}
+
+/** Edit a dish in place: a new name and ingredients (same free text as adding). */
+export async function updateDish(db: Db, mealId: string, dishId: string, name: string, ingredients: string): Promise<DishResult> {
+  const clean = squash(name);
+  if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.dish };
+  const list = parseIngredients(ingredients);
+  if (list.length > MAX_INGREDIENTS) return { ok: false, error: ERRORS.ingredients };
+  await repo(db).mutate(mealId, (m) => ({ dishes: m.dishes.map((d) => (d.id === dishId ? { ...d, name: clean, ingredients: list } : d)) }));
+  await syncAllMeals(db);
+  return { ok: true };
+}
+
+/** Remove a dish and keep it so "ביטול" puts it back where it was. Undefined when the dish is not there. */
+export async function removeDishWithUndo(db: Db, mealId: string, dishId: string, by: string, now: Date = new Date()): Promise<UndoOffer | undefined> {
+  const meal = await getMeal(db, mealId);
+  const index = meal ? meal.dishes.findIndex((d) => d.id === dishId) : -1;
+  if (!meal || index < 0) return undefined;
+  const dish = meal.dishes[index];
+  const undoId = await putInTrash(db, by, now, { mealId, dish, index });
+  await removeDish(db, mealId, dishId);
+  return { text: `הוסרה: ${dish.name}`, undoId };
+}
+
+/** Put a removed dish back at its place. False when the meal is gone, the dish is already there, or the undo is too late. */
+export async function undoRemoveDish(db: Db, undoId: string, by: string, now: Date = new Date()): Promise<boolean> {
+  const record = await takeFromTrash(db, undoId, by, now);
+  if (!record?.dish || !record.mealId) return false;
+  const { dish, index = 0 } = record;
+  let put = false;
+  await repo(db).mutate(record.mealId, (m) => {
+    if (m.dishes.some((d) => d.id === dish.id)) return undefined;
+    put = true;
+    const dishes = [...m.dishes];
+    dishes.splice(Math.min(index, dishes.length), 0, dish);
+    return { dishes };
+  });
+  if (put) await syncAllMeals(db, now);
+  return put;
 }
 
 /** Flip an ingredient between "יש" and "לקנות" (by its key). */

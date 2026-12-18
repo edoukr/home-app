@@ -93,7 +93,6 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   for (const name of [meal, old]) {
     await page.getByRole("link", { name: new RegExp(name) }).click();
     await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
-    await expect(page).toHaveURL(/\/meals$/);
+    await expect(page).toHaveURL(/\/meals(\?|$)/);
   }
 });
