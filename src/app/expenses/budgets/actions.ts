@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { CATEGORIES } from "@/lib/expenses";
-import { saveBudgets } from "@/lib/budgets";
+import { LOADED_PREFIX, saveBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
 import { budgetsSavedFlash } from "@/lib/expense-flash";
 import { afterSave } from "@/lib/nav";
@@ -22,7 +22,11 @@ export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormDa
   const email = (await auth())?.user?.email;
   const values = Object.fromEntries(CATEGORIES.map((c) => [c, String(formData.get(c) ?? "")]));
   if (!email) redirect("/login");
-  const result = await saveBudgets(getDb(), values, email);
+  // What the form showed when it opened: only categories changed from this are written.
+  const loaded = formData.has(LOADED_PREFIX + CATEGORIES[0])
+    ? Object.fromEntries(CATEGORIES.map((c) => [c, String(formData.get(LOADED_PREFIX + c) ?? "")]))
+    : undefined;
+  const result = await saveBudgets(getDb(), values, email, new Date(), loaded);
   if (result.ok) {
     revalidatePath("/", "layout");
     const to = afterSave(formData.get("from"), "/expenses");
