@@ -109,6 +109,7 @@ The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **משרד** (ochre): expenses, budgets, bills, trends, bank and Gmail sync.
   Month screen (Edo, 2026-12-12): the month switch (→ דצמבר ←) is small under the tabs, not in the band; no "מי שילם" section (rule 4); Gmail and bank lines show only when someone must act.
+  **Payer name on expense rows stays** (Edo, 2026-12-16, #1020, option C): the small line under an expense keeps the payer's first name next to the category ("Test · מכולת"). This is Edo's decision and an exception to rule 4 for expense rows only; nothing else shows "paid by" (no "מי שילם" section, no per-person totals). Do not propose removing it again.
 - **מטבח** (sage): pantry, shopping list, meals.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
 - **Project money: one line** (Edo, 2026-12-17, #704, option A): each project shows its money once. On the page, under the
