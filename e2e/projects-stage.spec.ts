@@ -46,7 +46,12 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ופריט אחד לקנות");
   await shot(page, "project-finish-sheet");
   await expect(page.getByTestId("stage-sheet-money")).toContainText("לא ייספר כהוצאה");
-  await page.getByRole("button", { name: "לסמן את המשימות כבוצעות" }).click();
+  // "לא, להשאיר" closes the sheet and finishes nothing.
+  await page.getByRole("button", { name: "לא, להשאיר" }).click();
+  await expect(sheet).not.toHaveAttribute("open", "");
+  await expect(page.getByTestId("status-line")).not.toContainText("הושלם");
+  await sheet.locator("summary").click();
+  await page.getByRole("button", { name: "כן, לסיים ולסמן הכול" }).click();
   await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await expect(page.getByTestId("project-toast")).toContainText("הפרויקט הושלם");
   await page.getByTestId("project-toast").getByRole("button", { name: "ביטול" }).click();
