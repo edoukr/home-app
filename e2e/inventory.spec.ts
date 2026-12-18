@@ -838,3 +838,21 @@ test("a count at or above 'צריך' takes a hand-marked item off the shopping l
   await expect(page.getByTestId("shopping-list")).not.toContainText(eggs);
   await removeItem(page, eggs);
 });
+
+test("קניתי: a name that is not in the pantry becomes a new item", async ({ page }) => {
+  await signIn(page);
+  const name = `אבוקדו ${uid()}`;
+  await page.goto("/inventory?mode=bought");
+  const list = page.getByTestId("bought-list");
+  await page.getByLabel("קניתי עוד משהו").fill(name);
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
+  await expect(page.getByText("אין פריט כזה במלאי")).toHaveCount(0);
+  await expect(list.getByText("חדש ·").last()).toBeVisible();
+  await list.getByLabel(`כמה קניתי: ${name}`, { exact: true }).fill("4");
+  await shot(page, "kitchen-bought-new");
+  await page.getByRole("button", { name: /^עדכון המלאי/ }).click();
+  await expect(page.getByTestId("bought-toast")).toBeVisible();
+  await page.goto("/inventory");
+  await expect(chip(page, name)).toHaveText("4 יח׳");
+  await removeItem(page, name);
+});

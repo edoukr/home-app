@@ -785,6 +785,56 @@ describe("קניתי", () => {
     expect(await undoBought(db, undoId, "a@x", at)).toBe(false);
     expect(await db.repo(BOUGHT_UNDO).list()).toHaveLength(0);
   });
+  it("a name not in the pantry becomes a new counted item, and undo removes it", async () => {
+    const db = getDb();
+    const milk = await add({ name: "חלב", amount: "1" });
+    const r = await addBought(
+      db,
+      [
+        { id: "new-0", qty: "4", name: "אבוקדו" },
+        { id: "new-1", qty: "9", name: " אבוקדו " },
+        { id: "new-2", qty: "1,5", name: "חלב" },
+        { id: milk, qty: "1" },
+        { id: "gone", qty: "1" },
+      ],
+      "a@x",
+      "a@x",
+      at,
+    );
+    expect(r).toMatchObject({ ok: true, count: 2 });
+    const items = await listItems(db);
+    const avocado = items.find((i) => i.name === "אבוקדו")!;
+    expect(avocado).toMatchObject({ amount: 4, counted: true, category: "פירות וירקות", place: "מקרר" });
+    expect(items.filter((i) => i.name === "אבוקדו")).toHaveLength(1);
+    expect(await getItem(db, milk)).toMatchObject({ amount: 2.5 });
+    const other = await addBought(db, [{ id: "new-0", qty: "1", name: "דבר מוזר" }], "a@x", "a@x", at);
+    expect(other).toMatchObject({ ok: true, count: 1 });
+    expect((await listItems(db)).find((i) => i.name === "דבר מוזר")).toMatchObject({ category: DEFAULT_CATEGORY });
+    const undoId = r.ok ? r.undoId : "";
+    await setAmount(db, avocado.id, 7);
+    expect(await undoBought(db, undoId, "a@x", new Date(at.getTime() + 5000))).toBe(true);
+    expect(await getItem(db, avocado.id)).toMatchObject({ amount: 7 });
+    expect(await getItem(db, milk)).toMatchObject({ amount: 1 });
+    // Untouched: it goes away.
+    const again = await addBought(db, [{ id: "new-0", qty: "2", name: "תפוז" }], "a@x", "a@x", at);
+    expect(await undoBought(db, again.ok ? again.undoId : "", "a@x", new Date(at.getTime() + 5000))).toBe(true);
+    expect((await listItems(db)).some((i) => i.name === "תפוז")).toBe(false);
+  });
+  it("a name that cannot be saved is skipped; undo copes with a deleted item and an old record", async () => {
+    const db = getDb();
+    expect(await addBought(db, [{ id: "new-0", qty: "1", name: "א".repeat(200) }], "a@x", "a@x", at)).toEqual({ ok: true, count: 0, undoId: "" });
+    const r = await addBought(db, [{ id: "new-0", qty: "1", name: "תפוז" }], "a@x", "a@x", at);
+    const orange = (await listItems(db)).find((i) => i.name === "תפוז")!;
+    await deleteItem(db, orange.id);
+    expect(await undoBought(db, r.ok ? r.undoId : "", "a@x", at)).toBe(true);
+    const old = await db.repo(BOUGHT_UNDO).create({ by: "a@x", createdAt: at.toISOString(), items: [] });
+    expect(await undoBought(db, old.id, "a@x", at)).toBe(true);
+  });
+  it("a new name with a bad amount saves nothing", async () => {
+    const db = getDb();
+    expect(await addBought(db, [{ id: "new-0", qty: "x", name: "אבוקדו" }], "a@x")).toEqual({ ok: false, badId: "new-0" });
+    expect((await listItems(db)).some((i) => i.name === "אבוקדו")).toBe(false);
+  });
   it("caps at the maximum and refuses a bad amount without saving anything", async () => {
     const db = getDb();
     const rice = await add({ name: "אורז", amount: "9998" });
