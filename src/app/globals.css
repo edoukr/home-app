@@ -1431,6 +1431,9 @@ details.sync-details > summary { flex-wrap: wrap; }
 .meal-dish-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .meal-dish h3 { margin: 0; font-size: 1.05rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .meal-ingredients { margin: 4px 0 0; color: var(--ink-soft); overflow-wrap: anywhere; }
+/* A dish's name and ingredients are one tap that opens it for editing. */
+.meal-dish .dish-tap { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: start; min-height: 44px; overflow-wrap: anywhere; cursor: pointer; }
+.meal-dish .meal-ingredients .dish-tap { min-height: 0; }
 .meal-list-link { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 700; color: var(--ink); }
 .meal-stepper { display: flex; align-items: center; gap: 8px; }
 .meal-stepper output { min-inline-size: 40px; text-align: center; font-weight: 700; font-size: 1.15rem; }

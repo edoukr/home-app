@@ -309,6 +309,12 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - A meal row's status ("7 לקנות") is rose text in the small line, no border, so it doesn't look like a button.
   "אין מנות" is not shown on the list (an empty meal needs no tag). "הכול מוכן" is plain small text.
 
+## Meal dishes: edit in place, undo instead of asking (Edo, 2026-12-16, #1032, option A)
+- A tap on a dish in the meal page opens it for editing right there (name, ingredients, שמירה, ביטול).
+- Removing a dish and deleting a meal do not ask first. Both show the same dark toast as the pantry
+  ("הוסרה: <מנה>" / "נמחקה: <ארוחה>") with "ביטול" for 10 seconds; one tap brings it back, in its place.
+  A deleted meal's toast shows on the meals list.
+
 ## Shopping list refresh (Edo, 2026-12-16, #778)
 - While the קניות tab is open and in focus, the list looks again quietly every 10 seconds, so the other
   phone's ticks show up. About 6 requests a minute only during shopping; no new infrastructure.

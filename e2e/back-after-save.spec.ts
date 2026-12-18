@@ -108,7 +108,7 @@ test("meals: back after saving a meal edit leaves the meal", async ({ page }) =>
   // Clean up.
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("meal-delete-toast")).toBeVisible();
 });
 
 test("expense: back after saving goes to home, not the month screen again", async ({ page }) => {

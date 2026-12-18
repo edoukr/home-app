@@ -81,8 +81,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   // Delete (asks first) takes the lines off the list.
   await row.click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await expect(page.getByRole("link", { name: /ארוחת שישי/ })).toHaveCount(0);
   await page.goto("/inventory/shopping");
   await expect(page.getByText("לארוחת שישי")).toHaveCount(0);
@@ -133,8 +132,7 @@ test("meals say 'tomorrow', the form shows the weekday, and home shows the next 
   await page.goto("/meals");
   await page.getByRole("link", { name: /ארוחת ערב/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/");
   await expect(page.getByTestId("home-meal")).toHaveCount(0);
 });
@@ -209,8 +207,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
 
   // Clean up.
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/inventory");
   await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
@@ -267,8 +264,7 @@ test("two meals share the pantry: the earlier one uses the stock first (#1026)",
   for (const name of [friday, pasta]) {
     await page.getByRole("link", { name: new RegExp(name) }).click();
     await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-    await page.getByRole("button", { name: "כן, למחוק" }).click();
-    await expect(page).toHaveURL(/\/meals$/);
+    await expect(page).toHaveURL(/\/meals(\?|$)/);
   }
   await page.goto("/inventory");
   await page.getByRole("link", { name: lemon, exact: true }).first().click();
@@ -307,8 +303,7 @@ test("amounts written after the name or in words reach the list as amounts", asy
   await page.goto("/meals");
   await page.getByRole("link", { name: new RegExp(meal) }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
 });
 
 test("copying dishes twice does not duplicate them", async ({ page }) => {

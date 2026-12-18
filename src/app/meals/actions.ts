@@ -4,7 +4,20 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { addDish, addMeal, copyDishes, deleteMeal, removeDish, toggleIngredient, updateMeal, type MealErrors } from "@/lib/meals";
+import {
+  addDish,
+  addMeal,
+  copyDishes,
+  deleteMealWithUndo,
+  removeDishWithUndo,
+  toggleIngredient,
+  undoDeleteMeal,
+  undoRemoveDish,
+  updateDish,
+  updateMeal,
+  type MealErrors,
+  type UndoOffer,
+} from "@/lib/meals";
 import {
   addDishPrep,
   addHouseDefaults,
@@ -52,11 +65,44 @@ export async function saveMeal(_prev: MealFormState, formData: FormData): Promis
 }
 
 export async function deleteMealAction(_prev: MealFormState, formData: FormData): Promise<MealFormState> {
-  await signedIn();
-  await deleteMeal(getDb(), text(formData, "id"));
+  const by = await emailOrLogin();
+  const offer = await deleteMealWithUndo(getDb(), text(formData, "id"), by);
   // No revalidate here: it would re-render the meal page as "not found" before the client leaves it.
-  // The client loads the list fresh instead.
-  return { done: "/meals" };
+  // The client loads the list fresh instead. The list shows the undo toast from these two query values.
+  return { done: offer ? `/meals?undo=${offer.undoId}&gone=${encodeURIComponent(offer.text)}` : "/meals" };
+}
+
+/** "ביטול" on the delete toast. */
+export async function undoDeleteMealAction(undoId: string): Promise<void> {
+  const by = await emailOrLogin();
+  await undoDeleteMeal(getDb(), undoId, by);
+  revalidatePath("/", "layout");
+}
+
+export type DishEditState = { error?: string; saved?: number };
+
+/** Save a dish edited in place. */
+export async function updateDishAction(_prev: DishEditState, formData: FormData): Promise<DishEditState> {
+  await signedIn();
+  const result = await updateDish(getDb(), text(formData, "mealId"), text(formData, "dishId"), text(formData, "name"), text(formData, "ingredients"));
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/", "layout");
+  return { saved: Date.now() };
+}
+
+/** Remove a dish; the client shows the toast from what comes back. */
+export async function removeDishAction(mealId: string, dishId: string): Promise<UndoOffer | undefined> {
+  const by = await emailOrLogin();
+  const offer = await removeDishWithUndo(getDb(), mealId, dishId, by);
+  revalidatePath("/", "layout");
+  return offer;
+}
+
+/** "ביטול" on the removed-dish toast. */
+export async function undoRemoveDishAction(undoId: string): Promise<void> {
+  const by = await emailOrLogin();
+  await undoRemoveDish(getDb(), undoId, by);
+  revalidatePath("/", "layout");
 }
 
 export async function addDishAction(_prev: DishFormState, formData: FormData): Promise<DishFormState> {
@@ -65,12 +111,6 @@ export async function addDishAction(_prev: DishFormState, formData: FormData): P
   if (!result.ok) return { error: result.error };
   revalidatePath("/", "layout");
   return { saved: Date.now() };
-}
-
-export async function removeDishAction(formData: FormData) {
-  await signedIn();
-  await removeDish(getDb(), text(formData, "mealId"), text(formData, "dishId"));
-  revalidatePath("/", "layout");
 }
 
 export async function toggleIngredientAction(formData: FormData) {

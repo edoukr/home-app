@@ -46,8 +46,8 @@ async function remove(page: Page, path: string, link: string, button: string) {
   if ((await target.count()) === 0) return;
   await target.click();
   await page.getByRole("button", { name: button }).click();
-  // Pantry items delete at once (with an undo toast); the rest still ask.
-  if (button !== "מחיקת פריט") await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // Pantry items and meals delete at once (with an undo toast); the rest still ask.
+  if (button !== "מחיקת פריט" && button !== "מחיקת הארוחה") await page.getByRole("button", { name: "כן, למחוק" }).click();
   // Leaving the deleted page takes a moment (back or replace): don't navigate away in the middle of it.
   await page.waitForURL((u) => !/^\/(inventory|meals)\/[^/]+$/.test(u.pathname));
 }
@@ -452,9 +452,8 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.goto("/meals");
   await page.getByRole("link", { name: /ארוחת שבת/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
   // Wait for the delete to finish before leaving the page.
-  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/chores");
   await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
 });
