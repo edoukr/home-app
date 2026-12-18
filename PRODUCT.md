@@ -329,6 +329,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - It pauses when the app is in the background, while the finish sheet, the save offer or the add box is in
   use, and for one round after a tick on this phone. The pantry page does not poll.
 
+## Recent chips on the shopping list (Edo, 2026-12-16, #1061, option A)
+- "קנינו לאחרונה" and its chips show only while the add box is focused, and always when the list is empty.
+  Otherwise the list starts right under the add box. A chip still puts the item back in one tap.
+
 ## Shopping refresh scope (Edo, 2026-12-16, #779)
 - A tick refreshes only the shopping page. Adding, undo and finishing refresh only the pages that show the
   change (shopping, pantry, home, and expenses for finish and undo), never the whole app.
