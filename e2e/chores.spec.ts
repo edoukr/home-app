@@ -444,7 +444,7 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   // Clean up: the expense, then the meal (its tasks go with it).
   await expense.click();
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("flash-toast")).toContainText("ההוצאה נמחקה");
   await page.goto("/meals");
   await page.getByRole("link", { name: /ארוחת שבת/ }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();

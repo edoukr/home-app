@@ -36,7 +36,7 @@ test("add, edit and delete an expense: three events and the full list", async ({
   // Delete from the list, too.
   await page.getByTestId("all-row").click();
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  // One tap, no confirm (this page has no undo toast).
   await expect(page).toHaveURL(/\/settings\/audit\?tab=all/);
   await expect(page.getByTestId("all-row")).toHaveCount(0);
 

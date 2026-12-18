@@ -127,9 +127,7 @@ test("month screen: totals, split, categories and list update; delete one", asyn
 
   await page.getByRole("link", { name: /דלק/ }).click();
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-  await page.getByRole("button", { name: "לא, להשאיר" }).click();
-  await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("flash-toast")).toContainText("ההוצאה נמחקה");
 
   await expect(page).toHaveURL(/\/expenses\?month=2020-03$/);
   await page.goto("/expenses?month=2020-03");
