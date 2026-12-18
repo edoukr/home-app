@@ -8,6 +8,7 @@ import { undoBoughtAction, undoDeleteAction } from "./actions";
 /** Query values the list reads the toast from: delete ("undo", "gone") and "עדכון המלאי" ("bought", "done"). */
 const KINDS = {
   delete: { id: "undo", text: "gone", undo: undoDeleteAction, testId: "delete-toast" },
+  saved: { id: "saved", text: "said", undo: null, testId: "saved-toast" },
   bought: { id: "bought", text: "done", undo: undoBoughtAction, testId: "bought-toast" },
 } as const;
 
@@ -35,6 +36,8 @@ export function DeleteToast({ undoId, text, kind = "delete" }: { undoId: string;
     router.replace(rest ? `${path}?${rest}` : path, { scroll: false });
   };
   useEffect(() => {
+    // After a save the list jumps to the saved row, so nobody scrolls to check.
+    if (kind === "saved") document.getElementById(`item-${undoId}`)?.scrollIntoView({ block: "center" });
     const t = setTimeout(close, DELETE_UNDO_SECONDS * 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -54,6 +57,7 @@ export function DeleteToast({ undoId, text, kind = "delete" }: { undoId: string;
   return (
     <div className="toast" role="status" data-testid={k.testId}>
       <span>{text}</span>
+      {k.undo && (
       <button
         type="button"
         className="toast-btn"
@@ -75,6 +79,7 @@ export function DeleteToast({ undoId, text, kind = "delete" }: { undoId: string;
       >
         ביטול
       </button>
+      )}
       <button type="button" className="toast-close" aria-label="סגירה" onClick={close}>✕</button>
     </div>
   );

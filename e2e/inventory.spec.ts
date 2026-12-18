@@ -641,7 +641,8 @@ test("editing an item the other person deleted says so and can add it again", as
   await expect(page.getByLabel("הערה (מותג, אחוזים… לא חובה)")).toHaveValue("מריר 70%");
   await shot(page, "item-deleted-meanwhile");
   await page.getByRole("button", { name: "להוסיף אותו מחדש" }).click();
-  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page).toHaveURL(/\/inventory(\?saved=|$)/);
+  await expect(page.getByTestId("saved-toast")).toContainText(name);
   await page.getByRole("link", { name, exact: true }).first().click();
   await expect(page.getByLabel("יש עכשיו", { exact: true })).toHaveValue("5");
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
@@ -813,6 +814,10 @@ test("menu: copy to a new item, and delete with an undo", async ({ page }) => {
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory(\?|$)/);
   await expect(chip(page, copy)).toHaveText("2 ק״ג");
+  // The save says what happened and the list shows the row (#1094).
+  await expect(page.getByTestId("saved-toast")).toHaveText(new RegExp(`נשמר: ${copy}`));
+  await expect(page.getByRole("link", { name: copy, exact: true })).toBeInViewport();
+  await shot(page, "pantry-saved-toast");
 
   await menuButton(page, copy).click();
   await page.getByRole("group", { name: `פעולות: ${copy}`, exact: true }).getByRole("button", { name: "מחיקה" }).click();

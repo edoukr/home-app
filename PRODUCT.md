@@ -138,6 +138,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **"מה האפליקציה למדה"** (Edo, 2026-12-16, #756): every learned row has "←" at its end. The item page has a row
   "לפריט במלאי ←" to the item in the pantry. One copy for the empty history: "כל ״נגמר״ או ״−״ במלאי נרשם כאן".
   Empty states link to adding an item ("להוספת פריט ←"). History rows show no names (rule 4).
+- **Pantry save says what happened** (Edo, 2026-12-17, #1094, option A): after a pantry save (add from search, copy, edit)
+  the list shows the same dark toast "נשמר: <שם>" (no "ביטול") and scrolls to that row. Still to build from this
+  decision: "לא היה מה לשנות" for a save with no change, and "המנות כבר כאן" for copying dishes already there.
 - **ניהול loads in one step** (Edo, 2026-12-16, #1007, option A): the page reads its data in parallel, the users once.
   The row "פריטים במלאי" shows only the item count ("14 פריטים"); known/learning stays on /settings/learned.
 - **Saving in ניהול** (Edo, 2026-12-16, #758): one small shared helper (no new library) for the forms: it keeps

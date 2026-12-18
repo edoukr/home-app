@@ -73,7 +73,7 @@ const MODES = [
   { mode: "bought", label: "קניתי", href: "/inventory?mode=bought" },
 ] as const;
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; starter?: string; undo?: string; gone?: string; mode?: string; bought?: string; done?: string }> }) {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ show?: string; starter?: string; undo?: string; gone?: string; mode?: string; bought?: string; done?: string; saved?: string; said?: string }> }) {
   await connection();
   const db = getDb();
   const settings = await loadSettings(db);
@@ -105,6 +105,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       />
       <RoomTabs room="kitchen" current="inventory" />
       {query.undo && query.gone && <DeleteToast key={query.undo} undoId={query.undo} text={query.gone.slice(0, 80)} />}
+      {query.saved && query.said && <DeleteToast key={query.saved} kind="saved" undoId={query.saved} text={query.said.slice(0, 80)} />}
       {query.bought && query.done && <DeleteToast key={query.bought} kind="bought" undoId={query.bought} text={query.done.slice(0, 80)} />}
 
       {query.starter && (

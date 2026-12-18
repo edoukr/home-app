@@ -40,6 +40,23 @@ export function addAnotherUrl(name: string, now: Date): string {
   return `/inventory/new?added=${encodeURIComponent(name.trim())}&t=${now.getTime()}`;
 }
 
+/** The toast after a pantry save: "נשמר: קינואה". */
+export function savedItemText(name: string): string {
+  return `נשמר: ${name.trim()}`;
+}
+
+/**
+ * Where a save returns to. Back on the pantry list (exact path, query kept) it carries
+ * `saved=<id>&said=<text>`, so the list shows the toast and scrolls to the row. Other targets stay as they are.
+ */
+export function savedItemUrl(to: string, id: string, name: string): string {
+  if (to.split(/[?#]/)[0] !== "/inventory" || to.includes("#")) return to;
+  const query = new URLSearchParams(to.split("?")[1] ?? "");
+  query.set("saved", id);
+  query.set("said", savedItemText(name));
+  return `/inventory?${query.toString()}`;
+}
+
 /** The "added" name from the query, cut to a safe length. "" when missing. */
 export function addedName(value: unknown, max = 80): string {
   const v = Array.isArray(value) ? value[0] : value;
