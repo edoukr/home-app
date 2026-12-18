@@ -41,6 +41,9 @@ import {
   lowItems,
   needsBuying,
   parseQuantity,
+  quantityError,
+  QTY_ERROR,
+  QTY_DECIMALS_ERROR,
   parseViewMode,
   priceInputText,
   toBuy,
@@ -103,6 +106,15 @@ describe("parseQuantity", () => {
   });
   it("rejects the rest", () => {
     for (const bad of ["", "-1", "1.", ".5", "1.234", "abc", "10000", "12345", "9999.5"]) expect(parseQuantity(bad)).toBeUndefined();
+  });
+});
+
+describe("quantityError", () => {
+  it.each(["12.345", "1,234", "0.001", " 5.1234 ", "9999.999"])("%s: names the decimals rule", (raw) => {
+    expect(quantityError(raw)).toBe(QTY_DECIMALS_ERROR);
+  });
+  it.each(["", "abc", "-1", "10000", "9999.5", "1.", ".5", "1/2", "½", "קילו"])("%s: names the range", (raw) => {
+    expect(quantityError(raw)).toBe(QTY_ERROR);
   });
 });
 
