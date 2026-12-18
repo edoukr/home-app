@@ -1971,6 +1971,8 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .sheet-group ul { list-style: none; margin: 0; padding: 0; }
 .sheet-group li + li { border-block-start: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper)); }
 .sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; color: var(--ink); text-decoration: none; }
+button.sheet-row { inline-size: 100%; padding: 0; background: transparent; border: 0; border-radius: 0; font: inherit; text-align: start; cursor: pointer; }
+.sheet-group form { margin: 0; }
 .sheet-row small { display: block; color: var(--ink-soft); font-size: 0.85rem; }
 
 .bottom-action {
