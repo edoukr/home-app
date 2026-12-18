@@ -294,6 +294,9 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **One button at the bottom** (Edo, 2026-12-16, #1031, option A): the pantry always has exactly one full-width button
   above the bottom nav: "+ פריט" in מה יש and ספירה, "עדכון המלאי (n)" in קניתי, "מחיקה (n)" in select mode (it
   replaces "+ פריט" while selecting). In select mode the count and "בחירת הכול" / "ניקוי הבחירה" sit under the search row.
+- **קניתי adds new names** (Edo, 2026-12-16, #1033, option A): a name typed in "קניתי עוד משהו" that is not in the
+  pantry becomes a new row ("חדש · <קטגוריה>") with an amount box (1 יח׳). "עדכון המלאי" creates it as a counted item,
+  category and place by guess (`guessCategory`, `suggestPlace`); no error "אין פריט כזה במלאי". Undo removes it.
 - **Search first** (Edo, 2026-12-16, #785): in מה יש the search box (with "בחירה") sits right under the mode
   switch, above "אולי נגמר?" and the list. Chosen in the decision deck, option A.
 
