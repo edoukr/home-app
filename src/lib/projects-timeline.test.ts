@@ -18,6 +18,7 @@ import {
   parseDisplayDate,
   pastText,
   updateProject,
+  updateProjectCost,
   validateCost,
   validateProject,
 } from "./projects";
@@ -178,5 +179,22 @@ describe("storage", () => {
     expect(await listProjectCosts(db, id)).toHaveLength(1);
     await purgeDeletedProjects(db, new Date(Date.now() + 8 * 86400000));
     expect(await listProjectCosts(db, id)).toHaveLength(0);
+  });
+
+  it("edits a cost's text and amount, and refuses bad input or other projects", async () => {
+    const db = getDb();
+    const added = await addProject(db, { name: "חדר", status: "בעבודה" }, now);
+    if (!added.ok) throw new Error("add failed");
+    const id = added.project.id;
+    const c = await addProjectCost(db, id, { text: "צבע", amount: "10" });
+    if (!c.ok) throw new Error("add failed");
+    expect(await updateProjectCost(db, "nope", c.cost.id, { text: "x", amount: "1" })).toEqual({ ok: false, notFound: true });
+    expect(await updateProjectCost(db, id, "nope", { text: "x", amount: "1" })).toEqual({ ok: false, notFound: true });
+    expect(await updateProjectCost(db, id, c.cost.id, { text: "", amount: "x" })).toMatchObject({ ok: false, errors: { text: ERRORS.costText } });
+    expect(await updateProjectCost(db, id, c.cost.id, { text: "צבע", amount: "10" })).toEqual({ ok: true });
+    expect(await updateProjectCost(db, id, c.cost.id, { text: "צבע לבן", amount: "12,5" }, "a@x.com")).toEqual({ ok: true });
+    expect(await listProjectCosts(db, id)).toMatchObject([{ text: "צבע לבן", amount: 1250 }]);
+    // Only the amount changes.
+    expect(await updateProjectCost(db, id, c.cost.id, { text: "צבע לבן", amount: "₪20" })).toEqual({ ok: true });
   });
 });

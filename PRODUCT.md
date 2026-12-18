@@ -115,6 +115,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   status line: "שולם ₪6,140 מתוך ₪5,000 · עוד ₪1,340 לקנות" (rose bar when over; without a budget "שולם ₪6,140 · עוד ₪1,340 לקנות"),
   then the bar. On the card: "₪6,140 / ₪5,000 · עוד ₪1,340". "עוד … לקנות" is the priced open to-buy items; a finished project
   has none. No "סה״כ לקנות" under לקנות, no "צפוי", and "תקציב ועלויות" keeps only the add-cost row and the list.
+- **Edit a cost in place** (Edo, 2026-12-17, #705, option A): in "תקציב ועלויות", tapping a cost row opens the edit
+  right there (description, ₪, שמירה, ביטול), like a to-buy item. A row marked "מהרשימה" opens the edit of the item itself.
 - **בית חכם** (lilac): devices and scenes. One page, no tabs. Its plan tile shows how many
   devices are on; with Home Assistant unreachable it shows no live line.
 - **רייזאפ page** (Edo, 2026-12-16, #754): "של מי החשבון" and "של מי כל כרטיס" are chips, saved on tap with
