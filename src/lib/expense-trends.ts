@@ -112,6 +112,9 @@ export type TrendsView = {
   }[];
 };
 
+/** Months from `first` to `last` (YYYY-MM), both included. */
+const monthSpan = (first: string, last: string) =>
+  (Number(last.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(last.slice(5, 7)) - Number(first.slice(5, 7)) + 1;
 const add = (list: number[]) => list.reduce((t, v) => t + v, 0);
 const sum = (list: TrendExpense[]) => add(list.map((e) => e.amount));
 const percent = (part: number, whole: number) => Math.round((part / whole) * 100);
@@ -183,8 +186,12 @@ export function buildTrendsView(
   const totals = perMonth.map(sum);
   const full = months.map((m) => m !== running);
   // Months before the first expense (here or in the previous period) are not months of use.
-  const dates = [...expenses, ...previous].map((e) => monthOf(e.date));
-  const start = dates.length > 0 ? dates.reduce((a, b) => (a < b ? a : b)) : months[0];
+  // Use starts at the first month from which at least half the months have spending,
+  // so one old receipt does not turn the empty months after it into months of use.
+  const dataMonths = [...new Set([...expenses, ...previous].map((e) => monthOf(e.date)))].sort();
+  const last = months.at(-1)!;
+  const start =
+    dataMonths.find((m) => dataMonths.filter((d) => d >= m).length * 2 >= monthSpan(m, last)) ?? months[0];
   const counted = months.map((m) => m >= start);
   const countedCount = counted.filter(Boolean).length;
   const prevCount = previousMonths(period, months).filter((m) => m >= start).length;
@@ -213,8 +220,11 @@ export function buildTrendsView(
       .map(([name, v]) => ({ name, amount: formatShekel(v) })),
   }));
 
-  const hasPrev = previous.length > 0;
-  const prevAverage = hasPrev ? sum(previous) / prevCount : 0;
+  const prevUsed = previous.filter((e) => monthOf(e.date) >= start);
+  const prevDataMonths = new Set(prevUsed.map((e) => monthOf(e.date))).size;
+  // Compare only when the previous period has real data: spending in at least half of its months of use.
+  const hasPrev = prevCount > 0 && prevDataMonths * 2 >= prevCount;
+  const prevAverage = hasPrev ? sum(prevUsed) / prevCount : 0;
   const diff = hasPrev ? percent(average - prevAverage, prevAverage) : 0;
   const versus = !hasPrev
     ? undefined
@@ -239,7 +249,7 @@ export function buildTrendsView(
     total: formatShekel(sum(expenses)),
     average: formatShekel(wholeShekel(average)),
     versus,
-    insight: hasPrev ? insightLine(current, byCategory(previous), countedCount, prevCount) : undefined,
+    insight: hasPrev ? insightLine(current, byCategory(prevUsed), countedCount, prevCount) : undefined,
     categories,
   };
 }
