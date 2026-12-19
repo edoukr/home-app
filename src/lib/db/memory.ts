@@ -34,6 +34,11 @@ export function createMemoryDb(): Db {
         async set(id, data) {
           s.set(id, { ...data, id } as T);
         },
+        async insert(id, data) {
+          if (s.has(id)) return false;
+          s.set(id, { ...data, id } as T);
+          return true;
+        },
         async update(id, patch) {
           const d = s.get(id);
           if (!d) throw new Error(`Not found: ${collection}/${id}`);

@@ -39,6 +39,14 @@ export function repoContract(name: string, makeDb: () => Db) {
       expect(await col().get("fixed")).toEqual({ id: "fixed", name: "b", n: 2, tag: "y" });
     });
 
+    it("inserts by id once: a second insert changes nothing", async () => {
+      expect(await col().insert("once", { name: "a", n: 1, tag: "x" })).toBe(true);
+      expect(await col().insert("once", { name: "b", n: 2, tag: "y" })).toBe(false);
+      expect(await col().get("once")).toEqual({ id: "once", name: "a", n: 1, tag: "x" });
+      const both = await Promise.all([col().insert("race", { name: "a", n: 1, tag: "x" }), col().insert("race", { name: "b", n: 2, tag: "x" })]);
+      expect(both.filter(Boolean)).toHaveLength(1);
+    });
+
     it("mutates atomically: 10 parallel +1 add up to 10", async () => {
       const { id } = await col().create({ name: "a", n: 0, tag: "x" });
       const bump = () => col().mutate(id, (d) => ({ n: d.n + 1 }));

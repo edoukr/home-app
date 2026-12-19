@@ -142,8 +142,8 @@ export function TodayView({
   const onCard = new Set(allCards.filter((c) => !c.order).map((c) => c.id));
   const offCard = doneToday.filter((l) => !onCard.has(l.choreId));
 
-  function tap(id: string, name: string) {
-    done(id, name);
+  function tap(id: string, name: string, card = false) {
+    done(id, name, card);
   }
 
   return (
@@ -158,7 +158,7 @@ export function TodayView({
               key={c.id}
               card={c}
               done={isDone(c)}
-              onDone={() => tap(c.id, c.name)}
+              onDone={() => tap(c.id, c.name, true)}
               onUndo={() => undone(c.id)}
               onSkip={c.skippable ? () => skip(c.id, c.name) : undefined}
             />

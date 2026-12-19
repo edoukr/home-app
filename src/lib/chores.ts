@@ -682,10 +682,22 @@ export function buildChores(
 /** `by` is set when the chore was already done that day: the email of whoever did it. */
 export type DoneResult = { logId: string; previous: number | null; by?: string };
 
-/** The first log of a chore on a Jerusalem day, if any. A chore is done once per day. */
+/** A chore's log for a Jerusalem day has a fixed id, so "done today?" is one read and two taps cannot both write. */
+export function logIdOf(choreId: string, day: string): string {
+  return `${choreId}_${day}`;
+}
+
+/** Logs written before fixed ids (random ids) exist only up to this day. Later days never need the list fallback. */
+export const LEGACY_LOGS_UNTIL = "2026-12-21";
+
+/** The log of a chore on a Jerusalem day, if any. A chore is done once per day. */
 export async function logOnDay(db: Db, id: string, day: string): Promise<ChoreLog | undefined> {
-  const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: id }] });
-  return logs.find((l) => dayOf(l.doneAt) === day);
+  const fixed = await logRepo(db).get(logIdOf(id, day));
+  if (fixed || day > LEGACY_LOGS_UNTIL) return fixed;
+  // An old log with a random id: only the logs of that day are read, not the chore's whole history.
+  const start = noonOf(day) - DAY_MS;
+  const logs = await logRepo(db).list({ where: [{ field: "doneAt", op: ">=", value: start }] });
+  return logs.filter((l) => l.choreId === id && dayOf(l.doneAt) === day).sort((a, b) => b.doneAt - a.doneAt)[0];
 }
 
 /** Already done that day: the result of the first tap, so a second tap changes nothing. */
@@ -711,20 +723,41 @@ export async function linkExpenses(db: Db, logId: string, expenseIds: string[]):
   if (expenseIds.length > 0) await logRepo(db).update(logId, { expenseIds });
 }
 
-/** Done = last done is now. Returns what is needed to undo. Done again the same day: nothing changes. */
-export async function markDone(db: Db, id: string, by: string, now: number = clock()): Promise<DoneResult | undefined> {
+/**
+ * Write the day's log (fixed id: the second of two taps at once finds it taken) and move the chore's clock.
+ * Returns the first tap's result when the day already has a log.
+ */
+async function recordDone(
+  db: Db,
+  id: string,
+  doneAt: number,
+  by: string,
+  card: boolean,
+  clockTo: (lastDoneAt: number | null) => number | undefined,
+): Promise<DoneResult | undefined> {
+  const chore = await choreRepo(db).get(id);
+  if (!chore) return undefined;
+  const previous = chore.lastDoneAt;
+  const day = dayOf(doneAt);
+  const logId = logIdOf(id, day);
+  if (!(await logRepo(db).insert(logId, { choreId: id, doneAt, by, card, previous }))) return alreadyDone(db, id, day);
+  const updated = await choreRepo(db).mutate(id, (c) => {
+    const to = clockTo(c.lastDoneAt);
+    return to === undefined ? undefined : { lastDoneAt: to };
+  });
+  if (updated) await logEvent(db, by, "done", choreEntity(updated));
+  return { logId, previous };
+}
+
+/**
+ * Done = last done is now. Returns what is needed to undo. Done again the same day: nothing changes.
+ * `card`: the tap was on one of today's cards (the phone knows). Left out, it is looked up.
+ */
+export async function markDone(db: Db, id: string, by: string, now: number = clock(), card?: boolean): Promise<DoneResult | undefined> {
   const again = await alreadyDone(db, id, dayOf(now));
   if (again) return again;
-  let previous = null as number | null;
-  const card = (await readChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
-  const updated = await choreRepo(db).mutate(id, (c) => {
-    previous = c.lastDoneAt;
-    return { lastDoneAt: now };
-  });
-  if (!updated) return undefined;
-  const entry = await logRepo(db).create({ choreId: id, doneAt: now, by, card, previous });
-  await logEvent(db, by, "done", choreEntity(updated));
-  return { logId: entry.id, previous };
+  const onCard = card ?? (await readChores(db, now)).today.cards.some((c) => c.chore.id === id && !c.done);
+  return recordDone(db, id, now, by, onCard, () => now);
 }
 
 /**
@@ -741,6 +774,18 @@ export async function undoDone(db: Db, id: string, logId: string, previous: numb
 }
 
 /**
+ * When the chore was last done once this (removed) log is gone. A tap records the time before it (`previous`),
+ * so one read of the log on that day confirms it. Without that (an old log, a time no log has) the chore's logs are read.
+ */
+async function restoredClock(db: Db, entry: ChoreLog): Promise<number | null> {
+  if (entry.previous === null) return null;
+  if (typeof entry.previous === "number" && (await logRepo(db).get(logIdOf(entry.choreId, dayOf(entry.previous))))) return entry.previous;
+  const rest = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: entry.choreId }] });
+  const times = [...rest.map((l) => l.doneAt), ...(typeof entry.previous === "number" ? [entry.previous] : [])];
+  return times.length > 0 ? Math.max(...times) : null;
+}
+
+/**
  * Remove one log. The chore goes back to the newest remaining log (or the value it had before this tap),
  * or to null. A chore that was done again later keeps its newer time. Returns false when the log is gone.
  */
@@ -749,9 +794,7 @@ export async function undoLog(db: Db, logId: string, actor = ""): Promise<boolea
   if (!entry) return false;
   await logRepo(db).delete(logId);
   for (const expenseId of entry.expenseIds ?? []) await deleteExpense(db, expenseId, actor);
-  const rest = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: entry.choreId }] });
-  const times = [...rest.map((l) => l.doneAt), ...(typeof entry.previous === "number" ? [entry.previous] : [])];
-  const restored = times.length > 0 ? Math.max(...times) : null;
+  const restored = await restoredClock(db, entry);
   const chore = await choreRepo(db).mutate(entry.choreId, (c) => (c.lastDoneAt === entry.doneAt ? { lastDoneAt: restored } : undefined));
   if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
   return true;
@@ -762,9 +805,7 @@ export async function undoLog(db: Db, logId: string, actor = ""): Promise<boolea
  * chore goes back to when it was last done before. Returns false when there is nothing to untick.
  */
 export async function undoToday(db: Db, id: string, now: number = clock(), actor = ""): Promise<boolean> {
-  const today = dayOf(now);
-  const logs = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: id }] });
-  const log = logs.filter((l) => dayOf(l.doneAt) === today).sort((a, b) => b.doneAt - a.doneAt)[0];
+  const log = await logOnDay(db, id, dayOf(now));
   return log ? undoLog(db, log.id, actor) : false;
 }
 
@@ -777,15 +818,7 @@ export async function markDoneOn(db: Db, id: string, day: string, by: string, no
   const again = await alreadyDone(db, id, day);
   if (again) return again;
   const doneAt = noonOf(day);
-  let previous = null as number | null;
-  const updated = await choreRepo(db).mutate(id, (c) => {
-    previous = c.lastDoneAt;
-    return c.lastDoneAt === null || c.lastDoneAt < doneAt ? { lastDoneAt: doneAt } : undefined;
-  });
-  if (!updated) return undefined;
-  const entry = await logRepo(db).create({ choreId: id, doneAt, by, card: false, previous });
-  await logEvent(db, by, "done", choreEntity(updated));
-  return { logId: entry.id, previous };
+  return recordDone(db, id, doneAt, by, false, (last) => (last === null || last < doneAt ? doneAt : undefined));
 }
 
 export type SaveResult =
@@ -811,7 +844,7 @@ export async function addChore(db: Db, input: ChoreInput, now: number = clock(),
   const lastDoneAt = last === "today" ? now : last === "week" ? now - 7 * DAY_MS : null;
   const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt, createdAt: now });
   await logEvent(db, actor, "add", choreEntity(chore));
-  if (last === "today") await logRepo(db).create({ choreId: chore.id, doneAt: now, by: actor, card: false, previous: null });
+  if (last === "today") await logRepo(db).insert(logIdOf(chore.id, dayOf(now)), { choreId: chore.id, doneAt: now, by: actor, card: false, previous: null });
   return { ok: true, chore };
 }
 

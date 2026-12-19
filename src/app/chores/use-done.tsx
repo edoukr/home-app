@@ -40,13 +40,13 @@ export function useDone(cardsKey = "") {
     setToast(next);
   }
 
-  function done(id: string, name: string) {
+  function done(id: string, name: string, card = false) {
     if (saving.current.has(id)) return;
     saving.current.add(id);
     setOverrides((o) => ({ ...o, [id]: true }));
     startTransition(async () => {
       try {
-        const state = await doneAction(id);
+        const state = await doneAction(id, card);
         if (state) show({ id, name, state });
       } finally {
         saving.current.delete(id);
