@@ -162,7 +162,7 @@ export function closeAmount(a: number, b: number): boolean {
   return diff <= MATCH_AGOROT || diff * 100 <= Math.max(a, b) * MATCH_PERCENT;
 }
 
-function daysApart(a: string, b: string): number {
+export function daysApart(a: string, b: string): number {
   let n = 0;
   for (let d = a; d < b; d = shiftDay(d, 1)) n++;
   for (let d = b; d < a; d = shiftDay(d, 1)) n++;

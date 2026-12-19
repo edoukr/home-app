@@ -36,6 +36,7 @@ export default async function ReceiptsPage(props: PageProps<"/inventory/receipts
                           {r.total && ` · ${r.total}`}
                         </strong>
                         <span>{r.summary}</span>
+                        {r.money && <span>{r.money}</span>}
                         <small>
                           <span dir="ltr">{r.time}</span> · {r.kind}
                         </small>
