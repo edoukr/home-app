@@ -14,7 +14,9 @@ import {
   restoreOrderChore,
   skipToday,
   undoDone,
-  undoLog,
+  restoreLog,
+  undoLogFull,
+  undoneText,
   undoToday,
   unskip,
   updateChore,
@@ -75,12 +77,26 @@ export async function undoTodayAction(id: string): Promise<void> {
   revalidateChores();
 }
 
-/** "ביטול" on a line of the day list: remove that one log. */
-export async function undoLogAction(logId: string): Promise<void> {
+/** "ביטול" on a line of the day list: remove that one log. Says what money went with it, so the toast can bring it back. */
+export async function undoLogAction(logId: string, name = ""): Promise<{ text: string; undone: unknown } | undefined> {
+  const by = await email();
+  if (!by) return undefined;
+  const undone = await undoLogFull(getDb(), String(logId), by);
+  revalidateChores();
+  const text = undone ? undoneText(String(name), undone.expenses) : undefined;
+  if (!undone || !text) return undefined;
+  revalidatePath("/expenses", "layout");
+  return { text, undone };
+}
+
+/** The toast's "ביטול" after an order was undone: the log and its expenses come back. */
+export async function restoreLogAction(undone: unknown): Promise<void> {
   const by = await email();
   if (!by) return;
-  await undoLog(getDb(), String(logId), by);
-  revalidateChores();
+  if (await restoreLog(getDb(), undone, by)) {
+    revalidateChores();
+    revalidatePath("/expenses", "layout");
+  }
 }
 
 /** "נעשה עוד משהו ביום הזה": record a forgotten chore on an earlier day. */

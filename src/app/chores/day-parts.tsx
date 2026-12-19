@@ -1,8 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { DayLogRow } from "@/lib/chores";
-import { doneOnAction, undoLogAction } from "./actions";
+import { doneOnAction, restoreLogAction, undoLogAction } from "./actions";
+
+type MoneyToast = { text: string; undone: unknown; logId: string };
 
 /** "נעשה": one line per log, with "ביטול". */
 export function DayLogList({
@@ -17,14 +20,28 @@ export function DayLogList({
   onUndo?: (log: DayLogRow) => void;
 }) {
   const [gone, setGone] = useState<string[]>([]);
+  const [toast, setToast] = useState<MoneyToast | null>(null);
   const [, startTransition] = useTransition();
+  const router = useRouter();
   const shown = logs.filter((l) => !gone.includes(l.id));
 
   function undo(log: DayLogRow) {
     setGone((g) => [...g, log.id]);
+    setToast(null);
     onUndo?.(log);
     startTransition(async () => {
-      await undoLogAction(log.id);
+      const result = await undoLogAction(log.id, log.name);
+      // Money went with it: say so, with a way back.
+      if (result) setToast({ ...result, logId: log.id });
+    });
+  }
+
+  function bringBack(t: MoneyToast) {
+    setToast(null);
+    startTransition(async () => {
+      await restoreLogAction(t.undone);
+      setGone((g) => g.filter((id) => id !== t.logId));
+      router.refresh();
     });
   }
 
@@ -45,6 +62,16 @@ export function DayLogList({
             </li>
           ))}
         </ul>
+      )}
+      {toast && (
+        <>
+          <div className="toast-spacer" aria-hidden="true" />
+          <div className="toast" role="status" data-testid="undo-toast">
+            <span>{toast.text}</span>
+            <button type="button" className="toast-btn" onClick={() => bringBack(toast)}>ביטול</button>
+            <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setToast(null)}>✕</button>
+          </div>
+        </>
       )}
     </section>
   );

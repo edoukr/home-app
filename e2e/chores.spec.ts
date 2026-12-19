@@ -355,6 +355,23 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" }).getByRole("button", { name: "ביטול" }).click();
     await undone;
     await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
+    // It says out loud that money went, with a way back.
+    const toast = page.getByTestId("undo-toast");
+    await expect(toast).toContainText("הזמנת סופר בוטלה · נמחקה הוצאה ₪1,234.50");
+    await shot(page, "chores-order-undone");
+    // "ביטול" on the toast brings the order and its expense back.
+    const restored = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores"));
+    await toast.getByRole("button", { name: "ביטול" }).click();
+    await restored;
+    await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(1);
+    await page.goto("/expenses?month=2026-12");
+    await expect(page.getByRole("link", { name: /₪1,234\.50/ }).filter({ hasText: `${shop}: ${rice}` })).toBeVisible();
+
+    // Undo again and leave: the expense stays gone.
+    await page.goto("/chores");
+    const again = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores"));
+    await page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" }).getByRole("button", { name: "ביטול" }).click();
+    await again;
     await page.goto("/expenses?month=2026-12");
     await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${shop}: ${rice}` })).toHaveCount(0);
   } finally {
