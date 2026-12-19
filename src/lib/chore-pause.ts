@@ -15,8 +15,8 @@ export type PauseErrors = Partial<Record<PauseField, string>>;
 export type PauseResult = { ok: true; pause: Pause } | { ok: false; errors: PauseErrors };
 
 export const PAUSE_ERRORS = {
-  from: "כותבים תאריך כמו 11/12/2026",
-  to: "כותבים תאריך כמו 18/12/2026",
+  from: "כותבים תאריך: יום/חודש/שנה",
+  to: "כותבים תאריך: יום/חודש/שנה",
   past: "יום החזרה כבר עבר",
   order: "יום החזרה לפני תחילת ההפסקה",
   long: "הפסקה של עד שנה",
