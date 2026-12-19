@@ -49,6 +49,7 @@ import { UndoHost } from "../undo-host";
 import { ProjectToast } from "../project-toast";
 import { StageButton } from "../stage-button";
 import { SavedToast } from "../saved-toast";
+import { ToastKeeper } from "../toast-keeper";
 import { CostList } from "../cost-list";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
@@ -250,6 +251,18 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
     listProjectPhotos(db, id),
   ]);
 
+  const showAdded = justAdded && !items.some((i) => i.kind === "task");
+  const showMoved = Boolean(moved && before);
+  // One toast per event; ToastKeeper keeps it on screen after its URL params are dropped.
+  const toastKey = saved ? `saved-${saved}` : showAdded ? "added" : showMoved ? `moved-${moved}` : "";
+  const toast = saved ? (
+    <SavedToast key={saved} projectId={id} dropped={dropped} undo={dropped.length > 0 ? undoText : ""} />
+  ) : showAdded ? (
+    <ProjectToast key="added" projectId={id} message="הפרויקט נוסף" firstTask />
+  ) : showMoved ? (
+    <ProjectToast key={moved} projectId={id} message={stageMovedText(project.status)} undo={undoText} />
+  ) : null;
+
   const step = nextStage(project.status);
   const resetKey =`${items.length}-${costs.length}`;
 
@@ -257,9 +270,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
     <UndoHost>
     <main>
       <BackLink href="/projects" />
-      {saved && <SavedToast key={saved} projectId={id} dropped={dropped} undo={dropped.length > 0 ? undoText : ""} />}
-      {justAdded && !items.some((i) => i.kind === "task") && <ProjectToast key="added" projectId={id} message="הפרויקט נוסף" firstTask />}
-      {moved && before && <ProjectToast key={moved} projectId={id} message={stageMovedText(project.status)} undo={undoText} />}
+      <ToastKeeper toastKey={toastKey} dropKey={items.some((i) => i.kind === "task") ? "added" : ""}>{toast}</ToastKeeper>
       <header className="room-header" data-paint="rose">
         <h1>{project.name}</h1>
       </header>

@@ -528,6 +528,12 @@ export type BoughtLine = {
 };
 export type BoughtResult = { ok: true; count: number; undoId: string } | { ok: false; badId: string };
 export const QTY_ERROR = `כמות בין 0 ל-${MAX_QUANTITY}`;
+export const QTY_DECIMALS_ERROR = "עד שתי ספרות אחרי הנקודה";
+
+/** Why a typed quantity is refused: too many decimals names that rule, anything else the range. */
+export function quantityError(raw: string): string {
+  return /^\d{1,4}[.,]\d{3,}$/.test(raw.trim()) ? QTY_DECIMALS_ERROR : QTY_ERROR;
+}
 
 /** "5 פריטים עודכנו במלאי" / "פריט אחד עודכן במלאי". */
 export function boughtText(count: number): string {

@@ -49,6 +49,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - **Home screen top** (Edo, 2026-12-16, #1009, option A): "היי <שם>" is the page title; there is no date line
   under it (the phone shows the date). The floor plan and the three quick buttons sit higher.
   My round photo sits at the inline-end of that title row and opens "שלי" (Edo, 2026-12-17).
+- **Less text applies to ניהול pages too** (#1003, 2026-12-18): title only in the band, no second line, no hint lines
+  under fields, no "(לא חובה)" on the store form. Only text needed to act stays (e.g. Google's "unverified app" note).
 - **One layout for every room page**, top to bottom (2026-12-12):
   1. Band in the room's paint, 72px: the room name only, and a "⋯" button at its inline-end.
   2. Tabs right under the band (when the room has tabs).
@@ -135,6 +137,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **Disconnect and confirms** (Edo, 2026-12-16, #757): "נתק את המייל" (Gmail page and /privacy) is a quiet rose text
   link at the bottom of the page, never a big button. Every confirm in the app reads "כן, <פועל>" / "לא, להשאיר"
   (here "כן, לנתק").
+- **Finish sheet follows the confirm form** (#1243, 2026-12-18): "סיימנו" with open items asks "כן, לסיים ולסמן הכול" /
+  "כן, לסיים בלי לסמן" / "לא, להשאיר". "לא, להשאיר" only closes the sheet; it never finishes the project.
 - **"מה האפליקציה למדה"** (Edo, 2026-12-16, #756): every learned row has "←" at its end. The item page has a row
   "לפריט במלאי ←" to the item in the pantry. One copy for the empty history: "כל ״נגמר״ או ״−״ במלאי נרשם כאן".
   Empty states link to adding an item ("להוספת פריט ←"). History rows show no names (rule 4).

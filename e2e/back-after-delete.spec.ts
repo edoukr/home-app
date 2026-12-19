@@ -26,8 +26,10 @@ test("kitchen: back after deleting a meal skips the list shown twice", async ({ 
   await signIn(page);
   await page.goto("/");
   await page.getByRole("link", { name: "מטבח", exact: true }).click();
-  await page.goto("/meals");
-  await page.goto("/meals/new");
+  await page.evaluate(() => (window as unknown as { next: { router: { push(p: string): void } } }).next.router.push("/meals"));
+  await expect(page).toHaveURL(/\/meals$/);
+  await page.evaluate(() => (window as unknown as { next: { router: { push(p: string): void } } }).next.router.push("/meals/new"));
+  await expect(page).toHaveURL(/\/meals\/new/);
   await page.getByLabel("שם").first().fill(`ארוחה ${uid()}`);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/meals\/(?!new)[^/?]+/);

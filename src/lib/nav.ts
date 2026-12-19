@@ -127,6 +127,19 @@ export function previousPath(stack: readonly string[]): string | null {
   return stack.length >= 2 ? stack[stack.length - 2] : null;
 }
 
+/**
+ * True when this document was opened from outside the app (another site, a bookmark, a typed address).
+ * The saved stack is from an earlier visit then, and browser history does not match it.
+ */
+export function cameFromOutside(referrer: string, origin: string): boolean {
+  if (!referrer) return true;
+  try {
+    return new URL(referrer).origin !== origin;
+  } catch {
+    return true;
+  }
+}
+
 /** Parse the stack stored in sessionStorage; anything odd gives an empty stack. */
 export function parseStack(raw: string | null): string[] {
   if (!raw) return [];

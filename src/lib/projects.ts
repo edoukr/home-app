@@ -3,7 +3,20 @@ import { buyLabel, costLabel, logProject, logProjectSave, projectSnapshot, taskL
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { dateText, formatDate } from "@/lib/dates";
-import { addExpense, deleteExpense, getExpense, MAX_NOTE_LENGTH as MAX_EXPENSE_NOTE, isTooBigAmount, isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
+import {
+  addExpense,
+  deleteExpense,
+  type Expense,
+  getExpense,
+  MAX_NOTE_LENGTH as MAX_EXPENSE_NOTE,
+  isTooBigAmount,
+  isValidDate,
+  parseAmountToAgorot,
+  parseExpense,
+  restoreExpense,
+  todayIso,
+  updateExpense,
+} from "@/lib/expenses";
 
 /** In display order: idea, then in progress, then done. */
 export const STATUSES = ["רעיון", "בעבודה", "הושלם"] as const;
@@ -969,6 +982,7 @@ export async function updateProjectItem(
   if (!result.ok) return result;
   await items(db).update(id, result.value);
   await touchProject(db, projectId, now);
+  if (item.expenseId && item.done) await syncTickExpense(db, item.expenseId, project.name, result.value, actor, now);
   const before = withStore(item);
   const changes: Change[] = [];
   if (before.text !== result.value.text) changes.push({ field: "text", from: before.text, to: result.value.text });
@@ -1005,10 +1019,34 @@ export function projectExpenseNote(project: string, item: string): string {
   return `פרויקט: ${project} · ${item}`.slice(0, MAX_EXPENSE_NOTE);
 }
 
-async function removeTickExpense(db: Db, expenseId: string, actor: string): Promise<void> {
+/** Only the expense a tick made: category בית with a project note. */
+function isTickExpense(expense: Expense | undefined): expense is Expense {
+  return expense?.category === "בית" && expense.note.startsWith("פרויקט: ");
+}
+
+/** A bought item edited: its expense follows the new price and name (one purchase, one amount). */
+async function syncTickExpense(
+  db: Db,
+  expenseId: string,
+  projectName: string,
+  value: Pick<ValidItem, "text" | "price">,
+  actor: string,
+  now: Date,
+): Promise<void> {
   const expense = await getExpense(db, expenseId);
-  // Only the expense this tick made: category בית with a project note.
-  if (expense?.category === "בית" && expense.note.startsWith("פרויקט: ")) await deleteExpense(db, expenseId, actor);
+  if (!isTickExpense(expense)) return;
+  const agorot = value.price ?? expense.amount;
+  await updateExpense(
+    db,
+    expenseId,
+    { amount: (agorot / 100).toFixed(2), category: expense.category, note: projectExpenseNote(projectName, value.text), date: expense.date },
+    now,
+    actor,
+  );
+}
+
+async function removeTickExpense(db: Db, expenseId: string, actor: string): Promise<void> {
+  if (isTickExpense(await getExpense(db, expenseId))) await deleteExpense(db, expenseId, actor);
 }
 
 export type BuyResult = { ok: true } | { ok: false; error: string } | { notFound: true };
@@ -1034,14 +1072,22 @@ export async function buyProjectItem(db: Db, projectId: string, id: string, amou
 }
 
 /** Only deletes an item that belongs to the given project. */
-export async function deleteProjectItem(db: Db, projectId: string, id: string, actor = ""): Promise<ProjectItem | undefined> {
+export async function deleteProjectItem(
+  db: Db,
+  projectId: string,
+  id: string,
+  actor = "",
+): Promise<(ProjectItem & { expense?: Expense }) | undefined> {
   const item = await items(db).get(id);
   if (item?.projectId !== projectId) return undefined;
   await items(db).delete(id);
+  // A bought item takes its office expense with it; the undo brings both back.
+  let expense: Expense | undefined;
+  if (item.expenseId && isTickExpense(await getExpense(db, item.expenseId))) expense = await deleteExpense(db, item.expenseId, actor);
   await touchProject(db, projectId);
   const project = await projects(db).get(projectId);
   if (project) await logProject(db, actor, "delete", project, itemLabel(project, item.kind, item.text));
-  return withStore(item);
+  return expense ? { ...withStore(item), expense } : withStore(item);
 }
 
 /** Puts a deleted task or to-buy item back, same id, same state and same place. False when the project is gone or the data is not an item. */
@@ -1050,6 +1096,9 @@ export async function restoreProjectItem(db: Db, projectId: string, item: unknow
   const project = await projects(db).get(projectId);
   if (!i || !project) return false;
   const { id, ...data } = i;
+  const expense = parseExpense((item as { expense?: unknown }).expense);
+  if (expense && expense.id === i.expenseId) await restoreExpense(db, expense, actor);
+  else if (i.expenseId) data.expenseId = "";
   await items(db).set(id, { ...data, projectId });
   await touchProject(db, projectId);
   await logProject(db, actor, "add", project, itemLabel(project, i.kind, i.text));
@@ -1071,6 +1120,7 @@ function parseItem(value: unknown): ProjectItem | undefined {
     storeId: typeof i.storeId === "string" ? i.storeId : "",
     done: i.done === true,
     checked: i.checked === true,
+    ...(typeof i.expenseId === "string" && i.expenseId !== "" ? { expenseId: i.expenseId } : {}),
     createdAt: i.createdAt,
   };
 }

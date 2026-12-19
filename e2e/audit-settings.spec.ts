@@ -12,7 +12,7 @@ test("settings: store and days changes show up under הגדרות", async ({ pag
   await expect(page).toHaveURL(/\/settings\/stores$/);
   await page.getByRole("link", { name }).first().click();
   await page.getByRole("radio", { name: "אונליין" }).check();
-  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill("orders@shop-audit.com");
+  await page.getByLabel("שולחי חשבוניות במייל").fill("orders@shop-audit.com");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores$/);
 

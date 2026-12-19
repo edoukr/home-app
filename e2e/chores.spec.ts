@@ -9,7 +9,7 @@ async function addStore(page: Page, name: string, senders = "") {
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill(name);
   await page.getByRole("radio", { name: "חנות", exact: true }).check();
-  if (senders) await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(senders);
+  if (senders) await page.getByLabel("שולחי חשבוניות במייל").fill(senders);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores$/);
 }

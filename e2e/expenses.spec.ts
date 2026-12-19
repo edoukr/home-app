@@ -151,6 +151,31 @@ test("edit an expense", async ({ page }, testInfo) => {
   await expect(page.getByTestId("month-total")).toHaveText("₪25");
 });
 
+test("edit: a change the other person saved meanwhile is kept", async ({ page, context }, testInfo) => {
+  await signIn(page);
+  const y = 2020 + testInfo.retry;
+  const note = `גז ${uid()}`;
+  await addExpense(page, { amount: "100", category: "בית", note, date: `${y}-06-05` });
+  await page.goto(`/expenses?month=${y}-06`);
+  await page.getByRole("link", { name: new RegExp(note) }).click();
+  await expect(page.getByLabel("סכום (₪)")).toHaveValue("100");
+  const editUrl = page.url();
+  // The other phone opened the same expense earlier and fixes the amount.
+  const other = await context.newPage();
+  await other.goto(editUrl);
+  await other.getByLabel("סכום (₪)").fill("180");
+  await other.getByRole("button", { name: "שמירה" }).click();
+  await expect(other).toHaveURL(/\/expenses(\?[^/]*)?$/);
+  // This phone still shows ₪100 and changes only the note.
+  await page.getByLabel("הערה (לא חובה)").fill(`${note} בישול`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses(\?[^/]*)?$/);
+  await page.goto(`/expenses?month=${y}-06`);
+  await expect(page.getByTestId("month-total")).toHaveText("₪180");
+  await expect(page.getByText(`${note} בישול`)).toBeVisible();
+  await shot(page, "expense-edit-kept");
+});
+
 test("add form: other payer, yesterday, and Israeli date text", async ({ page }) => {
   await signIn(page, "partner@example.com"); // makes the partner show up in `users`
   await signIn(page);

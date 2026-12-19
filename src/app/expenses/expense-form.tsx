@@ -75,6 +75,10 @@ export function ExpenseForm({
       )}
       {!id && <OpenTimer />}
       {id && <input type="hidden" name="id" value={id} />}
+      {id &&
+        (Object.keys(initial) as (keyof ExpenseValues)[]).map((k) => (
+          <input key={k} type="hidden" name={`loaded_${k}`} value={initial[k]} />
+        ))}
       {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">

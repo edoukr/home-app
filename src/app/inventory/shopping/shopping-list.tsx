@@ -8,6 +8,7 @@ import {
   checkedCount,
   countText,
   finishSummary,
+  goneLineText,
   lineCount,
   lineLabel,
   lineSub,
@@ -162,6 +163,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   const [offer, setOffer] = useState<string[]>([]);
   const [status, setStatus] = useState("");
   const [adding, setAdding] = useState(false);
+  const [gone, setGone] = useState("");
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hideTimer.current), []);
   const headings = showStoreHeadings(shown);
@@ -201,6 +203,12 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
     const t = setTimeout(() => setStatus(""), 3000);
     return () => clearTimeout(t);
   }, [status]);
+  // The note about a line the other phone removed, for about 5 seconds.
+  useEffect(() => {
+    if (!gone) return;
+    const t = setTimeout(() => setGone(""), 5000);
+    return () => clearTimeout(t);
+  }, [gone]);
   const added = (result: AddResult) => setStatus(result.ok ? addStatusText(result) : "");
 
   const tick = (line: Line) =>
@@ -209,7 +217,10 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
       setUndo(null);
       lastTick.current = Date.now();
       tickNow(line.key);
-      await checkLineAction(line.key, !line.checked);
+      if (!(await checkLineAction(line.key, !line.checked))) {
+        setGone(goneLineText(line));
+        router.refresh();
+      }
     });
 
   return (
@@ -303,6 +314,12 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
       </div>
       {/* The undo toast stays until acted on, so the save offer shows beside it. */}
       {offer.length > 0 && <SaveOffer key={offer.join("|")} names={offer} onClose={() => setOffer([])} />}
+      {gone && (
+        <div className="toast" role="status" data-testid="gone-toast">
+          <span>{gone}</span>
+          <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setGone("")}>✕</button>
+        </div>
+      )}
       {undo && (
         <div className="toast" role="status">
           <span>הקנייה נשמרה</span>

@@ -137,22 +137,22 @@ export function StoreForm({
       </fieldset>
 
       <div className="field">
-        <h2 className="section-title">מייל ואתר (לא חובה)</h2>
+        <h2 className="section-title">מייל ואתר</h2>
         <label className="field">
-          <span>שולחי חשבוניות במייל (לא חובה)</span>
+          <span>שולחי חשבוניות במייל</span>
           <textarea name="senders" defaultValue={v.senders} rows={3} dir="ltr" autoComplete="off" aria-invalid={!!e.senders} />
           <small className="field-hint">כתובת מייל או @דומיין, מופרדים בפסיק או בשורה חדשה. אפשר עד 10 שולחים.</small>
           {e.senders && <small className="field-error" role="alert">{e.senders}</small>}
         </label>
         <label className="field">
-          <span>אתר (לא חובה)</span>
+          <span>אתר</span>
           <input name="website" defaultValue={v.website} dir="ltr" inputMode="url" autoComplete="off" maxLength={200} aria-invalid={!!e.website} />
           {e.website && <small className="field-error" role="alert">{e.website}</small>}
         </label>
       </div>
 
       <label className="field">
-        <span>הערה (לא חובה)</span>
+        <span>הערה</span>
         <textarea name="note" defaultValue={v.note} rows={3} maxLength={300} aria-invalid={!!e.note} />
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>

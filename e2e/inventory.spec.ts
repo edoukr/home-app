@@ -149,6 +149,9 @@ test("ספירה: type amounts, Enter moves on, a bad number says so", async ({ 
   await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).fill("abc");
   await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).press("Enter");
   await expect(page.locator(".inv-qty-wrap .field-error")).toContainText("כמות בין 0");
+  await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).fill("12.345");
+  await page.getByLabel(`כמה יש: ${oil}`, { exact: true }).press("Enter");
+  await expect(page.locator(".inv-qty-wrap .field-error")).toContainText("עד שתי ספרות אחרי הנקודה");
 
   await page.goto("/inventory");
   await expect(chip(page, oil)).toHaveText("2 יח׳");
@@ -806,6 +809,8 @@ test("menu: copy to a new item, and delete with an undo", async ({ page }) => {
   await menuButton(page, name).click();
   await page.getByRole("group", { name: `פעולות: ${name}`, exact: true }).getByRole("link", { name: "העתקה לפריט חדש" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?copy=/);
+  // A reload starts a fresh trail, so the save replaces the form (and shows its toast) instead of stepping back.
+  await page.reload();
   await expect(page.getByLabel("שם")).toHaveValue("");
   await page.getByText("עוד פרטים").click();
   await expect(page.getByRole("radio", { name: "ק״ג" })).toBeChecked();

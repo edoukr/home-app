@@ -24,7 +24,7 @@ export default async function BudgetsPage(props: PageProps<"/expenses/budgets">)
     <main>
       <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="budgets" />
-      <BudgetForm from={from} categories={CATEGORIES} initial={initial} hints={hints} />
+      <BudgetForm from={from} categories={CATEGORIES} initial={initial} saved={saved} hints={hints} />
     </main>
   );
 }

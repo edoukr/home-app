@@ -20,12 +20,13 @@ async function email(): Promise<string> {
   return me;
 }
 
-/** Tick or untick one line. */
-export async function checkLineAction(key: string, checked: boolean) {
+/** Tick or untick one line. False when the line is gone. */
+export async function checkLineAction(key: string, checked: boolean): Promise<boolean> {
   const me = await email();
-  await setLineChecked(getDb(), key, checked, me);
+  const found = await setLineChecked(getDb(), key, checked, me);
   // A tick shows only on the shopping page.
   revalidatePath("/inventory/shopping");
+  return found;
 }
 
 /** The add box: a pantry name bumps that item, anything else is a one-off line. */
