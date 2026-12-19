@@ -26,4 +26,10 @@ test("done tasks fold under בוצעו after a reload", async ({ page }) => {
   await expect(tasks.getByRole("checkbox", { name: "למדוד" })).toBeHidden();
   await page.getByTestId("folded-tasks").getByText(/^בוצעו/).click();
   await expect(tasks.getByRole("checkbox", { name: "למדוד" })).toBeVisible();
+  // Unticking a folded task brings it back to the open list once saved.
+  const unsaved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/projects/"));
+  await tasks.getByRole("checkbox", { name: "למדוד" }).click();
+  await unsaved;
+  await expect(page.getByTestId("folded-tasks")).toHaveCount(0);
+  await expect(tasks.getByRole("checkbox", { name: "למדוד" })).toHaveAttribute("aria-checked", "false");
 });
