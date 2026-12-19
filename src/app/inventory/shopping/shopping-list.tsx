@@ -274,8 +274,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
             >
               {headings && (
                 <h2 id={`store-${s.storeId}`} className="shop-store-title">
-                  <span>{s.title}</span>
-                  <span className="shop-store-count">{s.groups.reduce((n, g) => n + g.lines.length, 0)}</span>
+                  {s.title}
                 </h2>
               )}
               {s.groups.map((g) => (
