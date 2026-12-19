@@ -122,6 +122,13 @@ test("stores: item gets the category default, can override it, falls back when t
     await page.goto("/inventory/shopping");
     await expect(page.getByTestId(`store-${b}`)).toContainText(item);
 
+    // The store opens with a flat sage band holding only its name (no bare count).
+    const band = page.getByTestId(`store-${b}`).getByRole("heading", { level: 2 });
+    await expect(band).toHaveText(b);
+    await expect(band).toHaveCSS("background-color", "rgb(61, 214, 140)");
+    await expect(band).toHaveCSS("background-image", "none");
+    await shot(page, "shopping-store-band");
+
     // Override with the other store.
     await page.goto("/inventory");
     await page.getByRole("link", { name: item, exact: true }).first().click();

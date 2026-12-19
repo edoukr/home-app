@@ -48,7 +48,7 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
   await b.getByLabel("הערה (לא חובה)").fill("הערה מהטלפון השני");
   await b.getByRole("button", { name: "שמירה" }).click();
   // What I typed stays, and the message at the top says what is different on their side.
-  await expect(b.getByTestId("stale-note")).toContainText("מישהו שמר את הפרויקט לפניכם");
+  await expect(b.getByTestId("stale-note")).toContainText("מישהו שמר לפניכם");
   await expect(b.getByTestId("stale-note")).toContainText("סטטוס");
   // The note is on screen and focused, not left above the save button.
   await expect(b.getByTestId("stale-note")).toBeInViewport();

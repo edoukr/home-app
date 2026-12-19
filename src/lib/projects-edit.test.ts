@@ -46,7 +46,7 @@ describe("date errors per field", () => {
 describe("staleMessage", () => {
   it("builds the message", () => {
     expect(staleMessage([])).toBe(ERRORS.stale);
-    expect(staleMessage(["שם", "הערה"])).toBe(`${ERRORS.stale}. שונה: שם, הערה`);
+    expect(staleMessage(["שם", "הערה"])).toBe("מישהו שמר לפניכם: שם, הערה. בדקו ולחצו שמירה");
   });
 });
 
@@ -71,8 +71,11 @@ describe("mergeStale", () => {
     const r = mergeStale(base, { ...base, name: "א" }, { ...base, name: "ב" });
     expect(r.values.name).toBe("א");
     expect(r.conflicts).toEqual(["שם"]);
-    expect(staleMessage(r.theirChanges, r.conflicts)).toContain("שניכם שניתם: שם");
-    expect(staleMessage(r.theirChanges, r.conflicts)).toContain("השארנו את מה שכתבתם, לחצו שמירה שוב");
+    expect(staleMessage(["תקציב", "הערה"], ["הערה"])).toBe(
+      "מישהו שמר לפניכם: תקציב, הערה. השארנו את מה שכתבתם: הערה. בדקו ולחצו שמירה",
+    );
+    expect(staleMessage(["שם"], ["שם", "הערה"])).not.toMatch(/שוב|שניכם/);
+    expect(staleMessage(r.theirChanges, r.conflicts)).toContain("השארנו את מה שכתבתם: שם");
   });
   it("is not a conflict when both made the same change", () => {
     const r = mergeStale(base, { ...base, note: "x" }, { ...base, note: " x " });

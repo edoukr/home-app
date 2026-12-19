@@ -61,8 +61,7 @@ test("saving says where it went, delete can be undone", async ({ page }, testInf
   // Delete: no "can't undo" text, a toast with ביטול brings it back.
   await page.getByRole("link", { name: /פלאפל/ }).click();
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
-  await expect(page.getByRole("alertdialog")).not.toContainText("אי אפשר לבטל");
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0); // one tap, no confirm
   await expect(page.getByTestId("flash-toast")).toContainText("ההוצאה נמחקה");
   await expect(page.getByText("פלאפל")).toHaveCount(0);
   await shot(page, "expense-deleted-undo");
@@ -97,7 +96,6 @@ test("editing an expense the other person deleted says so and can save it as new
   const other = await context.newPage();
   await other.goto(page.url());
   await other.getByRole("button", { name: "מחיקת הוצאה" }).click();
-  await other.getByRole("button", { name: "כן, למחוק" }).click();
   await expect(other).toHaveURL(new RegExp(`/expenses\\?month=${y}-06$`));
 
   await page.getByRole("button", { name: "שמירה" }).click();
