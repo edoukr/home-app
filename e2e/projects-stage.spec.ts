@@ -41,6 +41,17 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   const sheet = page.getByTestId("stage-sheet");
   await expect(sheet).toHaveCSS("border-top-width", "0px");
   await expect(sheet.locator("summary")).toHaveCSS("justify-content", "center");
+  // No fold arrow: its auto margin pushed the label to the start (#1242).
+  const arrow = await sheet.locator("summary").evaluate((el) => getComputedStyle(el, "::after").content);
+  expect(arrow).toBe("none");
+  const box = await sheet.locator("summary").boundingBox();
+  const text = await sheet.locator("summary").evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const b = r.getBoundingClientRect();
+    return { x: b.x, w: b.width };
+  });
+  expect(Math.abs(text.x + text.w / 2 - (box!.x + box!.width / 2))).toBeLessThan(3);
   await sheet.locator("summary").click();
   await expect(sheet).not.toHaveCSS("border-top-width", "0px");
   await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ופריט אחד לקנות");
