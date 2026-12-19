@@ -468,8 +468,11 @@ export type ChoreResult = { ok: true; value: ChoreValues } | { ok: false; errors
 /** Shown when no "how often" chip was picked and no number was typed. */
 export const INTERVAL_MISSING = "בוחרים כל כמה זמן";
 
+/** A name was written but is over the limit. */
+export const NAME_TOO_LONG = `עד ${MAX_NAME_LENGTH} תווים`;
+
 export const CHORE_ERRORS: Record<ChoreField, string> = {
-  name: `כותבים שם (עד ${MAX_NAME_LENGTH} תווים)`,
+  name: "כותבים שם",
   intervalDays: `מספר ימים שלם בין ${INTERVAL_RANGE.min} ל-${INTERVAL_RANGE.max}`,
   effort: "בוחרים גודל",
   minutes: `מספר דקות שלם בין ${MINUTES_RANGE.min} ל-${MINUTES_RANGE.max}, או ריק`,
@@ -496,7 +499,8 @@ function effortOf(input: ChoreInput): string {
 export function validateChore(input: ChoreInput): ChoreResult {
   const errors: ChoreErrors = {};
   const name = (input.name ?? "").trim();
-  if (!name || name.length > MAX_NAME_LENGTH) errors.name = CHORE_ERRORS.name;
+  if (!name) errors.name = CHORE_ERRORS.name;
+  else if (name.length > MAX_NAME_LENGTH) errors.name = NAME_TOO_LONG;
   const intervalDays = wholeNumber((input.intervalDays ?? "").trim(), INTERVAL_RANGE);
   if (intervalDays === undefined) {
     errors.intervalDays = (input.intervalDays ?? "").trim() === "" ? INTERVAL_MISSING : CHORE_ERRORS.intervalDays;
