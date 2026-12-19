@@ -6,6 +6,7 @@ import { inboxHref } from "@/lib/nav";
 import { monthOf } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
 import { logRun } from "@/lib/sync-log";
+import { matchPhotoReceipts } from "@/lib/receipt-history";
 import { loadRiseupState, riseupConfigured, syncRiseup, type FetchFn, type SyncResult } from "@/lib/riseup";
 
 type Env = Record<string, string | undefined>;
@@ -19,6 +20,8 @@ export async function runSync(
   manual = false,
 ): Promise<SyncResult | { ok: false; reason: "off" }> {
   const result = await runSyncOnce(db, env, fetchFn, now);
+  // New charges: receipt photos waiting for theirs join them.
+  if (result.ok) await matchPhotoReceipts(db, now);
   const account = await loadRiseupAccount(db);
   await logRun(db, {
     source: "riseup",

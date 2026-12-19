@@ -8,7 +8,7 @@ const PNG = Buffer.from(
   "base64",
 );
 
-test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
+test("snap a receipt: pantry back in stock, the expense waits for the bank", async ({ page }) => {
   await signIn(page);
   // Bamba is in the pantry and ran out.
   await page.goto("/inventory/new");
@@ -39,7 +39,8 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await page.getByTestId("receipt-total").fill("87.5");
   await review.getByRole("button", { name: "להסיר חלב תנובה 3%" }).click();
   await page.getByTestId("receipt-save").click();
-  await expect(page.getByTestId("receipt-saved")).toContainText("נשמר: הוצאה של ₪87.5, פריט אחד חזר למלאי");
+  // The bank is connected (RiseUp): no expense now, it comes with the charge.
+  await expect(page.getByTestId("receipt-saved")).toContainText("נשמר: פריט אחד חזר למלאי. ההוצאה תיכנס עם החיוב מהבנק");
 
   // What this receipt changed: its own page, with the photo, the expense and each line.
   await page.getByTestId("receipt-details").click();
@@ -48,7 +49,7 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "שופרסל דיל" })).toBeVisible();
   await expect(page.getByTestId("receipt-facts")).toContainText("₪87.50");
   await expect(page.getByTestId("receipt-facts")).toContainText("09/03/2026");
-  await expect(page.getByTestId("receipt-expense")).toHaveAttribute("href", /\/expenses\//);
+  await expect(page.getByTestId("receipt-expense")).toHaveCount(0);
   await expect(page.locator(".receipt-line", { hasText: "במבה" })).toContainText("0 יח׳ ← 2 יח׳");
   // The photo is sent right after saving; it shows once it is in.
   await expect(async () => {
@@ -63,14 +64,45 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   const row = page.getByTestId("receipt-row").filter({ hasText: "₪87.50" }).first();
   await expect(row).toContainText("צילום");
   await expect(row).toContainText("פריט אחד חזר למלאי");
+  await expect(row).toContainText("לא הגיע חיוב מהבנק");
   await shot(page, "receipts-list");
+  // The receipt is from March: no charge came in 7 days, so the app asks. Adding makes the expense.
   await page.goto(receiptUrl);
+  await expect(page.getByTestId("receipt-status")).toHaveText("לא הגיע חיוב מהבנק");
+  await page.getByTestId("orphan-buttons").getByRole("button", { name: /להוסיף הוצאה של ₪87.50/ }).click();
+  await expect(page.getByTestId("receipt-status")).toHaveText("נוספה כהוצאה");
+  await expect(page.getByTestId("orphan-buttons")).toHaveCount(0);
+  await expect(page.getByTestId("receipt-expense")).toHaveAttribute("href", /\/expenses\//);
 
   await page.goto("/expenses?month=2026-03");
   await expect(page.getByText("שופרסל דיל").first()).toBeVisible();
   await page.goto("/inventory");
   const item = page.locator(".inv-item", { has: page.getByRole("link", { name: "במבה", exact: true }) });
   await expect(item.getByTestId("stock-chip")).toHaveText("2 יח׳");
+});
+
+test("a receipt with no bank charge is asked about in the bank inbox; 'לא צריך' stops asking", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await page.getByTestId("receipt-file").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByTestId("receipt-review")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("receipt-total").fill("61.30");
+  await page.getByTestId("receipt-save").click();
+  await expect(page.getByTestId("receipt-saved")).toContainText("ההוצאה תיכנס עם החיוב מהבנק");
+  await page.getByTestId("receipt-details").click();
+  await expect(page).toHaveURL(/\/inventory\/receipts\/p-/);
+  const receiptUrl = page.url();
+
+  await page.goto("/expenses");
+  await expect(page.getByTestId("orphan-strip")).toContainText("בלי חיוב מהבנק");
+  await page.getByTestId("orphan-strip").click();
+  const mine = page.getByTestId("orphan-row").filter({ hasText: "₪61.30" }).first();
+  await expect(mine).toContainText("לא הגיע חיוב מהבנק תוך שבוע");
+  await shot(page, "inbox-orphan-receipts");
+  await mine.getByRole("button", { name: /לא צריך/ }).click();
+  await expect(page.getByTestId("orphan-row").filter({ hasText: "₪61.30" })).toHaveCount(0);
+  await page.goto(receiptUrl);
+  await expect(page.getByTestId("receipt-status")).toHaveText("בלי הוצאה");
 });
 
 test("the kitchen ⋯ sheet links to the receipts page", async ({ page }) => {

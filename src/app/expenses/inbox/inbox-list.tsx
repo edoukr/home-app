@@ -77,6 +77,7 @@ export function InboxList({ days, payers, knownCount }: { days: (Omit<InboxDay, 
                         {r.known && <small>מוכר מהפעם הקודמת</small>}
                         {r.installment && <small>{r.installment}</small>}
                         {r.duplicate && <small>כנראה כבר נרשם</small>}
+                        {r.receipt && <small data-testid="inbox-receipt">{r.receipt}</small>}
                       </div>
                     </div>
                     <div className="inbox-buttons">

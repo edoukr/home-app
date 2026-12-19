@@ -5,7 +5,7 @@ import { addExpense, isValidDate, parseAmountToAgorot, todayIso, type Expense } 
 import type { MediaModel } from "@/lib/gemini";
 import { amountText } from "@/lib/amount-text";
 import { COLLECTION as INVENTORY, listItems, MAX_QUANTITY, STATE_LABELS, type Item } from "@/lib/inventory";
-import { recordPhotoReceipt, type PhotoReceiptLine } from "@/lib/receipt-history";
+import { matchPhotoReceipts, recordPhotoReceipt, type PhotoReceiptLine } from "@/lib/receipt-history";
 import { MAX_ITEM_QUANTITY, MAX_ITEMS, validateParsed, type ReceiptItem } from "@/lib/receipts";
 import { cleanText } from "@/lib/riseup";
 import { findPantryItem } from "@/lib/shopping";
@@ -107,22 +107,28 @@ export function matchPantry(items: readonly Item[], line: string): Item | undefi
   return fits.sort((a, b) => tokens(b.name).length - tokens(a.name).length || a.name.localeCompare(b.name))[0];
 }
 
-export type PhotoSaved = { ok: true; total: string; restocked: number; unknown: number; receiptId: string } | { ok: false; error: string };
+/** `waiting`: no expense yet, it comes with the bank charge (Edo, 2026-12-19). */
+export type PhotoSaved = { ok: true; total: string; restocked: number; unknown: number; receiptId: string; waiting: boolean } | { ok: false; error: string };
 
 /**
- * Save what the person confirmed: one expense (paid by them, store in the note) and every line that is in the pantry back in stock.
- * A later bank row with the same amount and date shows as "maybe a duplicate", like any hand-written expense.
- * A record of the receipt (what each line did) is kept for the receipts page; the photo is attached after.
+ * Save what the person confirmed: every line that is in the pantry back in stock, and a record of the receipt
+ * (what each line did) for the receipts page; the photo is attached after.
+ * With the bank connected (`waitForBank`), no expense is made: the receipt waits for the bank charge from the same store
+ * and joins it, the bank amount wins (a discount or cashback shows as the difference). Without it, one expense is made
+ * now (paid by them, store in the note).
  */
-export async function savePhotoReceipt(db: Db, input: unknown, email: string, name: string, now: Date = new Date()): Promise<PhotoSaved> {
+export async function savePhotoReceipt(db: Db, input: unknown, email: string, name: string, now: Date = new Date(), waitForBank = false): Promise<PhotoSaved> {
   const r = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const total = typeof r.total === "string" ? parseAmountToAgorot(r.total) : undefined;
   const parsed = validateParsed({ store: r.store, date: r.date, total, items: r.items });
   if (!parsed || parsed.date > todayIso(now)) return { ok: false, error: PHOTO_ERRORS.save };
   const amount = (parsed.total / 100).toFixed(2);
-  // validateParsed and the date check above already made the amount, date and note valid, so this saves.
-  const added = (await addExpense(db, email, { amount, category: "מכולת", note: parsed.store || "קבלה", date: parsed.date }, now, "receipt")) as { ok: true; expense: Expense };
-  const expenseId = added.expense.id;
+  let expenseId = "";
+  if (!waitForBank) {
+    // validateParsed and the date check above already made the amount, date and note valid, so this saves.
+    const added = (await addExpense(db, email, { amount, category: "מכולת", note: parsed.store || "קבלה", date: parsed.date }, now, "receipt")) as { ok: true; expense: Expense };
+    expenseId = added.expense.id;
+  }
 
   const stock = await listItems(db);
   const done = new Set<string>();
@@ -151,11 +157,17 @@ export async function savePhotoReceipt(db: Db, input: unknown, email: string, na
     await log(db, name, "restock", itemEntity(item), changed ? [change] : [], now, undefined, RECEIPT_SOURCE);
   }
   const receiptId = await recordPhotoReceipt(db, { store: parsed.store, date: parsed.date, total: parsed.total, expenseId, lines }, now);
-  return { ok: true, total: amount, restocked: done.size, unknown: lines.filter((l) => l.outcome === "unknown").length, receiptId };
+  // The charge may already be here (the bank synced before the photo).
+  if (waitForBank) await matchPhotoReceipts(db, now);
+  return { ok: true, total: amount, restocked: done.size, unknown: lines.filter((l) => l.outcome === "unknown").length, receiptId, waiting: waitForBank };
 }
 
-/** "נשמר: הוצאה של ₪123.45, 3 פריטים חזרו למלאי". */
-export function photoSavedText(r: { total: string; restocked: number }): string {
+/** "נשמר: הוצאה של ₪123.45, 3 פריטים חזרו למלאי", or, waiting for the bank, "נשמר: 3 פריטים חזרו למלאי. ההוצאה תיכנס עם החיוב מהבנק". */
+export function photoSavedText(r: { total: string; restocked: number; waiting?: boolean }): string {
+  if (r.waiting) {
+    const stock = r.restocked === 0 ? "נשמר." : r.restocked === 1 ? "נשמר: פריט אחד חזר למלאי." : `נשמר: ${r.restocked} פריטים חזרו למלאי.`;
+    return `${stock} ההוצאה תיכנס עם החיוב מהבנק`;
+  }
   const sum = Number(r.total).toLocaleString("he-IL", { maximumFractionDigits: 2 });
   const stock = r.restocked === 0 ? "" : r.restocked === 1 ? ", פריט אחד חזר למלאי" : `, ${r.restocked} פריטים חזרו למלאי`;
   return `נשמר: הוצאה של ₪${sum}${stock}`;

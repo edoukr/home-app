@@ -1,8 +1,8 @@
 import type { Db } from "@/lib/db";
 import { dateText } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
-import { addExpense, isCategory, type Category } from "@/lib/expenses";
-import type { Receipt } from "@/lib/receipts";
+import { addExpense, isCategory, type Category, type ExpenseSource } from "@/lib/expenses";
+import { COLLECTION as PHOTO_RECEIPTS } from "@/lib/receipt-history";
 import type { BankTransaction } from "@/lib/riseup";
 
 const repoOf = (db: Db) => db.repo<BankTransaction>("bank-transactions");
@@ -35,6 +35,8 @@ export type InboxRow = {
   account: string;
   /** Key of the business in the memory ("" when the bank gave no name). */
   businessKey: string;
+  /** The receipt photo joined to it, in one line ("קבלה מצולמת ₪523.40 · הנחה ₪128.78"), or "". */
+  receipt: string;
 };
 
 /** Same business, however the bank spells the spaces and case. */
@@ -53,6 +55,7 @@ export function toInboxRow(tx: BankTransaction, today: string): InboxRow {
     duplicate: tx.likelyDuplicate,
     account: tx.accountNickname,
     businessKey: businessKey(tx.businessName),
+    receipt: "",
   };
 }
 
@@ -86,6 +89,13 @@ async function claim(db: Db, id: string, status: "approved" | "ignored"): Promis
 
 export type DecisionResult = "ok" | "missing" | "invalid";
 
+/** A transaction a receipt joined: a receipt photo, or a receipt email. */
+async function sourceOf(db: Db, txId: string): Promise<ExpenseSource> {
+  const has = async (collection: string) => (await db.repo<{ id: string; txId?: string }>(collection).list({ where: [{ field: "txId", op: "==", value: txId }] })).length > 0;
+  if (await has(PHOTO_RECEIPTS)) return "receipt";
+  return (await has("receipts")) ? "gmail" : "riseup";
+}
+
 /** Make an expense from a pending transaction (paid by `paidBy`) and mark it approved. */
 export async function approveTransaction(
   db: Db,
@@ -102,7 +112,7 @@ export async function approveTransaction(
     paidBy,
     { amount: agorotText(tx.amount), category, note: tx.businessName, date: tx.date },
     now,
-    (await db.repo<Receipt>("receipts").list({ where: [{ field: "txId", op: "==", value: id }] })).length > 0 ? "gmail" : "riseup",
+    await sourceOf(db, id),
   );
   if (!result.ok) {
     await repoOf(db).update(id, { status: "pending" });

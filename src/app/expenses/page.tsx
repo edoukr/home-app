@@ -11,6 +11,7 @@ import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { countPending, pendingText } from "@/lib/bank-inbox";
+import { listOrphanReceipts, orphanText } from "@/lib/receipt-history";
 import { loadBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
 import { parseAllowlist } from "@/lib/allowlist";
@@ -73,8 +74,9 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   ]);
   const myEmail = session?.user?.email;
   // The person's own mail: asked for here, where receipts matter, not only in ניהול.
-  const [pending, reconnect, names] = await Promise.all([
+  const [pending, orphans, reconnect, names] = await Promise.all([
     riseupConfigured() ? countPending(db) : 0,
+    riseupConfigured() ? listOrphanReceipts(db).then((o) => o.length) : 0,
     loadReconnectLine(db, myEmail),
     loadFirstNames(db, expenses.map((e) => e.paidBy)),
   ]);
@@ -121,6 +123,12 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       {pending > 0 && (
         <Link href="/expenses/inbox" className="inbox-strip" data-testid="inbox-strip">
           <span>{pendingText(pending)}</span>
+          <span aria-hidden="true">←</span>
+        </Link>
+      )}
+      {orphans > 0 && (
+        <Link href="/expenses/inbox#receipts" className="inbox-strip" data-testid="orphan-strip">
+          <span>{orphanText(orphans)}</span>
           <span aria-hidden="true">←</span>
         </Link>
       )}

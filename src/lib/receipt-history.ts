@@ -1,9 +1,11 @@
+import { RECEIPT_SOURCE, recordEvent } from "@/lib/audit";
 import type { Db } from "@/lib/db";
 import { formatDate } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
-import { todayIso } from "@/lib/expenses";
+import { addExpense, todayIso, type Expense } from "@/lib/expenses";
 import type { PhotoStore } from "@/lib/photo-store";
-import { listReceipts, type Receipt, type ReceiptStatus } from "@/lib/receipts";
+import { daysApart, listReceipts, MATCH_AGOROT, MATCH_DAYS, ORPHAN_DAYS, sameStore, type Receipt, type ReceiptStatus } from "@/lib/receipts";
+import type { BankTransaction } from "@/lib/riseup";
 import { listStores } from "@/lib/stores";
 import { dayHeading } from "@/lib/sync-history";
 import { clockText } from "@/lib/sync-log";
@@ -48,8 +50,12 @@ export type PhotoReceipt = {
   date: string;
   /** Agorot. */
   total: number;
-  /** The expense it created. */
+  /** The expense made from it: by hand ("להוסיף הוצאה") or, for receipts saved before 2026-12-19, right away. "" when none. */
   expenseId: string;
+  /** The bank transaction it waits for and joined (same store, 3 days, the bank amount wins). "" until one comes. */
+  txId?: string;
+  /** "לא צריך": no bank charge came and no expense is wanted. */
+  dismissed?: boolean;
   lines: PhotoReceiptLine[];
   /** ISO time it was saved. */
   savedAt: string;
@@ -63,7 +69,7 @@ const repoOf = (db: Db) => db.repo<PhotoReceipt>(COLLECTION);
 
 /** Write the record of one saved receipt photo. Returns its id. */
 export async function recordPhotoReceipt(db: Db, input: PhotoReceiptInput, now: Date = new Date()): Promise<string> {
-  const saved = await repoOf(db).create({ ...input, savedAt: now.toISOString(), photo: false });
+  const saved = await repoOf(db).create({ txId: "", dismissed: false, ...input, savedAt: now.toISOString(), photo: false });
   return saved.id;
 }
 
@@ -101,11 +107,114 @@ export async function receiptPhotoFile(db: Db, store: PhotoStore, id: string): P
   return store.get(photoKey(id));
 }
 
+// ---- Waiting for the bank charge (Edo, 2026-12-19) ----
+
+const TX = "bank-transactions";
+/** The bank can charge less than the receipt (a discount, club cashback), not less than half. */
+export function fitsCharge(total: number, charged: number): boolean {
+  return charged <= total + MATCH_AGOROT && charged * 2 >= total;
+}
+
+/** The bank transaction for a receipt photo: same store, within 3 days, an amount that fits, not ignored or taken. Closest date, then amount. */
+export function findPhotoTransaction(p: Pick<PhotoReceipt, "store" | "date" | "total">, txs: readonly BankTransaction[], taken: ReadonlySet<string>): BankTransaction | undefined {
+  const fits = txs.filter(
+    (t) => t.status !== "ignored" && !taken.has(t.id) && sameStore({ name: p.store }, t.businessName) && fitsCharge(p.total, t.amount) && daysApart(t.date, p.date) <= MATCH_DAYS,
+  );
+  const rank = (t: BankTransaction) => [daysApart(t.date, p.date), Math.abs(p.total - t.amount)];
+  return fits.sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || a.id.localeCompare(b.id))[0];
+}
+
+const waiting = (p: PhotoReceipt) => !p.txId && !p.expenseId && !p.dismissed;
+
+/** Join every waiting receipt photo to its bank transaction, when one has come. Returns how many were joined. */
+export async function matchPhotoReceipts(db: Db, now: Date = new Date()): Promise<number> {
+  const photos = (await repoOf(db).list()).filter(waiting).sort((a, b) => a.savedAt.localeCompare(b.savedAt));
+  if (photos.length === 0) return 0;
+  const [txs, mails, all] = await Promise.all([db.repo<BankTransaction>(TX).list(), listReceipts(db), repoOf(db).list()]);
+  const taken = new Set([...mails.map((r) => r.txId), ...all.map((p) => p.txId ?? "")].filter((id) => id !== ""));
+  let joined = 0;
+  for (const p of photos) {
+    const tx = findPhotoTransaction(p, txs, taken);
+    if (!tx) continue;
+    taken.add(tx.id);
+    await repoOf(db).update(p.id, { txId: tx.id });
+    joined++;
+    await recordEvent(db, { section: "expenses", action: "edit", entityId: tx.id, label: `קבלה מצולמת צורפה לתנועה: ${tx.businessName}`, actor: RECEIPT_SOURCE, source: RECEIPT_SOURCE }, now);
+  }
+  return joined;
+}
+
+/** No charge came within 7 days of the purchase, nothing was added and nobody said "לא צריך". */
+export function isOrphan(p: PhotoReceipt, now: Date): boolean {
+  return waiting(p) && daysApart(p.date, todayIso(now)) > ORPHAN_DAYS;
+}
+
+export type OrphanRow = { id: string; store: string; total: string; date: string; href: string };
+
+/** Receipt photos the app asks about: "להוסיף הוצאה?". Oldest first. */
+export async function listOrphanReceipts(db: Db, now: Date = new Date()): Promise<OrphanRow[]> {
+  return (await repoOf(db).list())
+    .filter((p) => isOrphan(p, now))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+    .map((p) => ({ id: p.id, store: p.store || "קבלה", total: formatShekel(p.total), date: formatDate(p.date), href: photoReceiptHref(p.id) }));
+}
+
+/** "קבלה אחת בלי חיוב מהבנק" */
+export function orphanText(count: number): string {
+  return count === 1 ? "קבלה אחת בלי חיוב מהבנק" : `${count} קבלות בלי חיוב מהבנק`;
+}
+
+/** "להוסיף הוצאה" on a receipt photo that no bank charge came for. False when it is not such a receipt (any more). */
+export async function addOrphanExpense(db: Db, id: string, email: string, now: Date = new Date()): Promise<boolean> {
+  const p = await repoOf(db).get(id);
+  if (!p || !isOrphan(p, now)) return false;
+  // The receipt was checked when it was saved, so the expense is valid.
+  const added = (await addExpense(db, email, { amount: (p.total / 100).toFixed(2), category: "מכולת", note: p.store || "קבלה", date: p.date }, now, "receipt")) as { ok: true; expense: Expense };
+  await repoOf(db).update(id, { expenseId: added.expense.id });
+  return true;
+}
+
+/** "לא צריך": the receipt stays, without an expense, and the app stops asking. */
+export async function dismissOrphan(db: Db, id: string, now: Date = new Date()): Promise<boolean> {
+  const p = await repoOf(db).get(id);
+  if (!p || !isOrphan(p, now)) return false;
+  await repoOf(db).update(id, { dismissed: true });
+  return true;
+}
+
+/** For the bank inbox: the receipt photo joined to each transaction, as one line ("קבלה מצולמת ₪523.40 · הנחה ₪128.78"). */
+export async function photoNotesByTransaction(db: Db): Promise<Map<string, string>> {
+  const [photos, txs] = await Promise.all([repoOf(db).list(), db.repo<BankTransaction>(TX).list()]);
+  const byId = new Map(txs.map((t) => [t.id, t]));
+  const out = new Map<string, string>();
+  for (const p of photos) {
+    const tx = p.txId ? byId.get(p.txId) : undefined;
+    if (tx) out.set(tx.id, `קבלה מצולמת ${formatShekel(p.total)}${discountText(p.total, tx.amount)}`);
+  }
+  return out;
+}
+
+const discountText = (total: number, charged: number) => (total > charged ? ` · הנחה ${formatShekel(total - charged)}` : "");
+
+/** What happened to the money of a receipt photo, in one line, and the expense when there is one. */
+export function photoMoney(p: PhotoReceipt, tx: BankTransaction | undefined, now: Date): { text: string; expenseId: string; orphan: boolean } {
+  if (p.txId && tx) {
+    const charged = `${formatShekel(tx.amount)}${discountText(p.total, tx.amount)}`;
+    if (tx.status === "approved") return { text: `חויב בבנק ${charged}`, expenseId: tx.expenseId, orphan: false };
+    if (tx.status === "ignored") return { text: `החיוב מהבנק (${formatShekel(tx.amount)}) לא נכנס להוצאות`, expenseId: "", orphan: false };
+    return { text: `מחכה לאישור בתיבת הבנק: ${charged}`, expenseId: "", orphan: false };
+  }
+  if (p.expenseId) return { text: "נוספה כהוצאה", expenseId: p.expenseId, orphan: false };
+  if (p.dismissed) return { text: "בלי הוצאה", expenseId: "", orphan: false };
+  if (isOrphan(p, now)) return { text: "לא הגיע חיוב מהבנק", expenseId: "", orphan: true };
+  return { text: "מחכה לחיוב מהבנק", expenseId: "", orphan: false };
+}
+
 // ---- What the pages show ----
 
 export type Kind = "צילום" | "מייל";
 
-export type HistoryRow = { href: string; time: string; kind: Kind; store: string; total: string; summary: string };
+export type HistoryRow = { href: string; time: string; kind: Kind; store: string; total: string; summary: string; money: string };
 export type HistoryDay = { key: string; label: string; rows: HistoryRow[] };
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
@@ -141,12 +250,13 @@ type Entry = { at: string; row: HistoryRow };
 
 /** Photo and email receipts, newest first, grouped by day ("היום", "אתמול", "יום שני, 15 בדצמבר"). */
 export async function loadReceiptHistory(db: Db, now: Date = new Date()): Promise<HistoryDay[]> {
-  const [photos, mails, stores] = await Promise.all([repoOf(db).list(), listReceipts(db), listStores(db)]);
+  const [photos, mails, stores, txs] = await Promise.all([repoOf(db).list(), listReceipts(db), listStores(db), db.repo<BankTransaction>(TX).list()]);
+  const txOf = (p: PhotoReceipt) => txs.find((t) => t.id === p.txId);
   const storeName = (r: Receipt) => stores.find((s) => s.id === r.storeId)?.name || r.parsed?.store || "קבלה מהמייל";
   const entries: Entry[] = [
     ...photos.map((p) => ({
       at: p.savedAt,
-      row: { href: photoReceiptHref(p.id), time: clockText(p.savedAt), kind: "צילום" as const, store: p.store || "קבלה", total: formatShekel(p.total), summary: photoSummary(p.lines) },
+      row: { href: photoReceiptHref(p.id), time: clockText(p.savedAt), kind: "צילום" as const, store: p.store || "קבלה", total: formatShekel(p.total), summary: photoSummary(p.lines), money: photoMoney(p, txOf(p), now).text },
     })),
     // An email goes by when it was sent: the first sync brings old emails all at once.
     ...mails.map((m) => ({
@@ -158,6 +268,7 @@ export async function loadReceiptHistory(db: Db, now: Date = new Date()): Promis
         store: storeName(m),
         total: m.parsed ? formatShekel(m.parsed.total) : "",
         summary: MAIL_STATUS[m.status],
+        money: "",
       },
     })),
   ];
@@ -191,8 +302,12 @@ export type ReceiptDetail = {
   photo: string;
   /** The expense it created, "" when none. */
   expenseHref: string;
-  /** For emails: what happened to it. */
+  /** For emails: what happened to it. For photos: what happened to the money. */
   status: string;
+  /** A photo with no bank charge after 7 days: the page asks "להוסיף הוצאה?". */
+  orphan: boolean;
+  /** The photo receipt's id, for the buttons. "" for emails. */
+  id: string;
   groups: DetailGroup[];
 };
 
@@ -203,7 +318,8 @@ function savedText(iso: string, now: Date): string {
   return `${day} ${clockText(iso)}`;
 }
 
-function photoDetail(p: PhotoReceipt, now: Date): ReceiptDetail {
+function photoDetail(p: PhotoReceipt, tx: BankTransaction | undefined, now: Date): ReceiptDetail {
+  const money = photoMoney(p, tx, now);
   const named = (l: PhotoReceiptLine) => (l.itemName && l.itemName !== l.name ? `${l.name} (${l.itemName})` : l.name);
   const groups: DetailGroup[] = [
     { title: "חזרו למלאי", lines: p.lines.filter((l) => l.outcome === "restocked").map((l) => ({ name: named(l), text: `${l.from} ← ${l.to}` })) },
@@ -217,8 +333,10 @@ function photoDetail(p: PhotoReceipt, now: Date): ReceiptDetail {
     saved: `נשמרה ${savedText(p.savedAt, now)}`,
     total: formatShekel(p.total),
     photo: p.photo ? receiptPhotoUrl(p.id) : "",
-    expenseHref: p.expenseId ? `/expenses/${encodeURIComponent(p.expenseId)}` : "",
-    status: "",
+    expenseHref: money.expenseId ? `/expenses/${encodeURIComponent(money.expenseId)}` : "",
+    status: money.text,
+    orphan: money.orphan,
+    id: p.id,
     groups,
   };
 }
@@ -235,6 +353,8 @@ async function mailDetail(db: Db, m: Receipt, now: Date): Promise<ReceiptDetail>
     photo: "",
     expenseHref: "",
     status: MAIL_STATUS[m.status],
+    orphan: false,
+    id: "",
     groups: items.length === 0 ? [] : [{ title: "מה נקנה", lines: items.map((i) => ({ name: i.name, text: quantityText(i) })) }],
   };
 }
@@ -245,7 +365,9 @@ export async function loadReceiptDetail(db: Db, key: string, now: Date = new Dat
   if (!id) return undefined;
   if (key.startsWith("p-")) {
     const p = await repoOf(db).get(id);
-    return p && photoDetail(p, now);
+    if (!p) return undefined;
+    const tx = p.txId ? await db.repo<BankTransaction>(TX).get(p.txId) : undefined;
+    return photoDetail(p, tx, now);
   }
   if (key.startsWith("m-")) {
     const m = await db.repo<Receipt>("receipts").get(id);

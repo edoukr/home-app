@@ -204,7 +204,7 @@ describe("savePhotoReceipt", () => {
     await db.repo("inventory").update(rice.id, { state: "out" });
     const full = await stock("קמח", { amount: "5", want: "2" });
     const r = await savePhotoReceipt(db, review({ items: [...review().items, { name: "אורז", quantity: 1, unit: "", price: null }, { name: "קמח", quantity: 1, unit: "", price: null }] }), "dafna@example.com", "דפנה", NOW);
-    expect(r).toEqual({ ok: true, total: "123.45", restocked: 3, unknown: 1, receiptId: expect.any(String) });
+    expect(r).toEqual({ ok: true, total: "123.45", restocked: 3, unknown: 1, receiptId: expect.any(String), waiting: false });
 
     const expenses = await listMonthExpenses(db, "2026-03");
     expect(expenses).toHaveLength(1);
@@ -231,6 +231,20 @@ describe("savePhotoReceipt", () => {
     expect(restocks).toHaveLength(3);
     expect(new Set(restocks.map((e) => e.source))).toEqual(new Set(["קבלה"]));
     expect(events.find((e) => e.section === "expenses")?.source).toBe("קבלה");
+  });
+
+  it("with the bank connected: no expense, the receipt waits for the charge, and joins one that is already here", async () => {
+    const db = getDb();
+    await stock("במבה");
+    await db.repo("bank-transactions").set("t1", {
+      date: "2026-03-09", businessName: "שופרסל דיל רמת אביב", amount: 9900, categoryLabel: "", category: "מכולת", installment: "",
+      accountNickname: "", status: "pending", likelyDuplicate: false, expenseId: "", syncedAt: "",
+    });
+    const r = await savePhotoReceipt(db, review(), "a@b.c", "א", NOW, true);
+    expect(r).toMatchObject({ ok: true, restocked: 1, waiting: true });
+    expect(await listMonthExpenses(db, "2026-03")).toHaveLength(0);
+    const receipt = await db.repo<PhotoReceipt>(RECEIPTS).get((r as { receiptId: string }).receiptId);
+    expect(receipt).toMatchObject({ expenseId: "", txId: "t1" });
   });
 
   it("uses 'קבלה' as the note when no store was read", async () => {
@@ -272,4 +286,9 @@ describe("photoSavedText", () => {
     ["1234.00", 1, "נשמר: הוצאה של ₪1,234, פריט אחד חזר למלאי"],
     ["50.00", 0, "נשמר: הוצאה של ₪50"],
   ])("%s / %d", (total, restocked, text) => expect(photoSavedText({ total, restocked })).toBe(text));
+  it.each<[number, string]>([
+    [3, "נשמר: 3 פריטים חזרו למלאי. ההוצאה תיכנס עם החיוב מהבנק"],
+    [1, "נשמר: פריט אחד חזר למלאי. ההוצאה תיכנס עם החיוב מהבנק"],
+    [0, "נשמר. ההוצאה תיכנס עם החיוב מהבנק"],
+  ])("waiting for the bank, %d back in stock", (restocked, text) => expect(photoSavedText({ total: "50.00", restocked, waiting: true })).toBe(text));
 });

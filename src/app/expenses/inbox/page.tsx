@@ -11,6 +11,9 @@ import { todayIso } from "@/lib/expenses";
 import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
 import { riseupConfigured } from "@/lib/riseup";
 import { FlashToast } from "../flash-toast";
+import { listOrphanReceipts, photoNotesByTransaction } from "@/lib/receipt-history";
+import { OrphanButtons } from "@/app/inventory/receipts/orphan-buttons";
+import Link from "next/link";
 import { InboxList } from "./inbox-list";
 
 export default async function InboxPage() {
@@ -26,7 +29,8 @@ export default async function InboxPage() {
   const known = payers.map((p) => p.email);
   const choices = await loadBusinessChoices(getDb());
   const choiceOf = (key: string) => knownChoice(key, choices, known);
-  const rows = (await listPending(getDb())).map((tx) => toInboxRow(tx, today));
+  const [pending, notes, orphans] = await Promise.all([listPending(getDb()), photoNotesByTransaction(getDb()), listOrphanReceipts(getDb())]);
+  const rows = pending.map((tx) => ({ ...toInboxRow(tx, today), receipt: notes.get(tx.id) ?? "" }));
 
   const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;
   const flash = parseFlash(flashRaw);
@@ -38,6 +42,24 @@ export default async function InboxPage() {
       <header className="room-header" data-paint="ochre">
         <h1>לאישור מהבנק</h1>
       </header>
+
+      {orphans.length > 0 && (
+        <section className="orphans" id="receipts" aria-label="קבלות בלי חיוב מהבנק" data-testid="orphans">
+          <h2 className="inbox-day">קבלות בלי חיוב מהבנק</h2>
+          <ul className="inbox-list">
+            {orphans.map((o) => (
+              <li key={o.id} className="inbox-row" data-testid="orphan-row">
+                <div className="inbox-head">
+                  <Link href={o.href} className="inbox-business">{o.store}</Link>
+                  <strong className="expense-amount">{o.total}</strong>
+                </div>
+                <small>{o.date} · לא הגיע חיוב מהבנק תוך שבוע</small>
+                <OrphanButtons id={o.id} total={o.total} store={o.store} back="/expenses/inbox" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {rows.length === 0 ? (
         <div className="empty">

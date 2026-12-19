@@ -5,6 +5,7 @@ import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { loadReceiptDetail, receiptHref } from "@/lib/receipt-history";
+import { OrphanButtons } from "../orphan-buttons";
 
 /** One receipt: the photo, the expense it made and what each line did to the pantry. */
 export default async function ReceiptPage(props: PageProps<"/inventory/receipts/[key]">) {
@@ -28,6 +29,7 @@ export default async function ReceiptPage(props: PageProps<"/inventory/receipts/
         </span>
         <span>{receipt.saved}</span>
         {receipt.status && <span data-testid="receipt-status">{receipt.status}</span>}
+        {receipt.orphan && <OrphanButtons id={receipt.id} total={receipt.total} store={receipt.store} back={here} />}
         {receipt.expenseHref && (
           <Link href={withFrom(receipt.expenseHref, here)} className="text-button" data-testid="receipt-expense">
             להוצאה ←
