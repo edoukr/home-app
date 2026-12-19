@@ -1,5 +1,6 @@
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
+import { LineParts } from "../line-parts";
 import { notFound } from "next/navigation";
 import { deletedProjectName } from "@/lib/projects";
 import { connection } from "next/server";
@@ -7,7 +8,7 @@ import { getDb } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import {
   budgetPercent,
-  moneyLine,
+  moneyParts,
   countItems,
   DONE_STATUS,
   nextStage,
@@ -158,14 +159,14 @@ function Photos({ projectId, status, photos }: { projectId: string; status: (typ
 function MoneyLine({ budget, costs, items, finished }: { budget: number | null; costs: ProjectCost[]; items: ProjectItem[]; finished: boolean }) {
   const spent = spentTotal(costs, items);
   // Open items on a finished project will not be bought: no "still to buy".
-  const text = moneyLine(budget, spent, finished ? null : plannedTotal(items));
+  const parts = moneyParts(budget, spent, finished ? null : plannedTotal(items));
   const over = overBudget(budget, spent);
   return (
     <>
-      {text && (
+      {parts.length > 0 && (
         <p className="proj-total budget-line" data-testid="budget-text" data-over={over}>
-          {/* <bdi>: each amount keeps its own ₪ side inside the RTL sentence. */}
-          <strong>{text.split(/(₪[\d,.]+)/).map((part, i) => (i % 2 === 1 ? <bdi key={i}>{part}</bdi> : part))}</strong>
+          {/* Each part stays whole; each amount keeps its own ₪ side inside the RTL sentence. */}
+          <strong><LineParts parts={parts} amounts /></strong>
         </p>
       )}
       {budget !== null && (

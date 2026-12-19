@@ -340,6 +340,14 @@ export function spentTotal(typed: readonly Pick<ProjectCost, "amount">[], list: 
  * "" when there is nothing to show.
  */
 export function moneyLine(budget: number | null, spent: number, toBuy: number | null, short = false): string {
+  return moneyParts(budget, spent, toBuy, short).join(LINE_SEPARATOR);
+}
+
+/** Separator between the parts of a project line. */
+export const LINE_SEPARATOR = " · ";
+
+/** The parts of `moneyLine`. Each part is shown whole (never broken across lines). */
+export function moneyParts(budget: number | null, spent: number, toBuy: number | null, short = false): string[] {
   const parts: string[] = [];
   if (budget !== null) {
     parts.push(short ? `${formatShekel(spent)} / ${formatShekel(budget)}` : `שולם ${formatShekel(spent)} מתוך ${formatShekel(budget)}`);
@@ -347,7 +355,7 @@ export function moneyLine(budget: number | null, spent: number, toBuy: number | 
     parts.push(short ? formatShekel(spent) : `שולם ${formatShekel(spent)}`);
   }
   if (toBuy !== null) parts.push(short ? `עוד ${formatShekel(toBuy)}` : `עוד ${formatShekel(toBuy)} לקנות`);
-  return parts.join(" · ");
+  return parts;
 }
 
 /** True when costs pass the budget. */
@@ -604,16 +612,20 @@ export function droppedDatesText(dropped: readonly string[]): string {
 
 /** Card line: "הבא: X · 3 לקנות · ₪2,250 מתוך ₪2,500". Ideas: just the first task. Done: no "הבא". */
 export function cardLine(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent" | "planned">): string {
+  return cardParts(s).join(LINE_SEPARATOR);
+}
+
+/** The parts of `cardLine`. "הבא: ..." may wrap; every other part is short and stays whole. */
+export function cardParts(s: Pick<ProjectSummary, "project" | "counts" | "next" | "spent" | "planned">): string[] {
   const { project, counts, next, spent, planned } = s;
-  if (project.status === DONE_STATUS) return moneyLine(project.budget, spent, null, true);
+  if (project.status === DONE_STATUS) return moneyParts(project.budget, spent, null, true);
   const parts: string[] = [];
   if (next) parts.push(`הבא: ${next}`);
   if (project.status !== "רעיון") {
     if (counts.toBuy > 0) parts.push(`${counts.toBuy} לקנות`);
-    const money = moneyLine(project.budget, spent, planned, true);
-    if (money) parts.push(money);
+    parts.push(...moneyParts(project.budget, spent, planned, true));
   }
-  return parts.join(" · ");
+  return parts;
 }
 
 /** Projects saved before the timeline and budget have no `stageDates` or `budget`. */

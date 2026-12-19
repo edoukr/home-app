@@ -14,6 +14,7 @@ import {
   listProjectCosts,
   mergeStageDates,
   moneyLine,
+  moneyParts,
   overBudget,
   parseDisplayDate,
   pastText,
@@ -120,6 +121,7 @@ describe("money line", () => {
     [null, 0, null, false, ""],
   ] as const)("budget %s, spent %s, to buy %s, short %s -> %s", (budget, spent, toBuy, short, text) => {
     expect(moneyLine(budget, spent, toBuy, short)).toBe(text);
+    expect(moneyParts(budget, spent, toBuy, short).join(" · ")).toBe(text);
   });
   it("totals costs", () => {
     expect(costTotal([{ amount: 100 }, { amount: 250 }])).toBe(350);
