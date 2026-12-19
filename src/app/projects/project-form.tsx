@@ -43,7 +43,7 @@ export function ProjectForm({
 
   return (
     // A new `version` (someone else saved first) remounts the form with their values.
-    <form ref={formRef} action={action} className="expense-form" key={v.version}>
+    <form ref={formRef} action={action} className="expense-form proj-form" key={v.version}>
       {e.version && <p ref={noteRef} tabIndex={-1} className="field-error" role="alert" data-testid="stale-note">{e.version}</p>}
       {id && <input type="hidden" name="id" value={id} />}
       {id && FIELDS.map((k) => <input key={k} type="hidden" name={`base_${k}`} defaultValue={v[`base_${k}`] ?? initial[k] ?? ""} />)}

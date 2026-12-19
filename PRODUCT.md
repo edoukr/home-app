@@ -121,6 +121,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   **Payer name on expense rows stays** (Edo, 2026-12-16, #1020, option C): the small line under an expense keeps the payer's first name next to the category ("Test · מכולת"). This is Edo's decision and an exception to rule 4 for expense rows only; nothing else shows "paid by" (no "מי שילם" section, no per-person totals). Do not propose removing it again.
 - **מטבח** (sage): pantry, shopping list, meals.
 - **שירות** (rose): chores, home projects, house book. Chores are the house's, not a person's (rules 1-3).
+- **Project cards in שירות's paint** (Edo, 2026-12-19, #1250, option A): on /projects every card is paper with a 1.5px ink
+  wall, never another room's paint (no sky, ochre or sage). A project in work has a 6px rose edge at the inline-start; an
+  idea and a finished one have none (finished text is ink-soft). A card with only a name is a 56px row; with a second line
+  or a bar it is taller. The progress bar is an ink fill on a soft ink track. The picked status chip on the project form is rose.
 - **Project money: one line** (Edo, 2026-12-17, #704, option A): each project shows its money once. On the page, under the
   status line: "שולם ₪6,140 מתוך ₪5,000 · עוד ₪1,340 לקנות" (rose bar when over; without a budget "שולם ₪6,140 · עוד ₪1,340 לקנות"),
   then the bar. On the card: "₪6,140 / ₪5,000 · עוד ₪1,340". "עוד … לקנות" is the priced open to-buy items; a finished project
