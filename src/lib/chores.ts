@@ -1,7 +1,8 @@
 import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
 import type { Db, Doc } from "@/lib/db";
 import { shiftDay } from "@/lib/dates";
-import { deleteExpense, todayIso } from "@/lib/expenses";
+import { deleteExpense, parseExpense, restoreExpense, todayIso, type Expense } from "@/lib/expenses";
+import { formatShekel } from "@/lib/expense-month";
 
 export const EFFORTS = ["tiny", "small", "heavy"] as const;
 export type Effort = (typeof EFFORTS)[number];
@@ -745,16 +746,74 @@ export async function undoDone(db: Db, id: string, logId: string, previous: numb
  * or to null. A chore that was done again later keeps its newer time. Returns false when the log is gone.
  */
 export async function undoLog(db: Db, logId: string, actor = ""): Promise<boolean> {
+  return (await undoLogFull(db, logId, actor)) !== undefined;
+}
+
+/** What an undone log took away: the log itself and the expenses it had made. */
+export type UndoneLog = { log: ChoreLog; expenses: Expense[] };
+
+/** The toast after an undo that removed money: "הזמנת סופר בוטלה · נמחקה הוצאה ₪412.30". Undefined when no money was removed. */
+export function undoneText(name: string, expenses: Expense[]): string | undefined {
+  if (expenses.length === 0) return undefined;
+  const total = formatShekel(expenses.reduce((sum, e) => sum + e.amount, 0));
+  const what = expenses.length === 1 ? "נמחקה הוצאה" : `נמחקו ${expenses.length} הוצאות`;
+  return `${name} בוטלה · ${what} ${total}`;
+}
+
+/** A log read back from untrusted input (the undo toast). Undefined when anything is off. */
+function parseLog(value: unknown): ChoreLog | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { id, choreId, doneAt, by, card, previous, expenseIds } = value as Record<string, unknown>;
+  const okId = (v: unknown): v is string => typeof v === "string" && v !== "" && !v.includes("/");
+  if (!okId(id) || !okId(choreId)) return undefined;
+  if (typeof doneAt !== "number" || !Number.isFinite(doneAt)) return undefined;
+  if (typeof by !== "string" || typeof card !== "boolean") return undefined;
+  if (previous !== undefined && previous !== null && (typeof previous !== "number" || !Number.isFinite(previous))) return undefined;
+  if (expenseIds !== undefined && (!Array.isArray(expenseIds) || !expenseIds.every(okId))) return undefined;
+  return {
+    id,
+    choreId,
+    doneAt,
+    by,
+    card,
+    ...(previous !== undefined ? { previous } : {}),
+    ...(expenseIds !== undefined ? { expenseIds } : {}),
+  };
+}
+
+/** Undo of an undo: the log and its expenses come back under the same ids. False when the input is bad or the log is back already. */
+export async function restoreLog(db: Db, value: unknown, actor = ""): Promise<boolean> {
+  if (typeof value !== "object" || value === null) return false;
+  const { log: rawLog, expenses: rawExpenses } = value as { log?: unknown; expenses?: unknown };
+  const log = parseLog(rawLog);
+  if (!log || !Array.isArray(rawExpenses) || !rawExpenses.every((e) => parseExpense(e))) return false;
+  if (await logRepo(db).get(log.id)) return false;
+  for (const expense of rawExpenses) await restoreExpense(db, expense, actor);
+  const { id, ...data } = log;
+  await logRepo(db).set(id, data);
+  const chore = await choreRepo(db).mutate(log.choreId, (c) =>
+    c.lastDoneAt === null || c.lastDoneAt < log.doneAt ? { lastDoneAt: log.doneAt } : undefined,
+  );
+  if (chore) await logEvent(db, actor, "done", choreEntity(chore));
+  return true;
+}
+
+/** Like `undoLog`, but says what was removed, so the screen can say it and bring it back. Undefined when the log is gone. */
+export async function undoLogFull(db: Db, logId: string, actor = ""): Promise<UndoneLog | undefined> {
   const entry = await logRepo(db).get(logId);
-  if (!entry) return false;
+  if (!entry) return undefined;
   await logRepo(db).delete(logId);
-  for (const expenseId of entry.expenseIds ?? []) await deleteExpense(db, expenseId, actor);
+  const expenses: Expense[] = [];
+  for (const expenseId of entry.expenseIds ?? []) {
+    const gone = await deleteExpense(db, expenseId, actor);
+    if (gone) expenses.push(gone);
+  }
   const rest = await logRepo(db).list({ where: [{ field: "choreId", op: "==", value: entry.choreId }] });
   const times = [...rest.map((l) => l.doneAt), ...(typeof entry.previous === "number" ? [entry.previous] : [])];
   const restored = times.length > 0 ? Math.max(...times) : null;
   const chore = await choreRepo(db).mutate(entry.choreId, (c) => (c.lastDoneAt === entry.doneAt ? { lastDoneAt: restored } : undefined));
   if (chore) await logEvent(db, actor, "undone", choreEntity(chore));
-  return true;
+  return { log: entry, expenses };
 }
 
 /**
