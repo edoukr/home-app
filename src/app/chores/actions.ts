@@ -47,11 +47,11 @@ function revalidateChores() {
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
 /** Tap = done. Returns what the toast needs to undo it. */
-export async function doneAction(id: string): Promise<DoneState> {
+export async function doneAction(id: string, card = false): Promise<DoneState> {
   const by = await email();
   if (!by) return null;
   const meal = parseCardId(id);
-  const result: DoneResult | undefined = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by);
+  const result: DoneResult | undefined = meal ? await tickTask(getDb(), meal.mealId, meal.taskId, by) : await markDone(getDb(), id, by, undefined, card === true);
   revalidateChores();
   if (!result) return null;
   if (result.by && result.by !== by) return { logId: result.logId, previous: result.previous, already: true };

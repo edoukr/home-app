@@ -455,8 +455,8 @@ describe("storage", () => {
   it("unticks today's tap later, back to when it was done before", async () => {
     const db = getDb();
     const first = (await loadChores(db, NOW)).today.cards[0].chore;
-    await markDone(db, first.id, "a@x.com", NOW);
-    // An old duplicate (from before taps were once per day) is still handled.
+    // Old logs (random ids, two on one day, from before taps were once per day) are still handled.
+    await db.repo<ChoreLog>("chore-log").create({ choreId: first.id, doneAt: NOW, by: "a@x.com", card: false, previous: first.lastDoneAt });
     await db.repo<ChoreLog>("chore-log").create({ choreId: first.id, doneAt: NOW + 1000, by: "b@x.com", card: false, previous: NOW });
     await db.repo<Chore>("chores").update(first.id, { lastDoneAt: NOW + 1000 });
     // The latest tap goes first.

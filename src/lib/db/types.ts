@@ -20,6 +20,8 @@ export interface Repo<T extends Doc> {
   create(data: Omit<T, "id">): Promise<T>;
   /** Create or replace the document with this id. */
   set(id: string, data: Omit<T, "id">): Promise<void>;
+  /** Create the document with this id only if it does not exist. Returns false when it already does. */
+  insert(id: string, data: Omit<T, "id">): Promise<boolean>;
   update(id: string, patch: Partial<Omit<T, "id">>): Promise<void>;
   delete(id: string): Promise<void>;
   /**

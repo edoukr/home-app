@@ -28,6 +28,15 @@ export function createFirestoreDb(
         async set(id, data) {
           await col.doc(id).set(data);
         },
+        async insert(id, data) {
+          try {
+            await col.doc(id).create(data);
+            return true;
+          } catch (e) {
+            if ((e as { code?: number }).code === 6) return false; // ALREADY_EXISTS
+            throw e;
+          }
+        },
         async update(id, patch) {
           await col.doc(id).update(patch);
         },

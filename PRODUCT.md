@@ -257,6 +257,12 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   the plan as a JSON string). Tests and e2e use a made-up house. Without a plan there is no map.
   The app sends the per-light scene calls itself (it does not run Home Assistant scripts).
 
+## One chore log per chore per day (Edo, 2026-12-19, #1318, option A)
+A chore's log for a day has a fixed id, `<choreId>_<YYYY-MM-DD>` (Jerusalem day). "Already done today?" is one read by id,
+and two phones tapping at once cannot write two logs for one day. The phone says whether the tap was on a card.
+Nothing changes on screen; ticking and "בטל" are faster and read less. Old logs with random ids are still read
+(for days up to 2026-12-21).
+
 ## Movies and series (Edo, 2026-12-12, #807)
 - Page `/media`, "סרטים וסדרות", opened from the "⋯" sheet of בית חכם (2026-12-12), not a tab or button. Search (TMDB, Hebrew titles first), ask with
   "לבקש", and follow each request: ממתין למחשב בבית, מחפש, יורד · N%, מוכן לצפייה, לא הצליח.
