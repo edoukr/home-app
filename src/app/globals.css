@@ -1469,7 +1469,7 @@ details.sync-details > summary { flex-wrap: wrap; }
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--paper);
   border-top: var(--wall) solid var(--ink);
   padding-bottom: env(safe-area-inset-bottom);

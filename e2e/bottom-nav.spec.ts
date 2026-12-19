@@ -21,6 +21,9 @@ test("bar is on every room, tabs are 44px+, and the current room is marked", asy
     await page.goto(path);
     await expect(nav).toBeVisible();
     await expect(nav.getByRole("link")).toHaveCount(5);
+    // The five cells must not push the page wider than the screen.
+    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+    expect(widths.scroll).toBe(widths.client);
     for (const link of await nav.getByRole("link").all()) {
       const box = (await link.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
