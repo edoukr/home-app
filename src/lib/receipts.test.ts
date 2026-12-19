@@ -8,6 +8,8 @@ import {
   findTransaction,
   listReceipts,
   matchReceipts,
+  normalizeUnit,
+  readModelReceipt,
   orphanReceipts,
   parseReceipt,
   type ReceiptModel,
@@ -61,6 +63,66 @@ describe("validateParsed", () => {
   ];
   it.each(bad)("rejects %s", (_n, raw) => {
     expect(validateParsed(raw)).toBeUndefined();
+  });
+});
+
+describe("normalizeUnit", () => {
+  it.each<[unknown, string]>([
+    ['ק"ג', "ק״ג"],
+    ["ק״ג", "ק״ג"],
+    ["קג", "ק״ג"],
+    ["KG", "ק״ג"],
+    ["גר'", "גרם"],
+    ["גרם", "גרם"],
+    ["ל'", "ליטר"],
+    ['מ"ל', "מ״ל"],
+    ["יחידות", "יח׳"],
+    ["יח'", "יח׳"],
+    ["קופסה", ""],
+    ["", ""],
+    [3, ""],
+  ])("%j -> %j", (raw, unit) => expect(normalizeUnit(raw)).toBe(unit));
+});
+
+describe("readModelReceipt", () => {
+  it("keeps a receipt whose lines need fixing: units, a credit line, extra keys, shekels", () => {
+    const raw = {
+      store: "עץ השדה",
+      date: "2026-12-02",
+      total: 286.9,
+      items: [
+        { name: "קולורבי", quantity: 0.88, unit: 'ק"ג', price: 1144, code: "ce-894120" },
+        { name: "קרדיט ללקוח", quantity: 1, unit: "", price: -300 },
+        { name: "גינגר", quantity: "250", unit: "גר", price: 15.5 },
+        { name: "", quantity: 1, unit: "", price: 100 },
+        { name: "ביצים", quantity: 0, unit: "", price: null },
+        { name: "בצל ירוק", quantity: 1, unit: "קופסה" },
+        "junk",
+      ],
+    };
+    expect(readModelReceipt(raw)).toEqual({
+      store: "עץ השדה",
+      date: "2026-12-02",
+      total: 28690,
+      items: [
+        { name: "קולורבי", quantity: 0.88, unit: "ק״ג", price: 1144 },
+        { name: "גינגר", quantity: 250, unit: "גרם", price: 1550 },
+        { name: "בצל ירוק", quantity: 1, unit: "", price: null },
+      ],
+    });
+  });
+  it("no store reads as empty, no items is fine, a string total in agorot works", () => {
+    expect(readModelReceipt({ date: "2026-12-02", total: "15000" })).toEqual({ store: "", date: "2026-12-02", total: 15000, items: [] });
+  });
+  it.each<[string, unknown]>([
+    ["not an object", "x"],
+    ["no total", { store: "a", date: "2026-12-02", items: [] }],
+    ["bad total", { store: "a", date: "2026-12-02", total: "abc", items: [] }],
+    ["bad date", { store: "a", date: "02/12/2026", total: 100, items: [] }],
+  ])("still refuses %s", (_, raw) => expect(readModelReceipt(raw)).toBeUndefined());
+  it("keeps at most 100 lines", () => {
+    const items = Array.from({ length: 120 }, (_, i) => ({ name: `פריט ${i}`, quantity: 1, unit: "", price: null }));
+    expect(readModelReceipt({ store: "a", date: "2026-12-02", total: 100, items })?.items).toHaveLength(100);
   });
 });
 
@@ -160,6 +222,26 @@ describe("processReceipts", () => {
     await send("1");
     expect(await processReceipts(db, async () => ({ bad: 1 }))).toMatchObject({ failed: 1 });
     expect((await listReceipts(db))[0].status).toBe("failed");
+  });
+  it("reads a failed email once more: it may read now, else it stays failed for good", async () => {
+    const { db, send } = await setup();
+    await send("1");
+    await send("2");
+    await processReceipts(db, async () => ({ bad: 1 }));
+    // The next run reads both again: one reads now, the other fails again and is not tried a third time.
+    let calls = 0;
+    const result = await processReceipts(db, async (_p, text) => {
+      calls++;
+      return text.includes("1") ? good : { bad: 1 };
+    });
+    expect(calls).toBe(2);
+    expect(result).toMatchObject({ parsed: 1, failed: 1 });
+    const byText = Object.fromEntries((await listReceipts(db)).map((r) => [r.text, r]));
+    expect(byText["body 1"]).toMatchObject({ status: "parsed" });
+    expect(byText["body 2"]).toMatchObject({ status: "failed", retried: true });
+    const model = vi.fn<ReceiptModel>(async () => good);
+    await processReceipts(db, model);
+    expect(model).not.toHaveBeenCalled();
   });
   it("does nothing without a model", async () => {
     const { db, send } = await setup();
