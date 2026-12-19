@@ -118,7 +118,8 @@ export const ERRORS = {
   budgetTooBig: "הסכום גדול מדי, המקסימום הוא ₪1,000,000",
   dates: "התאריך צריך להיות בצורה יום/חודש/שנה, למשל 03/12/2026",
   datesOrder: "תאריך של שלב לא יכול להיות לפני התאריך של השלב הקודם",
-  stale: "מישהו שמר את הפרויקט לפניכם. מה שהקלדתם נשאר, בדקו ולחצו שמירה שוב",
+  stale: "מישהו שמר לפניכם. בדקו ולחצו שמירה",
+  staleHead: "מישהו שמר לפניכם",
   /** No digits: an example date reads like a date that was saved. */
   datePlaceholder: "יום/חודש/שנה",
   costText: `צריך תיאור (עד ${MAX_ITEM_LENGTH} תווים)`,
@@ -288,8 +289,9 @@ export function mergeStale(
 
 /** The "someone saved first" message with the names of the fields they changed, and the ones we both changed. */
 export function staleMessage(changed: readonly string[], conflicts: readonly string[] = []): string {
-  const head = changed.length === 0 ? ERRORS.stale : `${ERRORS.stale}. שונה: ${changed.join(", ")}`;
-  return conflicts.length === 0 ? head : `${head}. שניכם שניתם: ${conflicts.join(", ")}. השארנו את מה שכתבתם, לחצו שמירה שוב`;
+  if (changed.length === 0) return ERRORS.stale;
+  const kept = conflicts.length === 0 ? "" : ` השארנו את מה שכתבתם: ${conflicts.join(", ")}.`;
+  return `${ERRORS.staleHead}: ${changed.join(", ")}.${kept} בדקו ולחצו שמירה`;
 }
 
 /** Stages after `status` that have a date: the dates a move back to `status` drops. */
