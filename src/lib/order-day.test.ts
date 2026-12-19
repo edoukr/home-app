@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getChore, loadChores, ORDER_ID, undoToday } from "@/lib/chores";
 import { getDb, resetDb } from "@/lib/db";
-import { listMonthExpenses } from "@/lib/expenses";
+import { ERRORS as EXPENSE_ERRORS, listMonthExpenses } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
 import { amountLabel, loadOrder, orderText, saveOrder } from "@/lib/order-day";
 import { addProject, addProjectItem } from "@/lib/projects";
-import { addToShopping } from "@/lib/shopping";
+import { addToShopping, ERRORS } from "@/lib/shopping";
 import { addStore } from "@/lib/stores";
 
 beforeEach(() => {
@@ -117,6 +117,13 @@ describe("saveOrder", () => {
     expect(r).toEqual({ ok: false, errors: { [stores[1].storeId]: expect.any(String) } });
     expect(await month()).toHaveLength(0);
     expect((await getChore(db, ORDER_ID))!.lastDoneAt).toBeNull();
+  });
+
+  it.each(["99999999", "1000000.01", "99999999999"])("says too big for %s, not the format message", async (big) => {
+    const db = await setup();
+    const { stores } = await loadOrder(db);
+    const r = await saveOrder(db, ORDER_ID, "a@x.com", { [stores[0].storeId]: big, [stores[1].storeId]: "abc" }, MONDAY);
+    expect(r).toEqual({ ok: false, errors: { [stores[0].storeId]: EXPENSE_ERRORS.amountTooBig, [stores[1].storeId]: ERRORS.amount } });
   });
 
   it("only works for the order chore", async () => {

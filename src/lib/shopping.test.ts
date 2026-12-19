@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
-import type { Expense } from "@/lib/expenses";
+import { ERRORS as EXPENSE_ERRORS, type Expense } from "@/lib/expenses";
 import { addItem, getItem, type Item } from "@/lib/inventory";
 import { addProject, addProjectItem, deleteProject, listProjectItems } from "@/lib/projects";
 import { addStore } from "@/lib/stores";
@@ -492,6 +492,9 @@ describe("storage", () => {
     await setLineChecked(s.db, `i:${s.milk.id}`, true);
     expect(await finishShopping(s.db, { storeId: s.shop.id, amount: "abc", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.amount });
     expect(await finishShopping(s.db, { storeId: s.shop.id, amount: "0", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.amount });
+    for (const big of ["99999999", "1000000.01", "99999999999"]) {
+      expect(await finishShopping(s.db, { storeId: s.shop.id, amount: big, paidBy: "a" })).toEqual({ ok: false, error: EXPENSE_ERRORS.amountTooBig });
+    }
     expect((await getItem(s.db, s.milk.id))?.amount).toBe(0);
     expect(await finishShopping(s.db, { storeId: "", amount: "", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.nothing });
     expect(await finishShopping(s.db, { storeId: "nope", amount: "", paidBy: "a" })).toEqual({ ok: false, error: ERRORS.nothing });
