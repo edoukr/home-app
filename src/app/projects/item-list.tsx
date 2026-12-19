@@ -211,8 +211,10 @@ function ItemList({ items, stores = [], defaultStore, foldDone = false, onDelete
   }
   const sorted = sortItemsStable(items, seen);
   // Tasks that were already done when the page loaded fold away; a task ticked just now stays where it is.
-  const folded = foldDone ? sorted.filter((i) => seen.get(i.id)) : [];
-  const open = foldDone ? sorted.filter((i) => !seen.get(i.id)) : sorted;
+  // A folded task that is open again (unticked, saved) leaves the fold on the next render.
+  const isFolded = (i: ItemRowData) => foldDone && !!seen.get(i.id) && i.done;
+  const folded = sorted.filter(isFolded);
+  const open = sorted.filter((i) => !isFolded(i));
   const rows = (list: ItemRowData[]) => list.map((i) => <Row key={i.id} item={i} stores={stores} defaultStore={defaultStore} onDelete={onDelete} onDeleteError={onDeleteError} />);
   return (
     <>
