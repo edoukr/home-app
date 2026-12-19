@@ -13,12 +13,12 @@ export function PauseForm({ initial, editing }: { initial: { from: string; to: s
     <form action={action} className="expense-form">
       <label className="field">
         <span>מתי יוצאים</span>
-        <input name="from" defaultValue={v.from} inputMode="numeric" placeholder="11/12/2026" autoComplete="off" aria-invalid={!!e.from} />
+        <input name="from" defaultValue={v.from} inputMode="numeric" placeholder="יום/חודש/שנה" autoComplete="off" aria-invalid={!!e.from} />
         {e.from && <small className="field-error" role="alert">{e.from}</small>}
       </label>
       <label className="field">
         <span>מתי חוזרים (היום האחרון בחוץ)</span>
-        <input name="to" defaultValue={v.to} inputMode="numeric" placeholder="18/12/2026" autoComplete="off" aria-invalid={!!e.to} />
+        <input name="to" defaultValue={v.to} inputMode="numeric" placeholder="יום/חודש/שנה" autoComplete="off" aria-invalid={!!e.to} />
         {e.to && <small className="field-error" role="alert">{e.to}</small>}
       </label>
       <button className="button" type="submit" disabled={pending}>

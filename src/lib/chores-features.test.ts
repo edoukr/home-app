@@ -171,6 +171,9 @@ describe("pause", () => {
     expect(validatePause({ from: "01/11/2026", to: "16/12/2026" }, today)).toMatchObject({ ok: true, pause: { from: today } });
     expect(validatePause({ from: "x", to: "" }, today)).toEqual({ ok: false, errors: { from: PAUSE_ERRORS.from, to: PAUSE_ERRORS.to } });
     expect(validatePause({}, today)).toMatchObject({ ok: false });
+    // No fixed example date: it goes stale and then fails its own validation.
+    expect(PAUSE_ERRORS.from).not.toMatch(/\d/);
+    expect(PAUSE_ERRORS.to).not.toMatch(/\d/);
     expect(validatePause({ from: "10/12/2026", to: "01/12/2026" }, today)).toEqual({ ok: false, errors: { to: PAUSE_ERRORS.past } });
     expect(validatePause({ from: "10/12/2026", to: "09/12/2026" }, today)).toEqual({ ok: false, errors: { to: PAUSE_ERRORS.order } });
     expect(validatePause({ from: "10/12/2026", to: "10/12/2028" }, today)).toEqual({ ok: false, errors: { to: PAUSE_ERRORS.long } });
