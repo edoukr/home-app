@@ -74,7 +74,7 @@ export function buildMeasures(input: MeasureInput, now: Date): WeekMeasures[] {
     const auto = week.filter((e) => e.source === "riseup" || e.source === "gmail").length;
     return {
       start,
-      label: `שבוע מ-${formatDate(start)}`,
+      label: `שבוע מ־${formatDate(start)}`,
       opens,
       expenses: { total: week.length, auto, percent: week.length ? Math.round((auto / week.length) * 100) : null },
       adds: { count: times.length, medianMs: median(times) },
