@@ -875,6 +875,8 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .receipt-line { display: flex; gap: 12px; align-items: baseline; min-height: 44px; padding: 6px 0; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
 .receipt-line > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .receipt-line-amount { color: var(--ink-soft); white-space: nowrap; }
+.orphan-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.orphan-buttons .button { width: auto; }
 .receipt-photo-full { display: block; inline-size: 100%; block-size: auto; margin: 16px 0 24px; border-radius: 12px; }
 .history-row { min-height: 44px; display: flex; align-items: center; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
 .info-list { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; }

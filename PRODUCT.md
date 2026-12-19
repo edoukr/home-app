@@ -344,6 +344,14 @@ Nothing changes on screen; ticking and "בטל" are faster and read less. Old lo
 - What a receipt photo changes is logged with the source "קבלה" (the pantry restocks and the expense), not "ידני".
   The expenses list in ניהול → פעולות can filter by it.
 - Receipts saved before this have no record (no backfill).
+- **A receipt photo waits for the bank charge** (Edo, 2026-12-19): with the bank connected (RiseUp), saving a receipt photo
+  makes no expense. The receipt joins the bank charge from the same store within 3 days (the charge can be lower, down
+  to half, for a discount or club cashback), and the bank amount wins: the bank inbox row shows "קבלה מצולמת ₪X · הנחה ₪Y",
+  and approving it makes the expense. After "שמירה": "ההוצאה תיכנס עם החיוב מהבנק". When no charge came 7 days after the
+  purchase date, the app asks: a strip on משרד ("קבלה אחת בלי חיוב מהבנק"), a section at the top of the bank inbox and
+  the receipt's page, each with "להוסיף הוצאה של ₪X" (an expense of the receipt total) and "לא צריך". The receipts page
+  shows what happened to the money (מחכה לחיוב מהבנק, מחכה לאישור בתיבת הבנק, חויב בבנק, נוספה כהוצאה, בלי הוצאה).
+  Without a bank connection the expense is made at once, as before.
 
 ## Project stage button (Edo, 2026-12-17, #703, option A)
 - The closed "סיימנו" button looks exactly like "התחלנו": dark, full width, centered label, no frame,
