@@ -125,3 +125,19 @@ test("expense: back after saving goes to home, not the month screen again", asyn
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("store: save and back stay in the app when the tab came from another site", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/stores");
+  // Leave the app in the same tab, then open the form directly (bookmark / typed address).
+  await page.goto("about:blank");
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם").first().fill(`חנות ${Date.now()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+
+  await page.goto("about:blank");
+  await page.goto("/settings/stores/new");
+  await page.getByRole("link", { name: /→/ }).first().click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+});
