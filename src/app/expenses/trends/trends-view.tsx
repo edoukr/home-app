@@ -1,10 +1,11 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
-import { categoryHref, monthTitle } from "@/lib/expense-month";
-import { PERIODS, PERIOD_LABELS, trendsFor, type Period, type TrendExpense } from "@/lib/expense-trends";
+import { useSearchParams } from "next/navigation";
+import { categoryHref, monthTitle, parseMonth } from "@/lib/expense-month";
+import { PERIODS, PERIOD_LABELS, parsePeriod, trendsFor, type Period, type TrendExpense } from "@/lib/expense-trends";
 
 /**
  * The trends screen. The server loads 24 months once; switching period or month happens here,
@@ -13,11 +14,12 @@ import { PERIODS, PERIOD_LABELS, trendsFor, type Period, type TrendExpense } fro
 export function TrendsView(props: {
   expenses: TrendExpense[];
   today: string;
-  initialPeriod: Period;
-  initialSelected?: string;
 }) {
-  const [period, setPeriod] = useState(props.initialPeriod);
-  const [selected, setSelected] = useState(props.initialSelected);
+  // The URL is the state. Next keeps useSearchParams in sync with history.replaceState, and on
+  // back it holds the URL the user left, not the props of the first render.
+  const params = useSearchParams();
+  const period = parsePeriod(params.get("period") ?? undefined);
+  const selected = parseMonth(params.get("sel") ?? undefined);
   const view = useMemo(
     () => trendsFor(props.expenses, period, props.today, selected),
     [props.expenses, period, props.today, selected],
@@ -26,8 +28,6 @@ export function TrendsView(props: {
   const thisMonth = props.today.slice(0, 7);
 
   function go(nextPeriod: Period, nextSelected: string | undefined) {
-    setPeriod(nextPeriod);
-    setSelected(nextSelected);
     const query = `?period=${nextPeriod}${nextSelected ? `&sel=${nextSelected}` : ""}`;
     window.history.replaceState(null, "", `/expenses/trends${query}`);
   }
