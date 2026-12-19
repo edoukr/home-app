@@ -93,7 +93,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(card).not.toContainText("צפוי");
   await expect(card).toContainText("2 לקנות");
   await expect(card).toContainText("לקדוח");
-  await expect(card).toContainText("1 מתוך 2");
+  await expect(card).not.toContainText("מתוך");
   await shot(page, "projects-cards");
 
   // Projects are a tab of שירות now.

@@ -481,11 +481,6 @@ export function taskProgress(items: readonly ProjectItem[]): Progress {
   return { done: tasks.filter((i) => i.done).length, total: tasks.length };
 }
 
-/** "2 מתוך 5", or "" when there are no tasks. */
-export function progressText(p: Progress): string {
-  return p.total === 0 ? "" : `${p.done} מתוך ${p.total}`;
-}
-
 /** Oldest open task text, or undefined. */
 export function nextTask(items: readonly ProjectItem[]): string | undefined {
   return sortItems(items.filter((i) => i.kind === "task" && !i.done))[0]?.text;

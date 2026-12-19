@@ -31,7 +31,6 @@ import {
   loadProjectSummaries,
   nextTask,
   nextTaskText,
-  progressText,
   taskProgress,
   setItemDone,
   sortItems,
@@ -263,10 +262,6 @@ describe("progress", () => {
   it("counts tasks only", () => {
     expect(taskProgress(all)).toEqual({ done: 1, total: 3 });
     expect(taskProgress([])).toEqual({ done: 0, total: 0 });
-  });
-  it("writes the text", () => {
-    expect(progressText({ done: 1, total: 3 })).toBe("1 מתוך 3");
-    expect(progressText({ done: 0, total: 0 })).toBe("");
   });
   it("finds the oldest open task", () => {
     expect(nextTask(all)).toBe("א");
