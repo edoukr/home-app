@@ -7,7 +7,7 @@ import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
 import { ToastKeeper } from "./toast-keeper";
-import { cardLine, deletedProjectName, loadProjectSummaries, progressText, type ProjectSummary } from "@/lib/projects";
+import { cardLine, deletedProjectName, loadProjectSummaries, type ProjectSummary } from "@/lib/projects";
 
 function Card({ s }: { s: ProjectSummary }) {
   const { project, progress } = s;
@@ -22,7 +22,6 @@ function Card({ s }: { s: ProjectSummary }) {
         {full && progress.total > 0 && (
           <span className="proj-progress">
             <span className="proj-bar" aria-hidden="true"><span style={{ inlineSize: `${pct}%` }} /></span>
-            <small>{progressText(progress)}</small>
           </span>
         )}
       </Link>

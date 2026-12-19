@@ -746,7 +746,6 @@ fieldset.field > .field { margin-top: 8px; }
 .proj-progress { display: flex; align-items: center; gap: 10px; }
 .proj-bar { flex: 1; block-size: 8px; background: rgb(255 255 255 / 0.55); border-radius: 4px; overflow: hidden; }
 .proj-bar > span { display: block; block-size: 100%; background: var(--on-paint); }
-.proj-progress small { font-size: 0.9rem; font-weight: 700; }
 .proj-status {
   align-self: flex-start;
   font-size: 0.85rem;
