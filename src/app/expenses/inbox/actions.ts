@@ -28,12 +28,15 @@ export async function approveAction(formData: FormData) {
   const db = getDb();
   const paidBy = resolvePayer(email, String(formData.get("paidBy") ?? ""), await loadOtherUsers(db, email));
   const id = String(formData.get("id") ?? "");
+  const date = (await getTransaction(db, id))?.date;
+  let flash;
   if ((await approveTransaction(db, id, paidBy, String(formData.get("category") ?? ""))) === "ok") {
     await rememberPayer(db, id, paidBy);
     await rememberBusiness(db, id, String(formData.get("category") ?? ""), paidBy);
-    await setFlash(approvedFlash(1, [], todayIso(new Date())));
+    flash = approvedFlash(1, date ? [date] : [], todayIso(new Date()));
+    await setFlash(flash);
   }
-  done();
+  done(approvedLanding(flash, (await listPending(db)).length));
 }
 
 export async function ignoreAction(formData: FormData) {
