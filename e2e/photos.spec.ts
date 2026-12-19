@@ -59,6 +59,10 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   const work = page.getByTestId("photos-בעבודה");
   await expect(idea).toHaveCount(0);
   await expect(page.getByLabel(/הוספת תמונה/)).toHaveCount(1);
+  // A real button: solid ink with a key edge, not a dashed outline.
+  const addButton = page.locator("label.photo-add-button");
+  await expect(addButton).toHaveCSS("border-block-end-width", "4px");
+  await expect(addButton).toHaveCSS("border-block-end-style", "solid");
 
   await page.getByLabel("הוספת תמונה: רעיון").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png(2400, 1200, 40) });
   const first = idea.getByRole("img", { name: "רעיון: תמונה 1" });

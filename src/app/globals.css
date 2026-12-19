@@ -1382,17 +1382,8 @@ details.sync-details > summary { flex-wrap: wrap; }
   justify-content: center;
   gap: 16px;
 }
-.photo-add-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 18px;
-  font-weight: 700;
-  color: var(--ink);
-  border: 1px dashed var(--ink-soft);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
+/* Looks like .button (ink wall, key edge, sinks when pressed); only the width differs. */
+.photo-add-button { position: relative; width: auto; }
 .photo-add-button input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 .photo-add-button:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .photo-add-button[aria-disabled="true"] { opacity: 0.6; }
