@@ -90,6 +90,11 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await page.goto("/projects");
   const card = page.getByRole("link", { name }).first();
   await expect(card.getByTestId("card-line")).toContainText("₪120 · עוד ₪15.50");
+  // Money parts never break inside: each is one non-wrapping span.
+  for (const part of await card.getByTestId("line-part").all()) {
+    if (!(await part.textContent())?.includes("₪")) continue;
+    await expect(part).toHaveCSS("white-space", "nowrap");
+  }
   await expect(card).not.toContainText("צפוי");
   await expect(card).toContainText("2 לקנות");
   await expect(card).toContainText("לקדוח");

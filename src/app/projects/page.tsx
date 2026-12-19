@@ -7,18 +7,19 @@ import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { DeletedToast } from "./deleted-toast";
 import { ToastKeeper } from "./toast-keeper";
-import { cardLine, deletedProjectName, loadProjectSummaries, type ProjectSummary } from "@/lib/projects";
+import { LineParts } from "./line-parts";
+import { cardParts, deletedProjectName, loadProjectSummaries, type ProjectSummary } from "@/lib/projects";
 
 function Card({ s }: { s: ProjectSummary }) {
   const { project, progress } = s;
   const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
-  const line = cardLine(s);
+  const line = cardParts(s);
   const full = project.status === "בעבודה";
   return (
     <li>
       <Link href={`/projects/${project.id}`} className="proj-card" data-status={project.status}>
         <strong className="proj-name">{project.name}</strong>
-        {line && <span className="proj-next" data-testid="card-line"><bdi>{line}</bdi></span>}
+        {line.length > 0 && <span className="proj-next" data-testid="card-line"><LineParts parts={line} /></span>}
         {full && progress.total > 0 && (
           <span className="proj-progress">
             <span className="proj-bar" aria-hidden="true"><span style={{ inlineSize: `${pct}%` }} /></span>

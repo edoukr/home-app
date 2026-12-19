@@ -6,6 +6,7 @@ import {
   addProjectItem,
   advanceStage,
   cardLine,
+  cardParts,
   decodeStageState,
   DEFAULT_STATUS,
   droppedDatesText,
@@ -94,6 +95,11 @@ describe("cardLine", () => {
     const p = project("a", { status: "בעבודה", budget: 250000 });
     expect(cardLine({ project: p, counts, next: "ללטש", spent: 225000, planned: 10000 })).toBe("הבא: ללטש · 3 לקנות · ₪2,250 / ₪2,500 · עוד ₪100");
     expect(cardLine({ project: p, counts, next: "ללטש", spent: 225000, planned: null })).toBe("הבא: ללטש · 3 לקנות · ₪2,250 / ₪2,500");
+  });
+  it("parts keep each money part whole", () => {
+    const p = project("a", { status: "בעבודה", budget: 250000 });
+    expect(cardParts({ project: p, counts, next: "ללטש", spent: 225000, planned: 10000 })).toEqual(["הבא: ללטש", "3 לקנות", "₪2,250 / ₪2,500", "עוד ₪100"]);
+    expect(cardParts({ project: project("a", { status: "הושלם", budget: 100000 }), counts, next: "x", spent: 50000, planned: 1 })).toEqual(["₪500 / ₪1,000"]);
   });
   it("active without anything", () => {
     expect(cardLine({ project: project("a", { status: "בעבודה" }), counts: { openTasks: 0, toBuy: 0 }, next: undefined, spent: 0, planned: null })).toBe("");
