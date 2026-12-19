@@ -193,8 +193,6 @@ export type ReceiptDetail = {
   expenseHref: string;
   /** For emails: what happened to it. */
   status: string;
-  /** For emails: the subject line. */
-  subject: string;
   groups: DetailGroup[];
 };
 
@@ -221,7 +219,6 @@ function photoDetail(p: PhotoReceipt, now: Date): ReceiptDetail {
     photo: p.photo ? receiptPhotoUrl(p.id) : "",
     expenseHref: p.expenseId ? `/expenses/${encodeURIComponent(p.expenseId)}` : "",
     status: "",
-    subject: "",
     groups,
   };
 }
@@ -233,12 +230,11 @@ async function mailDetail(db: Db, m: Receipt, now: Date): Promise<ReceiptDetail>
     kind: "מייל",
     store: stores.find((s) => s.id === m.storeId)?.name || m.parsed?.store || "קבלה מהמייל",
     date: m.parsed ? formatDate(m.parsed.date) : "",
-    saved: `נשלחה ${savedText(m.sentAt, now)}`,
+    saved: `הגיעה ${savedText(m.sentAt, now)}`,
     total: m.parsed ? formatShekel(m.parsed.total) : "",
     photo: "",
     expenseHref: "",
     status: MAIL_STATUS[m.status],
-    subject: m.subject,
     groups: items.length === 0 ? [] : [{ title: "מה נקנה", lines: items.map((i) => ({ name: i.name, text: quantityText(i) })) }],
   };
 }

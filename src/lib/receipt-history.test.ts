@@ -64,8 +64,8 @@ async function mail(over: Partial<Receipt> = {}): Promise<Receipt> {
       gmailId: "g",
       account: "עדו",
       from: "shop@example.com",
-      storeId: "",
       subject: "הזמנה",
+      storeId: "",
       text: "",
       sentAt: "2026-12-18T08:00:00Z",
       status: "matched",
@@ -170,7 +170,6 @@ describe("loadReceiptDetail", () => {
       photo: receiptPhotoUrl(id),
       expenseHref: "/expenses/e1",
       status: "",
-      subject: "",
       groups: [
         { title: "חזרו למלאי", lines: [{ name: "חלב תנובה 3% (חלב)", text: "0 יח׳ ← 2 יח׳" }, { name: "אורז", text: "נגמר ← יש" }] },
         { title: "כבר היו במלאי", lines: [{ name: "קמח", text: "5 יח׳" }, { name: "חלב", text: "0 יח׳" }] },
@@ -192,12 +191,11 @@ describe("loadReceiptDetail", () => {
       kind: "מייל",
       store: "עץ השדה",
       date: "17/12/2026",
-      saved: "נשלחה אתמול 10:00",
+      saved: "הגיעה אתמול 10:00",
       total: "₪120.50",
       photo: "",
       expenseHref: "",
       status: MAIL_STATUS.matched,
-      subject: "הזמנה",
       groups: [{ title: "מה נקנה", lines: [{ name: "תפוחים", text: "1 ק״ג" }] }],
     });
     const plain = await mail();
