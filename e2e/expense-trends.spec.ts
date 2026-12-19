@@ -103,7 +103,14 @@ test("trends: back from a month's expenses keeps the period and month from the U
   await page.getByTestId("trend-bar").first().click();
   const url = page.url();
   expect(url).toMatch(/period=3&sel=\d{4}-\d{2}$/);
-  const title = await page.getByTestId("trend-detail").locator("h3").innerText();
+  // The title is "<month> <year> · <total>". Other specs add expenses, so assert
+  // only the month, derived from the URL, never the total.
+  const [y, m] = url.slice(-7).split("-").map(Number);
+  const monthName = new Intl.DateTimeFormat("he-IL", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, 15)),
+  );
+  const heading = page.getByTestId("trend-detail").locator("h3");
+  await expect(heading).toContainText(monthName);
 
   await page.getByRole("link", { name: /לכל ההוצאות/ }).click();
   await expect(page).toHaveURL(/\/expenses\?month=/);
@@ -111,5 +118,5 @@ test("trends: back from a month's expenses keeps the period and month from the U
 
   await expect(page).toHaveURL(url);
   await expect(page.getByTestId("trend-bar")).toHaveCount(3);
-  await expect(page.getByTestId("trend-detail").locator("h3")).toHaveText(title);
+  await expect(heading).toContainText(monthName);
 });
