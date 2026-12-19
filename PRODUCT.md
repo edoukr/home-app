@@ -71,6 +71,9 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   "2/3" at the top, "המשך" at the bottom. (2026-12-12)
 - **Lists**: rows of 56px+, name in bold, an optional small line, the value or "←" at the end.
   Picking one of a few modes is one segmented control, not a row of buttons. (2026-12-12)
+- **All-chores list** (Edo, 2026-12-16, #983, decision deck option A): one frame per group (1.5px ink), rows of
+  56px with a thin divider between rows, a 44px done circle at the end, and a thin 3px freshness line inside the
+  row. No border or gap per chore. (2026-12-16)
 - **No voice capture** anywhere in the app ("להגיד" is gone). (2026-12-12)
 
 ## How the product changes
