@@ -133,9 +133,10 @@ describe("loadReceiptHistory", () => {
     const db = getDb();
     const photo = await photoReceipt();
     const store = await db.repo("stores").create({ name: "עץ השדה", kind: "online", website: "", note: "", categories: [], isProjectDefault: false, senders: [], createdAt: "" });
-    const known = await mail({ storeId: store.id, receivedAt: "2026-12-18T15:18:00Z" });
-    const fromText = await mail({ status: "parsed", receivedAt: "2026-12-18T10:00:00Z" });
-    const unread = await mail({ status: "new", parsed: null, receivedAt: "2026-12-10T09:00:00Z" });
+    // The first sync brings old emails all at once: they go by when they were sent.
+    const known = await mail({ storeId: store.id, sentAt: "2026-12-18T15:18:00Z", receivedAt: "2026-12-19T05:00:00Z" });
+    const fromText = await mail({ status: "parsed", sentAt: "2026-12-18T10:00:00Z", receivedAt: "2026-12-19T05:00:00Z" });
+    const unread = await mail({ status: "new", parsed: null, sentAt: "2026-12-10T09:00:00Z", receivedAt: "2026-12-19T05:00:00Z" });
 
     const days = await loadReceiptHistory(db, NOW);
     expect(days.map((d) => d.label)).toEqual(["היום", "אתמול", "יום חמישי, 10 בדצמבר"]);
@@ -169,6 +170,7 @@ describe("loadReceiptDetail", () => {
       photo: receiptPhotoUrl(id),
       expenseHref: "/expenses/e1",
       status: "",
+      subject: "",
       groups: [
         { title: "חזרו למלאי", lines: [{ name: "חלב תנובה 3% (חלב)", text: "0 יח׳ ← 2 יח׳" }, { name: "אורז", text: "נגמר ← יש" }] },
         { title: "כבר היו במלאי", lines: [{ name: "קמח", text: "5 יח׳" }, { name: "חלב", text: "0 יח׳" }] },
@@ -190,11 +192,12 @@ describe("loadReceiptDetail", () => {
       kind: "מייל",
       store: "עץ השדה",
       date: "17/12/2026",
-      saved: "הגיעה אתמול 10:05",
+      saved: "נשלחה אתמול 10:00",
       total: "₪120.50",
       photo: "",
       expenseHref: "",
       status: MAIL_STATUS.matched,
+      subject: "הזמנה",
       groups: [{ title: "מה נקנה", lines: [{ name: "תפוחים", text: "1 ק״ג" }] }],
     });
     const plain = await mail();

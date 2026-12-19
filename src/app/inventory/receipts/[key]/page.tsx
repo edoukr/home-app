@@ -27,6 +27,7 @@ export default async function ReceiptPage(props: PageProps<"/inventory/receipts/
           {receipt.date && ` · ${receipt.date}`}
         </span>
         <span>{receipt.saved}</span>
+        {receipt.subject && <span data-testid="receipt-subject">{receipt.subject}</span>}
         {receipt.status && <span data-testid="receipt-status">{receipt.status}</span>}
         {receipt.expenseHref && (
           <Link href={withFrom(receipt.expenseHref, here)} className="text-button" data-testid="receipt-expense">

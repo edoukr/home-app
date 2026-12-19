@@ -148,11 +148,12 @@ export async function loadReceiptHistory(db: Db, now: Date = new Date()): Promis
       at: p.savedAt,
       row: { href: photoReceiptHref(p.id), time: clockText(p.savedAt), kind: "צילום" as const, store: p.store || "קבלה", total: formatShekel(p.total), summary: photoSummary(p.lines) },
     })),
+    // An email goes by when it was sent: the first sync brings old emails all at once.
     ...mails.map((m) => ({
-      at: m.receivedAt,
+      at: m.sentAt,
       row: {
         href: receiptHref(mailKey(m.id)),
-        time: clockText(m.receivedAt),
+        time: clockText(m.sentAt),
         kind: "מייל" as const,
         store: storeName(m),
         total: m.parsed ? formatShekel(m.parsed.total) : "",
@@ -192,6 +193,8 @@ export type ReceiptDetail = {
   expenseHref: string;
   /** For emails: what happened to it. */
   status: string;
+  /** For emails: the subject line. */
+  subject: string;
   groups: DetailGroup[];
 };
 
@@ -218,6 +221,7 @@ function photoDetail(p: PhotoReceipt, now: Date): ReceiptDetail {
     photo: p.photo ? receiptPhotoUrl(p.id) : "",
     expenseHref: p.expenseId ? `/expenses/${encodeURIComponent(p.expenseId)}` : "",
     status: "",
+    subject: "",
     groups,
   };
 }
@@ -229,11 +233,12 @@ async function mailDetail(db: Db, m: Receipt, now: Date): Promise<ReceiptDetail>
     kind: "מייל",
     store: stores.find((s) => s.id === m.storeId)?.name || m.parsed?.store || "קבלה מהמייל",
     date: m.parsed ? formatDate(m.parsed.date) : "",
-    saved: `הגיעה ${savedText(m.receivedAt, now)}`,
+    saved: `נשלחה ${savedText(m.sentAt, now)}`,
     total: m.parsed ? formatShekel(m.parsed.total) : "",
     photo: "",
     expenseHref: "",
     status: MAIL_STATUS[m.status],
+    subject: m.subject,
     groups: items.length === 0 ? [] : [{ title: "מה נקנה", lines: items.map((i) => ({ name: i.name, text: quantityText(i) })) }],
   };
 }
