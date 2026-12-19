@@ -8,6 +8,7 @@ test("partner has ניהול and opens every screen under it", async ({ page }) 
   await expect(page.getByRole("link", { name: /ניהול/ })).toBeVisible();
   for (const path of [
     "/settings",
+    "/me",
     "/settings/stores",
     "/settings/stores/new",
     "/settings/syncs",
@@ -27,7 +28,7 @@ test("partner is asked to connect their own mail on the expenses screen", async 
   await signIn(page, "partner@example.com");
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill("חנות עם מייל");
-  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill("orders@partner-shop.com");
+  await page.getByLabel("שולחי חשבוניות במייל").fill("orders@partner-shop.com");
   await page.getByRole("button", { name: "שמירה" }).click();
   await page.goto("/expenses");
   await expect(page.getByTestId("expenses-gmail-connect")).toContainText("חיבור המייל שלך");

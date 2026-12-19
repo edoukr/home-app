@@ -1,6 +1,6 @@
 import { choreChanges, choreEntity, log as logEvent } from "@/lib/audit-inventory";
 import type { Db, Doc } from "@/lib/db";
-import { formatDate, shiftDay } from "@/lib/dates";
+import { shiftDay } from "@/lib/dates";
 import { deleteExpense, todayIso } from "@/lib/expenses";
 
 export const EFFORTS = ["tiny", "small", "heavy"] as const;
@@ -241,23 +241,12 @@ export function parseDay(raw: string | undefined, today: string): string {
   return Math.abs(Date.parse(`${raw}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) > MAX_DAYS_AWAY * DAY_MS ? today : raw;
 }
 
-const weekdayFormat = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
-const dayMonthFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", timeZone: "UTC" });
-const dayMonthYearFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** "היום" / "אתמול" / "מחר", else the weekday ("יום שני"). */
+/** "היום" / "אתמול" / "מחר", else the short weekday ("יום ד׳"). No full date: the week row shows the numbers. */
 export function dayTitle(day: string, today: string): string {
   if (day === today) return "היום";
   if (day === shiftDay(today, -1)) return "אתמול";
   if (day === shiftDay(today, 1)) return "מחר";
-  return weekdayFormat.format(new Date(`${day}T00:00:00Z`));
-}
-
-/** "7 בדצמבר", with the year when it is not this year. Under היום / אתמול / מחר the weekday is added, as it is not in the title. */
-export function daySub(day: string, today: string): string {
-  const format = day.slice(0, 4) === today.slice(0, 4) ? dayMonthFormat : dayMonthYearFormat;
-  const text = format.format(new Date(`${day}T00:00:00Z`));
-  return dayTitle(day, today) === weekdayFormat.format(new Date(`${day}T00:00:00Z`)) ? text : `${weekdayFormat.format(new Date(`${day}T00:00:00Z`))}, ${text}`;
+  return `יום ${STRIP_LABELS[weekdayOf(day)]}`;
 }
 
 const DOT_LABELS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;
@@ -399,21 +388,15 @@ export function choresText(today: Today): string {
 
 const STRIP_LABELS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"] as const;
 
-export type StripDay = { date: string; label: string; num: number; today: boolean; selected: boolean; done: boolean };
+export type StripDay = { date: string; label: string; num: number; today: boolean; selected: boolean };
 
-/** Sunday to Saturday around the selected day. A day is "done" when anything was done on it. */
-export function weekStrip(selected: string, today: string, doneDays: ReadonlySet<string>): StripDay[] {
+/** Sunday to Saturday around the selected day. */
+export function weekStrip(selected: string, today: string): StripDay[] {
   const sunday = shiftDay(selected, -weekdayOf(selected));
   return STRIP_LABELS.map((label, i) => {
     const date = shiftDay(sunday, i);
-    return { date, label, num: Number(date.slice(8)), today: date === today, selected: date === selected, done: doneDays.has(date) };
+    return { date, label, num: Number(date.slice(8)), today: date === today, selected: date === selected };
   });
-}
-
-/** "29/11 – 05/12": the first and last day of the strip. */
-export function weekRangeText(strip: readonly Pick<StripDay, "date">[]): string {
-  const short = (date: string) => formatDate(date).slice(0, 5);
-  return `${short(strip[0].date)} – ${short(strip[strip.length - 1].date)}`;
 }
 
 /** "We're away": first and last day (YYYY-MM-DD), both included. */
@@ -875,7 +858,6 @@ export type DayData = {
   day: string;
   kind: DayKind;
   title: string;
-  sub: string;
   strip: StripDay[];
   prevWeek: string;
   nextWeek: string;
@@ -936,15 +918,12 @@ export function buildDay(
   const range = weekLogRange(day);
   const weekLogs = logs.filter((l) => l.doneAt >= range.from && l.doneAt <= range.to);
   const dayLogs = dayLogsOf(weekLogs, chores, day);
-  const ids = new Set(chores.map((c) => c.id));
-  const doneDays = new Set(weekLogs.filter((l) => ids.has(l.choreId)).map((l) => dayOf(l.doneAt)));
   const kind: DayKind = day === today ? "today" : day < today ? "past" : "future";
   return {
     day,
     kind,
     title: dayTitle(day, today),
-    sub: daySub(day, today),
-    strip: weekStrip(day, today, doneDays),
+    strip: weekStrip(day, today),
     prevWeek: shiftDay(day, -7),
     nextWeek: shiftDay(day, 7),
     logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name })),

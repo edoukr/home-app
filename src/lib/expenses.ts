@@ -159,6 +159,25 @@ export async function getExpense(db: Db, id: string): Promise<Expense | undefine
   return db.repo<Expense>("expenses").get(id);
 }
 
+/**
+ * Fields the person did not touch (still equal to what the form loaded) keep the stored value, so a change
+ * the other person saved meanwhile is not overwritten. Without `loaded` every field counts as touched.
+ */
+export function keepUntouched(before: Expense, input: ExpenseInput, loaded?: ExpenseInput): ExpenseInput {
+  if (!loaded) return input;
+  const stored: Record<ExpenseField, string> = {
+    amount: String(before.amount / 100),
+    category: before.category,
+    note: before.note,
+    date: before.date,
+  };
+  const out: ExpenseInput = { ...input };
+  for (const k of ["amount", "category", "note", "date"] as const) {
+    if (loaded[k] !== undefined && input[k] === loaded[k]) out[k] = stored[k];
+  }
+  return out;
+}
+
 /** Validate and change an expense. Who paid changes only when `paidBy` is given; creation time never does. */
 export async function updateExpense(
   db: Db,
@@ -167,11 +186,12 @@ export async function updateExpense(
   now: Date = new Date(),
   actor = "",
   paidBy = "",
+  loaded?: ExpenseInput,
 ): Promise<SaveResult> {
   const repo = db.repo<Expense>("expenses");
   const before = await repo.get(id);
   if (!before) return { ok: false, notFound: true };
-  const result = validateExpense(input, now);
+  const result = validateExpense(keepUntouched(before, input, loaded), now);
   if (!result.ok) return result;
   const patch = paidBy ? { ...result.value, paidBy } : result.value;
   await repo.update(id, patch);

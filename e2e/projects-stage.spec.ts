@@ -38,11 +38,20 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await page.locator(".proj-card", { hasText: name }).click();
 
   // Finish: a sheet asks about the open items. Then undo.
-  await page.getByTestId("stage-sheet").locator("summary").click();
+  const sheet = page.getByTestId("stage-sheet");
+  await expect(sheet).toHaveCSS("border-top-width", "0px");
+  await expect(sheet.locator("summary")).toHaveCSS("justify-content", "center");
+  await sheet.locator("summary").click();
+  await expect(sheet).not.toHaveCSS("border-top-width", "0px");
   await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ופריט אחד לקנות");
   await shot(page, "project-finish-sheet");
   await expect(page.getByTestId("stage-sheet-money")).toContainText("לא ייספר כהוצאה");
-  await page.getByRole("button", { name: "לסמן את המשימות כבוצעות" }).click();
+  // "לא, להשאיר" closes the sheet and finishes nothing.
+  await page.getByRole("button", { name: "לא, להשאיר" }).click();
+  await expect(sheet).not.toHaveAttribute("open", "");
+  await expect(page.getByTestId("status-line")).not.toContainText("הושלם");
+  await sheet.locator("summary").click();
+  await page.getByRole("button", { name: "כן, לסיים ולסמן הכול" }).click();
   await expect(page.getByTestId("status-line")).toContainText("הושלם");
   await expect(page.getByTestId("project-toast")).toContainText("הפרויקט הושלם");
   await page.getByTestId("project-toast").getByRole("button", { name: "ביטול" }).click();
@@ -72,5 +81,27 @@ test("project-added toast shows once, on one line, and can be closed", async ({ 
   // No task yet: a reload must not bring the toast back.
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+});
+
+test("stage toast shows once: a tick and a reload never bring it or its undo back", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(`חד פעמית ${Date.now()}`);
+  await page.getByRole("radio", { name: "רעיון" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await page.getByRole("button", { name: "התחלנו" }).click();
+  const toast = page.getByTestId("project-toast");
+  await expect(toast).toContainText("התחלנו לעבוד");
+  await expect(page).not.toHaveURL(/moved=|undo=/);
+
+  // A server action refreshes the page: the toast stays, the URL stays clean.
+  await page.getByTestId("list-task").getByLabel("משימה חדשה").fill("לתכנן");
+  await page.getByTestId("list-task").getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByTestId("list-task").getByText("לתכנן")).toBeVisible();
+  await expect(page).not.toHaveURL(/moved=|undo=/);
+
+  await page.reload();
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה");
   await expect(toast).toHaveCount(0);
 });

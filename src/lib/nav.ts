@@ -51,6 +51,7 @@ export function inboxHref(from: string): string {
 const LABELS: Record<string, string> = {
   "/": "כל החדרים",
   "/settings": "ניהול",
+  "/me": "שלי",
   "/settings/stores": "מקומות קנייה",
   "/settings/syncs": "היסטוריית עדכונים",
   "/settings/audit": "פעולות",
@@ -124,6 +125,19 @@ export function pushPath(stack: readonly string[], path: string): string[] {
 /** The page before the current one in this tab, or null. */
 export function previousPath(stack: readonly string[]): string | null {
   return stack.length >= 2 ? stack[stack.length - 2] : null;
+}
+
+/**
+ * True when this document was opened from outside the app (another site, a bookmark, a typed address).
+ * The saved stack is from an earlier visit then, and browser history does not match it.
+ */
+export function cameFromOutside(referrer: string, origin: string): boolean {
+  if (!referrer) return true;
+  try {
+    return new URL(referrer).origin !== origin;
+  } catch {
+    return true;
+  }
 }
 
 /** Parse the stack stored in sessionStorage; anything odd gives an empty stack. */

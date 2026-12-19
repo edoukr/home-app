@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
-import { dueSlots, localNow, runTick, SLOTS } from "./cron-tick";
+import { APP_JOBS, dueSlots, localNow, runTick, SLOTS } from "./cron-tick";
 
 // Israel is UTC+2 in winter and UTC+3 in summer. 2026-12-13 is a Sunday.
 const at = (iso: string) => new Date(iso);
@@ -69,42 +69,42 @@ const okFetch = () => vi.fn(async () => new Response(null, { status: 204 }));
 describe("runTick", () => {
   it("starts only the queue when nothing is due", async () => {
     const f = okFetch();
-    const r = await runTick(createMemoryDb(), at("2026-12-09T03:00:00Z"), env, f);
+    const r = await runTick(createMemoryDb(), at("2026-12-09T03:00:00Z"), env, f, []);
     expect(r).toEqual({ queue: "ok", fired: [], failed: [] });
     expect(names(f)).toEqual(["build-queue.yml"]);
   });
   it("fires a due slot once, even when the tick is repeated", async () => {
     const db = createMemoryDb();
     const f = okFetch();
-    expect((await runTick(db, at("2026-12-09T04:35:00Z"), env, f)).fired).toEqual(["visual-daily.yml:2026-12-09T06:30"]);
-    expect((await runTick(db, at("2026-12-09T04:40:00Z"), env, f)).fired).toEqual([]);
+    expect((await runTick(db, at("2026-12-09T04:35:00Z"), env, f, [])).fired).toEqual(["visual-daily.yml:2026-12-09T06:30"]);
+    expect((await runTick(db, at("2026-12-09T04:40:00Z"), env, f, [])).fired).toEqual([]);
     expect(names(f)).toEqual(["build-queue.yml", "visual-daily.yml", "build-queue.yml"]);
   });
   it("a missed slot runs on the next tick, not twice", async () => {
     const db = createMemoryDb();
     const f = okFetch();
-    await runTick(db, at("2026-12-09T03:00:00Z"), env, f);
-    expect((await runTick(db, at("2026-12-09T08:00:00Z"), env, f)).fired).toContain("claude-qa.yml:2026-12-09T07:00");
-    expect((await runTick(db, at("2026-12-09T08:05:00Z"), env, f)).fired).toEqual([]);
+    await runTick(db, at("2026-12-09T03:00:00Z"), env, f, []);
+    expect((await runTick(db, at("2026-12-09T08:00:00Z"), env, f, [])).fired).toContain("claude-qa.yml:2026-12-09T07:00");
+    expect((await runTick(db, at("2026-12-09T08:05:00Z"), env, f, [])).fired).toEqual([]);
   });
   it("tomorrow's slot is a new slot", async () => {
     const db = createMemoryDb();
     const f = okFetch();
-    await runTick(db, at("2026-12-09T04:35:00Z"), env, f);
-    expect((await runTick(db, at("2026-12-10T04:35:00Z"), env, f)).fired).toEqual(["visual-daily.yml:2026-12-10T06:30"]);
+    await runTick(db, at("2026-12-09T04:35:00Z"), env, f, []);
+    expect((await runTick(db, at("2026-12-10T04:35:00Z"), env, f, [])).fired).toEqual(["visual-daily.yml:2026-12-10T06:30"]);
   });
   it("a failed dispatch is retried on the next tick", async () => {
     const db = createMemoryDb();
     let up = false;
     const f = vi.fn(async (url: string) => new Response(null, { status: url.includes("visual") && !up ? 500 : 204 }));
-    const first = await runTick(db, at("2026-12-09T04:35:00Z"), env, f);
+    const first = await runTick(db, at("2026-12-09T04:35:00Z"), env, f, []);
     expect(first).toEqual({ queue: "ok", fired: [], failed: ["visual-daily.yml:2026-12-09T06:30"] });
     up = true;
-    expect((await runTick(db, at("2026-12-09T04:40:00Z"), env, f)).fired).toEqual(["visual-daily.yml:2026-12-09T06:30"]);
+    expect((await runTick(db, at("2026-12-09T04:40:00Z"), env, f, [])).fired).toEqual(["visual-daily.yml:2026-12-09T06:30"]);
   });
   it("without a token nothing stays marked", async () => {
     const db = createMemoryDb();
-    const r = await runTick(db, at("2026-12-09T04:35:00Z"), {}, vi.fn());
+    const r = await runTick(db, at("2026-12-09T04:35:00Z"), {}, vi.fn(), []);
     expect(r.queue).toBe("no-token");
     expect(r.failed).toEqual(["visual-daily.yml:2026-12-09T06:30"]);
     expect(await db.repo("cron_slots").list()).toEqual([]);
@@ -112,5 +112,20 @@ describe("runTick", () => {
   it("uses the current time by default", async () => {
     const r = await runTick(createMemoryDb(), undefined, {}, vi.fn());
     expect(r.queue).toBe("no-token");
+  });
+  it("runs a due app job once, and again on the next tick when it failed", async () => {
+    const db = createMemoryDb();
+    const seen: unknown[] = [];
+    const run = vi.fn(async (d: unknown) => seen.push(d) > 1);
+    const jobs = [{ workflow: "job", hour: 3, minute: 0, run }];
+    const first = await runTick(db, at("2026-12-09T01:05:00Z"), env, okFetch(), jobs);
+    expect(first).toEqual({ queue: "ok", fired: [], failed: ["job:2026-12-09T03:00"] });
+    expect((await runTick(db, at("2026-12-09T01:10:00Z"), env, okFetch(), jobs)).fired).toEqual(["job:2026-12-09T03:00"]);
+    expect((await runTick(db, at("2026-12-09T01:15:00Z"), env, okFetch(), jobs)).fired).toEqual([]);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(seen[0]).toBe(db);
+  });
+  it("the usage sheet runs at 03:00", () => {
+    expect(APP_JOBS.map((j) => dueSlots(at("2026-12-09T01:00:00Z"), [j])[0]?.id)).toEqual(["usage-sheet:2026-12-09T03:00"]);
   });
 });

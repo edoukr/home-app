@@ -17,6 +17,7 @@ import {
   splitExpense,
   allocateToProjects,
   forMealText,
+  goneLineText,
   loadSuggestionNames,
   mealsText,
   recordBought,
@@ -320,6 +321,21 @@ describe("storage", () => {
     await s.db.repo("project-items").create({ projectId: "gone", kind: "buy", text: "יתום", price: null, done: false, createdAt: "x" });
     await deleteProject(s.db, s.project.id);
     expect(sectionLines((await loadSections(s.db))[0]).map((l) => l.name)).toEqual(["חלב"]);
+  });
+
+  it("setLineChecked says whether the line still exists; goneLineText names the reason", async () => {
+    const s = await setup();
+    expect(await setLineChecked(s.db, `i:${s.milk.id}`, true)).toBe(true);
+    expect(await setLineChecked(s.db, `p:${s.paint.id}`, true)).toBe(true);
+    expect(await setLineChecked(s.db, "i:nope", true)).toBe(false);
+    expect(await setLineChecked(s.db, "p:nope", true)).toBe(false);
+    expect(await setLineChecked(s.db, "o:nope,nope2", true)).toBe(false);
+    expect(await setLineChecked(s.db, "x:1", true)).toBe(false);
+    const one = await s.db.repo<OneOff>(ONE_OFFS).create({ name: "נרות", checked: false, addedBy: "", createdAt: "x" });
+    expect(await setLineChecked(s.db, `o:nope,${one.id}`, true)).toBe(true);
+    expect(goneLineText({ key: "i:1", name: "יין אדום" })).toBe("יין אדום נמחק מהמלאי בינתיים");
+    expect(goneLineText({ key: "o:1", name: "נרות" })).toBe("נרות כבר לא ברשימה");
+    expect(goneLineText({ key: "p:1", name: "צבע" })).toBe("צבע כבר לא ברשימה");
   });
 
   it("setLineChecked ticks items and project items; unknown keys do nothing", async () => {

@@ -15,10 +15,9 @@ export default async function RiseupPage() {
   const cards = await listAccountRows(getDb());
   return (
     <main>
-      <BackLink href="/settings" />
+      <BackLink href="/me" />
       <header className="room-header" data-paint="sky">
         <h1>רייזאפ</h1>
-        <p>תנועות מהבנק, כל שעה</p>
       </header>
 
       {riseup.configured ? (

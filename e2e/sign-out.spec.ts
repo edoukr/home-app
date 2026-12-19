@@ -3,7 +3,7 @@ import { signIn } from "./helpers";
 
 test("התנתקות: the session stays gone after background requests finish", async ({ page }) => {
   await signIn(page);
-  await page.goto("/settings");
+  await page.goto("/me");
   await page.waitForTimeout(2000);
   await page.getByRole("button", { name: "התנתקות" }).click();
   await expect(page).toHaveURL(/\/login/);

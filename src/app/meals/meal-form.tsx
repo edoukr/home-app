@@ -5,6 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { formatDate, weekdayHint } from "@/lib/dates";
 import { scalePreview } from "@/lib/meal-amounts";
 import { useSaveExit } from "@/app/use-save-exit";
+import { useFieldErrors } from "@/app/use-field-errors";
 import { saveMeal, type MealFormState } from "./actions";
 
 // Same as MAX_GUESTS in src/lib/meals.ts (that file is server only).
@@ -30,7 +31,7 @@ export function MealForm({
   const [state, action, pending] = useActionState<MealFormState, FormData>(saveMeal, {});
   useSaveExit(state.done);
   const v = state.values ?? initial;
-  const e = state.errors ?? {};
+  const { e, onChange: clearOnChange, clear } = useFieldErrors(state, state.errors);
   const [date, setDate] = useState(v.date);
   const [guests, setGuests] = useState(Math.min(MAX_GUESTS, Math.max(1, Number(v.guests) || 1)));
   const picker = useRef<HTMLInputElement>(null);
@@ -39,7 +40,7 @@ export function MealForm({
   const changes = id && guests !== startGuests ? scalePreview(amountLines, startGuests, guests) : [];
 
   return (
-    <form action={action} noValidate className="expense-form">
+    <form action={action} onChange={clearOnChange} noValidate className="expense-form">
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
 
@@ -70,7 +71,11 @@ export function MealForm({
             type="date"
             tabIndex={-1}
             aria-hidden="true"
-            onChange={(ev) => ev.target.value && setDate(formatDate(ev.target.value))}
+            onChange={(ev) => {
+              if (!ev.target.value) return;
+              setDate(formatDate(ev.target.value));
+              clear("date");
+            }}
           />
         </div>
         {weekdayHint(date) && <small className="field-hint" data-testid="date-weekday">{weekdayHint(date)}</small>}

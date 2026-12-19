@@ -6,7 +6,7 @@ import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { afterSave, safeFrom } from "@/lib/nav";
-import { addAnotherUrl, duplicateOf, LAST_PLACE_COOKIE, type DuplicateInfo } from "@/lib/inventory-add";
+import { addAnotherUrl, savedItemUrl, duplicateOf, LAST_PLACE_COOKIE, type DuplicateInfo } from "@/lib/inventory-add";
 import {
   addItem,
   addBought,
@@ -21,7 +21,7 @@ import {
   dismissSuggestion,
   isStockState,
   parseQuantity,
-  QTY_ERROR,
+  quantityError,
   setAmount,
   setOnList,
   setState,
@@ -30,6 +30,7 @@ import {
   VIEW_COOKIE,
   type ItemField,
 } from "@/lib/inventory";
+import { refreshKitchen } from "@/lib/kitchen-paths";
 import { promoteOneOff, takeOverOneOff } from "@/lib/shopping";
 import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
@@ -87,7 +88,7 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
   // Deleted while editing: say so and keep what was typed.
   if ("notFound" in result) return { gone: true, values };
   if (result.ok) {
-    revalidatePath("/", "layout");
+    refreshKitchen(revalidatePath);
     const from = safeFrom(formData.get("from"));
     if (added?.ok) await recordAdd(db, "item", formData.get("openMs"), userLabel(actor), new Date());
     if (!id) {
@@ -97,8 +98,9 @@ export async function saveItem(_prev: ItemFormState, formData: FormData): Promis
       if (!from && !asNew) redirect(addAnotherUrl(values.name, new Date()), RedirectType.replace);
     }
     // "Add it again": the edit page of the deleted item is gone, so leave from the server.
-    if (asNew) redirect(afterSave(from, "/inventory"), RedirectType.replace);
-    return { done: afterSave(from, "/inventory") };
+    const to = savedItemUrl(afterSave(from, "/inventory"), added?.ok ? added.item.id : id, values.name);
+    if (asNew) redirect(to, RedirectType.replace);
+    return { done: to };
   }
   return { errors: result.errors, values };
 }
@@ -118,7 +120,7 @@ export async function rowAction(id: string, action: RowAction): Promise<{ error?
   switch (action.kind) {
     case "amount": {
       const amount = parseQuantity(action.value);
-      if (amount === undefined) return { error: QTY_ERROR };
+      if (amount === undefined) return { error: quantityError(action.value) };
       await setAmount(db, id, amount, new Date(), actor);
       break;
     }
@@ -135,8 +137,7 @@ export async function rowAction(id: string, action: RowAction): Promise<{ error?
       await dismissSuggestion(db, id);
       break;
   }
-  // Only what shows this item: the list, the shopping list and the home card.
-  for (const path of ["/inventory", "/inventory/shopping", "/"]) revalidatePath(path);
+  refreshKitchen(revalidatePath);
   return {};
 }
 
@@ -145,7 +146,7 @@ export async function boughtAction(lines: BoughtLine[]): Promise<BoughtResult> {
   if (!(await signedIn())) redirect("/login");
   const me = await emailOf();
   const result = await addBought(getDb(), lines.slice(0, 500), me, me);
-  revalidatePath("/", "layout");
+  refreshKitchen(revalidatePath);
   return result;
 }
 
@@ -153,7 +154,7 @@ export async function boughtAction(lines: BoughtLine[]): Promise<BoughtResult> {
 export async function undoBoughtAction(undoId: string): Promise<void> {
   if (!(await signedIn())) redirect("/login");
   await undoBought(getDb(), undoId, await emailOf());
-  revalidatePath("/", "layout");
+  refreshKitchen(revalidatePath);
 }
 
 /** `done`: where to go next (the client picks back or replace, so back skips the deleted item's page). */
@@ -177,7 +178,7 @@ export async function deleteItemsAction(ids: string[]): Promise<DeleteResult> {
   if (!(await signedIn())) redirect("/login");
   const me = await emailOf();
   const result = await deleteItemsWithUndo(getDb(), ids, me, me);
-  revalidatePath("/", "layout");
+  refreshKitchen(revalidatePath);
   return result;
 }
 
@@ -186,7 +187,7 @@ export async function undoDeleteAction(undoId: string): Promise<string> {
   if (!(await signedIn())) redirect("/login");
   const me = await emailOf();
   const { taken } = await undoDelete(getDb(), undoId, me, me);
-  revalidatePath("/", "layout");
+  refreshKitchen(revalidatePath);
   // Items whose name was added again stay out; the toast says so.
   return undoTakenText(taken);
 }
@@ -196,7 +197,7 @@ export async function addStarterAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const names = formData.getAll("name").map(String);
   const result = await addStarterItems(getDb(), names, formData.getAll("missing").map(String), new Date(), await whoAmI(), await emailOf());
-  revalidatePath("/", "layout");
+  refreshKitchen(revalidatePath);
   redirect(`/inventory?starter=${encodeURIComponent(starterResultText(result))}`, RedirectType.replace);
 }
 

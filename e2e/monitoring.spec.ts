@@ -45,7 +45,7 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   const partner = await partnerContext.newPage();
   await signIn(partner, "partner@example.com");
   await partner.goto("/");
-  await expect(partner.getByTestId("home-date")).toBeVisible();
+  await expect(partner.getByTestId("home-greeting")).toBeVisible();
   await partnerContext.close();
 
   // The admin adds an expense by hand.
@@ -77,4 +77,13 @@ test("partner can open monitoring", async ({ page }) => {
   await signIn(page, "partner@example.com");
   await page.goto("/settings/monitoring");
   await expect(page).toHaveURL(/\/settings\/monitoring$/);
+});
+
+test("the usage sheet can be written now from monitoring", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/monitoring");
+  await expect(page.getByTestId("usage-sheet")).toContainText("כל לילה ב־03:00");
+  await page.getByTestId("usage-sheet-now").click();
+  // Outside Cloud Run the sheet is not written.
+  await expect(page.getByRole("status").filter({ hasText: "רק כשהאפליקציה רצה בשרת" })).toBeVisible();
 });

@@ -30,6 +30,7 @@ import {
   staleMessage,
   STATUSES,
   updateProject,
+  updateProjectCost,
   updateProjectItem,
   type CostField,
   type ItemField,
@@ -224,6 +225,23 @@ export async function addCostAction(_prev: CostFormState, formData: FormData): P
   if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
   const result = await addProjectCost(getDb(), text(formData, "projectId"), values, undefined, await email());
   if ("notFound" in result) return { errors: { text: GONE_PROJECT }, values };
+  if (result.ok) {
+    revalidateProject();
+    return {};
+  }
+  return { errors: result.errors, values };
+}
+
+/** Edit one typed cost in place. */
+export async function editCostAction(formData: FormData): Promise<CostFormState> {
+  const values = { text: text(formData, "text"), amount: text(formData, "amount") };
+  if (!(await signedIn())) return { errors: { text: "צריך להתחבר מחדש" }, values };
+  const projectId = text(formData, "projectId");
+  const result = await updateProjectCost(getDb(), projectId, text(formData, "id"), values, await email());
+  if ("notFound" in result) {
+    const message = (await getProject(getDb(), projectId)) ? GONE_ITEM : GONE_PROJECT;
+    return { errors: { text: message }, values };
+  }
   if (result.ok) {
     revalidateProject();
     return {};

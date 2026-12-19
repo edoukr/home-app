@@ -6,6 +6,7 @@
 import type { Db, Doc } from "@/lib/db";
 import { callService, haConfig, type FetchFn } from "@/lib/ha";
 import { loadSmartHome, toCall, type Command, type SmartHomeResult } from "@/lib/smart-home";
+import { LIGHTS, lightIds, type LightKey } from "@/lib/smart-home-lights";
 
 export const SCENE_KEYS = ["bright", "dinner", "night", "off", "on"] as const;
 export type SceneKey = (typeof SCENE_KEYS)[number];
@@ -19,24 +20,11 @@ export const SCENES: readonly { key: SceneKey; name: string }[] = [
   { key: "on", name: "להדליק הכל" },
 ];
 
-/** Light ids in a fixed order. */
-const LIGHTS = [
-  "light.wiz_tunable_white_5cf14a", // living: window
-  "light.wiz_tunable_white_5b4ca4", // living: internal (house rule: never on)
-  "light.wiz_dimmable_white_5a76d2", // living: standing lamp (house rule: at most 50)
-  "light.wiz_tunable_white_5b299e", // kitchen: window
-  "light.wiz_tunable_white_6fd8d2", // kitchen: internal
-  "light.wiz_tunable_white_2b87a0", // kitchen: dining table (house rule: at most 40)
-  "light.wiz_tunable_white_5b2620", // bedroom
-  "light.wiz_tunable_white_2677e2", // office
-  "light.workshop_wiz_tunable_white_2b85fc", // workshop
-  "light.wiz_tunable_white_5b1382", // entrance (house rule: at most 50)
-  "light.wiz_tunable_white_800e72", // stairs
-  "light.wiz_tunable_white_2673a0", // bathroom
-  "light.wiz_dimmable_white_5a70a0", // small bathroom
-] as const;
-
-/** Per light, in LIGHTS order. 0 = off, 1-100 = on at that brightness. */
+/**
+ * Per light, in LIGHTS order (smart-home-lights.ts). 0 = off, 1-100 = on at that brightness.
+ * House rules: the living room's internal light is never on; the standing lamp and the
+ * entrance at most 50; the dining table at most 40.
+ */
 const LEVELS: Readonly<Record<SceneKey, readonly number[]>> = {
   bright: [100, 0, 50, 100, 100, 40, 100, 100, 100, 50, 100, 100, 100],
   dinner: [30, 0, 30, 30, 0, 40, 0, 0, 0, 20, 0, 0, 0],
@@ -45,20 +33,25 @@ const LEVELS: Readonly<Record<SceneKey, readonly number[]>> = {
   on: [70, 0, 50, 70, 70, 40, 70, 70, 70, 50, 70, 70, 70],
 };
 
-/** The exact state of every light in a scene, for the PR and for tests. */
-export function sceneLevels(key: SceneKey): Record<string, number> {
-  return Object.fromEntries(LIGHTS.map((id, i) => [id, LEVELS[key][i]]));
+/** The exact state of every light in a scene, by light key, for the PR and for tests. */
+export function sceneLevels(key: SceneKey): Record<LightKey, number> {
+  return Object.fromEntries(LIGHTS.map((l, i) => [l.key, LEVELS[key][i]])) as Record<LightKey, number>;
 }
 
 export function isSceneKey(value: unknown): value is SceneKey {
   return SCENE_KEYS.includes(value as SceneKey);
 }
 
-/** One command per light: off, or on at its brightness. */
-export function sceneCommands(key: SceneKey): Command[] {
-  return LIGHTS.map((id, i): Command => {
+type Env = Record<string, string | undefined>;
+
+/** One command per light in HA_LIGHTS: off, or on at its brightness. Lights not in it are skipped. */
+export function sceneCommands(key: SceneKey, env: Env): Command[] {
+  const ids = lightIds(env);
+  return LIGHTS.flatMap((l, i): Command[] => {
+    const id = ids[l.key];
+    if (!id) return [];
     const level = LEVELS[key][i];
-    return level === 0 ? { kind: "light.off", entity: id } : { kind: "light.brightness", entity: id, value: level };
+    return [level === 0 ? { kind: "light.off", entity: id } : { kind: "light.brightness", entity: id, value: level }];
   });
 }
 
@@ -71,14 +64,15 @@ export async function loadLastScene(db: Db): Promise<SceneKey | null> {
   return isSceneKey(doc?.key) ? doc.key : null;
 }
 
-type Options = { env?: Record<string, string | undefined>; fetchFn?: FetchFn; now?: Date };
+type Options = { env?: Env; fetchFn?: FetchFn; now?: Date };
 
 /** Run a scene: every light gets its state, then the house is read again. */
 export async function runScene(db: Db, input: unknown, options: Options = {}): Promise<SmartHomeResult> {
   if (!isSceneKey(input)) return { ok: false, reason: "bad" };
-  const cfg = haConfig(options.env ?? process.env);
+  const env = options.env ?? process.env;
+  const cfg = haConfig(env);
   if (!cfg) return { ok: false, reason: "off" };
-  const results = await Promise.all(sceneCommands(input).map((cmd) => callService(cfg, toCall(cmd)!, options.fetchFn)));
+  const results = await Promise.all(sceneCommands(input, env).map((cmd) => callService(cfg, toCall(cmd)!, options.fetchFn)));
   const failed = results.find((r) => !r.ok);
   if (failed && !failed.ok) return failed;
   await db.repo<SceneDoc>("smart-home").set(LAST, { key: input });

@@ -34,9 +34,25 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
   const asNew = !!formData.get("asNew");
   const id = String(formData.get("id") ?? "");
   const db = getDb();
+  // What the edit form loaded: fields still equal to it were not touched and keep the stored value.
+  const loaded = Object.fromEntries(
+    ["amount", "category", "note", "date"].flatMap((k) => {
+      const v = formData.get(`loaded_${k}`);
+      return typeof v === "string" ? [[k, v]] : [];
+    }),
+  );
+  const loadedPaidBy = formData.get("loaded_paidBy");
   const others = await loadOtherUsers(db, email);
   let result = id
-    ? await updateExpense(db, id, values, new Date(), email, allowedPayer(email, values.paidBy, others))
+    ? await updateExpense(
+        db,
+        id,
+        values,
+        new Date(),
+        email,
+        loadedPaidBy === values.paidBy ? "" : allowedPayer(email, values.paidBy, others),
+        loaded,
+      )
     : await addExpense(db, resolvePayer(email, values.paidBy, others), values);
   if (id && asNew && "notFound" in result) {
     result = await addExpense(db, resolvePayer(email, values.paidBy, others), values, new Date(), "manual", id);

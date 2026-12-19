@@ -50,6 +50,27 @@ describe("saveBudgets / loadBudgets", () => {
     await saveBudgets(db, { מכולת: "5" });
     expect(await loadBudgets(db)).toEqual({ מכולת: 500 });
   });
+  it("with loaded values, writes only changed categories and keeps the other person's", async () => {
+    const db = getDb();
+    // Edo and Dafna both opened an empty form. Edo saves רכב.
+    await saveBudgets(db, { רכב: "600" }, "", new Date(), {});
+    // Dafna's form still loaded empty; she sets בית only.
+    expect(await saveBudgets(db, { בית: "900" }, "", new Date(), {})).toEqual({ ok: true });
+    expect(await loadBudgets(db)).toEqual({ רכב: 60000, בית: 90000 });
+  });
+  it("with loaded values, clearing a field removes only that budget", async () => {
+    const db = getDb();
+    await saveBudgets(db, { רכב: "600", בית: "900" });
+    await saveBudgets(db, { רכב: "", בית: "900" }, "", new Date(), { רכב: "600", בית: "900" });
+    expect(await loadBudgets(db)).toEqual({ בית: 90000 });
+  });
+  it("with loaded values, untouched fields are not validated and spaces are not a change", async () => {
+    const db = getDb();
+    await db.repo("budgets").set("household", { רכב: 60000 });
+    expect(await saveBudgets(db, { רכב: " 600 ", בית: "x" }, "", new Date(), { רכב: "600", בית: "x" })).toEqual({ ok: true });
+    expect(await loadBudgets(db)).toEqual({ רכב: 60000 });
+    expect(await saveBudgets(db, { בית: "x" }, "", new Date(), {})).toEqual({ ok: false, errors: { בית: BUDGET_ERROR } });
+  });
   it("does not save invalid input", async () => {
     const db = getDb();
     expect(await saveBudgets(db, { מכולת: "x" })).toEqual({ ok: false, errors: { מכולת: BUDGET_ERROR } });

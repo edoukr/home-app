@@ -80,6 +80,7 @@ const STATIC_PAGES = [
   "/smart-home",
   "/feedback",
   "/settings",
+  "/me",
   "/settings/audit",
   "/settings/decisions",
   "/settings/gmail",

@@ -54,3 +54,60 @@ test("a bad amount shows an error and ticks nothing", async ({ page }) => {
   await expect(page.getByTestId("paid-form").getByRole("alert")).toContainText("המחיר");
   await expect(buy.getByRole("checkbox", { name: /צינור/ })).not.toBeChecked();
 });
+
+test("the paid form opens under the item and the name stays on one line (#1240)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(`מרפסת ${uid()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  const buy = page.getByTestId("list-buy");
+  await buy.getByLabel("פריט לקנייה").fill("קרשי דק");
+  await buy.getByLabel("מחיר (₪, לא חובה)").fill("2400");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await buy.getByRole("checkbox", { name: /קרשי דק/ }).click();
+  const form = page.getByTestId("paid-form");
+  await expect(form).toBeVisible();
+  const text = buy.getByRole("button", { name: /עריכה: קרשי דק/ });
+  const t = (await text.boundingBox())!;
+  const f = (await form.boundingBox())!;
+  expect(t.height).toBeLessThan(60);
+  expect(f.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
+  expect(f.width).toBeGreaterThan(200);
+  await shot(page, "project-paid-form-layout");
+});
+
+test("editing or deleting a bought item keeps the office expense in step (#1267)", async ({ page }) => {
+  await signIn(page);
+  const name = `דבק ${uid()}`;
+  const item = `אריחים ${uid()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const projectUrl = page.url();
+  const note = `פרויקט: ${name} · ${item}`;
+
+  const buy = page.getByTestId("list-buy");
+  await buy.getByLabel("פריט לקנייה").fill(item);
+  await buy.getByLabel("מחיר (₪, לא חובה)").fill("180");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await buy.getByRole("checkbox", { name: new RegExp(item) }).click();
+  await page.getByTestId("paid-form").getByLabel("כמה שילמנו?").fill("200");
+  await page.getByTestId("paid-form").getByRole("button", { name: "שמירה" }).click();
+  await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).toBeChecked();
+
+  await buy.getByRole("button", { name: new RegExp(`עריכה: ${item}`) }).click();
+  await buy.getByLabel("מחיר (₪, לא חובה)").last().fill("250");
+  await buy.getByRole("button", { name: "שמירה" }).click();
+  await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).toHaveAccessibleName(`${item} · ₪250`);
+
+  await page.goto("/expenses");
+  await expect(page.locator("li", { hasText: note })).toContainText("250");
+  await shot(page, "expenses-after-item-edit");
+
+  await page.goto(projectUrl);
+  await buy.getByRole("button", { name: new RegExp(`מחיקה: ${item}`) }).click();
+  await expect(buy.getByText(item)).toBeHidden();
+  await page.goto("/expenses");
+  await expect(page.getByText(note)).toHaveCount(0);
+});

@@ -1,15 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { shot, signIn } from "./helpers";
 import { checkLayout } from "./layout";
 
 // partner@: other specs use the e2e@ home buttons (receipt), so these switches stay off theirs.
 const WHO = "partner@example.com";
 
 async function setShown(page: Page, label: string, shown: boolean) {
-  const chip = page.getByTestId("home-actions-form").getByRole("button", { name: label });
-  if ((await chip.getAttribute("aria-pressed")) !== String(shown)) await chip.click();
-  await expect(chip).toHaveAttribute("aria-pressed", String(shown));
-  await expect(page.getByTestId("home-actions-status")).not.toHaveText("שומר…");
+  const chip = page.getByTestId("home-actions-form").getByRole("switch", { name: label });
+  if ((await chip.getAttribute("aria-checked")) === String(shown)) return;
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-checked", String(shown));
+  await expect(page.getByTestId("home-actions-status")).toHaveText("נשמר");
 }
 
 test("home: date, then the floor plan, then the quick buttons two per row; only ניהול at the bottom", async ({ page }) => {
@@ -17,15 +18,19 @@ test("home: date, then the floor plan, then the quick buttons two per row; only 
   await page.goto("/");
   await expect(page.getByText("לאיזה חדר נכנסים?")).toHaveCount(0);
   const quick = page.getByTestId("home-quick");
-  const add = (await quick.getByRole("link", { name: "+ הוספת הוצאה" }).boundingBox())!;
-  const list = (await quick.getByRole("link", { name: "רשימת קניות" }).boundingBox())!;
-  const photo = (await page.getByTestId("receipt-button").boundingBox())!;
-  // First row of two side by side, the receipt button alone on the next row.
-  expect(Math.abs(add.y - list.y)).toBeLessThan(2);
-  expect(photo.y).toBeGreaterThan(add.y + add.height);
+  await page.waitForLoadState("networkidle");
+  // Re-read all boxes together until the layout settles (plan/images/fonts can shift it).
+  await expect(async () => {
+    const add = (await quick.getByRole("link", { name: "+ הוספת הוצאה" }).boundingBox())!;
+    const list = (await quick.getByRole("link", { name: "רשימת קניות" }).boundingBox())!;
+    const photo = (await page.getByTestId("receipt-button").boundingBox())!;
+    const plan = (await page.locator(".plan").boundingBox())!;
+    // First row of two side by side, the receipt button alone on the next row.
+    expect(Math.abs(add.y - list.y)).toBeLessThan(2);
+    expect(photo.y).toBeGreaterThan(add.y + add.height);
+    expect(add.y).toBeGreaterThan(plan.y + plan.height);
+  }).toPass({ timeout: 10_000 });
   await expect(page.getByTestId("voice-button")).toHaveCount(0);
-  const plan = (await page.locator(".plan").boundingBox())!;
-  expect(add.y).toBeGreaterThan(plan.y + plan.height);
 
   const footer = page.locator(".home-footer");
   await expect(footer.getByRole("link", { name: "ניהול" })).toBeVisible();
@@ -33,19 +38,20 @@ test("home: date, then the floor plan, then the quick buttons two per row; only 
   await checkLayout(page);
 });
 
-test("ניהול → שלי: each person hides home buttons for themselves", async ({ page }) => {
+test("שלי: each person hides home buttons for themselves", async ({ page }) => {
   await signIn(page, WHO);
   try {
-    await page.goto("/settings");
+    await page.goto("/me");
     const mine = page.getByTestId("mine");
-    await expect(mine.getByRole("heading", { name: "שלי" })).toBeVisible();
-    // Two fast taps both count.
-    await mine.getByRole("button", { name: "רשימת קניות" }).click();
-    await mine.getByRole("button", { name: "צילום קבלה" }).click();
-    await expect(mine.getByRole("button", { name: "רשימת קניות" })).toHaveAttribute("aria-pressed", "false");
-    await expect(mine.getByRole("button", { name: "להגיד במקום להקליד" })).toHaveCount(0);
-    await expect(mine.getByRole("button", { name: "צילום קבלה" })).toHaveAttribute("aria-pressed", "false");
+    await expect(mine.getByRole("heading", { name: "במסך הבית שלי" })).toBeVisible();
+    // Two fast taps both count; tapping the row (not only the switch) toggles.
+    await mine.getByRole("switch", { name: "רשימת קניות" }).click();
+    await mine.getByText("צילום קבלה", { exact: true }).click();
+    await expect(mine.getByRole("switch", { name: "רשימת קניות" })).toHaveAttribute("aria-checked", "false");
+    await expect(mine.getByRole("switch", { name: "להגיד במקום להקליד" })).toHaveCount(0);
+    await expect(mine.getByRole("switch", { name: "צילום קבלה" })).toHaveAttribute("aria-checked", "false");
     await expect(page.getByTestId("home-actions-status")).toHaveText("נשמר");
+    await shot(page, "home-switches");
 
     await page.goto("/");
     await expect(page.getByRole("link", { name: "+ הוספת הוצאה" })).toBeVisible();
@@ -62,16 +68,17 @@ test("ניהול → שלי: each person hides home buttons for themselves", asy
     await expect(page.getByTestId("receipt-button")).toBeVisible();
   } finally {
     await signIn(page, WHO);
-    await page.goto("/settings");
+    await page.goto("/me");
     for (const label of ["הוספת הוצאה", "רשימת קניות", "צילום קבלה"]) await setShown(page, label, true);
   }
 });
 
-test("ניהול holds התראות, פרטיות and התנתקות", async ({ page }) => {
+test("ניהול holds פרטיות; שלי holds התראות and התנתקות", async ({ page }) => {
   await signIn(page, WHO);
   await page.goto("/settings");
-  await expect(page.getByTestId("mine-notifications").getByRole("link")).toHaveAttribute("href", "/settings/notifications");
   await expect(page.getByRole("link", { name: "פרטיות" })).toHaveAttribute("href", "/privacy");
+  await page.goto("/me");
+  await expect(page.getByTestId("mine-notifications").getByRole("link")).toHaveAttribute("href", "/settings/notifications");
   await page.getByRole("button", { name: "התנתקות" }).click();
   await expect(page).toHaveURL(/\/login/);
 });

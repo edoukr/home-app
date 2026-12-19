@@ -9,11 +9,13 @@ import { loadAdminBadge } from "@/lib/admin";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { riseupConfigured } from "@/lib/riseup";
 import { HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
-import { loadHiddenActions } from "@/lib/home-actions";
+import { loadHomePrefs } from "@/lib/home-actions";
 import { dismissConnectLineAction } from "../gmail-prompt-actions";
 import { FloorPlan } from "../floor-plan";
 import { OneTimeNote } from "../one-time-note";
 import { ReceiptPhoto } from "../capture/receipt-photo";
+import { Avatar } from "../avatar";
+import { ThemeSync } from "../theme-sync";
 
 type Props = { searchParams: Promise<{ gmail?: string }> };
 
@@ -35,25 +37,32 @@ export default async function Home({ searchParams }: Props) {
   // Nothing on screen needs it: write it after the page is sent.
   after(() => touchLastSeen(db, email));
   // Independent loads start together, so the page waits for the slowest one only.
-  const [info, gmailLine, adminPart, pending, name, hidden, params] = await Promise.all([
+  const [info, gmailLine, adminPart, pending, name, prefs, params] = await Promise.all([
     loadHomeInfo(db),
     loadGmailLine(db, email),
     email ? loadAdminPart(db, email) : { badge: [] },
     riseupConfigured() ? countPending(db) : 0,
     email ? loadMyName(db, email, session?.user?.name) : undefined,
-    loadHiddenActions(db, email),
+    loadHomePrefs(db, email),
     searchParams,
   ]);
   const { reconnect, connect } = gmailLine;
   const badge = adminPart.badge;
   const message = HOME_MESSAGES[params.gmail ?? ""];
+  const { hidden } = prefs;
 
   const show = (key: (typeof hidden)[number]) => !hidden.includes(key);
 
   return (
     <main>
-      <h1 className="greeting">{name ? `היי ${name}` : "היי"}</h1>
-      <p className="home-date" data-testid="home-date">{info.date}</p>
+      {email && <ThemeSync saved={prefs.theme} />}
+      <div className="greeting-row">
+        <h1 className="greeting" data-testid="home-greeting">{name ? `היי ${name}` : "היי"}</h1>
+        {/* My own page: photo, name, connections, home buttons. */}
+        <Link href="/me" className="greeting-me" aria-label="שלי" data-testid="home-me">
+          <Avatar name={name ?? ""} image={session?.user?.image} />
+        </Link>
+      </div>
       {/* What needs you comes first, above the rooms. */}
       {pending > 0 && (
         <Link href="/expenses/inbox" className="inbox-strip" data-testid="home-inbox-strip">

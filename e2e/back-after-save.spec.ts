@@ -8,7 +8,7 @@ test("store: back after save skips the blank form", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings");
   await page.getByRole("link", { name: "מקומות קנייה" }).click();
-  await page.getByRole("link", { name: "מקום קנייה חדש" }).click();
+  await page.getByRole("link", { name: "+ מקום קנייה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores\/new/);
   await page.getByLabel("שם").first().fill(`חנות ${Date.now()}`);
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -108,7 +108,7 @@ test("meals: back after saving a meal edit leaves the meal", async ({ page }) =>
   // Clean up.
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
-  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("meal-delete-toast")).toBeVisible();
 });
 
 test("expense: back after saving goes to home, not the month screen again", async ({ page }) => {
@@ -124,4 +124,20 @@ test("expense: back after saving goes to home, not the month screen again", asyn
   await expect(page.getByTestId("flash-toast")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("store: save and back stay in the app when the tab came from another site", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/stores");
+  // Leave the app in the same tab, then open the form directly (bookmark / typed address).
+  await page.goto("about:blank");
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם").first().fill(`חנות ${Date.now()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+
+  await page.goto("about:blank");
+  await page.goto("/settings/stores/new");
+  await page.getByRole("link", { name: /→/ }).first().click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
 });

@@ -4,7 +4,21 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { addDish, addMeal, copyDishes, deleteMeal, removeDish, toggleIngredient, updateMeal, type MealErrors } from "@/lib/meals";
+import {
+  addDish,
+  addMeal,
+  confirmMealList,
+  copyDishes,
+  deleteMealWithUndo,
+  removeDishWithUndo,
+  toggleIngredient,
+  undoDeleteMeal,
+  undoRemoveDish,
+  updateDish,
+  updateMeal,
+  type MealErrors,
+  type UndoOffer,
+} from "@/lib/meals";
 import {
   addDishPrep,
   addHouseDefaults,
@@ -20,6 +34,20 @@ import { afterSave } from "@/lib/nav";
 /** `done`: a saved edit's next screen (the client picks back or replace). */
 export type MealFormState = { errors?: MealErrors; values?: Record<string, string>; done?: string };
 export type DishFormState = { error?: string; saved?: number };
+
+/**
+ * Refresh only what shows meal data: the meal page, the meals list, the shopping list and the home page.
+ * `chores` when a task changed (the card in שירות), `pantry` when stock lines may change.
+ * Without `mealId` (undo toasts) every meal page is refreshed.
+ */
+function revalidateMeal(mealId?: string, more: { chores?: boolean; pantry?: boolean } = {}) {
+  if (mealId) revalidatePath(`/meals/${mealId}`);
+  else revalidatePath("/meals/[id]", "page");
+  const paths = ["/meals", "/inventory/shopping", "/"];
+  if (more.pantry) paths.push("/inventory");
+  if (more.chores) paths.push("/chores");
+  for (const p of paths) revalidatePath(p);
+}
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
@@ -52,37 +80,71 @@ export async function saveMeal(_prev: MealFormState, formData: FormData): Promis
 }
 
 export async function deleteMealAction(_prev: MealFormState, formData: FormData): Promise<MealFormState> {
-  await signedIn();
-  await deleteMeal(getDb(), text(formData, "id"));
+  const by = await emailOrLogin();
+  const offer = await deleteMealWithUndo(getDb(), text(formData, "id"), by);
   // No revalidate here: it would re-render the meal page as "not found" before the client leaves it.
-  // The client loads the list fresh instead.
-  return { done: "/meals" };
+  // The client loads the list fresh instead. The list shows the undo toast from these two query values.
+  return { done: offer ? `/meals?undo=${offer.undoId}&gone=${encodeURIComponent(offer.text)}` : "/meals" };
+}
+
+/** "ביטול" on the delete toast. */
+export async function undoDeleteMealAction(undoId: string): Promise<void> {
+  const by = await emailOrLogin();
+  await undoDeleteMeal(getDb(), undoId, by);
+  revalidateMeal(undefined, { chores: true, pantry: true });
+}
+
+export type DishEditState = { error?: string; saved?: number };
+
+/** Save a dish edited in place. */
+export async function updateDishAction(_prev: DishEditState, formData: FormData): Promise<DishEditState> {
+  await signedIn();
+  const result = await updateDish(getDb(), text(formData, "mealId"), text(formData, "dishId"), text(formData, "name"), text(formData, "ingredients"));
+  if (!result.ok) return { error: result.error };
+  revalidateMeal(text(formData, "mealId"), { pantry: true });
+  return { saved: Date.now() };
+}
+
+/** Remove a dish; the client shows the toast from what comes back. */
+export async function removeDishAction(mealId: string, dishId: string): Promise<UndoOffer | undefined> {
+  const by = await emailOrLogin();
+  const offer = await removeDishWithUndo(getDb(), mealId, dishId, by);
+  revalidateMeal(mealId, { pantry: true });
+  return offer;
+}
+
+/** "ביטול" on the removed-dish toast. */
+export async function undoRemoveDishAction(undoId: string): Promise<void> {
+  const by = await emailOrLogin();
+  await undoRemoveDish(getDb(), undoId, by);
+  revalidateMeal(undefined, { pantry: true });
 }
 
 export async function addDishAction(_prev: DishFormState, formData: FormData): Promise<DishFormState> {
   await signedIn();
   const result = await addDish(getDb(), text(formData, "mealId"), text(formData, "name"), text(formData, "ingredients"));
   if (!result.ok) return { error: result.error };
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"), { pantry: true });
   return { saved: Date.now() };
-}
-
-export async function removeDishAction(formData: FormData) {
-  await signedIn();
-  await removeDish(getDb(), text(formData, "mealId"), text(formData, "dishId"));
-  revalidatePath("/", "layout");
 }
 
 export async function toggleIngredientAction(formData: FormData) {
   await signedIn();
   await toggleIngredient(getDb(), text(formData, "mealId"), text(formData, "key"));
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"));
+}
+
+/** "הוספה לרשימה": send the ticked, missing ingredients to the shopping list. */
+export async function confirmMealListAction(formData: FormData) {
+  await signedIn();
+  await confirmMealList(getDb(), text(formData, "mealId"));
+  revalidateMeal(text(formData, "mealId"));
 }
 
 export async function copyDishesAction(formData: FormData) {
   await signedIn();
   await copyDishes(getDb(), text(formData, "mealId"), text(formData, "fromId"));
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"), { pantry: true });
 }
 
 async function emailOrLogin(): Promise<string> {
@@ -94,25 +156,25 @@ async function emailOrLogin(): Promise<string> {
 export async function addTaskAction(formData: FormData) {
   await signedIn();
   await addTask(getDb(), text(formData, "mealId"), text(formData, "name"), text(formData, "when"), text(formData, "group"));
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"), { chores: true });
 }
 
 export async function addDishPrepAction(formData: FormData) {
   await signedIn();
   await addDishPrep(getDb(), text(formData, "mealId"), text(formData, "dishId"));
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"), { chores: true });
 }
 
 export async function addHouseDefaultsAction(formData: FormData) {
   await signedIn();
   await addHouseDefaults(getDb(), text(formData, "mealId"));
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"), { chores: true });
 }
 
 export async function removeTaskAction(formData: FormData) {
   await signedIn();
   await removeTask(getDb(), text(formData, "mealId"), text(formData, "taskId"));
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"), { chores: true });
 }
 
 /** Tick or untick from the meal page (the same as from the card in שירות). */
@@ -121,7 +183,7 @@ export async function toggleTaskAction(formData: FormData) {
   const [mealId, taskId] = [text(formData, "mealId"), text(formData, "taskId")];
   if (text(formData, "done") === "1") await untickTask(getDb(), mealId, taskId);
   else await tickTask(getDb(), mealId, taskId, by);
-  revalidatePath("/", "layout");
+  revalidateMeal(mealId, { chores: true });
 }
 
 export type CostFormState = { error?: string; saved?: number };
@@ -130,6 +192,6 @@ export async function saveCostAction(_prev: CostFormState, formData: FormData): 
   const by = await emailOrLogin();
   const result = await saveCost(getDb(), text(formData, "mealId"), by, text(formData, "amount"));
   if (!result.ok) return { error: "error" in result ? result.error : COST_ERRORS.early };
-  revalidatePath("/", "layout");
+  revalidateMeal(text(formData, "mealId"));
   return { saved: Date.now() };
 }

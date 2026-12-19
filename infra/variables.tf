@@ -19,24 +19,10 @@ variable "github_repo" {
   default     = "edoukr/home-app"
 }
 
-variable "allowed_emails" {
-  description = "Comma-separated Google accounts allowed to sign in"
-  type        = string
-}
 
-variable "admin_emails" {
-  description = "Comma-separated Google accounts that see ניהול (the rest get the everyday home)"
-  type        = string
-}
 
 variable "monthly_budget_ils" {
   description = "Billing is disabled when spend reaches this amount (ILS, the billing account currency). ~ $20."
   type        = number
   default     = 75
-}
-
-variable "telegram_chat_id" {
-  description = "Owner's Telegram chat id for alerts (set in terraform.tfvars)"
-  type        = string
-  default     = ""
 }

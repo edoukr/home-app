@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { shot, signIn, uid } from "./helpers";
 
 async function add(page: Page, f: { amount: string; category: string; note: string; date: string }) {
   await page.goto("/expenses/new");
@@ -14,6 +14,7 @@ async function add(page: Page, f: { amount: string; category: string; note: stri
 
 test("month screen: newest rows first, tappable categories, stable payer colors", async ({ page }, testInfo) => {
   const y = 2015 + testInfo.retry;
+  const lamps = `נורות ${uid()}`;
   await signIn(page);
   const days = ["01", "02", "03", "04", "05", "06", "07"];
   for (const d of days) {
@@ -27,7 +28,7 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   }
   // Only the partner paid in April.
   await signIn(page, "partner@example.com");
-  await add(page, { amount: "60", category: "בית", note: "נורות", date: `${y}-04-02` });
+  await add(page, { amount: "60", category: "בית", note: lamps, date: `${y}-04-02` });
   await add(page, { amount: "10", category: "מכולת", note: "חלב", date: `${y}-03-08` });
 
   await page.goto(`/expenses?month=${y}-03`);
@@ -97,7 +98,10 @@ test("month screen: newest rows first, tappable categories, stable payer colors"
   await expect(page.getByTestId("month-head")).toBeVisible();
   await shot(page, "month-screen");
   await page.goto(`/expenses?month=${y}-04`);
-  await expect(page.getByTestId("month-total")).toHaveText("₪60");
+  // Own row only: the month total also counts rows other specs add to the shared store.
+  const lampRow = page.locator(".expense-row", { hasText: lamps });
+  await expect(lampRow).toHaveCount(1);
+  await expect(lampRow).toContainText("₪60");
 });
 
 test("month screen: a day split between recent and the rest keeps a date heading", async ({ page }, testInfo) => {
@@ -107,8 +111,14 @@ test("month screen: a day split between recent and the rest keeps a date heading
     await add(page, { amount: "10", category: "מכולת", note: `יום עמוס ${i}`, date: `${y}-03-10` });
   }
   await page.goto(`/expenses?month=${y}-03`);
-  await expect(page.getByTestId("recent-list").locator(".day-title")).toHaveCount(1);
-  const rest = page.locator(".day-title", { hasText: "(המשך)" });
+  await expect(page.getByTestId("recent-list").locator(".expense-day-title")).toHaveCount(1);
+  const rest = page.locator(".expense-day-title", { hasText: "(המשך)" });
   await expect(rest).toHaveCount(1);
   await expect(rest).toContainText("10");
+  // Day headings are small and soft, under the section titles (not the chores 24px title).
+  const sizes = await page.evaluate(() => {
+    const px = (s: string) => parseFloat(getComputedStyle(document.querySelector(s)!).fontSize);
+    return { day: px(".expense-day-title"), section: px(".section-title") };
+  });
+  expect(sizes.day).toBeLessThan(sizes.section);
 });

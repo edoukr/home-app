@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { addItem, listItems, COLLECTION as INVENTORY } from "@/lib/inventory";
 import { allLines, ONE_OFFS } from "@/lib/shopping";
-import { addDish, addMeal, loadSyncedSections } from "./meals";
+import { addDish as addDishOnly, addMeal, confirmMealList, loadSyncedSections } from "./meals";
+
+/** A dish, then the person taps "הוספה לרשימה": these tests look at the list after that. */
+async function addDish(...args: Parameters<typeof addDishOnly>) {
+  const r = await addDishOnly(...args);
+  await confirmMealList(args[0], args[1]);
+  return r;
+}
+
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";

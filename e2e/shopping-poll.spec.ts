@@ -33,3 +33,39 @@ test("shopping: a tick on one phone shows on the other within ~10 seconds", asyn
   await expect(row(dafna)).toBeChecked({ timeout: 40_000 });
   await shot(dafna, "shopping-poll");
 });
+
+test("shopping: ticking a line the other phone deleted says so", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const name = `יין ${uid()}`;
+  const edo = await (await browser.newContext()).newPage();
+  const dafna = await (await browser.newContext()).newPage();
+  await hydrateOnGoto(edo);
+  await hydrateOnGoto(dafna);
+  await signIn(edo);
+  await signIn(dafna);
+
+  await edo.goto("/inventory/new");
+  await edo.getByLabel("שם").fill(name);
+  await edo.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await pickCategory(edo, "אחר");
+  await edo.getByText("עוד פרטים").click();
+  await edo.getByLabel("יש עכשיו", { exact: true }).fill("0");
+  await fillNeed(edo, "1");
+  await edo.getByRole("button", { name: "שמירה" }).click();
+  await expect(edo).toHaveURL(/\/inventory\/new\?added=/);
+
+  await dafna.goto("/inventory/shopping");
+  const row = dafna.getByRole("checkbox", { name: new RegExp(name) });
+  await expect(row).toBeVisible();
+
+  // Edo deletes it from the pantry while Dafna's list is open.
+  await edo.goto("/inventory");
+  await edo.getByRole("link", { name, exact: true }).click();
+  await edo.getByRole("button", { name: "מחיקת פריט" }).click();
+  await expect(edo.getByTestId("delete-toast")).toBeVisible();
+
+  await row.click();
+  await expect(dafna.getByTestId("gone-toast")).toContainText(`${name} נמחק מהמלאי בינתיים`);
+  await expect(row).toHaveCount(0);
+  await shot(dafna, "shopping-gone");
+});

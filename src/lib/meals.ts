@@ -27,6 +27,8 @@ export type Meal = {
   dishes: Dish[];
   /** Taps on the shopping part: ingredient key -> forced state. */
   overrides: Record<string, "have" | "buy">;
+  /** Ingredient keys a person sent to the shopping list ("הוספה לרשימה"). Nothing goes on the list without it. */
+  listed?: string[];
   /** Prep and house tasks. Missing on meals from before tasks. */
   tasks?: MealTask[];
   /** What the meal cost, in agorot, once it was saved after the meal. */
@@ -282,11 +284,6 @@ export function chipText(meal: Pick<Meal, "dishes" | "overrides">, items: readon
   return buy === 0 ? { text: "הכול מוכן", ready: true } : { text: `${buy} לקנות`, ready: false };
 }
 
-/** "אחד נכנס לרשימת הקניות", "3 נכנסו לרשימת הקניות". */
-export function onListText(n: number): string {
-  return n === 1 ? "אחד נכנס לרשימת הקניות" : `${n} נכנסו לרשימת הקניות`;
-}
-
 export const mealGroup = (name: string) => `ארוחה: ${name}`;
 
 const repo = (db: Db) => db.repo<Meal>(COLLECTION);
@@ -322,10 +319,17 @@ export async function syncShopping(db: Db, mealId: string, now: Date = new Date(
   const meal = found && isUpcoming(found, now) ? found : undefined;
   const pantry = new Map(items.map((i) => [normalizeName(i.name), i]));
   // A pantry item that is low or out is on the list already as its own line (it shows the meal): no second line.
-  const wanted = (meal ? ingredientRows(meal, pantryFor(meal, allMeals, items, now)).filter((x) => x.status === "buy") : []).filter((r) => {
+  const rows = meal ? ingredientRows(meal, pantryFor(meal, allMeals, items, now)) : [];
+  const confirmed = new Set(meal?.listed ?? []);
+  // Only what a person sent to the list (rule 8: never add silently).
+  const wanted = rows.filter((x) => x.status === "buy" && confirmed.has(x.key)).filter((r) => {
     const item = pantry.get(r.key);
     return !item || !needsBuying(item);
   });
+  // A confirmation ends when the ingredient is no longer missing: it comes back as a suggestion, not by itself.
+  const stale = [...confirmed].filter((k) => !rows.some((x) => x.key === k && x.status === "buy"));
+  // (`stale` is empty without a meal, and a confirmed key means the list exists.)
+  if (stale.length > 0) await repo(db).mutate(mealId, (m) => ({ listed: m.listed!.filter((k) => !stale.includes(k)) }));
   const keys = new Set(wanted.map((r) => r.key));
   for (const o of mine) if (!keys.has(o.mealKey ?? "")) await oneOffs.delete(o.id);
   if (!meal) return;
@@ -357,9 +361,37 @@ export async function loadSyncedSections(db: Db, now: Date = new Date(), known: 
   return loadSections(db, pantryMealNames(meals, items, now), items);
 }
 
+/** Missing ingredients that wait for "הוספה לרשימה": ticked, not sent yet. Pantry lines are on the list already. */
+function pendingRows(meal: Meal, rows: readonly IngredientRow[], items: readonly Item[]): IngredientRow[] {
+  const sent = new Set(meal.listed ?? []);
+  const pantry = new Map(items.map((i) => [normalizeName(i.name), i]));
+  return rows.filter((r) => r.status === "buy" && !sent.has(r.key) && !(pantry.get(r.key) && needsBuying(pantry.get(r.key)!)));
+}
+
 /** How many of the meal's ingredients are on the shopping list now (none once the meal is over). */
-export function onListCount(meal: Meal, rows: readonly IngredientRow[], now: Date): number {
-  return isUpcoming(meal, now) ? rows.filter((r) => r.status === "buy").length : 0;
+export function onListCount(meal: Meal, rows: readonly IngredientRow[], now: Date, items: readonly Item[] = []): number {
+  return isUpcoming(meal, now) ? rows.filter((r) => r.status === "buy").length - pendingRows(meal, rows, items).length : 0;
+}
+
+/** "הוספה לרשימה (3)": the one confirm under the קניות section. */
+export function addToListText(n: number): string {
+  return `הוספה לרשימה (${n})`;
+}
+
+/** "ברשימה (3)": the link to the list once they are sent. */
+export function onListLinkText(n: number): string {
+  return `ברשימה (${n})`;
+}
+
+/** The one confirm: send the ticked, missing ingredients to the shopping list. Returns how many went. */
+export async function confirmMealList(db: Db, mealId: string, now: Date = new Date()): Promise<number> {
+  const [meal, meals, items] = await Promise.all([getMeal(db, mealId), listMeals(db), listItems(db)]);
+  if (!meal || !isUpcoming(meal, now)) return 0;
+  const pending = pendingRows(meal, ingredientRows(meal, pantryFor(meal, meals, items, now)), items).map((r) => r.key);
+  if (pending.length === 0) return 0;
+  await repo(db).mutate(mealId, (m) => ({ listed: [...new Set([...(m.listed ?? []), ...pending])] }));
+  await syncAllMeals(db, now);
+  return pending.length;
 }
 
 export type SaveMealResult = { ok: true; meal: Meal } | { ok: false; errors: MealErrors };
@@ -397,6 +429,52 @@ export async function deleteMeal(db: Db, id: string): Promise<void> {
   await syncAllMeals(db);
 }
 
+export const TRASH = "meals-trash";
+/** The undo toast lasts this long; the server allows undo a little longer. */
+export const UNDO_SECONDS = 10;
+const TRASH_KEEP_MS = 60 * 60 * 1000;
+
+/** What one delete took away: a whole meal, or one dish (with where it sat). */
+type TrashRecord = { id: string; by: string; createdAt: string; meal?: Meal; mealId?: string; dish?: Dish; index?: number };
+export type UndoOffer = { text: string; undoId: string };
+
+async function putInTrash(db: Db, by: string, now: Date, what: Pick<TrashRecord, "meal" | "mealId" | "dish" | "index">): Promise<string> {
+  const trash = db.repo<TrashRecord>(TRASH);
+  // Old records are of no use: clear them here, no extra job.
+  for (const old of await trash.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - TRASH_KEEP_MS).toISOString() }] })) {
+    await trash.delete(old.id);
+  }
+  return (await trash.create({ by, createdAt: now.toISOString(), ...what })).id;
+}
+
+/** One try per record, only by the same person and soon after. The record goes first, so a second tap never restores twice. */
+async function takeFromTrash(db: Db, undoId: string, by: string, now: Date): Promise<TrashRecord | undefined> {
+  const trash = db.repo<TrashRecord>(TRASH);
+  const record = await trash.get(String(undoId));
+  if (!record || record.by !== by) return undefined;
+  await trash.delete(record.id);
+  return now.getTime() - Date.parse(record.createdAt) > (UNDO_SECONDS + 20) * 1000 ? undefined : record;
+}
+
+/** Delete the meal (and its shopping lines) and keep it so "ביטול" brings it back. Undefined when it is gone already. */
+export async function deleteMealWithUndo(db: Db, id: string, by: string, now: Date = new Date()): Promise<UndoOffer | undefined> {
+  const meal = await getMeal(db, id);
+  if (!meal) return undefined;
+  const undoId = await putInTrash(db, by, now, { meal });
+  await deleteMeal(db, id);
+  return { text: `נמחקה: ${meal.name}`, undoId };
+}
+
+/** Bring a deleted meal back with the same id; its shopping lines come back with the sync. */
+export async function undoDeleteMeal(db: Db, undoId: string, by: string, now: Date = new Date()): Promise<boolean> {
+  const record = await takeFromTrash(db, undoId, by, now);
+  if (!record?.meal) return false;
+  const { id, ...rest } = record.meal;
+  await repo(db).set(id, rest);
+  await syncAllMeals(db, now);
+  return true;
+}
+
 export type DishResult = { ok: true } | { ok: false; error: string };
 
 /** Add a dish. `ingredients` is free text: one per line or comma separated. */
@@ -420,6 +498,45 @@ export async function removeDish(db: Db, mealId: string, dishId: string): Promis
   await syncAllMeals(db);
 }
 
+/** Edit a dish in place: a new name and ingredients (same free text as adding). */
+export async function updateDish(db: Db, mealId: string, dishId: string, name: string, ingredients: string): Promise<DishResult> {
+  const clean = squash(name);
+  if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.dish };
+  const list = parseIngredients(ingredients);
+  if (list.length > MAX_INGREDIENTS) return { ok: false, error: ERRORS.ingredients };
+  await repo(db).mutate(mealId, (m) => ({ dishes: m.dishes.map((d) => (d.id === dishId ? { ...d, name: clean, ingredients: list } : d)) }));
+  await syncAllMeals(db);
+  return { ok: true };
+}
+
+/** Remove a dish and keep it so "ביטול" puts it back where it was. Undefined when the dish is not there. */
+export async function removeDishWithUndo(db: Db, mealId: string, dishId: string, by: string, now: Date = new Date()): Promise<UndoOffer | undefined> {
+  const meal = await getMeal(db, mealId);
+  const index = meal ? meal.dishes.findIndex((d) => d.id === dishId) : -1;
+  if (!meal || index < 0) return undefined;
+  const dish = meal.dishes[index];
+  const undoId = await putInTrash(db, by, now, { mealId, dish, index });
+  await removeDish(db, mealId, dishId);
+  return { text: `הוסרה: ${dish.name}`, undoId };
+}
+
+/** Put a removed dish back at its place. False when the meal is gone, the dish is already there, or the undo is too late. */
+export async function undoRemoveDish(db: Db, undoId: string, by: string, now: Date = new Date()): Promise<boolean> {
+  const record = await takeFromTrash(db, undoId, by, now);
+  if (!record?.dish || !record.mealId) return false;
+  const { dish, index = 0 } = record;
+  let put = false;
+  await repo(db).mutate(record.mealId, (m) => {
+    if (m.dishes.some((d) => d.id === dish.id)) return undefined;
+    put = true;
+    const dishes = [...m.dishes];
+    dishes.splice(Math.min(index, dishes.length), 0, dish);
+    return { dishes };
+  });
+  if (put) await syncAllMeals(db, now);
+  return put;
+}
+
 /** Flip an ingredient between "יש" and "לקנות" (by its key). */
 export async function toggleIngredient(db: Db, mealId: string, key: string, now: Date = new Date()): Promise<void> {
   const [meal, meals, items] = await Promise.all([getMeal(db, mealId), listMeals(db), listItems(db)]);
@@ -427,7 +544,8 @@ export async function toggleIngredient(db: Db, mealId: string, key: string, now:
   const row = ingredientRows(meal, pantryFor(meal, meals, items, now)).find((r) => r.key === key);
   if (!row) return;
   const status = row.status === "buy" ? "have" : "buy";
-  await repo(db).mutate(mealId, (m) => ({ overrides: { ...m.overrides, [key]: status } }));
+  // Unticking takes the line off the list; ticking again makes it a suggestion, not a line.
+  await repo(db).mutate(mealId, (m) => ({ overrides: { ...m.overrides, [key]: status }, listed: (m.listed ?? []).filter((k) => k !== key) }));
   await syncAllMeals(db, now);
 }
 
@@ -469,6 +587,8 @@ export type MealPage = {
   line: string;
   rows: IngredientRow[];
   onList: number;
+  /** Ticked, missing, not sent yet: what "הוספה לרשימה" sends. */
+  pending: number;
   /** Other meals with dishes, latest first, to copy from. */
   copyFrom: { id: string; label: string }[];
 };
@@ -484,5 +604,6 @@ export async function loadMealPage(db: Db, id: string, now: Date = new Date()): 
     .sort((a, b) => byTime(b, a))
     .map((m) => ({ id: m.id, label: `${m.name} · ${formatDate(m.date)}` }));
   const rows = ingredientRows(meal!, pantryFor(meal!, all, items, now));
-  return { meal: meal!, line: mealLine(meal!, todayIso(now)), rows, onList: onListCount(meal!, rows, now), copyFrom };
+  const pending = isUpcoming(meal!, now) ? pendingRows(meal!, rows, items).length : 0;
+  return { meal: meal!, line: mealLine(meal!, todayIso(now)), rows, onList: onListCount(meal!, rows, now, items), pending, copyFrom };
 }

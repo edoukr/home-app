@@ -64,7 +64,7 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
 
   if (pick) {
     return (
-      <li className="inv-item">
+      <li className="inv-item" id={`item-${item.id}`}>
         <label className="inv-row inv-pick">
           <input type="checkbox" checked={pick.checked} onChange={pick.onToggle} aria-label={`בחירה: ${item.name}`} />
           <span className="inv-info">
@@ -76,7 +76,7 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
   }
 
   return (
-    <li className="inv-item">
+    <li className="inv-item" id={`item-${item.id}`}>
       <div className="inv-row">
         <div className="inv-info">
           <Link href={`/inventory/${item.id}`} prefetch={false} className="inv-name">{item.name}</Link>

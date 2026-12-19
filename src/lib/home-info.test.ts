@@ -3,7 +3,7 @@ import { getDb, resetDb } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
 import { addProject, addProjectItem } from "@/lib/projects";
-import { dateLine, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
+import { lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -19,13 +19,6 @@ const e = (id: string, o: Partial<Expense> = {}): Expense => ({
   paidBy: "a@x.com",
   createdAt: "2026-12-03T08:00:00.000Z",
   ...o,
-});
-
-describe("dateLine", () => {
-  it("uses Jerusalem time", () => {
-    expect(dateLine(new Date("2026-12-03T10:00:00Z"))).toBe("יום חמישי, 3 בדצמבר");
-    expect(dateLine(new Date("2026-12-03T22:30:00Z"))).toBe("יום שישי, 4 בדצמבר");
-  });
 });
 
 describe("monthTotalText", () => {
@@ -81,7 +74,6 @@ describe("loadHomeInfo", () => {
   it("is empty on a new database", async () => {
     const info = await loadHomeInfo(getDb(), now);
     expect(info).toEqual({
-      date: "יום שישי, 4 בדצמבר",
       rooms: {
         work: "₪0 החודש",
         kitchen: "להוסיף מה יש במטבח",

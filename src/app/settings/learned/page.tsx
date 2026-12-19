@@ -32,7 +32,6 @@ export default async function LearnedPage() {
       <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
         <h1>מה האפליקציה למדה</h1>
-        <p>כמה מהר נגמרים הפריטים במלאי</p>
       </header>
 
       {learned.known.length + learned.learning.length === 0 ? (

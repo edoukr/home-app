@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/app/settings/require-admin";
+import { BottomAction } from "@/app/bottom-action";
 import { BackLink } from "@/app/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -16,14 +17,9 @@ export default async function StoresPage() {
         <h1>מקומות קנייה</h1>
       </header>
 
-      <p>
-        <Link href="/settings/stores/new" className="button">מקום קנייה חדש</Link>
-      </p>
-
       {stores.length === 0 ? (
         <div className="empty">
           <strong>עוד אין מקומות קנייה</strong>
-          הוסיפו את המקומות שבהם קונים.
         </div>
       ) : (
         <ul className="manage-list" data-testid="stores">
@@ -43,6 +39,7 @@ export default async function StoresPage() {
           ))}
         </ul>
       )}
+      <BottomAction href="/settings/stores/new">+ מקום קנייה</BottomAction>
     </main>
   );
 }

@@ -4,7 +4,8 @@ import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 import { BottomAction } from "@/app/bottom-action";
 import { getDb } from "@/lib/db";
-import { loadMealList, type MealRow } from "@/lib/meals";
+import { loadMealList, UNDO_SECONDS, type MealRow } from "@/lib/meals";
+import { DeletedMealToast } from "./undo-toast";
 import { withFrom } from "@/lib/nav";
 
 function Row({ meal }: { meal: MealRow }) {
@@ -24,14 +25,18 @@ function Row({ meal }: { meal: MealRow }) {
   );
 }
 
-export default async function MealsPage() {
+export default async function MealsPage(props: PageProps<"/meals">) {
   await connection();
+  const query = await props.searchParams;
+  const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+  const [undo, gone] = [one(query.undo), one(query.gone)];
   const { upcoming, past } = await loadMealList(getDb());
   return (
     <main>
       <RoomBand room="kitchen" paint="sage" title="מטבח" />
       <RoomTabs room="kitchen" current="meals" />
       <BottomAction href={withFrom("/meals/new", "/meals")}>+ ארוחה</BottomAction>
+      {undo && gone && <DeletedMealToast key={undo} undoId={undo} text={gone.slice(0, 80)} seconds={UNDO_SECONDS} />}
       <h2 className="section-title">הקרובות</h2>
       {upcoming.length === 0 ? (
         <div className="empty">

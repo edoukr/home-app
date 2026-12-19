@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "./db/memory";
 import type { FetchFn } from "./ha";
 import fixture from "./fixtures/ha-states.json";
+import lights from "./fixtures/ha-lights.json";
 import { toCall } from "./smart-home";
 import { isSceneKey, loadLastScene, runScene, SCENE_KEYS, sceneCommands, sceneLevels, SCENES } from "./smart-home-scenes";
 
-const ENV = { HA_URL: "https://ha.example", HA_TOKEN: "tok" };
+const ENV = { HA_URL: "https://ha.example", HA_TOKEN: "tok", HA_LIGHTS: JSON.stringify(lights) };
+/** Test entity id back to its light key. */
+const KEY_OF = Object.fromEntries(Object.entries(lights).map(([key, id]) => [id, key])) as Record<string, keyof typeof lights>;
 
 describe("scenes", () => {
   it("has the five chips in order", () => {
@@ -16,13 +19,13 @@ describe("scenes", () => {
   it.each(SCENE_KEYS)("%s sets every light, never relying on the last scene", (key) => {
     const levels = sceneLevels(key);
     expect(Object.keys(levels)).toHaveLength(13);
-    const commands = sceneCommands(key);
+    const commands = sceneCommands(key, ENV);
     expect(commands).toHaveLength(13);
     // Every command is one the page may send.
     for (const cmd of commands) expect(toCall(cmd)).not.toBeNull();
     // Off is an explicit off; on is an explicit brightness.
     for (const cmd of commands) {
-      const level = levels[cmd.entity];
+      const level = levels[KEY_OF[cmd.entity]];
       if (level === 0) expect(cmd.kind).toBe("light.off");
       else expect(cmd).toEqual({ kind: "light.brightness", entity: cmd.entity, value: level });
     }
@@ -31,10 +34,10 @@ describe("scenes", () => {
   it("keeps the house rules in every scene", () => {
     for (const key of SCENE_KEYS) {
       const l = sceneLevels(key);
-      expect(l["light.wiz_tunable_white_5b4ca4"]).toBe(0); // living internal never on
-      expect(l["light.wiz_dimmable_white_5a76d2"]).toBeLessThanOrEqual(50); // standing
-      expect(l["light.wiz_tunable_white_5b1382"]).toBeLessThanOrEqual(50); // entrance
-      expect(l["light.wiz_tunable_white_2b87a0"]).toBeLessThanOrEqual(40); // dining table
+      expect(l.living_internal).toBe(0); // living internal never on
+      expect(l.living_standing).toBeLessThanOrEqual(50); // standing
+      expect(l.entrance).toBeLessThanOrEqual(50); // entrance
+      expect(l.kitchen_dining).toBeLessThanOrEqual(40); // dining table
     }
   });
 
@@ -44,6 +47,12 @@ describe("scenes", () => {
     expect(Object.values(sceneLevels("night"))).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 10, 0, 10]);
     expect(Object.values(sceneLevels("off")).every((v) => v === 0)).toBe(true);
     expect(Object.values(sceneLevels("on"))).toEqual([70, 0, 50, 70, 70, 40, 70, 70, 70, 50, 70, 70, 70]);
+  });
+
+  it("skips lights that HA_LIGHTS does not name", () => {
+    expect(sceneCommands("off", {})).toEqual([]);
+    const one = { HA_LIGHTS: JSON.stringify({ stairs: "light.test_stairs" }) };
+    expect(sceneCommands("night", one)).toEqual([{ kind: "light.brightness", entity: "light.test_stairs", value: 10 }]);
   });
 
   it("knows its keys", () => {

@@ -20,7 +20,7 @@ export default async function SyncsPage({ searchParams }: Props) {
     return s ? `/settings/syncs?${s}` : "/settings/syncs";
   };
   const sourceChip = (s: Source) => (
-    <Link replace key={s} href={href(view.filter === s ? "" : s, view.person)} className="sync-chip" aria-current={view.filter === s ? "page" : undefined}>
+    <Link replace key={s} href={href(view.filter === s ? "" : s, view.person)} aria-current={view.filter === s ? "page" : undefined}>
       {SOURCE_NAMES[s]}
     </Link>
   );
@@ -44,15 +44,19 @@ export default async function SyncsPage({ searchParams }: Props) {
         </ul>
       )}
 
-      <nav className="sync-chips" aria-label="סינון" data-testid="filters">
-        <Link replace href="/settings/syncs" className="sync-chip" aria-current={view.filter === "" && view.person === "" ? "page" : undefined}>הכול</Link>
+      <nav className="seg" aria-label="סינון" data-testid="filters">
+        <Link replace href="/settings/syncs" aria-current={view.filter === "" && view.person === "" ? "page" : undefined}>הכול</Link>
         {SOURCES.map(sourceChip)}
-        {view.people.map((p) => (
-          <Link replace key={p} href={href(view.filter, view.person === p ? "" : p)} className="sync-chip" aria-current={view.person === p ? "page" : undefined}>
-            {p}
-          </Link>
-        ))}
       </nav>
+      {view.people.length > 0 && (
+        <nav className="seg" aria-label="סינון לפי אדם" data-testid="people-filters">
+          {view.people.map((p) => (
+            <Link replace key={p} href={href(view.filter, view.person === p ? "" : p)} aria-current={view.person === p ? "page" : undefined}>
+              {p}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {view.days.length === 0 ? (
         <div className="empty">

@@ -3,8 +3,8 @@ import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmount, formatAmountWithUnit, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
 import { listStores, storeLabel } from "@/lib/stores";
-import { findDuplicate } from "@/lib/inventory-add";
-import { DAY_MS, daysLeft, daysLeftText, deleteUses, logOutUse, logUse, removeOutUse, runsOutSoon, USES_COLLECTION, type Rates, type Use } from "@/lib/inventory-usage";
+import { findDuplicate, normalizeName, suggestPlace } from "@/lib/inventory-add";
+import { guessCategory } from "@/lib/inventory-category";import { DAY_MS, daysLeft, daysLeftText, deleteUses, logOutUse, logUse, removeOutUse, runsOutSoon, USES_COLLECTION, type Rates, type Use } from "@/lib/inventory-usage";
 
 export const PLACES = ["מזווה", "מקרר", "מקפיא", "ניקיון", "אמבטיה", "אחר"] as const;
 export type Place = (typeof PLACES)[number];
@@ -515,14 +515,25 @@ export async function setOnList(db: Db, id: string, on: boolean, by = "", actor 
 export const BOUGHT_UNDO = "inventory-bought";
 const BOUGHT_KEEP_MS = 60 * 60 * 1000;
 type StockValues = Pick<Item, "amount" | "state" | "needNow" | "offList" | "checked">;
-type BoughtRecord = { id: string; by: string; createdAt: string; items: { id: string; before: StockValues; after: StockValues }[] };
+type BoughtRecord = { id: string; by: string; createdAt: string; items: { id: string; before: StockValues; after: StockValues }[]; created?: { id: string; amount: number }[] };
 const stockValues = (i: StockValues): StockValues => ({ amount: i.amount, state: i.state, needNow: i.needNow, offList: i.offList, checked: i.checked });
 const sameValues = (a: StockValues, b: StockValues) => (Object.keys(a) as (keyof StockValues)[]).every((k) => a[k] === b[k]);
 
 /** One line of "קניתי": the item and how much was bought (text as typed; ignored for items we do not count). */
-export type BoughtLine = { id: string; qty: string };
+export type BoughtLine = {
+  id: string;
+  qty: string;
+  /** Set for a name that is not in the pantry yet: the line becomes a new counted item. */
+  name?: string;
+};
 export type BoughtResult = { ok: true; count: number; undoId: string } | { ok: false; badId: string };
 export const QTY_ERROR = `כמות בין 0 ל-${MAX_QUANTITY}`;
+export const QTY_DECIMALS_ERROR = "עד שתי ספרות אחרי הנקודה";
+
+/** Why a typed quantity is refused: too many decimals names that rule, anything else the range. */
+export function quantityError(raw: string): string {
+  return /^\d{1,4}[.,]\d{3,}$/.test(raw.trim()) ? QTY_DECIMALS_ERROR : QTY_ERROR;
+}
 
 /** "5 פריטים עודכנו במלאי" / "פריט אחד עודכן במלאי". */
 export function boughtText(count: number): string {
@@ -534,16 +545,33 @@ export function boughtText(count: number): string {
  * and takes the items off the list. Nothing is saved when one amount is not a number. Keeps what the undo needs.
  */
 export async function addBought(db: Db, lines: readonly BoughtLine[], by: string, actor = "", now: Date = new Date()): Promise<BoughtResult> {
-  const items = new Map((await listItems(db)).map((i) => [i.id, i]));
+  const all = await listItems(db);
+  const items = new Map(all.map((i) => [i.id, i]));
   const wanted: { id: string; qty: number }[] = [];
+  const fresh: { name: string; qty: number }[] = [];
   for (const line of lines) {
-    const item = items.get(line.id);
-    if (!item || wanted.some((w) => w.id === line.id)) continue;
+    let item = items.get(line.id);
+    if (!item && line.name !== undefined) {
+      // A name that is in the pantry by now is just bought; any other becomes a new item.
+      item = findDuplicate(all, line.name);
+      if (!item) {
+        const qty = parseQuantity(line.qty);
+        if (qty === undefined) return { ok: false, badId: line.id };
+        if (!fresh.some((f) => normalizeName(f.name) === normalizeName(line.name!))) fresh.push({ name: line.name, qty });
+        continue;
+      }
+    }
+    if (!item || wanted.some((w) => w.id === item.id)) continue;
     const qty = item.counted ? parseQuantity(line.qty) : 0;
     if (qty === undefined) return { ok: false, badId: line.id };
-    wanted.push({ id: line.id, qty });
+    wanted.push({ id: item.id, qty });
   }
-  const record: Omit<BoughtRecord, "id"> = { by, createdAt: now.toISOString(), items: [] };
+  const record: Omit<BoughtRecord, "id"> = { by, createdAt: now.toISOString(), items: [], created: [] };
+  for (const f of fresh) {
+    const category = guessCategory(f.name) ?? DEFAULT_CATEGORY;
+    const added = await addItem(db, { name: f.name, category, place: suggestPlace(category, null), amount: String(f.qty), want: "1", counted: "yes" }, now, by, actor);
+    if (added.ok) record.created!.push({ id: added.item.id, amount: added.item.amount });
+  }
   for (const { id, qty } of wanted) {
     const result = await mutateItem(db, id, (item) => ({
       ...(item.counted ? { amount: round2(Math.min(MAX_QUANTITY, item.amount + qty)) } : { state: "have" as const }),
@@ -559,14 +587,15 @@ export async function addBought(db: Db, lines: readonly BoughtLine[], by: string
       : { field: "state", from: STATE_LABELS[before.state], to: STATE_LABELS.have };
     await log(db, actor, "restock", itemEntity(after), change.from === change.to ? [] : [change], now);
   }
-  if (record.items.length === 0) return { ok: true, count: 0, undoId: "" };
+  const count = record.items.length + record.created!.length;
+  if (count === 0) return { ok: true, count: 0, undoId: "" };
   // Undo records past their window are of no use: clear them, as delete does with its trash.
   const undo = db.repo<BoughtRecord>(BOUGHT_UNDO);
   for (const old of await undo.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - BOUGHT_KEEP_MS).toISOString() }] })) {
     await undo.delete(old.id);
   }
   const saved = await undo.create(record);
-  return { ok: true, count: record.items.length, undoId: saved.id };
+  return { ok: true, count, undoId: saved.id };
 }
 
 /** "ביטול" after "עדכון המלאי": items nobody changed since go back. Only the same person, soon after. */
@@ -577,6 +606,10 @@ export async function undoBought(db: Db, undoId: string, by: string, now: Date =
   // One try per record: delete first, so a second tap (or a late one) never restores twice.
   await repo.delete(record.id);
   if (now.getTime() - Date.parse(record.createdAt) > (DELETE_UNDO_SECONDS + 20) * 1000) return false;
+  // A new item goes away only while its amount is still what was bought.
+  for (const c of record.created ?? []) {
+    if ((await getItem(db, c.id))?.amount === c.amount) await deleteItem(db, c.id, by);
+  }
   for (const i of record.items) {
     await stored(db).mutate(i.id, (current) => (sameValues(stockValues(fromStored(current)), i.after) ? i.before : undefined));
   }

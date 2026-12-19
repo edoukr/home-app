@@ -207,6 +207,29 @@ describe("month, edit and delete", () => {
     });
   });
 
+  it.each([
+    ["only the note changed", { amount: "100", category: "בית", note: "גז בישול", date: "2026-03-01" }, 18000, "גז בישול"],
+    ["only the amount changed", { amount: "250", category: "בית", note: "גז", date: "2026-03-01" }, 25000, "גז"],
+    ["nothing changed", { amount: "100", category: "בית", note: "גז", date: "2026-03-01" }, 18000, "גז"],
+  ])("keeps what the other person changed meanwhile: %s", async (_n, input, amount, note) => {
+    const db = createMemoryDb();
+    const loaded = { amount: "100", category: "בית", note: "גז", date: "2026-03-01" };
+    const added = await addExpense(db, "a@x.com", loaded, NOW);
+    if (!added.ok) throw new Error("setup");
+    await updateExpense(db, added.expense.id, { ...loaded, amount: "180" }, NOW);
+    await updateExpense(db, added.expense.id, input, NOW, "", "", loaded);
+    expect(await getExpense(db, added.expense.id)).toMatchObject({ amount, note });
+  });
+
+  it("keeps the other person's category and date too; a field missing from loaded counts as touched", async () => {
+    const db = createMemoryDb();
+    const added = await addExpense(db, "a@x.com", { amount: "1.5", category: "רכב", note: "x", date: "2026-03-02" }, NOW);
+    if (!added.ok) throw new Error("setup");
+    const loaded = { amount: "1.5", category: "בית", date: "2026-03-01" };
+    await updateExpense(db, added.expense.id, { amount: "1.5", category: "בית", note: "y", date: "2026-03-01" }, NOW, "", "", loaded);
+    expect(await getExpense(db, added.expense.id)).toMatchObject({ amount: 150, category: "רכב", note: "y", date: "2026-03-02" });
+  });
+
   it("rejects bad edits and unknown ids", async () => {
     const db = createMemoryDb();
     const added = await addExpense(db, "a@x.com", { amount: "1", category: "בית" }, NOW);

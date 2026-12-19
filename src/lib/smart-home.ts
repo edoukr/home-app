@@ -5,6 +5,7 @@
 import { dateText } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
 import { callService, getStates, haConfig, type FetchFn, type HaCall, type HaState } from "@/lib/ha";
+import { lightNames } from "@/lib/smart-home-lights";
 import { internetView, roomKindOf, roomMeasures, type InternetView, type Measure } from "@/lib/smart-home-readings";
 
 type Env = Record<string, string | undefined>;
@@ -29,22 +30,10 @@ type Named = { name: string; room?: RoomKey };
 /**
  * Hebrew names. Home Assistant keeps its English names; anything not listed here
  * shows with its HA name (lights and ACs under "עוד").
+ * Lights are not here: their entity ids carry part of each bulb's MAC address, so they
+ * come from HA_LIGHTS (see smart-home-lights.ts and tableNames).
  */
 export const NAMES: Readonly<Record<string, Named>> = {
-  // Lights
-  "light.wiz_tunable_white_5cf14a": { name: "ליד החלון", room: "living" },
-  "light.wiz_tunable_white_5b4ca4": { name: "פנימית", room: "living" },
-  "light.wiz_dimmable_white_5a76d2": { name: "מנורה עומדת", room: "living" },
-  "light.wiz_tunable_white_5b299e": { name: "ליד החלון", room: "kitchen" },
-  "light.wiz_tunable_white_6fd8d2": { name: "פנימית", room: "kitchen" },
-  "light.wiz_tunable_white_2b87a0": { name: "שולחן האוכל", room: "kitchen" },
-  "light.wiz_tunable_white_5b2620": { name: "תקרה", room: "bedroom" },
-  "light.wiz_tunable_white_2677e2": { name: "תקרה", room: "office" },
-  "light.workshop_wiz_tunable_white_2b85fc": { name: "תקרה", room: "workshop" },
-  "light.wiz_tunable_white_5b1382": { name: "כניסה", room: "entrance" },
-  "light.wiz_tunable_white_800e72": { name: "מדרגות", room: "entrance" },
-  "light.wiz_tunable_white_2673a0": { name: "תקרה", room: "bathroom" },
-  "light.wiz_dimmable_white_5a70a0": { name: "תקרה", room: "small-bathroom" },
   // ACs
   "climate.living_room_living_room_ac": { name: "מזגן", room: "living" },
   "climate.bedroom_bedroom_ac": { name: "מזגן", room: "bedroom" },
@@ -71,6 +60,12 @@ export const NAMES: Readonly<Record<string, Named>> = {
   "automation.rule_always_warmest_colour": { name: "כלל: הגוון הכי חם" },
   "automation.rule_living_room_internal_never_on": { name: "כלל: הפנימית בסלון לא נדלקת" },
 };
+
+
+/** NAMES with the lights from HA_LIGHTS first, in table order. */
+export function tableNames(): Readonly<Record<string, Named>> {
+  return { ...lightNames(process.env), ...NAMES };
+}
 
 /**
  * Never shown and never called: scripts that need inputs, and automations that only
@@ -176,16 +171,16 @@ function strings(value: unknown): string[] {
 /** The Hebrew name, or Home Assistant's own. */
 export function nameOf(s: HaState): string {
   const friendly = s.attributes.friendly_name;
-  return NAMES[s.entity_id]?.name ?? (typeof friendly === "string" && friendly ? friendly : s.entity_id);
+  return tableNames()[s.entity_id]?.name ?? (typeof friendly === "string" && friendly ? friendly : s.entity_id);
 }
 
 export function roomOf(id: string): RoomKey {
-  return NAMES[id]?.room ?? "other";
+  return tableNames()[id]?.room ?? "other";
 }
 
 /** Listed entities first, in table order; the rest after, by name. */
 function byTable<T extends { id: string; name: string }>(items: T[]): T[] {
-  const order = Object.keys(NAMES);
+  const order = Object.keys(tableNames());
   const rank = (id: string) => {
     const i = order.indexOf(id);
     return i === -1 ? order.length : i;
@@ -247,7 +242,8 @@ export function buildView(states: readonly HaState[], now: Date): SmartHomeView 
   // A room sensor belongs to the room the table gives it, or to the room of the AC it is part of
   // ("sensor.bedroom_bedroom_ac_indoor_humidity" is the bedroom AC's).
   const sensorRoom = (id: string): RoomKey | null => {
-    if (NAMES[id]?.room) return NAMES[id].room!;
+    const room = tableNames()[id]?.room;
+    if (room) return room;
     const owner = climates.find((c) => id.startsWith(`sensor.${c.entity_id.slice("climate.".length)}_`));
     return owner ? roomOf(owner.entity_id) : null;
   };
@@ -266,7 +262,7 @@ export function buildView(states: readonly HaState[], now: Date): SmartHomeView 
   // Only the listed thermometers: HA has dozens of other sensors.
   const temperatures = byTable(
     domain("sensor")
-      .filter((s) => NAMES[s.entity_id] && num(s.state) !== null)
+      .filter((s) => tableNames()[s.entity_id] && num(s.state) !== null)
       .map((s) => ({ id: s.entity_id, name: nameOf(s), value: formatDegrees(num(s.state)!) })),
   );
 

@@ -30,7 +30,7 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   // A store with a sender, so the mail counts.
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill(`סופר שכונתי ${stamp}`);
-  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(sender);
+  await page.getByLabel("שולחי חשבוניות במייל").fill(sender);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores$/);
 
@@ -42,8 +42,8 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/gmail$/);
 
-  // Management links to the page. Not connected yet.
-  await page.goto("/settings");
+  // "שלי" links to the page. Not connected yet.
+  await page.goto("/me");
   await page.getByTestId("connections").getByRole("link", { name: /^מייל/ }).first().click();
   await expect(page).toHaveURL(/\/settings\/gmail$/);
   await expect(page.getByTestId("gmail-status")).toHaveText("לא מחובר");
@@ -62,8 +62,8 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   });
   await expect(page.getByRole("button", { name: "חבר Gmail" })).toHaveCount(0);
 
-  // Management agrees right away, before any sync run is logged.
-  await page.goto("/settings");
+  // "שלי" agrees right away, before any sync run is logged.
+  await page.goto("/me");
   await expect(page.getByTestId("conn-gmail")).not.toContainText("לא מחובר");
   await expect(page.getByTestId("conn-gmail")).toContainText("מייל");
 
@@ -139,7 +139,7 @@ test("Gmail: the 60-day backfill reads 3 pages over 3 runs, then stops", async (
   await page.request.post(`${FAKE}/__gmail?n=${stamp}&sender=${sender}&pages=3`);
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill(`חנות השלמה ${stamp}`);
-  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(sender);
+  await page.getByLabel("שולחי חשבוניות במייל").fill(sender);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores$/);
 
@@ -201,7 +201,7 @@ test("Syncs: two Gmail accounts show two names, and the person filter works", as
   await expect(list).toContainText("מייל · Test");
   await expect(list).toContainText("מייל · Partner");
 
-  const chips = page.getByTestId("filters");
+  const chips = page.getByTestId("people-filters");
   // One chip and one row per person, however many runs there are.
   await expect(chips.getByRole("link", { name: "Partner" })).toHaveCount(1);
   await expect(chips.getByRole("link", { name: "Test" })).toHaveCount(1);
@@ -238,7 +238,7 @@ test("Gmail page lists the watched stores and links to them", async ({ page }) =
   const name = `שופרסל ${stamp}`;
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill(name);
-  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(`a${stamp}@shufersal.example, @shufersal.example`);
+  await page.getByLabel("שולחי חשבוניות במייל").fill(`a${stamp}@shufersal.example, @shufersal.example`);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores$/);
   await expect(page.getByTestId("stores").getByRole("link", { name: new RegExp(`${name}[\\s\\S]*מייל: 2 שולחים`) })).toBeVisible();
@@ -249,13 +249,13 @@ test("Gmail page lists the watched stores and links to them", async ({ page }) =
   await shot(page, "gmail-senders");
   await list.getByRole("link", { name: new RegExp(name) }).click();
   await expect(page).toHaveURL(/\/settings\/stores\/[^/]+$/);
-  await expect(page.getByLabel("שולחי חשבוניות במייל (לא חובה)")).toHaveValue(/shufersal/);
+  await expect(page.getByLabel("שולחי חשבוניות במייל")).toHaveValue(/shufersal/);
 });
 
 async function addWatchedStore(page: Page, stamp: number) {
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill(`חנות מייל ${stamp}`);
-  await page.getByLabel("שולחי חשבוניות במייל (לא חובה)").fill(`orders${stamp}@shop-e2e.com`);
+  await page.getByLabel("שולחי חשבוניות במייל").fill(`orders${stamp}@shop-e2e.com`);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/stores$/);
 }
@@ -286,7 +286,7 @@ test("Home: connecting from the line returns home with a note", async ({ page })
   // One-time note: the URL is clean, so reload shows no note.
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
-  await expect(page.getByTestId("home-date")).toBeVisible();
+  await expect(page.getByTestId("home-greeting")).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByTestId("gmail-connect")).toHaveCount(0);
   await page.goto("/settings/gmail");
@@ -304,6 +304,7 @@ test("Privacy: a person connects and disconnects their own Gmail there, and find
   await page.goto("/settings");
   await page.getByRole("link", { name: "פרטיות" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.locator('.room-header[data-paint="sky"] h1')).toHaveText("פרטיות");
   await page.goto("/settings/gmail");
   await page.getByRole("link", { name: "פרטיות" }).click();
   await expect(page).toHaveURL(/\/privacy$/);

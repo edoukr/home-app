@@ -174,6 +174,8 @@ export type ConnectionLine = {
   lastAt: string;
   /** The open failure, if any. */
   streak?: Streak;
+  /** Email of the person the newest run was for, when known. */
+  owner?: string;
 };
 
 /**
@@ -208,6 +210,7 @@ export function buildConnections(all: readonly SyncRun[], now: Date): Connection
       failed: !!streak,
       lastAt: run.finishedAt,
       streak,
+      owner: run.owner,
     });
   }
   return [...lines.values()].sort((a, b) => Number(b.failed) - Number(a.failed) || a.title.localeCompare(b.title, "he"));

@@ -3,7 +3,8 @@ import { getDb, resetDb } from "@/lib/db";
 import { addItem, listItems, COLLECTION as INVENTORY, type Item } from "@/lib/inventory";
 import { allLines, finishShopping, loadSections, ONE_OFFS, promoteOneOff, setLineChecked, undoFinish, type OneOff } from "@/lib/shopping";
 import {
-  addDish,
+  addDish as addDishOnly,
+  confirmMealList,
   addMeal,
   deleteMeal,
   getMeal,
@@ -14,6 +15,13 @@ import {
   toggleIngredient,
   updateMeal,
 } from "./meals";
+
+/** A dish, then the person taps "הוספה לרשימה": these tests look at the list after that. */
+async function addDish(...args: Parameters<typeof addDishOnly>) {
+  const r = await addDishOnly(...args);
+  await confirmMealList(args[0], args[1]);
+  return r;
+}
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -85,6 +93,8 @@ describe("meals and the list stay in sync", () => {
     const m = await newMeal();
     await addDish(db, m.id, "א", "מלח");
     await toggleIngredient(db, m.id, "מלח");
+    expect(await oneOffs()).toHaveLength(0);
+    await confirmMealList(db, m.id);
     expect((await oneOffs()).map((o) => o.name)).toEqual(["מלח"]);
   });
 
@@ -199,6 +209,7 @@ describe("amounts on ingredients (#556)", () => {
     expect((await oneOffs()).map((o) => o.name)).toEqual(["מלפפון"]);
     // A tap to buy anyway puts the whole amount on the line.
     await toggleIngredient(db, m.id, "ביצים");
+    await confirmMealList(db, m.id);
     expect((await oneOffs()).find((o) => o.name === "ביצים")).toMatchObject({ amount: 8, unit: "יח׳" });
   });
 

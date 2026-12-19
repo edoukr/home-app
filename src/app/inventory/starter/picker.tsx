@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { starterButtonText, starterStateText, type StarterGroup } from "@/lib/starter-pantry";
+import { STARTER_IN_PANTRY, starterButtonText, starterStateText, type StarterGroup } from "@/lib/starter-pantry";
 import { addStarterAction } from "../actions";
 
 /** The basics by aisle, nothing ticked. A ticked item is "יש לנו" until you switch it to "חסר". */
-export function StarterPicker({ groups }: { groups: StarterGroup[] }) {
+export function StarterPicker({ groups, inPantry = [] }: { groups: StarterGroup[]; inPantry?: string[] }) {
+  const allIn = groups.every((g) => g.items.every((i) => inPantry.includes(i.name)));
   const [picked, setPicked] = useState<string[]>([]);
   const [missing, setMissing] = useState<string[]>([]);
   const toggle = (name: string) => setPicked((p) => (p.includes(name) ? p.filter((n) => n !== name) : [...p, name]));
@@ -17,6 +18,17 @@ export function StarterPicker({ groups }: { groups: StarterGroup[] }) {
           <legend>{g.category}</legend>
           <ul>
             {g.items.map((i) => {
+              if (inPantry.includes(i.name)) {
+                return (
+                  <li key={i.name} className="starter-row">
+                    <label className="starter-item">
+                      <input type="checkbox" checked disabled readOnly />
+                      <span>{i.name}</span>
+                    </label>
+                    <span className="starter-state starter-in-pantry">{STARTER_IN_PANTRY}</span>
+                  </li>
+                );
+              }
               const isMissing = missing.includes(i.name);
               return (
                 <li key={i.name} className="starter-row">
@@ -39,7 +51,7 @@ export function StarterPicker({ groups }: { groups: StarterGroup[] }) {
         </fieldset>
       ))}
       <div className="starter-bar">
-        <button type="submit" className="button" disabled={picked.length === 0}>{starterButtonText(picked.length)}</button>
+        <button type="submit" className="button" disabled={allIn || picked.length === 0}>{starterButtonText(picked.length, allIn)}</button>
       </div>
     </form>
   );

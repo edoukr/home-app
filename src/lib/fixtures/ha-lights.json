@@ -1,0 +1,15 @@
+{
+  "living_window": "light.test_living_window",
+  "living_internal": "light.test_living_internal",
+  "living_standing": "light.test_living_standing",
+  "kitchen_window": "light.test_kitchen_window",
+  "kitchen_internal": "light.test_kitchen_internal",
+  "kitchen_dining": "light.test_kitchen_dining",
+  "bedroom_ceiling": "light.test_bedroom_ceiling",
+  "office_ceiling": "light.test_office_ceiling",
+  "workshop_ceiling": "light.test_workshop_ceiling",
+  "entrance": "light.test_entrance",
+  "stairs": "light.test_stairs",
+  "bathroom_ceiling": "light.test_bathroom_ceiling",
+  "small_bathroom_ceiling": "light.test_small_bathroom_ceiling"
+}

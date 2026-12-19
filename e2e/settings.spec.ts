@@ -35,6 +35,10 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page.getByRole("link", { name: /^תקציב חודשי/ })).toHaveAttribute("href", "/expenses/budgets?from=%2Fsettings");
     await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveCount(0);
 
+    // The pantry row is only a count; the known/learning split is on its own page.
+    await expect(page.getByRole("link", { name: /^פריטים במלאי/ })).toContainText(/\d+ פריטים|פריט אחד/);
+    await shot(page, "manage-items-count");
+
     // The learned items are on their own page. Every collapsible line shows a chevron.
     await page.getByRole("link", { name: /^פריטים במלאי/ }).click();
     await expect(page).toHaveURL(/\/settings\/learned$/);
