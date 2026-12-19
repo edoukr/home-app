@@ -12,7 +12,7 @@ export function LineParts({ parts, amounts = false }: { parts: string[]; amounts
     <>
       {parts.map((part, i) => (
         <span key={i} data-testid="line-part" style={part.startsWith("הבא:") ? undefined : { whiteSpace: "nowrap" }}>
-          <bdi>{amounts ? part.split(/(₪[\d,.]+)/).map((x, j) => (j % 2 === 1 ? <bdi key={j}>{x}</bdi> : x)) : part}</bdi>
+          {amounts ? part.split(/(₪[\d,.]+)/).map((x, j) => (j % 2 === 1 ? <bdi key={j}>{x}</bdi> : x)) : <bdi>{part}</bdi>}
           {i < parts.length - 1 ? ` ${SEP} ` : ""}
         </span>
       ))}
