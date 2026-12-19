@@ -21,7 +21,7 @@ import {
   dismissSuggestion,
   isStockState,
   parseQuantity,
-  QTY_ERROR,
+  quantityError,
   setAmount,
   setOnList,
   setState,
@@ -120,7 +120,7 @@ export async function rowAction(id: string, action: RowAction): Promise<{ error?
   switch (action.kind) {
     case "amount": {
       const amount = parseQuantity(action.value);
-      if (amount === undefined) return { error: QTY_ERROR };
+      if (amount === undefined) return { error: quantityError(action.value) };
       await setAmount(db, id, amount, new Date(), actor);
       break;
     }
