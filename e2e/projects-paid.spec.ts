@@ -39,6 +39,16 @@ test("ticking a priced to-buy item asks what was paid and logs an office expense
   await expect(page.getByText(`פרויקט: ${name} · ${item}`)).toHaveCount(0);
 });
 
+test("a long unbroken project name wraps in the header and does not scroll the page sideways (#1360)", async ({ page }) => {
+  await signIn(page);
+  const name = `אמבטיה ${"1".repeat(24)}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test("a bad amount shows an error and ticks nothing", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects/new");
