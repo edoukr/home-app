@@ -41,6 +41,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # Leave no GITHUB_TOKEN behind: checkout v7 keeps it in an includeIf file the
+          # Claude action can't see, so every agent push went out as github-actions[bot].
+          # Those pushes need approval to run CI and claude-review skips them, so PRs sat
+          # with no checks. Without it, git uses the action's claude[bot] app token.
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
