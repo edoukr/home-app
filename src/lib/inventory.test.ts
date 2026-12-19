@@ -693,7 +693,7 @@ describe("new item fields", () => {
   });
   it("emptyListText tells an empty pantry from an all-in-stock one", () => {
     expect(emptyListText(0)).toEqual({ title: "המלאי ריק", hint: "מוסיפים פריטים כדי שנדע מה חסר." });
-    expect(emptyListText(3)).toEqual({ title: "אין מה לקנות", hint: "הכול במלאי." });
+    expect(emptyListText(3)).toEqual({ title: "אין מה לקנות", hint: "" });
     expect(EMPTY_PANTRY_TEXT).toBe("להוסיף מה יש במטבח");
   });
   it("subText: place, on the list or what we need, days left", () => {
