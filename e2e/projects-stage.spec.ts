@@ -95,6 +95,11 @@ test("stage toast shows once: a tick and a reload never bring it or its undo bac
   await expect(toast).toContainText("התחלנו לעבוד");
   await expect(page).not.toHaveURL(/moved=|undo=/);
 
+  // Without a reload, the edit form already shows the new stage's date field.
+  await page.locator("summary", { hasText: "עריכת פרויקט" }).click();
+  await expect(page.getByLabel("תאריך: בעבודה")).toBeVisible();
+  await expect(page.getByLabel("תאריך: הושלם")).toBeHidden();
+
   // A server action refreshes the page: the toast stays, the URL stays clean.
   await page.getByTestId("list-task").getByLabel("משימה חדשה").fill("לתכנן");
   await page.getByTestId("list-task").getByRole("button", { name: "הוספה" }).click();

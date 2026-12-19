@@ -298,6 +298,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         <summary>עריכת פרויקט</summary>
         <Timeline project={project} />
         <ProjectForm
+          key={project.status}
           id={id}
           statuses={STATUSES}
           initial={projectFormValues(project) as ProjectValues}
