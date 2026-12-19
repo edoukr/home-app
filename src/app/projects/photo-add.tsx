@@ -56,7 +56,7 @@ export function PhotoAdd({ projectId, stage }: { projectId: string; stage: strin
 
   return (
     <div className="photo-add">
-      <label className="photo-add-button" aria-disabled={busy}>
+      <label className="button photo-add-button" aria-disabled={busy}>
         {busy ? "מעלים…" : "הוספת תמונה"}
         <input
           type="file"
