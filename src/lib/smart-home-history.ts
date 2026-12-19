@@ -412,7 +412,7 @@ export function xTicks(start: number, end: number): Tick[] {
 
 /** "מהיום 14:00", "מאתמול 21:00", "מ-03/12/2026 19:00". */
 export function fromWhen(text: string): string {
-  return /^\d/.test(text) ? `מ-${text}` : `מ${text}`;
+  return /^\d/.test(text) ? `מ־${text}` : `מ${text}`;
 }
 
 export type HistoryView = {

@@ -45,7 +45,7 @@ export function isPaused(pause: Pause | undefined, today: string): boolean {
 
 /** "הפסקה עד 18/12/2026", or when it has not started yet "הפסקה מ-11/12/2026 עד 18/12/2026". */
 export function pauseText(pause: Pause, today: string): string {
-  return pause.from <= today ? `הפסקה עד ${formatDate(pause.to)}` : `הפסקה מ-${formatDate(pause.from)} עד ${formatDate(pause.to)}`;
+  return pause.from <= today ? `הפסקה עד ${formatDate(pause.to)}` : `הפסקה מ־${formatDate(pause.from)} עד ${formatDate(pause.to)}`;
 }
 
 /** The end button: cancelling a trip that has not started is not "we're back". */

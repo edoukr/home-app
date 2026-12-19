@@ -49,7 +49,7 @@ describe("buildMeasures", () => {
     expect(weeks.map((w) => w.start)).toEqual(["2026-11-29", "2026-11-22", "2026-11-15", "2026-11-08"]);
     expect(weeks[0]).toEqual({
       start: "2026-11-29",
-      label: "שבוע מ-29/11/2026",
+      label: "שבוע מ־29/11/2026",
       opens: 0,
       expenses: { total: 0, auto: 0, percent: null },
       adds: { count: 0, medianMs: null },

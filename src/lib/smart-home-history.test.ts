@@ -378,10 +378,11 @@ describe("buildHistoryView", () => {
     const span = parseSpan({ start: "2026-12-01", end: "2026-12-10" }, NOW);
     const built = buildHistoryView(STATES, { "climate.garage_ac": [row("heat", "2026-12-07T10:00:00Z")] }, span, NOW);
     expect(built.live).toBe(false);
-    expect(built.since).toBe("ב-Home Assistant יש היסטוריה מ-07/12/2026 12:00");
+    expect(built.since).toBe("ב-Home Assistant יש היסטוריה מ־07/12/2026 12:00");
     expect(built.times.at(-1)).toBe("10/12/2026 23:59");
     expect(fromWhen("היום 09:00")).toBe("מהיום 09:00");
     expect(fromWhen("אתמול 21:00")).toBe("מאתמול 21:00");
+    expect(fromWhen("03/12/2026 19:00")).toBe("מ־03/12/2026 19:00");
     expect(buildHistoryView(STATES, {}, span, NOW).since).toBeNull();
   });
 
