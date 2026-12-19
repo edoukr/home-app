@@ -348,13 +348,15 @@ test("chores: order day card shows the list, then saves one expense per store", 
     await expect(expense).toContainText("מכולת");
     await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${mail}: ${soap}` })).toHaveCount(0);
 
-    // Undoing the order removes its expense, so ordering again cannot double it.
+    // Done shows once: on the card, not again under "נעשה היום". Tapping the ✓ undoes it and removes
+    // its expense, so ordering again cannot double it.
     await page.goto("/chores");
+    await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
     // The undo is optimistic: wait for the server to finish before reading the expenses.
     const undone = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores"));
-    await page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" }).getByRole("button", { name: "ביטול" }).click();
+    await page.getByRole("button", { name: "סימון כבוצע: הזמנת סופר" }).click();
     await undone;
-    await expect(page.getByTestId("day-log").filter({ hasText: "הזמנת סופר" })).toHaveCount(0);
+    await expect(page.getByTestId("order-card")).toHaveAttribute("data-done", "false");
     await page.goto("/expenses?month=2026-12");
     await expect(page.getByRole("link", { name: /₪/ }).filter({ hasText: `${shop}: ${rice}` })).toHaveCount(0);
   } finally {

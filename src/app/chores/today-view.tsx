@@ -56,7 +56,17 @@ function Card({
 }
 
 /** The order day card: flat ochre, the list one tap away, and the sheet after ordering. */
-function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; onOrdered: () => void }) {
+function OrderCard({
+  card,
+  done,
+  onOrdered,
+  onUndo,
+}: {
+  card: TodayCard;
+  done: boolean;
+  onOrdered: () => void;
+  onUndo: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const order = card.order!;
   const [pending, startTransition] = useTransition();
@@ -86,8 +96,8 @@ function OrderCard({ card, done, onOrdered }: { card: TodayCard; done: boolean; 
         className="chore-done"
         aria-label={`סימון כבוצע: ${card.name}`}
         aria-pressed={done}
-        disabled={done || pending}
-        onClick={tap}
+        disabled={pending}
+        onClick={done ? onUndo : tap}
       >
         {done ? "✓" : ""}
       </button>
@@ -138,8 +148,7 @@ export function TodayView({
 
   const statusLine = cards.length === 0 ? idleText : more === 0 ? "הכול נקי להיום" : "";
   // A chore ticked on a card shows once, on the card. The list is only for ticks from elsewhere.
-  // The order card has no undo of its own (it records expenses), so its log keeps the list's "ביטול".
-  const onCard = new Set(allCards.filter((c) => !c.order).map((c) => c.id));
+  const onCard = new Set(allCards.map((c) => c.id));
   const offCard = doneToday.filter((l) => !onCard.has(l.choreId));
 
   function tap(id: string, name: string, card = false) {
@@ -152,7 +161,16 @@ export function TodayView({
         <ul className="chore-cards" data-testid="chore-cards">
           {cards.map((c) =>
             c.order ? (
-              <OrderCard key={c.id} card={c} done={isDone(c)} onOrdered={() => setOrdered(c.id)} />
+              <OrderCard
+                key={c.id}
+                card={c}
+                done={isDone(c)}
+                onOrdered={() => setOrdered(c.id)}
+                onUndo={() => {
+                  setOrdered(null);
+                  undone(c.id);
+                }}
+              />
             ) : (
             <Card
               key={c.id}
