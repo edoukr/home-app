@@ -120,14 +120,18 @@ export async function saveProject(_prev: ProjectFormState, formData: FormData): 
   return { errors: added.errors, values };
 }
 
-export async function deleteProjectAction(formData: FormData) {
+/** `done`: where to go next (the client picks back or replace, so back skips the deleted project's page). */
+export type DeleteProjectState = { done?: string };
+
+export async function deleteProjectAction(_prev: DeleteProjectState, formData: FormData): Promise<DeleteProjectState> {
   if (!(await signedIn())) redirect("/login");
   const id = text(formData, "id");
   // Soft delete: the undo brings everything back. Projects deleted long ago are purged now, photos too.
   const purged = await deleteProject(getDb(), id, await email());
   for (const old of purged) await deleteAllProjectPhotos(getDb(), getPhotoStore(), old);
-  revalidatePath("/", "layout");
-  redirect(`/projects?deleted=${encodeURIComponent(id)}`, RedirectType.replace);
+  // No revalidate here: it would re-render the project page as "not found" before the client leaves it.
+  // The client loads the list fresh instead.
+  return { done: `/projects?deleted=${encodeURIComponent(id)}` };
 }
 
 export async function restoreProjectAction(formData: FormData) {
