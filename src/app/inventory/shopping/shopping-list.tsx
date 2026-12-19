@@ -256,10 +256,10 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
         </>
       )}
       {shown.length === 0 && (
-        <div className="empty">
+        <p className="empty-line" data-testid="shop-empty">
           <strong>{empty.title}</strong>
-          {empty.hint}
-        </div>
+          {empty.hint && <span> {empty.hint}</span>}
+        </p>
       )}
       {!headings && shown.length > 0 && <p className="field-hint" data-testid="shop-count">{countText(lineCount(shown))}</p>}
       <div data-testid="shopping-list">

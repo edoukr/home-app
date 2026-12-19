@@ -308,6 +308,8 @@ a.button:visited {
   border-radius: var(--radius);
   color: var(--ink-soft);
 }
+.empty-line { margin: 16px 0 0; color: var(--ink-soft); }
+.empty-line strong { color: var(--ink); }
 .empty strong { display: block; color: var(--ink); margin-bottom: 4px; }
 
 @media (prefers-reduced-motion: reduce) {

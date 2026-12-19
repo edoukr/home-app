@@ -303,7 +303,7 @@ export const EMPTY_PANTRY_TEXT = "להוסיף מה יש במטבח";
 export function emptyListText(pantryCount: number): { title: string; hint: string } {
   return pantryCount === 0
     ? { title: "המלאי ריק", hint: "מוסיפים פריטים כדי שנדע מה חסר." }
-    : { title: "אין מה לקנות", hint: "הכול במלאי." };
+    : { title: "אין מה לקנות", hint: "" };
 }
 
 /** "דבר אחד לקנות", "3 דברים לקנות", "הכול במלאי". */
