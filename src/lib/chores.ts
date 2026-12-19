@@ -160,7 +160,9 @@ export function whenText(chore: Pick<Chore, "lastDoneAt" | "intervalDays"> & { w
   }
   // Late or not, the line states the plain fact; the bar colour shows lateness.
   if (ago <= 0) return "נעשה היום";
-  return ago === 1 ? "נעשה אתמול" : `נעשה לפני ${ago} ימים`;
+  if (ago === 1) return "נעשה אתמול";
+  if (ago === 2) return "נעשה לפני יומיים";
+  return `נעשה לפני ${ago} ימים`;
 }
 
 export function rowOf(chore: Chore, now: number): ChoreRow {

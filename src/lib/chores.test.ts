@@ -156,7 +156,7 @@ describe("rowOf", () => {
       fill: 8,
       fixed: false,
     });
-    expect(rowOf(chore("b", { lastDoneAt: ago(1.75) }), NOW)).toMatchObject({ tone: "fresh", fill: 75, sub: "נעשה לפני 2 ימים · כל שבוע" });
+    expect(rowOf(chore("b", { lastDoneAt: ago(1.75) }), NOW)).toMatchObject({ tone: "fresh", fill: 75, sub: "נעשה לפני יומיים · כל שבוע" });
   });
   it("a meal task card keeps only the meal name", () => {
     expect(rowOf(chore("m", { mealName: "ארוחת שבת" }), NOW).sub).toBe("ארוחת שבת");
@@ -169,6 +169,7 @@ describe("whenText", () => {
     expect(w({ lastDoneAt: null })).toBe("עוד לא נעשה");
     expect(w({ lastDoneAt: NOW - 1000 })).toBe("נעשה היום");
     expect(w({ lastDoneAt: ago(1) })).toBe("נעשה אתמול");
+    expect(w({ lastDoneAt: ago(2) })).toBe("נעשה לפני יומיים");
     expect(w({ lastDoneAt: ago(3) })).toBe("נעשה לפני 3 ימים");
     expect(w({ lastDoneAt: ago(7.2) })).toBe("הגיע הזמן");
     expect(w({ lastDoneAt: ago(8.1) })).toBe("נעשה לפני 8 ימים");
