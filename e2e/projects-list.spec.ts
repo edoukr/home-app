@@ -54,3 +54,28 @@ test("projects: the list comes first, with no tiles and no counts, done is folde
   await expect(page.getByTestId("active-projects").getByText(working)).toBeVisible();
   await expect(page.getByTestId("idea-projects").getByText(idea)).toBeVisible();
 });
+
+test("projects: cards are paper with an ink wall, active has a rose edge, a name-only idea is a 56px row, picked chip is rose", async ({ page }) => {
+  await signIn(page);
+  const id = uid();
+  const idea = `רעיון צבע ${id}`;
+  const working = `בעבודה צבע ${id}`;
+  await addProject(page, idea, "רעיון");
+  await addProject(page, working, "בעבודה");
+
+  await page.goto("/projects/new");
+  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await expect(page.locator(".chip input:checked + span")).toHaveCSS("background-color", "rgb(255, 143, 171)");
+
+  await page.goto("/projects");
+  const ideaCard = page.locator(".proj-card", { hasText: idea });
+  const workCard = page.locator(".proj-card", { hasText: working });
+  await expect(ideaCard).toHaveCSS("background-color", "rgb(255, 248, 236)");
+  await expect(ideaCard).toHaveCSS("border-inline-start-style", "solid");
+  await expect(ideaCard).toHaveCSS("border-inline-start-color", "rgb(15, 46, 74)");
+  expect((await ideaCard.boundingBox())?.height).toBeCloseTo(56, 0);
+  await expect(workCard).toHaveCSS("background-color", "rgb(255, 248, 236)");
+  await expect(workCard).toHaveCSS("border-inline-start-width", "6px");
+  await expect(workCard).toHaveCSS("border-inline-start-color", "rgb(255, 143, 171)");
+  await shot(page, "projects-paper-cards");
+});
