@@ -218,7 +218,8 @@ export function buildTimeline(project: Pick<Project, "status" | "stageDates">): 
   const at = STATUSES.indexOf(project.status);
   const row = (stage: Status): StageRow => ({ stage, date: project.stageDates[stage] });
   return {
-    past: STATUSES.slice(0, at).map(row),
+    // A past stage with no date was never visited: leave it out.
+    past: STATUSES.slice(0, at).map(row).filter((r) => r.date),
     current: row(project.status),
     future: STATUSES.slice(at + 1).map(row),
   };
