@@ -39,13 +39,13 @@ export function ChoreForm({
   const fixedDays = /^\d+$/.test(days) ? days : "7";
 
   return (
-    <form action={action} className="expense-form">
+    <form action={action} className="expense-form" noValidate>
       {id && <input type="hidden" name="id" value={id} />}
       {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
         <span>שם המטלה</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} aria-invalid={!!e.name} />
         <small className="field-hint">עד {MAX_NAME_LENGTH} תווים</small>
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>

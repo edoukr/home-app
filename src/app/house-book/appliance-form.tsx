@@ -35,12 +35,12 @@ export function ApplianceForm({ initial, id }: { initial: ApplianceFormValues; i
   const e = state.errors ?? {};
 
   return (
-    <form action={action} className="expense-form">
+    <form action={action} className="expense-form" noValidate>
       {id && <input type="hidden" name="id" value={id} />}
 
       <label className="field">
         <span>מה זה</span>
-        <input name="name" defaultValue={v.name} placeholder="מדיח כלים, מזגן סלון…" autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} />
+        <input name="name" defaultValue={v.name} placeholder="מדיח כלים, מזגן סלון…" autoComplete="off" autoFocus={!id} aria-invalid={!!e.name} />
         <small className="field-hint">עד {LIMITS.name} תווים</small>
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
