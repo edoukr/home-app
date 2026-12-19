@@ -126,7 +126,7 @@ test("trends: category rows with thousands fit a 320px screen", async ({ page })
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page);
   await addExpense(page, { amount: "2543.50", category: "מכולת", date: monthsAgo(1) });
-  await addExpense(page, { amount: "1234.50", category: "רכב", date: monthsAgo(0) });
+  await addExpense(page, { amount: "1234.50", category: "רכב", date: monthsAgo(1) });
   await page.goto("/expenses/trends");
   await expect(page.getByTestId("trend-cat").first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
