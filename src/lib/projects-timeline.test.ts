@@ -79,7 +79,10 @@ describe("timeline", () => {
     expect(t.past).toEqual([{ stage: "רעיון", date: "2026-12-01" }]);
     expect(t.current).toEqual({ stage: "בעבודה", date: undefined });
     expect(t.future).toEqual([{ stage: "הושלם", date: undefined }]);
-    expect(buildTimeline({ status: "הושלם", stageDates: {} }).past).toHaveLength(2);
+    expect(buildTimeline({ status: "הושלם", stageDates: {} }).past).toHaveLength(0);
+    expect(buildTimeline({ status: "הושלם", stageDates: { בעבודה: "2026-12-18" } }).past).toEqual([{ stage: "בעבודה", date: "2026-12-18" }]);
+    // Created straight into בעבודה: no made-up רעיון step.
+    expect(buildTimeline({ status: "בעבודה", stageDates: { בעבודה: "2026-12-18" } }).past).toEqual([]);
     expect(buildTimeline({ status: "רעיון", stageDates: {} }).past).toHaveLength(0);
   });
   it("folds past stages into one text", () => {
