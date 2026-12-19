@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { formatDate } from "@/lib/dates";
+import { photoReceiptHref } from "@/lib/receipt-history";
 import { fitSize, photoSavedText, type PhotoReview } from "@/lib/receipt-photo";
 import { saveReceiptPhotoAction } from "./receipt-actions";
 
@@ -30,6 +31,8 @@ export function ReceiptPhoto() {
   const [error, setError] = useState("");
   const [review, setReview] = useState<PhotoReview>({ store: "", date: "", total: "", items: [] });
   const [done, setDone] = useState("");
+  const [receiptId, setReceiptId] = useState("");
+  const photo = useRef<Blob | null>(null);
   const [saving, startSaving] = useTransition();
   const input = useRef<HTMLInputElement>(null);
 
@@ -38,6 +41,7 @@ export function ReceiptPhoto() {
     setPhase("thinking");
     try {
       const blob = await shrink(file);
+      photo.current = blob;
       const res = await fetch("/api/receipt-photo", { method: "POST", headers: { "content-type": blob.type || "image/jpeg" }, body: blob });
       const body = (await res.json()) as PhotoReview & { error?: string };
       if (!res.ok || body.error) {
@@ -61,7 +65,14 @@ export function ReceiptPhoto() {
         return;
       }
       setDone(photoSavedText(result));
+      setReceiptId(result.receiptId);
       setPhase("saved");
+      // The receipts page shows the photo. Best effort: the receipt is saved without it.
+      const blob = photo.current;
+      photo.current = null;
+      if (blob) {
+        void fetch(`/api/receipts/${encodeURIComponent(result.receiptId)}/photo`, { method: "PUT", headers: { "content-type": blob.type || "image/jpeg" }, body: blob }).catch(() => {});
+      }
     });
   }
 
@@ -127,6 +138,8 @@ export function ReceiptPhoto() {
             <Link href="/expenses" className="text-button">להוצאות ←</Link>
             {" · "}
             <Link href="/inventory" className="text-button">למלאי ←</Link>
+            {" · "}
+            <Link href={photoReceiptHref(receiptId)} className="text-button" data-testid="receipt-details">מה הקבלה עדכנה ←</Link>
           </span>
           <button type="button" className="text-button" onClick={reset}>עוד קבלה</button>
         </div>

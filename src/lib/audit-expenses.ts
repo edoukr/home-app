@@ -29,7 +29,7 @@ export type AllView = {
   filter: { q: string; person: string; source: string; category: string };
 };
 
-export const SOURCE_LABELS = ["ידני", "רייזאפ", "Gmail"] as const;
+export const SOURCE_LABELS = ["ידני", "רייזאפ", "Gmail", "קבלה"] as const;
 
 /** "1,234.5" or "₪12.50" -> "1234.5" / "12.50", to match against an amount. */
 function plain(text: string): string {

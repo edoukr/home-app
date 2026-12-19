@@ -21,6 +21,7 @@ const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly Settings
       {
         title: "מלאי",
         rows: [
+          { name: "קבלות", line: "מה כל קבלה עדכנה", href: "/inventory/receipts" },
           { name: "מה האפליקציה למדה", line: "כמה מהר נגמרים הפריטים", href: "/settings/learned" },
           { name: "רשימת התחלה", href: "/inventory/starter" },
         ],

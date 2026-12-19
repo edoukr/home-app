@@ -21,7 +21,7 @@ export type Expense = {
   source?: ExpenseSource;
 };
 
-export const EXPENSE_SOURCES = ["manual", "riseup", "gmail"] as const;
+export const EXPENSE_SOURCES = ["manual", "riseup", "gmail", "receipt"] as const;
 export type ExpenseSource = (typeof EXPENSE_SOURCES)[number];
 
 export type ExpenseInput = {
