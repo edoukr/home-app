@@ -20,6 +20,7 @@ describe("roomSettings", () => {
   });
 
   it("keeps the small line of a row", () => {
-    expect(roomSettings("kitchen").groups[1].rows[0].line).toBe("כמה מהר נגמרים הפריטים");
+    expect(roomSettings("kitchen").groups[1].rows.map((r) => r.line)).toEqual(["מה כל קבלה עדכנה", "כמה מהר נגמרים הפריטים", undefined]);
+    expect(roomSettings("kitchen").groups[1].rows[0].href).toBe("/inventory/receipts?from=%2Finventory");
   });
 });

@@ -4,6 +4,7 @@ import { listMonthExpenses } from "@/lib/expenses";
 import { addItem, listItems } from "@/lib/inventory";
 import { COLLECTION as AUDIT, type AuditEvent } from "@/lib/audit";
 import { isLikelyDuplicate } from "@/lib/riseup";
+import { COLLECTION as RECEIPTS, type PhotoReceipt } from "@/lib/receipt-history";
 import {
   fitSize,
   matchPantry,
@@ -203,18 +204,33 @@ describe("savePhotoReceipt", () => {
     await db.repo("inventory").update(rice.id, { state: "out" });
     const full = await stock("קמח", { amount: "5", want: "2" });
     const r = await savePhotoReceipt(db, review({ items: [...review().items, { name: "אורז", quantity: 1, unit: "", price: null }, { name: "קמח", quantity: 1, unit: "", price: null }] }), "dafna@example.com", "דפנה", NOW);
-    expect(r).toEqual({ ok: true, total: "123.45", restocked: 3, unknown: 1 });
+    expect(r).toEqual({ ok: true, total: "123.45", restocked: 3, unknown: 1, receiptId: expect.any(String) });
 
     const expenses = await listMonthExpenses(db, "2026-03");
     expect(expenses).toHaveLength(1);
-    expect(expenses[0]).toMatchObject({ amount: 12345, category: "מכולת", note: "שופרסל דיל", date: "2026-03-09", paidBy: "dafna@example.com" });
+    expect(expenses[0]).toMatchObject({ amount: 12345, category: "מכולת", note: "שופרסל דיל", date: "2026-03-09", paidBy: "dafna@example.com", source: "receipt" });
+
+    // The record of the receipt: what each line did.
+    const receipt = await db.repo<PhotoReceipt>(RECEIPTS).get((r as { receiptId: string }).receiptId);
+    expect(receipt).toMatchObject({ store: "שופרסל דיל", date: "2026-03-09", total: 12345, expenseId: expenses[0].id, savedAt: NOW.toISOString(), photo: false });
+    expect(receipt!.lines.map((l) => [l.name, l.outcome, l.itemName, l.from, l.to])).toEqual([
+      ["חלב תנובה", "restocked", "חלב", "0 יח׳", "2 יח׳"],
+      ["חלב", "repeat", "חלב", "0 יח׳", "0 יח׳"],
+      ["במבה", "unknown", "", "", ""],
+      ["אורז", "restocked", "אורז", "נגמר", "יש"],
+      ["קמח", "full", "קמח", "5 יח׳", "5 יח׳"],
+    ]);
+    expect(receipt!.lines[0]).toMatchObject({ quantity: 2, unit: "", price: 1290, itemId: milk.id });
 
     const items = await listItems(db);
     expect(items.find((i) => i.id === milk.id)?.amount).toBe(2);
     expect(items.find((i) => i.id === rice.id)?.state).toBe("have");
     expect(items.find((i) => i.id === full.id)?.amount).toBe(5);
     const events = await db.repo<AuditEvent>(AUDIT).list();
-    expect(events.filter((e) => e.action === "restock")).toHaveLength(3);
+    const restocks = events.filter((e) => e.action === "restock");
+    expect(restocks).toHaveLength(3);
+    expect(new Set(restocks.map((e) => e.source))).toEqual(new Set(["קבלה"]));
+    expect(events.find((e) => e.section === "expenses")?.source).toBe("קבלה");
   });
 
   it("uses 'קבלה' as the note when no store was read", async () => {

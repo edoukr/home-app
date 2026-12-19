@@ -64,6 +64,7 @@ const LABELS: Record<string, string> = {
   "/settings/notifications": "התראות",
   "/inventory": "מטבח",
   "/inventory/shopping": "מטבח · קניות",
+  "/inventory/receipts": "קבלות",
   "/expenses": "משרד",
   "/expenses/budgets": "תקציב חודשי",
   "/expenses/inbox": "תנועות מהבנק לאישור",

@@ -41,11 +41,55 @@ test("snap a receipt: one expense, pantry back in stock", async ({ page }) => {
   await page.getByTestId("receipt-save").click();
   await expect(page.getByTestId("receipt-saved")).toContainText("נשמר: הוצאה של ₪87.5, פריט אחד חזר למלאי");
 
+  // What this receipt changed: its own page, with the photo, the expense and each line.
+  await page.getByTestId("receipt-details").click();
+  await expect(page).toHaveURL(/\/inventory\/receipts\/p-/);
+  const receiptUrl = page.url();
+  await expect(page.getByRole("heading", { name: "שופרסל דיל" })).toBeVisible();
+  await expect(page.getByTestId("receipt-facts")).toContainText("₪87.50");
+  await expect(page.getByTestId("receipt-facts")).toContainText("09/03/2026");
+  await expect(page.getByTestId("receipt-expense")).toHaveAttribute("href", /\/expenses\//);
+  await expect(page.locator(".receipt-line", { hasText: "במבה" })).toContainText("0 יח׳ ← 2 יח׳");
+  // The photo is sent right after saving; it shows once it is in.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByTestId("receipt-image")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  expect(await page.getByTestId("receipt-image").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await shot(page, "receipt-details");
+
+  // The list of receipts (kitchen ⋯) leads to the same page.
+  await page.goto("/inventory/receipts");
+  const row = page.getByTestId("receipt-row").filter({ hasText: "₪87.50" }).first();
+  await expect(row).toContainText("צילום");
+  await expect(row).toContainText("פריט אחד חזר למלאי");
+  await shot(page, "receipts-list");
+  await page.goto(receiptUrl);
+
   await page.goto("/expenses?month=2026-03");
   await expect(page.getByText("שופרסל דיל").first()).toBeVisible();
   await page.goto("/inventory");
-  const row = page.locator(".inv-item", { has: page.getByRole("link", { name: "במבה", exact: true }) });
-  await expect(row.getByTestId("stock-chip")).toHaveText("2 יח׳");
+  const item = page.locator(".inv-item", { has: page.getByRole("link", { name: "במבה", exact: true }) });
+  await expect(item.getByTestId("stock-chip")).toHaveText("2 יח׳");
+});
+
+test("the kitchen ⋯ sheet links to the receipts page", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory");
+  await page.getByTestId("room-more").click();
+  await page.getByRole("dialog").getByRole("link", { name: /קבלות/ }).click();
+  await expect(page).toHaveURL(/\/inventory\/receipts\?from=%2Finventory/);
+  await expect(page.getByRole("heading", { name: "קבלות" })).toBeVisible();
+});
+
+test("a receipt photo can only be added by a signed-in person, to a fresh receipt", async ({ page, request }) => {
+  const anon = await request.put("/api/receipts/nope/photo", { data: "x", headers: { "content-type": "image/jpeg" }, maxRedirects: 0 });
+  expect([307, 401]).toContain(anon.status());
+  await signIn(page);
+  expect((await page.request.put("/api/receipts/nope/photo", { data: "x", headers: { "content-type": "image/jpeg" } })).status()).toBe(404);
+  expect((await page.request.get("/api/receipts/nope/photo")).status()).toBe(404);
+  await page.goto("/inventory/receipts/p-nope");
+  await expect(page.getByText(/לא נמצא|404/).first()).toBeVisible();
 });
 
 test("the receipt API needs a login and refuses other files", async ({ page, request }) => {

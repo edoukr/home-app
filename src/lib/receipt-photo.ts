@@ -1,9 +1,11 @@
+import { RECEIPT_SOURCE } from "@/lib/audit";
 import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
-import { addExpense, isValidDate, parseAmountToAgorot, todayIso } from "@/lib/expenses";
+import { addExpense, isValidDate, parseAmountToAgorot, todayIso, type Expense } from "@/lib/expenses";
 import type { MediaModel } from "@/lib/gemini";
 import { amountText } from "@/lib/amount-text";
 import { COLLECTION as INVENTORY, listItems, MAX_QUANTITY, STATE_LABELS, type Item } from "@/lib/inventory";
+import { recordPhotoReceipt, type PhotoReceiptLine } from "@/lib/receipt-history";
 import { MAX_ITEM_QUANTITY, MAX_ITEMS, validateParsed, type ReceiptItem } from "@/lib/receipts";
 import { cleanText } from "@/lib/riseup";
 import { findPantryItem } from "@/lib/shopping";
@@ -105,11 +107,12 @@ export function matchPantry(items: readonly Item[], line: string): Item | undefi
   return fits.sort((a, b) => tokens(b.name).length - tokens(a.name).length || a.name.localeCompare(b.name))[0];
 }
 
-export type PhotoSaved = { ok: true; total: string; restocked: number; unknown: number } | { ok: false; error: string };
+export type PhotoSaved = { ok: true; total: string; restocked: number; unknown: number; receiptId: string } | { ok: false; error: string };
 
 /**
  * Save what the person confirmed: one expense (paid by them, store in the note) and every line that is in the pantry back in stock.
  * A later bank row with the same amount and date shows as "maybe a duplicate", like any hand-written expense.
+ * A record of the receipt (what each line did) is kept for the receipts page; the photo is attached after.
  */
 export async function savePhotoReceipt(db: Db, input: unknown, email: string, name: string, now: Date = new Date()): Promise<PhotoSaved> {
   const r = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
@@ -118,24 +121,37 @@ export async function savePhotoReceipt(db: Db, input: unknown, email: string, na
   if (!parsed || parsed.date > todayIso(now)) return { ok: false, error: PHOTO_ERRORS.save };
   const amount = (parsed.total / 100).toFixed(2);
   // validateParsed and the date check above already made the amount, date and note valid, so this saves.
-  await addExpense(db, email, { amount, category: "מכולת", note: parsed.store || "קבלה", date: parsed.date }, now);
+  const added = (await addExpense(db, email, { amount, category: "מכולת", note: parsed.store || "קבלה", date: parsed.date }, now, "receipt")) as { ok: true; expense: Expense };
+  const expenseId = added.expense.id;
 
   const stock = await listItems(db);
   const done = new Set<string>();
-  let unknown = 0;
+  const lines: PhotoReceiptLine[] = [];
   for (const line of parsed.items) {
     const item = matchPantry(stock, line.name);
-    if (!item) unknown++;
-    if (!item || done.has(item.id)) continue;
+    const base = { name: line.name, quantity: line.quantity, unit: line.unit, price: line.price };
+    if (!item) {
+      lines.push({ ...base, outcome: "unknown", itemId: "", itemName: "", from: "", to: "" });
+      continue;
+    }
+    const was = item.counted ? `${formatQuantity(item.amount)} ${item.unit}` : STATE_LABELS[item.state];
+    if (done.has(item.id)) {
+      lines.push({ ...base, outcome: "repeat", itemId: item.id, itemName: item.name, from: was, to: was });
+      continue;
+    }
     done.add(item.id);
     const restocked = Math.min(MAX_QUANTITY, Math.max(item.amount, item.want));
     await db.repo<Item>(INVENTORY).mutate(item.id, () => (item.counted ? { amount: restocked, needNow: false, offList: false, checked: false } : { state: "have", needNow: false, offList: false, checked: false }));
     const change = item.counted
       ? { field: "have", from: formatQuantity(item.amount), to: formatQuantity(restocked) }
       : { field: "state", from: STATE_LABELS[item.state], to: STATE_LABELS.have };
-    await log(db, name, "restock", itemEntity(item), change.from === change.to ? [] : [change], now);
+    const changed = change.from !== change.to;
+    const after = item.counted ? `${formatQuantity(restocked)} ${item.unit}` : STATE_LABELS.have;
+    lines.push({ ...base, outcome: changed ? "restocked" : "full", itemId: item.id, itemName: item.name, from: was, to: after });
+    await log(db, name, "restock", itemEntity(item), changed ? [change] : [], now, undefined, RECEIPT_SOURCE);
   }
-  return { ok: true, total: amount, restocked: done.size, unknown };
+  const receiptId = await recordPhotoReceipt(db, { store: parsed.store, date: parsed.date, total: parsed.total, expenseId, lines }, now);
+  return { ok: true, total: amount, restocked: done.size, unknown: lines.filter((l) => l.outcome === "unknown").length, receiptId };
 }
 
 /** "נשמר: הוצאה של ₪123.45, 3 פריטים חזרו למלאי". */

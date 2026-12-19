@@ -1,4 +1,4 @@
-import { recordBatched, recordEvent, type Action, type Change, type Snapshot } from "@/lib/audit";
+import { recordBatched, recordEvent, type Action, type Change, type Snapshot, type Source } from "@/lib/audit";
 import { daysOf, daysText, EFFORT_LABELS, type Chore } from "@/lib/chores";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
@@ -72,9 +72,10 @@ export async function log(
   changes: Change[] = [],
   now: Date = new Date(),
   snapshot?: Snapshot,
+  source: Source = "ידני",
 ): Promise<void> {
   if (!actor) return;
-  await recordEvent(db, { section: entity.section, action, entityId: entity.id, label: entity.name, changes, snapshot, actor, source: "ידני" }, now);
+  await recordEvent(db, { section: entity.section, action, entityId: entity.id, label: entity.name, changes, snapshot, actor, source }, now);
 }
 
 /** A quantity tap: taps on the same field within 2 minutes by the same person are one event. */

@@ -320,6 +320,19 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   the pantry (matched by name) shows ticked, sage, with "במלאי" in place of "יש לנו / חסר", and cannot be changed. The
   button counts only new ones; when all are in it reads "הכול כבר במלאי" and is disabled. Not hidden.
 
+## Receipts page (Edo, 2026-12-19, #1323)
+- Kitchen "⋯" → **קבלות** lists every receipt, newest first, by day: receipt photos saved from the home screen and
+  receipt emails. A row: store and total, what it did ("2 חזרו למלאי · 3 לא במלאי", or the email's state), time and
+  source (צילום / מייל). No names (rule 4).
+- A receipt's page: total, purchase date, when it was saved, a link to the expense it made, then the lines in groups:
+  "חזרו למלאי" (from ← to), "כבר היו במלאי", "לא במלאי", and the photo under them. An email receipt shows what was
+  bought and its state.
+- Saving a receipt photo keeps this record and the photo (in the photos bucket, like project photos). After "שמירה"
+  the home screen shows "מה הקבלה עדכנה ←" next to the other links.
+- What a receipt photo changes is logged with the source "קבלה" (the pantry restocks and the expense), not "ידני".
+  The expenses list in ניהול → פעולות can filter by it.
+- Receipts saved before this have no record (no backfill).
+
 ## Project stage button (Edo, 2026-12-17, #703, option A)
 - The closed "סיימנו" button looks exactly like "התחלנו": dark, full width, centered label, no frame,
   whether or not tasks are open. The frame shows only while the sheet is open, with "נשארו …" and

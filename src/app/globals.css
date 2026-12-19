@@ -865,6 +865,14 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 }
 .learn-row strong { flex: 1 1 100%; overflow-wrap: anywhere; }
 .learn-row small { flex: 1 1 100%; color: var(--ink-soft); }
+/* Receipts (kitchen ⋯ → קבלות) */
+.receipt-facts { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 12px 0 4px; color: var(--ink-soft); }
+.receipt-total { font-size: 1.6rem; color: var(--ink); }
+.receipt-lines { list-style: none; margin: 0 0 8px; padding: 0; }
+.receipt-line { display: flex; gap: 12px; align-items: baseline; min-height: 44px; padding: 6px 0; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
+.receipt-line > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.receipt-line-amount { color: var(--ink-soft); white-space: nowrap; }
+.receipt-photo-full { display: block; inline-size: 100%; block-size: auto; margin: 16px 0 24px; border-radius: 12px; }
 .history-row { min-height: 44px; display: flex; align-items: center; border-bottom: 1.5px solid color-mix(in srgb, var(--ink-soft) 40%, var(--paper)); }
 .info-list { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; }
 .info-list dt { color: var(--ink-soft); }

@@ -58,7 +58,9 @@ export const ACTION_TEXT: Record<Action, string> = {
 export type Snapshot = Record<string, string>;
 
 /** Where a change came from. */
-export type Source = "ידני" | "רייזאפ" | "Gmail";
+export type Source = "ידני" | "רייזאפ" | "Gmail" | "קבלה";
+/** Changes made by saving a receipt photo. */
+export const RECEIPT_SOURCE: Source = "קבלה";
 
 export type Change = { field: string; from: string; to: string };
 
@@ -156,6 +158,7 @@ export async function recordBatched(db: Db, input: EventInput & { changes: [Chan
 export function sourceName(source: ExpenseSource | undefined): Source {
   if (source === "riseup") return "רייזאפ";
   if (source === "gmail") return "Gmail";
+  if (source === "receipt") return RECEIPT_SOURCE;
   return "ידני";
 }
 
