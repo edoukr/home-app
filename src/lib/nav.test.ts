@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSave, backLabel, backTarget, parseStack, popPath, previousPath, pushPath, safeFrom, saveExit, savedText, screenLabel, withFrom, withSaved } from "./nav";
+import { afterSave, backLabel, backTarget, cameFromOutside, parseStack, popPath, previousPath, pushPath, safeFrom, saveExit, savedText, screenLabel, withFrom, withSaved } from "./nav";
 
 describe("safeFrom", () => {
   it("accepts same-origin paths", () => {
@@ -193,5 +193,21 @@ describe("saveExit", () => {
   it("replaces when the target is not the previous page", () => {
     expect(saveExit("/inventory/a", "/inventory", "/")).toBe("replace");
     expect(saveExit("/inventory/a", "/inventory", null)).toBe("replace");
+  });
+});
+
+describe("cameFromOutside", () => {
+  const origin = "https://home.example.com";
+  it.each([
+    ["", true],
+    ["https://other.example.org/page", true],
+    ["https://accounts.google.com/", true],
+    ["not a url", true],
+    ["https://home.example.com.evil.org/", true],
+    ["http://home.example.com/", true],
+    ["https://home.example.com/expenses", false],
+    ["https://home.example.com/", false],
+  ])("referrer %j -> %s", (referrer, expected) => {
+    expect(cameFromOutside(referrer, origin)).toBe(expected);
   });
 });

@@ -809,6 +809,8 @@ test("menu: copy to a new item, and delete with an undo", async ({ page }) => {
   await menuButton(page, name).click();
   await page.getByRole("group", { name: `פעולות: ${name}`, exact: true }).getByRole("link", { name: "העתקה לפריט חדש" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?copy=/);
+  // A reload starts a fresh trail, so the save replaces the form (and shows its toast) instead of stepping back.
+  await page.reload();
   await expect(page.getByLabel("שם")).toHaveValue("");
   await page.getByText("עוד פרטים").click();
   await expect(page.getByRole("radio", { name: "ק״ג" })).toBeChecked();

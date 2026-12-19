@@ -92,8 +92,9 @@ test("pause page opened again from the banner: back says היום and goes to ה
 test("new project is named on the next screen's back link", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects/new");
-  // Straight to the next screen: a tap in between would race the goto and change the label.
-  await page.goto("/chores/new");
+  // Straight to the next screen in the app (a full load would count as coming from outside).
+  await page.evaluate(() => (window as unknown as { next: { router: { push(p: string): void } } }).next.router.push("/chores/new"));
+  await expect(page).toHaveURL(/\/chores\/new/);
   await expect(page.locator("a.back")).toHaveText("→ פרויקט חדש");
 });
 
