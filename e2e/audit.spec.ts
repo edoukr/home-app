@@ -100,7 +100,7 @@ test("inventory: add, tap quantity (batched), delete: events and the full produc
   await page.getByLabel("חיפוש").fill(name);
   await page.getByRole("button", { name: "סינון" }).click();
   await expect(page.getByTestId("items-row")).toHaveCount(1);
-  await expect(page.getByTestId("items-row")).toContainText("4 מתוך 6");
+  await expect(page.getByTestId("items-row")).toContainText("4 יח׳");
   await expect(page.getByTestId("items-row")).toContainText("מוצרי חלב וביצים");
 
   // Delete: it stays in the full list as removed.

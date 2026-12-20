@@ -1,6 +1,6 @@
 import type { Db } from "@/lib/db";
 import { parseAmountToAgorot } from "@/lib/expenses";
-import { DEFAULT_UNIT, formatAmount, formatAmountWithUnit, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
+import { DEFAULT_UNIT, formatAmountWithUnit, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
 import { listStores, storeLabel } from "@/lib/stores";
 import { findDuplicate, normalizeName, suggestPlace } from "@/lib/inventory-add";
@@ -247,10 +247,10 @@ export function subText(item: Item, rate: number | undefined): string {
   return parts.join(" · ");
 }
 
-/** The chip: "1 מתוך 2" for counted items, the state for the rest. */
+/** Audit text: "6 יח׳ · צריך 1 יח׳" for counted items (same words as the item page), the state for the rest. */
 export function chipText(item: Item): string {
   if (!item.counted) return STATE_LABELS[item.state];
-  return `${formatQuantity(item.amount)} מתוך ${formatAmount(item.want, item.unit)}`;
+  return `${formatAmountWithUnit(item.amount, item.unit)} · צריך ${formatAmountWithUnit(item.min, item.unit)}`;
 }
 
 /** The row chip: "3" or "250 גרם" for items we count, the state for the rest. */
