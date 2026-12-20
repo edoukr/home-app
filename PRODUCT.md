@@ -95,6 +95,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   A card picked on this visit stays in view until the filter changes. Besides the options, a proposal
   can be answered in words ("לענות במילים"): that counts as a decision like an option (approved, Edo's
   words go on the issue, the dev agent builds what he wrote), and can change until the build starts.
+- **Actions log (ניהול → יומנים → פעולות, היסטוריה) shows no names** (rules 2-4, #1390, 2026-12-20): a row is time,
+  action, thing and source. No "מי" filter and no search by name. `by` stays in the stored log for audit only.
 - **Nightly usage sheet** (Edo, 2026-12-17, #1190): for the product-discovery interview about weak areas,
   which runs with Claude outside the app, the app writes a usage summary every night at 03:00 to a Google
   Sheet in Edo's Drive, "home-app — סיכום שימוש", found by name among the files shared with the app (its id
