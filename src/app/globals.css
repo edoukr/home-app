@@ -617,7 +617,9 @@ span.month-step { border-color: transparent; }
 }
 
 /* ---------- Budgets ---------- */
-.room-header { position: relative; }
+.room-header { position: relative; container-type: inline-size; }
+/* A long page title shrinks to stay on one line, so the band keeps one height (#1366). */
+.room-header h1[data-long] { font-size: min(2.7rem, 9cqi); line-height: 2.7rem; white-space: nowrap; }
 .budget-line { font-weight: 700; opacity: 1 !important; }
 .budget-line[data-over="true"] { border-inline-start: 4px solid var(--rose); padding-inline-start: 8px; }
 .cat-bars li[data-over="true"] .cat-fill { background: var(--rose); }
