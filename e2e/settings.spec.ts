@@ -130,7 +130,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await page.getByTestId("learned").getByRole("link", { name }).click();
     const uses = page.getByTestId("history").getByRole("listitem");
     await expect(uses).toHaveCount(3);
-    await expect(uses.first()).toHaveText(/^\d{2}\/\d{2}\/\d{4} · ([01]\d|2[0-3]):[0-5]\d$/);
+    await expect(uses.first()).toHaveText(/^היום · ([01]\d|2[0-3]):[0-5]\d$/);
     // Every learned row ends with "←"; the item page opens the item in the pantry.
     await page.goBack();
     await expect(page.getByTestId("learned").getByRole("link", { name })).toContainText("←");
