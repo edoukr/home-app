@@ -3,7 +3,7 @@ import { getDb, resetDb } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
 import { addProject, addProjectItem } from "@/lib/projects";
-import { lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
+import { houseWithin, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -166,5 +166,20 @@ describe("loadHomeInfo", () => {
     const info = await loadHomeInfo(db, now);
     expect(info.rooms.work).toBe("₪0 החודש");
     expect(info.lastExpense).toContain("20 בנובמבר");
+  });
+});
+
+describe("houseWithin", () => {
+  it("gives up on a slow Home Assistant after the wait", async () => {
+    const slow = () => new Promise<never>(() => {});
+    expect(await houseWithin(slow, 10)).toEqual({ ok: false, reason: "down" });
+  });
+  it("returns a quick answer and turns errors into down", async () => {
+    const ok = { ok: true, view: {} } as never;
+    expect(await houseWithin(async () => ok, 1000)).toBe(ok);
+    const boom = async (): Promise<never> => {
+      throw new Error("x");
+    };
+    expect(await houseWithin(boom, 1000)).toEqual({ ok: false, reason: "down" });
   });
 });
