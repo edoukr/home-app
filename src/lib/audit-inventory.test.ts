@@ -137,7 +137,7 @@ describe("itemChanges / itemSnapshot / choreChanges", () => {
 
   it("snapshot has quantity, category, store and place", () => {
     const item = { ...f, id: "1", counted: true, state: "have", storeId: "", store: "" } as unknown as Item;
-    expect(itemSnapshot(item, [])).toEqual({ quantity: "1 מתוך 3 יח׳".replace(" יח׳", ""), category: "אחר", store: "בלי חנות", place: "מקרר" });
+    expect(itemSnapshot(item, [])).toEqual({ quantity: "1 יח׳ · צריך 3 יח׳", category: "אחר", store: "בלי חנות", place: "מקרר" });
   });
 
   it("chore changes", () => {
@@ -174,7 +174,7 @@ describe("inventory events", () => {
       { field: "want", from: "3", to: "4" },
       { field: "store", from: "—", to: "שופרסל" },
     ]);
-    expect(all[2]).toMatchObject({ label: "חלב", snapshot: { quantity: "2 מתוך 5", store: "שופרסל" }, actor: A });
+    expect(all[2]).toMatchObject({ label: "חלב", snapshot: { quantity: "2 יח׳ · צריך 5 יח׳", store: "שופרסל" }, actor: A });
   });
 
   it("an uncounted item keeps its amounts on edit", async () => {
@@ -371,8 +371,8 @@ describe("history and the full list", () => {
 
     const all = await loadAllItems(db);
     expect(all.rows.map((r) => `${r.name}:${r.removed}`)).toEqual(["ביצים:false", "חלב:false", "גבינה:true", "יוגורט:true"]);
-    expect(all.rows[1]).toMatchObject({ quantity: "1 מתוך 3", category: "מוצרי חלב וביצים", store: "שופרסל" });
-    expect(all.rows[2]).toMatchObject({ quantity: "2 מתוך 3", store: "שופרסל" });
+    expect(all.rows[1]).toMatchObject({ quantity: "1 יח׳ · צריך 3 יח׳", category: "מוצרי חלב וביצים", store: "שופרסל" });
+    expect(all.rows[2]).toMatchObject({ quantity: "2 יח׳ · צריך 3 יח׳", store: "שופרסל" });
     expect(all.count).toBe(4);
 
     expect((await loadAllItems(db, { status: "removed" })).count).toBe(2);
