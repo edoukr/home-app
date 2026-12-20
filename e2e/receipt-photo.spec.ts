@@ -139,6 +139,17 @@ test("a receipt that cannot be read: buttons stay put, type instead opens a new 
   const add = page.getByTestId("home-quick").getByRole("link", { name: "+ הוספת הוצאה" });
   const gap = async () => (await button.boundingBox())!.y - (await add.boundingBox())!.y;
   await expect(button).toBeVisible();
+  // Let the home page settle (late data can render between the two) before measuring.
+  await page.waitForLoadState("networkidle");
+  let last = Number.NaN;
+  await expect
+    .poll(async () => {
+      const g = await gap();
+      const stable = g === last;
+      last = g;
+      return stable;
+    }, { intervals: [200], timeout: 10_000 })
+    .toBe(true);
   const before = (await button.boundingBox())!;
   const gapBefore = await gap();
   await page.route("**/api/receipt-photo", (route) =>
