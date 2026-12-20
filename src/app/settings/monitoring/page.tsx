@@ -89,7 +89,10 @@ export default async function MonitoringPage({ searchParams }: Props) {
           </>
         )}
 
-        <h3>סנכרונים</h3>
+        <div className="mon-head">
+          <h3>סנכרונים</h3>
+          <Link href="/settings/syncs" className="text-button">לכל הריצות ←</Link>
+        </div>
         <ul className="mon-list" data-testid="usage-syncs">
           {usage.syncs.map((s) => (
             <li key={s.key} data-failed={s.failures > 0}>
@@ -98,7 +101,6 @@ export default async function MonitoringPage({ searchParams }: Props) {
             </li>
           ))}
         </ul>
-        <Link href="/settings/syncs" className="text-button">לכל הריצות ←</Link>
 
         <h3>קריאות <bdi>Gemini</bdi>: {usage.vertex.total}</h3>
         <ul className="mon-list" data-testid="usage-vertex">
