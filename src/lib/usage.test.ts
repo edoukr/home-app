@@ -66,8 +66,8 @@ describe("loadUsageView", () => {
       expenseTotal: 0,
       bySource: [],
       syncs: [
-        { key: "riseup", label: "רייזאפ", runs: 0, failures: 0, lastSuccess: "עוד לא הצליח" },
-        { key: "gmail", label: "מייל", runs: 0, failures: 0, lastSuccess: "עוד לא הצליח" },
+        { key: "riseup", label: "רייזאפ", runs: 0, failures: 0, lastSuccess: "עוד לא עודכן" },
+        { key: "gmail", label: "מייל", runs: 0, failures: 0, lastSuccess: "עוד לא עודכן" },
       ],
       vertex: { total: 0, days: [] },
     });
