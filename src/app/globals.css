@@ -160,6 +160,7 @@ a { color: inherit; }
 .room-smart-home { grid-area: smart-home; }
 /* Room text sits above the front door swing (44px arc), never under it. */
 .room-service { grid-area: service; padding-block-end: calc(14px + 44px); }
+.room-hold { white-space: nowrap; }
 .room-holds { font-size: clamp(0.65rem, 8cqi, 0.8rem); line-height: 1.2; margin-top: 2px; opacity: 0.85; }
 
 .room-title {

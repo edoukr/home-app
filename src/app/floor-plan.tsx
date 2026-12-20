@@ -22,7 +22,12 @@ export function FloorPlan({
         const inside = (
           <>
             <span className="room-title">{s.title}</span>
-            <span className="room-holds">{s.holds}</span>
+            <span className="room-holds">
+              {/* The "·" leads the next word, so a wrapped line never ends with it. */}
+              {s.holds.split(" · ").map((part, i) => (
+                <span key={part} className="room-hold">{i > 0 ? `· ${part}` : part}{" "}</span>
+              ))}
+            </span>
             {info?.[s.slug] && <span className="room-live">{info[s.slug]}</span>}
           </>
         );
