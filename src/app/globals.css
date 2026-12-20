@@ -1510,15 +1510,19 @@ details.sync-details > summary { flex-wrap: wrap; }
 /* ---------- Shared: open/closed marker on every collapsible line ---------- */
 details:not(.inbox-more) > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 details:not(.inbox-more) > summary::after {
-  content: "‹";
+  /* A border chevron, not a glyph: "‹" is Bidi_Mirrored and flips in RTL.
+     Closed points to the inline-end (left in RTL), open points down. */
+  content: "";
+  flex: none;
   margin-inline-start: auto;
-  font-size: 1.4rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--ink);
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-inline-end: 2px solid var(--ink);
+  border-block-end: 2px solid var(--ink);
+  transform: rotate(135deg);
   transition: transform 0.15s;
 }
-details[open]:not(.inbox-more) > summary::after { transform: rotate(-90deg); }
+details[open]:not(.inbox-more) > summary::after { transform: rotate(45deg); }
 
 /* Keep opened confirms and the feedback sheet clear of the fixed bottom nav when scrolled into view. */
 .confirm, .confirm-inline, .feedback-sheet { scroll-margin-bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }

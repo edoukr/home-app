@@ -42,8 +42,17 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     // The learned items are on their own page. Every collapsible line shows a chevron.
     await page.getByRole("link", { name: /^פריטים במלאי/ }).click();
     await expect(page).toHaveURL(/\/settings\/learned$/);
-    const marker = await page.locator("summary").first().evaluate((el) => getComputedStyle(el, "::after").content);
-    expect(marker).toContain("‹");
+    // The marker is a border chevron, not the mirrored "‹" glyph: closed points left (inline-end), open points down.
+    const marker = await page.locator("summary").first().evaluate((el) => {
+      const s = getComputedStyle(el, "::after");
+      const m = new DOMMatrix(s.transform);
+      // Angle of the rotated box's x axis: 135deg closed, 45deg open.
+      const angle = Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI);
+      return { content: s.content, border: s.borderBottomWidth, angle, open: (el.parentElement as HTMLDetailsElement).open };
+    });
+    expect(marker.content).not.toContain("‹");
+    expect(marker.border).toBe("2px");
+    expect(marker.angle).toBe(marker.open ? 45 : 135);
     // The known group is open at once, no tap needed.
     await expect(page.getByTestId("learned").getByRole("link", { name })).toBeVisible();
     await shot(page, "learned-open");
