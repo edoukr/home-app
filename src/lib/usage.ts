@@ -79,7 +79,7 @@ export async function loadUsageView(db: Db, period: Period, now: Date = new Date
       label: SYNC_NAMES[source],
       runs: inPeriod.length,
       failures: inPeriod.filter((r) => isFailure(r.result)).length,
-      lastSuccess: ok ? ageText(ok.finishedAt, now) : "עוד לא הצליח",
+      lastSuccess: ok ? ageText(ok.finishedAt, now) : "עוד לא עודכן",
     };
   });
 
