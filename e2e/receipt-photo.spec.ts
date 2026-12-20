@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickCategory, shot, signIn, fillNeed } from "./helpers";
+import { pickCategory, shot, signIn, fillNeed, waitHydrated } from "./helpers";
 
 // The fake Gemini (e2e/fake-riseup.mjs) reads any photo as a "שופרסל דיל" receipt:
 // ₪87.40, 2 lines: "חלב תנובה 3%" and "במבה".
@@ -22,6 +22,7 @@ test("snap a receipt: pantry back in stock, the expense waits for the bank", asy
   await expect(page).toHaveURL(/\/inventory\/new\?added=/, { timeout: 15_000 });
 
   await page.goto("/");
+  await waitHydrated(page);
   // The phone camera opens from a file input (capture) on the button.
   await expect(page.getByTestId("receipt-file")).toHaveAttribute("capture", "environment");
   await expect(page.getByTestId("receipt-file")).toHaveAttribute("accept", "image/*");
@@ -84,6 +85,7 @@ test("snap a receipt: pantry back in stock, the expense waits for the bank", asy
 test("a receipt with no bank charge is asked about in the bank inbox; 'לא צריך' stops asking", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
+  await waitHydrated(page);
   await page.getByTestId("receipt-file").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByTestId("receipt-review")).toBeVisible({ timeout: 15_000 });
   await page.getByTestId("receipt-total").fill("61.30");
@@ -135,6 +137,7 @@ test("the receipt API needs a login and refuses other files", async ({ page, req
 test("a receipt that cannot be read: buttons stay put, type instead opens a new expense", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
+  await waitHydrated(page);
   const button = page.getByTestId("receipt-button");
   const add = page.getByTestId("home-quick").getByRole("link", { name: "+ הוספת הוצאה" });
   const gap = async () => (await button.boundingBox())!.y - (await add.boundingBox())!.y;
