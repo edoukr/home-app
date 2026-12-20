@@ -69,6 +69,11 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   await page.getByTestId("usage").scrollIntoViewIfNeeded();
   await shot(page, "monitoring-usage");
 
+  const title = await page.getByRole("heading", { name: "סנכרונים", exact: true }).boundingBox();
+  const link = await page.getByRole("link", { name: "לכל הריצות" }).boundingBox();
+  expect(Math.abs(link!.y + link!.height / 2 - (title!.y + title!.height / 2))).toBeLessThan(12);
+  expect(link!.x).toBeLessThan(title!.x);
+
   await page.getByRole("link", { name: "לכל הריצות" }).click();
   await expect(page).toHaveURL(/\/settings\/syncs$/);
 });
