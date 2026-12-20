@@ -16,6 +16,7 @@
   --outer-wall: 7px;
   --radius: 3px;
   --nav-h: 64px;
+  color-scheme: light;
 }
 
 /* Dark: picked in "שלי" (html data-theme="dark"), or following the phone when nothing is picked. */
@@ -30,6 +31,7 @@
   --lilac: #b9a6ff;
   --rose-text: #ff8fab;
   --on-paint: #0f2e4a;
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -43,6 +45,7 @@
     --lilac: #b9a6ff;
     --rose-text: #ff8fab;
     --on-paint: #0f2e4a;
+    color-scheme: dark;
   }
 }
 
@@ -1466,6 +1469,14 @@ details.sync-details > summary { flex-wrap: wrap; }
 .meal-ing-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; border-bottom: 1.5px solid var(--ink-soft); }
 
 .audit-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.audit-filters select, .audit-filters input[type="search"] {
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
 .audit-filters select { width: 100%; min-width: 0; }
 .audit-filters input[type="search"] { grid-column: 1 / -1; min-height: 44px; }
 .audit-filters select, .audit-filters .button { min-height: 44px; }

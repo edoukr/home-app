@@ -57,3 +57,16 @@ test("settings: store and days changes show up under הגדרות", async ({ pag
   await expect(rows).toHaveCount(3);
   await shot(page, "audit-settings");
 });
+
+test("dark mode: actions log filters follow the theme", async ({ page }) => {
+  await signIn(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/settings/audit?tab=history");
+  const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  expect(scheme).toBe("dark");
+  const select = await page.getByLabel("חלק באפליקציה").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(select).toBe("rgb(15, 46, 74)");
+  const search = await page.getByRole("searchbox", { name: "חיפוש" }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(search).toBe("rgb(15, 46, 74)");
+  await shot(page, "audit-dark");
+});
