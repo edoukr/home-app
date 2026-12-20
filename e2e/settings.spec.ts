@@ -46,13 +46,26 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     const marker = await page.locator("summary").first().evaluate((el) => {
       const s = getComputedStyle(el, "::after");
       const m = new DOMMatrix(s.transform);
-      // Angle of the rotated box's x axis: 135deg closed, 45deg open.
-      const angle = Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI);
-      return { content: s.content, border: s.borderBottomWidth, angle, open: (el.parentElement as HTMLDetailsElement).open };
+      // The chevron's tip is the box's bottom-left corner (borders: left + bottom). Rotate that
+      // corner direction (-1, 1) by the transform to see where the tip really points on screen.
+      const tipX = Math.sign(Math.round(m.a * -1 + m.c * 1));
+      const tipY = Math.sign(Math.round(m.b * -1 + m.d * 1));
+      return {
+        content: s.content,
+        left: s.borderLeftWidth,
+        bottom: s.borderBottomWidth,
+        top: s.borderTopWidth,
+        right: s.borderRightWidth,
+        tipX,
+        tipY,
+        open: (el.parentElement as HTMLDetailsElement).open,
+      };
     });
     expect(marker.content).not.toContain("‹");
-    expect(marker.border).toBe("2px");
-    expect(marker.angle).toBe(marker.open ? 45 : 135);
+    expect([marker.left, marker.bottom, marker.top, marker.right]).toEqual(["2px", "2px", "0px", "0px"]);
+    // Closed: tip points left (screen x < 0, no vertical). Open: tip points down (screen y > 0, no horizontal).
+    if (marker.open) expect([marker.tipX, marker.tipY]).toEqual([0, 1]);
+    else expect([marker.tipX, marker.tipY]).toEqual([-1, 0]);
     // The known group is open at once, no tap needed.
     await expect(page.getByTestId("learned").getByRole("link", { name })).toBeVisible();
     await shot(page, "learned-open");

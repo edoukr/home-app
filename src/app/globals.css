@@ -1517,12 +1517,13 @@ details:not(.inbox-more) > summary::after {
   margin-inline-start: auto;
   inline-size: 0.55rem;
   block-size: 0.55rem;
-  border-inline-end: 2px solid var(--ink);
-  border-block-end: 2px solid var(--ink);
-  transform: rotate(135deg);
+  /* Physical borders on purpose: the corner sits bottom-left (RTL only app). Rotated 45deg it points left, -45deg down. */
+  border-left: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(45deg);
   transition: transform 0.15s;
 }
-details[open]:not(.inbox-more) > summary::after { transform: rotate(45deg); }
+details[open]:not(.inbox-more) > summary::after { transform: rotate(-45deg); }
 
 /* Keep opened confirms and the feedback sheet clear of the fixed bottom nav when scrolled into view. */
 .confirm, .confirm-inline, .feedback-sheet { scroll-margin-bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }
