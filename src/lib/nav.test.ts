@@ -93,6 +93,19 @@ describe("labels", () => {
     expect(screenLabel("/settings/monitoring")).toBe("ניטור");
     expect(screenLabel("/expenses/trends")).toBe("מגמות");
   });
+  it.each([
+    ["/settings/items/abc", "היסטוריית הפריט"],
+    ["/settings/items/abc?from=%2Finventory", "היסטוריית הפריט"],
+    ["/settings/decisions", "החלטות"],
+    ["/privacy", "פרטיות"],
+    ["/expenses/bills", "חשבונות"],
+    ["/inventory/new", "פריט חדש"],
+    ["/settings/stores/new", "מקום קנייה חדש"],
+    ["/settings/stores/s1", "מקום קנייה"],
+  ])("names %s", (path, name) => {
+    expect(screenLabel(path)).toBe(name);
+    expect(backLabel(path, "/inventory")).toBe(`→ ${name}`);
+  });
   it("falls back to the default parent's name", () => {
     expect(backLabel("/nope", "/chores")).toBe("→ היום");
     expect(backLabel(null, "/chores/all")).toBe("→ כל המטלות");

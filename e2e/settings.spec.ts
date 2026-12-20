@@ -114,6 +114,8 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await expect(page).toHaveURL(/\/inventory\/[^/?]+\?from=/);
     await expect(page.getByRole("heading", { name: "עריכת פריט", level: 1 })).toBeVisible();
     await expect(page.getByLabel("שם")).toHaveValue(name);
+    // The back link names the item history it goes to, not the kitchen.
+    await expect(page.getByRole("link", { name: "→ היסטוריית הפריט" })).toBeVisible();
   } finally {
     await page.goto("/settings/shopping");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
