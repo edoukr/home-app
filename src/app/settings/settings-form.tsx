@@ -39,6 +39,7 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
         <button type="submit" className="button" disabled={pending}>שמירה</button>
         <SaveStatus pending={pending} saved={!!state.saved} />
       </form>
+      <div className="danger-zone">
       {asking ? (
         <form action={(formData) => { setAsking(false); action(formData); }} className="confirm" role="alertdialog" aria-label="אישור איפוס">
           <input type="hidden" name="intent" value="reset" />
@@ -50,6 +51,7 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
         <button type="button" className="text-button" onClick={() => setAsking(true)}>חזרה לברירות מחדל</button>
       )}
       {state.reset && <p className="copy-status" role="status">חזר לברירות מחדל</p>}
+      </div>
     </>
   );
 }

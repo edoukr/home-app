@@ -83,6 +83,10 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
 
     // Reset asks first; "no" keeps the numbers.
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
+    // The question is set apart from "שמירה" (#1370).
+    const saveBox = await page.getByRole("button", { name: "שמירה", exact: true }).boundingBox();
+    const askBox = await page.getByRole("alertdialog", { name: "אישור איפוס" }).boundingBox();
+    expect(askBox!.y - (saveBox!.y + saveBox!.height)).toBeGreaterThanOrEqual(20);
     await page.getByRole("button", { name: "לא, להשאיר" }).click();
     await expect(page.getByLabel("ייגמר בתוך כמה ימים")).toHaveValue("10");
     await page.getByRole("button", { name: "חזרה לברירות מחדל" }).click();
