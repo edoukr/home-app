@@ -77,6 +77,11 @@ const LABELS: Record<string, string> = {
   "/chores/all": "כל המטלות",
   "/house-book": "ספר הבית",
   "/house-book/new": "פריט חדש",
+  "/settings/decisions": "החלטות",
+  "/privacy": "פרטיות",
+  "/expenses/bills": "חשבונות",
+  "/inventory/new": "פריט חדש",
+  "/settings/stores/new": "מקום קנייה חדש",
 };
 
 /** Hebrew name of a screen, or null when we have no name for it. */
@@ -85,6 +90,8 @@ export function screenLabel(path: string): string | null {
   if (LABELS[pathname]) return LABELS[pathname];
   if (pathname === "/projects/new") return "פרויקט חדש";
   if (pathname === "/meals/new") return "ארוחה חדשה";
+  if (/^\/settings\/items\/[^/]+$/.test(pathname)) return "היסטוריית הפריט";
+  if (/^\/settings\/stores\/[^/]+$/.test(pathname)) return "מקום קנייה";
   if (/^\/projects\/[^/]+$/.test(pathname)) return "פרויקט";
   if (/^\/meals\/[^/]+$/.test(pathname)) return "ארוחה";
   return null;
