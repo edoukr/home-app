@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { BackLink } from "@/app/back-link";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useSaveExit } from "@/app/use-save-exit";
 import { saveStore, type StoreFormState } from "./actions";
 import { ownerNote, type StoreInput } from "@/lib/stores";
 
@@ -32,6 +33,7 @@ export function StoreForm({
   // React resets a form's DOM after its action; a new key remounts the checkboxes from the state.
   const [round, setRound] = useState({ state, n: 0 });
   if (round.state !== state) setRound({ state, n: round.n + 1 });
+  useSaveExit(state.done);
   const v = { ...initial, ...state.input };
   const e = state.errors ?? {};
   const formRef = useRef<HTMLFormElement>(null);
