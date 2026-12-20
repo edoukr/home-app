@@ -53,6 +53,27 @@ export type HomeInfo = {
   meal?: { text: string; href: string };
 };
 
+/** How long the home screen waits for Home Assistant before showing no live line. */
+export const HOUSE_WAIT_MS = 1500;
+
+const HOUSE_DOWN: SmartHomeResult = { ok: false, reason: "down" };
+
+/** The house result, or "down" when it fails or takes longer than `ms`. */
+export async function houseWithin(
+  loadHouse: () => Promise<SmartHomeResult>,
+  ms: number = HOUSE_WAIT_MS,
+): Promise<SmartHomeResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<SmartHomeResult>((resolve) => {
+    timer = setTimeout(() => resolve(HOUSE_DOWN), ms);
+  });
+  try {
+    return await Promise.race([loadHouse().catch((): SmartHomeResult => HOUSE_DOWN), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Everything the home screen shows besides the plan itself. */
 export async function loadHomeInfo(
   db: Db,
@@ -70,7 +91,7 @@ export async function loadHomeInfo(
     pantryLoad,
     loadHomeMeal(db, now),
     // Home Assistant down or not set up: no live line, never an error on the home screen.
-    loadHouse().catch((): SmartHomeResult => ({ ok: false, reason: "down" })),
+    houseWithin(loadHouse),
   ]);
 
   // The newest expense may be from an earlier month.
