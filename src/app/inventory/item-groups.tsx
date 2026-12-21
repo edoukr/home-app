@@ -77,7 +77,7 @@ export function ItemGroups({ groups, children }: { groups: RowGroup[]; children?
         <div className="empty" data-testid="no-match">
           <p>לא נמצא פריט בשם הזה</p>
           {typed && (
-            <div className="sug-actions">
+            <div className="sug-actions sug-actions-stack">
               <button
                 type="button"
                 className="button"
@@ -89,10 +89,10 @@ export function ItemGroups({ groups, children }: { groups: RowGroup[]; children?
                   })
                 }
               >
-                הוספה לרשימת הקניות: {typed}
+                לרשימת הקניות
               </button>
               <Link className="button button-quiet" href={`/inventory/new?name=${encodeURIComponent(typed)}&from=${encodeURIComponent("/inventory")}`}>
-                פריט חדש במלאי: {typed} ←
+                פריט חדש ←
               </Link>
             </div>
           )}

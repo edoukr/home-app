@@ -721,6 +721,7 @@ span.month-step { border-color: transparent; }
 .inv-search input { flex: 1; min-width: 0; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; }
 .sug-actions { display: flex; gap: 8px; padding-bottom: 12px; }
 .sug-actions .button { flex: 1; }
+.sug-actions-stack { flex-direction: column; }
 .inv-maybe { border-inline-start: var(--outer-wall) solid var(--ochre); padding-inline-start: 12px; margin-top: 8px; }
 .inv-low { border-inline-start: var(--outer-wall) solid var(--rose); padding-inline-start: 12px; margin-top: 8px; }
 /* Inputs line up even when one label wraps. */
