@@ -7,7 +7,7 @@ import { DEFAULT_CATEGORY } from "@/lib/category-hints";
 import { normalizeName } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
 import { DEFAULT_UNIT, stepFor } from "@/lib/units";
-import { matchesSearch } from "@/lib/inventory-search";
+import { sameName } from "@/lib/inventory-search";
 import { boughtAction } from "./actions";
 
 export type BoughtRow = {
@@ -41,7 +41,7 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
   const add = () => {
     const typed = name.trim();
     if (!typed) return;
-    const found = all.find((r) => r.name === typed) ?? all.find((r) => matchesSearch(r.name, typed));
+    const found = all.find((r) => sameName(r.name, typed));
     setName("");
     if (!found) {
       // Not in the pantry: a new row; "עדכון המלאי" creates it.

@@ -849,6 +849,21 @@ test("a count at or above 'צריך' takes a hand-marked item off the shopping l
   await removeItem(page, eggs);
 });
 
+test("קניתי: a new name that starts like a pantry item is a new row, not that item", async ({ page }) => {
+  await signIn(page);
+  const base = `גבינה ${uid()}`;
+  const existing = `${base} צהובה`;
+  await addItem(page, { name: existing, place: "מקרר", amount: "2" });
+  await page.goto("/inventory?mode=bought");
+  const list = page.getByTestId("bought-list");
+  await page.getByLabel("קניתי עוד משהו").fill(base);
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
+  await expect(list.getByLabel(`כמה קניתי: ${base}`, { exact: true })).toBeVisible();
+  await expect(list.getByRole("checkbox", { name: `קניתי: ${existing}`, exact: true })).toHaveCount(0);
+  await page.goto("/inventory");
+  await removeItem(page, existing);
+});
+
 test("קניתי: a name that is not in the pantry becomes a new item", async ({ page }) => {
   await signIn(page);
   const name = `אבוקדו ${uid()}`;
