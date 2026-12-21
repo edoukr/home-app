@@ -108,6 +108,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         </section>
       )}
 
+      {(!over || meal.dishes.length > 0) && (
       <section aria-labelledby="meal-dishes">
         <h2 id="meal-dishes" className="section-title">מנות</h2>
         {over ? (
@@ -131,6 +132,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
           </>
         )}
       </section>
+      )}
 
       {rows.length > 0 && !over && (
         <section aria-labelledby="meal-shopping">
