@@ -69,3 +69,34 @@ test("shopping: ticking a line the other phone deleted says so", async ({ browse
   await expect(row).toHaveCount(0);
   await shot(dafna, "shopping-gone");
 });
+
+test("shopping: finishing a trip the other phone already saved says so", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const name = `גבינה ${uid()}`;
+  const edo = await (await browser.newContext()).newPage();
+  const dafna = await (await browser.newContext()).newPage();
+  await hydrateOnGoto(edo);
+  await hydrateOnGoto(dafna);
+  await signIn(edo);
+  await signIn(dafna);
+
+  await edo.goto("/inventory/shopping");
+  await edo.getByRole("textbox").first().fill(name);
+  await edo.keyboard.press("Enter");
+  await edo.getByRole("checkbox", { name: new RegExp(name) }).click();
+  await edo.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await expect(edo.getByRole("group", { name: /סיום קניות/ })).toBeVisible();
+
+  // Dafna finishes the same trip first.
+  await dafna.goto("/inventory/shopping");
+  await expect(dafna.getByRole("checkbox", { name: new RegExp(name) })).toBeChecked();
+  await dafna.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await dafna.getByLabel(/כמה שילמנו/).fill("40");
+  await dafna.getByRole("button", { name: "שמירה" }).click();
+  await expect(dafna.getByText("הקנייה נשמרה")).toBeVisible();
+
+  await edo.getByLabel(/כמה שילמנו/).fill("50");
+  await edo.getByRole("button", { name: "שמירה" }).click();
+  await expect(edo.getByTestId("gone-toast")).toContainText("הקנייה כבר נשמרה");
+  await shot(edo, "shopping-finish-race");
+});
