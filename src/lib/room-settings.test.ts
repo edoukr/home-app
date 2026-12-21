@@ -19,6 +19,20 @@ describe("roomSettings", () => {
     expect(sheet.groups[0].rows[0].href).toBe(firstHref);
   });
 
+  it.each<[string | null | undefined, string]>([
+    ["/inventory/shopping", "%2Finventory%2Fshopping"],
+    ["/meals", "%2Fmeals"],
+    ["/inventory", "%2Finventory"],
+    [null, "%2Finventory"],
+    [undefined, "%2Finventory"],
+    ["https://evil.example", "%2Finventory"],
+    ["//evil.example", "%2Finventory"],
+  ])("kitchen sheet opened from %s comes back there", (from, encoded) => {
+    for (const g of roomSettings("kitchen", from).groups) {
+      for (const r of g.rows) expect(r.href.endsWith(`from=${encoded}`)).toBe(true);
+    }
+  });
+
   it("keeps the small line of a row", () => {
     expect(roomSettings("kitchen").groups[1].rows.map((r) => r.line)).toEqual(["מה כל קבלה עדכנה", "כמה מהר נגמרים הפריטים", undefined]);
     expect(roomSettings("kitchen").groups[1].rows[0].href).toBe("/inventory/receipts?from=%2Finventory");
