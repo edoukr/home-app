@@ -394,6 +394,11 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(page.getByText("הכנה למנה:")).toHaveCount(0);
   await page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ }).click();
   await expect(page.getByTestId("tasks-house").getByRole("listitem")).toHaveCount(4);
+  // Rows are 56px+ and the tick circle keeps breathing room inside the row.
+  const taskRow = page.getByTestId("tasks-house").getByRole("listitem").first();
+  expect((await taskRow.boundingBox())!.height).toBeGreaterThanOrEqual(56);
+  expect((await taskRow.locator(".chore-done").boundingBox())!.height).toBeLessThanOrEqual(48);
+  await shot(page, "meal-tasks");
   // All four are on the meal: the button and its line are gone.
   await expect(page.getByRole("button", { name: /הוספת משימות הבית הרגילות/ })).toHaveCount(0);
   await expect(page.getByTestId("tasks-house")).toContainText("שירותים");
