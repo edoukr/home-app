@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import type { ChipTone } from "@/lib/inventory";
 import { deleteItemsAction, rowAction, type RowAction } from "./actions";
+import { useGone } from "./gone-toast";
 
 export type RowData = {
   id: string;
@@ -48,6 +49,7 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
   const [, startTransition] = useTransition();
   // The tick follows the tap at once; the server's answer replaces it.
   const [onList, setOnList] = useOptimistic(item.onList);
+  const [goneToast, onResult] = useGone(item.name);
   const router = useRouter();
   const pathname = usePathname();
   const remove = () =>
@@ -96,7 +98,7 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
                 const on = e.target.checked;
                 startTransition(async () => {
                   setOnList(on);
-                  await rowAction(item.id, { kind: "list", on });
+                  onResult(await rowAction(item.id, { kind: "list", on }));
                 });
               }}
             />
@@ -107,6 +109,7 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
           <button type="button" className="inv-menu-item" onClick={remove}>מחיקה</button>
         </div>
       )}
+      {goneToast}
     </li>
   );
 }
@@ -114,7 +117,8 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
 /** A row of "אולי נגמר?": add to the list, or hide for a week. */
 export function SuggestionRow({ id, name, sub }: { id: string; name: string; sub: string }) {
   const [, startTransition] = useTransition();
-  const run = (action: RowAction) => startTransition(async () => void (await rowAction(id, action)));
+  const [goneToast, onResult] = useGone(name);
+  const run = (action: RowAction) => startTransition(async () => onResult(await rowAction(id, action)));
   return (
     <li className="inv-item">
       <div className="inv-row">
@@ -127,6 +131,7 @@ export function SuggestionRow({ id, name, sub }: { id: string; name: string; sub
         <button type="button" className="button" aria-label={`הוסף לרשימה: ${name}`} onClick={() => run({ kind: "addToList" })}>הוסף לרשימה</button>
         <button type="button" className="button button-quiet" aria-label={`לא צריך: ${name}`} onClick={() => run({ kind: "dismiss" })}>לא צריך</button>
       </div>
+      {goneToast}
     </li>
   );
 }

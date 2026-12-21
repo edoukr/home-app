@@ -910,3 +910,23 @@ test("ספירה: Enter scrolls the next box above the fixed '+ פריט' button
   await removeItem(page, first);
   await removeItem(page, second);
 });
+
+test("a tick on an item the other phone just deleted says so and can add it to the list", async ({ page, browser }) => {
+  await signIn(page);
+  const name = `סודה ${uid()}`;
+  await addItem(page, { name, place: "מקרר", counted: false });
+  await page.goto("/inventory");
+  await menuButton(page, name).click();
+  // The other phone deletes it while this menu is open.
+  const other = await browser.newPage({ baseURL: new URL(page.url()).origin });
+  await signIn(other);
+  await removeItem(other, name);
+  await other.close();
+  await page.getByRole("checkbox", { name: "צריך לקנות" }).check();
+  await expect(page.getByTestId("row-gone")).toContainText(`${name} נמחק בינתיים`);
+  await shot(page, "inventory-row-gone");
+  await page.getByRole("button", { name: "להוסיף לרשימה" }).click();
+  await expect(page.getByTestId("row-gone")).toHaveCount(0);
+  await page.goto("/inventory/shopping");
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+});

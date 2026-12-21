@@ -115,6 +115,10 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   editing, deleting and buying pantry items refresh the kitchen pages (מלאי, קניות, ארוחות) and the home screen,
   not every page, like the "צריך לקנות" tick already does.
 
+- **A pantry tap on an item the other phone deleted is never lost silently** (bug #1449, 2026-12-21, built without a
+  deck because the app already promises the tap): a toast "<name> נמחק בינתיים" with "להוסיף לרשימה" (adds a one-off
+  shopping line). The row stays until the toast closes, then the list refreshes.
+
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
