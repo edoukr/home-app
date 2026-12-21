@@ -11,3 +11,9 @@ export function matchesSearch(name: string, query: string): boolean {
   const q = normalizeSearch(query);
   return q === "" || normalizeSearch(name).includes(q);
 }
+
+/** Whether two names are the same once normalized (niqqud, spaces, quotes, case). A prefix is not the same name. */
+export function sameName(a: string, b: string): boolean {
+  const x = normalizeSearch(a);
+  return x !== "" && x === normalizeSearch(b);
+}
