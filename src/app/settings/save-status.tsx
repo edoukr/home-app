@@ -15,12 +15,12 @@ export function SaveStatus({ pending, saved, testId }: { pending: boolean; saved
 }
 
 /** After a failed submit, move focus to the first field with an error. */
-export function useFocusOnError(form: RefObject<HTMLElement | null>, errors: Record<string, string | undefined>, order: readonly string[]) {
+export function useFocusOnError(form: RefObject<HTMLElement | null>, errors: Record<string, string | undefined>, order: readonly string[], answer?: unknown) {
   const name = firstErrorField(errors, order);
   const key = name ? `${name}:${errors[name]}` : "";
   useEffect(() => {
     if (!name) return;
     form.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, answer]);
 }

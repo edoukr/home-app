@@ -866,3 +866,25 @@ test("קניתי: a name that is not in the pantry becomes a new item", async ({
   await expect(chip(page, name)).toHaveText("4 יח׳");
   await removeItem(page, name);
 });
+
+test("an empty name on the open edit form scrolls to the error and focuses the name", async ({ page }) => {
+  await signIn(page);
+  const name = `פריט ${uid()}`;
+  await addItem(page, { name, place: "מזווה" });
+  await page.goto("/inventory");
+  await page.getByRole("link", { name, exact: true }).first().click();
+  const field = page.locator("input[name=name]");
+  await field.fill("");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByText(/צריך שם \(עד 80 תווים\)/)).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(field).toBeInViewport();
+  // Same error again: focus comes back.
+  await page.getByLabel("מחיר (₪, לא חובה)").focus();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(field).toBeFocused();
+  await field.fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory(\?|$)/);
+  await removeItem(page, name);
+});

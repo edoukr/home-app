@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { BackLink } from "@/app/back-link";
 import { OpenTimer } from "@/app/open-timer";
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
+import { useFocusOnError } from "@/app/settings/save-status";
 import { guessCategory } from "@/lib/inventory-category";
 import { duplicateText, suggestPlace } from "@/lib/inventory-add";
 import { useSaveExit } from "@/app/use-save-exit";
@@ -32,6 +33,8 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   useSaveExit(state.done);
   const v = state.values ?? initial;
   const { e, onChange: clearOnChange, edited } = useFieldErrors(state, state.errors);
+  const form = useRef<HTMLFormElement>(null);
+  useFocusOnError(form, state.errors ?? {}, ["name", "category", "place", "unit", "counted", "amount", "min", "want", "storeId", "note", "price"], state);
   const [category, setCategory] = useState(v.category || "אחר");
   const [catOpen, setCatOpen] = useState(false);
   // Adding: follow the name until the user picks a category by hand.
@@ -62,7 +65,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const moreErrors = (["unit", "counted", "amount", "want", "min", "storeId", "price", "note"] as const).some((k) => e[k]);
 
   return (
-    <form onSubmit={submit} onChange={clearOnChange} noValidate className="expense-form">
+    <form ref={form} onSubmit={submit} onChange={clearOnChange} noValidate className="expense-form">
       {!id && <OpenTimer />}
       {state.gone && (
         <div className="confirm" role="alert" data-testid="gone">
