@@ -100,14 +100,9 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
         </p>
       </header>
 
-      {over && (
-        <section aria-labelledby="meal-after">
-          <h2 id="meal-after" className="section-title">כמה עלתה</h2>
-          {meal.cost ? <p data-testid="meal-cost">{costText(meal)}</p> : null}
-          <CostForm mealId={id} value={costValue(meal)} />
-        </section>
-      )}
+      {over && <CostForm mealId={id} value={costValue(meal)} line={costText(meal)} />}
 
+      {(!over || meal.dishes.length > 0) && (
       <section aria-labelledby="meal-dishes">
         <h2 id="meal-dishes" className="section-title">מנות</h2>
         {over ? (
@@ -131,6 +126,7 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
           </>
         )}
       </section>
+      )}
 
       {rows.length > 0 && !over && (
         <section aria-labelledby="meal-shopping">

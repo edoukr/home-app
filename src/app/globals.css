@@ -364,6 +364,7 @@ a.button:visited {
   font: inherit;
 }
 .room-header .meal-band { margin-top: 10px; }
+.meal-cost-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; font-weight: 700; }
 .meal-band { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .meal-band .text-button { color: inherit; font-weight: 700; }
 /* Kitchen tile with a meal: the room link, then the meal link under it. */

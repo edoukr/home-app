@@ -371,7 +371,7 @@ test("a meal that is over shows the cost first, dishes as text, and no forms", a
   await page.getByRole("link", { name: "עריכה ←" }).click();
   await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByRole("heading", { name: "כמה עלתה" })).toBeVisible();
+  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toBeVisible();
   await expect(page.getByTestId("dishes-text")).toContainText(`עגבניה ${tag}`);
   await expect(page.getByTestId("dishes")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "קניות" })).toHaveCount(0);
@@ -383,6 +383,28 @@ test("a meal that is over shows the cost first, dishes as text, and no forms", a
   await expect(page.getByRole("link", { name: "עריכה ←" })).toBeVisible();
   await shot(page, "meal-past");
 
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
+});
+
+test("a past meal with no dishes: the cost box, one cost line, a toast, no empty dishes heading (#1450)", async ({ page }) => {
+  await signIn(page);
+  const name = `ארוחה ישנה ${uid()}`;
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill(name);
+  await page.getByLabel("תאריך", { exact: true }).fill("14/12/2020");
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "מנות" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "כמה עלתה" })).toHaveCount(0);
+  await page.getByLabel("כמה עלתה הארוחה (₪)").fill("450.5");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("meal-cost")).toHaveText("עלתה ₪450.50");
+  await expect(page.getByTestId("meal-cost-toast")).toContainText("נשמר, וההוצאה נרשמה");
+  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toHaveCount(0);
+  await page.getByRole("button", { name: "שינוי" }).click();
+  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toHaveValue("450.5");
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await expect(page).toHaveURL(/\/meals(\?|$)/);
 });
