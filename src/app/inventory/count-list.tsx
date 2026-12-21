@@ -110,8 +110,11 @@ export function CountList({ groups }: { groups: CountGroup[] }) {
   const next = (el: HTMLInputElement) => {
     const all = [...(list.current?.querySelectorAll<HTMLInputElement>("[data-count-input]") ?? [])];
     const after = all[all.indexOf(el) + 1];
-    if (after) after.focus();
-    else el.blur();
+    if (after) {
+      after.focus();
+      // focus() leaves a box that sits under the fixed "+ פריט" button where it is.
+      after.scrollIntoView({ block: "nearest" });
+    } else el.blur();
   };
   return (
     <div ref={list} data-testid="count-list">

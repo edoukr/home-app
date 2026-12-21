@@ -881,3 +881,32 @@ test("קניתי: a name that is not in the pantry becomes a new item", async ({
   await expect(chip(page, name)).toHaveText("4 יח׳");
   await removeItem(page, name);
 });
+
+test("ספירה: Enter scrolls the next box above the fixed '+ פריט' button", async ({ page }) => {
+  await signIn(page);
+  const id = uid();
+  const first = `אאא ${id}`;
+  const second = `אאב ${id}`;
+  await addItem(page, { name: first, place: "מזווה", amount: "1" });
+  await addItem(page, { name: second, place: "מזווה", amount: "1" });
+  await page.goto("/inventory?mode=count");
+  const a = page.getByLabel(`כמה יש: ${first}`, { exact: true });
+  const b = page.getByLabel(`כמה יש: ${second}`, { exact: true });
+  // Park the first box just above the button, so the next one sits right under it.
+  await a.evaluate((el) => {
+    const bar = document.querySelector(".bottom-action")!.getBoundingClientRect();
+    window.scrollBy(0, el.getBoundingClientRect().bottom - bar.top + 4);
+  });
+  await a.focus();
+  await a.press("Enter");
+  await expect(b).toBeFocused();
+  const barTop = (await page.locator(".bottom-action").boundingBox())!.y;
+  await expect
+    .poll(async () => {
+      const box = (await b.boundingBox())!;
+      return box.y + box.height;
+    })
+    .toBeLessThanOrEqual(barTop);
+  await removeItem(page, first);
+  await removeItem(page, second);
+});
