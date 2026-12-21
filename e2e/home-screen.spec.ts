@@ -82,3 +82,22 @@ test("ניהול holds פרטיות; שלי holds התראות and התנתקו�
   await page.getByRole("button", { name: "התנתקות" }).click();
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("home at 320px: every room subtitle stays inside its room", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  await page.goto("/");
+  await expect(page.locator(".room-service")).toBeVisible();
+  const outside = await page.locator(".plan .room").evaluateAll((rooms) =>
+    rooms.flatMap((room) => {
+      const box = room.getBoundingClientRect();
+      return [...room.querySelectorAll(".room-hold")]
+        .filter((h) => {
+          const r = h.getBoundingClientRect();
+          return r.left < box.left + 1 || r.right > box.right - 1;
+        })
+        .map((h) => h.textContent);
+    }),
+  );
+  expect(outside).toEqual([]);
+});
