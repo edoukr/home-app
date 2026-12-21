@@ -29,7 +29,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/meals\/[^/?]+/);
   await expect(page.getByRole("heading", { name: "ארוחת שישי" })).toBeVisible();
-  await expect(page.getByText(/11\/12 · 20:00 · 8 אנשים/)).toBeVisible();
+  await expect(page.getByText(/11\/12\/2036 · 20:00 · 8 אנשים/)).toBeVisible();
 
   // Two dishes.
   const addDish = async (name: string, ingredients: string) => {
@@ -76,7 +76,7 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   // The row on the tab.
   await page.goto("/meals");
   const row = page.getByRole("link", { name: /ארוחת שישי/ });
-  await expect(row).toContainText(/^.*יום [א-ש]׳ 11\/12 · 20:00 · 8 אנשים/);
+  await expect(row).toContainText(/^.*יום [א-ש]׳ 11\/12\/2036 · 20:00 · 8 אנשים/);
   await expect(row).toContainText("3 לקנות");
   // Flat text in the small line: no border (#784).
   await expect(row.getByTestId("meal-status")).toHaveCSS("border-top-width", "0px");
