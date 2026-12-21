@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { STATE_LABELS, STOCK_STATES, type StockState } from "@/lib/inventory";
 import { rowAction } from "./actions";
+import { useGone } from "./gone-toast";
 
 export type CountRow = {
   id: string;
@@ -23,6 +24,7 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
   const typed = useRef(row.amount);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [error, setError] = useState("");
+  const [goneToast, onResult] = useGone(row.name);
   const [, startTransition] = useTransition();
   const save = useCallback(() => {
     clearTimeout(timer.current);
@@ -33,9 +35,10 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
     startTransition(async () => {
       const result = await rowAction(row.id, { kind: "amount", value });
       setError(result.error ?? "");
+      onResult(result);
       if (result.error && saved.current === value) saved.current = before;
     });
-  }, [row.id]);
+  }, [row.id, onResult]);
   // A phone back gesture, app switch or lock skips blur: save what was typed on those too.
   useEffect(() => {
     const run = save;
@@ -75,6 +78,7 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
         <span>{row.unit}</span>
       </label>
       {error && <small className="field-error" role="alert">{error}</small>}
+      {goneToast}
     </span>
   );
 }
@@ -82,6 +86,7 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
 /** יש / נגמר בקרוב / נגמר: one tap picks, the picked one is painted. */
 function StateButtons({ row }: { row: CountRow }) {
   const [state, setState] = useState(row.state);
+  const [goneToast, onResult] = useGone(row.name);
   const [, startTransition] = useTransition();
   return (
     <div className="inv-states" role="group" aria-label={`מצב: ${row.name}`}>
@@ -93,12 +98,13 @@ function StateButtons({ row }: { row: CountRow }) {
           aria-pressed={state === s}
           onClick={() => {
             setState(s);
-            startTransition(async () => void (await rowAction(row.id, { kind: "state", state: s })));
+            startTransition(async () => onResult(await rowAction(row.id, { kind: "state", state: s })));
           }}
         >
           {STATE_LABELS[s]}
         </button>
       ))}
+      {goneToast}
     </div>
   );
 }

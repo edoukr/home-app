@@ -12,6 +12,7 @@ import {
   addBought,
   addToList,
   deleteItemsWithUndo,
+  getItem,
   undoBought,
   undoDelete,
   undoTakenText,
@@ -31,7 +32,7 @@ import {
   type ItemField,
 } from "@/lib/inventory";
 import { refreshKitchen } from "@/lib/kitchen-paths";
-import { promoteOneOff, takeOverOneOff } from "@/lib/shopping";
+import { addToShopping, promoteOneOff, takeOverOneOff } from "@/lib/shopping";
 import { addStarterItems, starterResultText } from "@/lib/starter-pantry";
 import { loadMyName } from "@/lib/users";
 import { recordAdd } from "@/lib/usage-events";
@@ -113,9 +114,12 @@ export type RowAction =
   | { kind: "dismiss" };
 
 /** Every change from a row: "ספירה" amounts and states, the "צריך לקנות" tick, suggestions. Each one is a single atomic change. */
-export async function rowAction(id: string, action: RowAction): Promise<{ error?: string }> {
+export async function rowAction(id: string, action: RowAction): Promise<{ error?: string; gone?: true }> {
   if (!(await signedIn())) redirect("/login");
   const db = getDb();
+  // The other phone deleted it: say so instead of dropping the tap.
+  // No refresh here: the row (and the toast inside it) would vanish. The toast refreshes when it closes.
+  if (!(await getItem(db, id))) return { gone: true };
   const actor = await emailOf();
   switch (action.kind) {
     case "amount": {
@@ -139,6 +143,13 @@ export async function rowAction(id: string, action: RowAction): Promise<{ error?
   }
   refreshKitchen(revalidatePath);
   return {};
+}
+
+/** "להוסיף לרשימה" on the "deleted by now" toast: a one-off line with the same name. */
+export async function addGoneToListAction(name: string): Promise<void> {
+  if (!(await signedIn())) redirect("/login");
+  await addToShopping(getDb(), name, await whoAmI(), new Date(), await emailOf());
+  refreshKitchen(revalidatePath);
 }
 
 /** "עדכון המלאי" in קניתי. */
