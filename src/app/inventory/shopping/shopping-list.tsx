@@ -6,6 +6,7 @@ import { POLL_MS, shouldPoll } from "@/lib/shopping-poll";
 import {
   addStatusText,
   checkedCount,
+  ERRORS,
   countText,
   finishSummary,
   goneLineText,
@@ -37,7 +38,7 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
 }
 
 /** The sheet of one store: how many go back to stock, what we paid. */
-function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: (undoId: string, bought: string[]) => void; onCancel: () => void }) {
+function FinishSheet({ section, onDone, onCancel, onSettled }: { section: Section; onDone: (undoId: string, bought: string[]) => void; onCancel: () => void; onSettled: (message: string) => void }) {
   const [error, setError] = useState("");
   const [amount, setAmount] = useState("");
   const [pending, startTransition] = useTransition();
@@ -51,7 +52,9 @@ function FinishSheet({ section, onDone, onCancel }: { section: Section; onDone: 
       const result = await finishAction(section.storeId, amount);
       if (result.ok) onDone(result.undoId, result.bought);
       else {
-        setError(result.error);
+        // The other phone saved this trip: the sheet goes away with the refresh, so the message goes to the toast.
+        if (result.error === ERRORS.nothing) onSettled(result.error);
+        else setError(result.error);
         router.refresh();
       }
     });
@@ -289,6 +292,10 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
                 <FinishSheet
                   section={s}
                   onCancel={() => setOpenStore(null)}
+                  onSettled={(message) => {
+                    setOpenStore(null);
+                    setGone(message);
+                  }}
                   onDone={(u, bought) => {
                     setOpenStore(null);
                     setUndo(u);
