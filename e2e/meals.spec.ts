@@ -386,3 +386,43 @@ test("a meal that is over shows the cost first, dishes as text, and no forms", a
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await expect(page).toHaveURL(/\/meals(\?|$)/);
 });
+
+test("a pantry item already on the list shows the amount the meal needs (#1447)", async ({ page }) => {
+  await signIn(page);
+  const tag = String(Date.now()).slice(-5).split("").map((d) => "אבגדהוזחטי"[Number(d)]).join("");
+  const tomato = `עגבניות ${tag}`;
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(tomato);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await pickCategory(page, "אחר");
+  await page.getByText("עוד פרטים").click();
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+
+  const name = `ארוחה עם אורחים ${tag}`;
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill(name);
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+  await openAdd(page, "+ מנה");
+  await page.getByLabel("שם המנה").fill("שקשוקה");
+  await page.getByLabel(/מרכיבים/).fill(`4 ${tomato}, ${tomato} 2`);
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
+  await expect(page.getByTestId(`pantry-${tomato}`)).toContainText("צריך 6");
+
+  await page.goto("/inventory/shopping");
+  await expect(page.getByRole("checkbox", { name: `${tomato} ×6` })).toBeVisible();
+  await shot(page, "shopping-meal-amount-on-pantry-line");
+
+  await page.goto("/meals");
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+  await expect(page).toHaveURL(/\/meals(\?|$)/);
+  await page.goto("/inventory");
+  await page.getByRole("link", { name: tomato, exact: true }).first().click();
+  await page.getByRole("button", { name: "מחיקת פריט" }).click();
+  await expect(page.getByTestId("delete-toast")).toBeVisible();
+});

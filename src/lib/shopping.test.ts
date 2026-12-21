@@ -17,6 +17,7 @@ import {
   splitExpense,
   allocateToProjects,
   forMealText,
+  pantryLineQty,
   goneLineText,
   loadSuggestionNames,
   mealsText,
@@ -763,5 +764,27 @@ describe("one-off and pantry item with the same name (#553)", () => {
     expect((await getItem(db, added.item.id))?.needNow).toBe(true);
     expect(await takeOverOneOff(db, "מרק", added.item.id, "דנה")).toBe(false);
     expect(await takeOverOneOff(db, "אין", added.item.id, "דנה")).toBe(false);
+  });
+});
+
+describe("pantryLineQty (#1447)", () => {
+  const need = (qty: number, unit: Item["unit"] = "יח׳") => ({ qty, unit });
+  it.each([
+    ["no meal need: the pantry amount", item("a", { amount: 0, want: 2 }), undefined, "×2"],
+    ["uncounted item, meal needs 6", item("a", { counted: false, state: "out" }), need(6), "×6"],
+    ["uncounted item, meal needs 1", item("a", { counted: false, state: "out" }), need(1), ""],
+    ["uncounted item, meal needs kg", item("a", { counted: false, state: "out" }), need(1.3, "ק״ג"), "1.3 ק״ג"],
+    ["meal needs more than the pantry buys", item("a", { amount: 0, want: 2 }), need(6), "×6"],
+    ["pantry buys more than the meal needs", item("a", { amount: 0, want: 10 }), need(6), "×10"],
+    ["same amount", item("a", { amount: 0, want: 6 }), need(6), "×6"],
+    ["grams against a kg item", item("a", { amount: 0, want: 1, unit: "ק״ג" }), need(500, "גרם"), "1 ק״ג"],
+    ["kg need against a gram item", item("a", { amount: 0, want: 500, unit: "גרם" }), need(2, "ק״ג"), "2 ק״ג"],
+    ["units that do not match", item("a", { amount: 0, want: 2 }), need(1, "ליטר"), "×2"],
+  ])("%s", (_n, i, n, expected) => {
+    expect(pantryLineQty(i, n)).toBe(expected);
+  });
+  it("shows on the list line", () => {
+    const sections = buildSections([item("עגבניות", { counted: false, state: "out" })], [], [], [], new Map([["עגבניות", ["ארוחת שישי"]]]), new Map([["עגבניות", need(6)]]));
+    expect(sections[0].groups[0].lines[0]).toMatchObject({ qty: "×6", note: "לארוחת שישי" });
   });
 });
