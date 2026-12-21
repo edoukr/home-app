@@ -271,6 +271,21 @@ export function pantryMealNames(meals: readonly Meal[], items: readonly Item[], 
   return out;
 }
 
+/** Pantry item id -> what the upcoming meals still need to buy of it, added up (only meals with an amount). */
+export function pantryMealNeeds(meals: readonly Meal[], items: readonly Item[], now: Date): Map<string, { qty: number; unit: Unit }> {
+  const onList = new Set(items.filter(needsBuying).map((i) => i.id));
+  const parts = new Map<string, { qty: number; unit: Unit }[]>();
+  for (const meal of meals.filter((m) => isUpcoming(m, now)).sort(byTime)) {
+    for (const r of ingredientRows(meal, pantryFor(meal, meals, items, now))) {
+      if (r.status !== "buy" || !onList.has(r.itemId) || !r.need) continue;
+      parts.set(r.itemId, [...(parts.get(r.itemId) ?? []), { qty: r.missing || r.need.qty, unit: r.need.unit }]);
+    }
+  }
+  const out = new Map<string, { qty: number; unit: Unit }>();
+  for (const [id, list] of parts) out.set(id, sumQty(list)!);
+  return out;
+}
+
 /** The chip of an ingredient: "יש" (true for every place), "נקנה" (done, but not from the pantry) or "לקנות". */
 export function statusText(row: Pick<IngredientRow, "status" | "inPantry"> & Partial<Pick<IngredientRow, "need" | "missing">>): string {
   if (row.status === "buy") return row.need ? `לקנות ${qtyLabel(row.missing || row.need.qty, row.need.unit)}` : "לקנות";
@@ -358,7 +373,7 @@ export async function syncAllMeals(db: Db, now: Date = new Date(), known: { item
 export async function loadSyncedSections(db: Db, now: Date = new Date(), known: { items?: Item[] } = {}): Promise<Section[]> {
   // The sync reads the pantry and the meals once and does not change them: reuse them.
   const { meals, items } = await syncAllMeals(db, now, known);
-  return loadSections(db, pantryMealNames(meals, items, now), items);
+  return loadSections(db, pantryMealNames(meals, items, now), items, pantryMealNeeds(meals, items, now));
 }
 
 /** Missing ingredients that wait for "הוספה לרשימה": ticked, not sent yet. Pantry lines are on the list already. */

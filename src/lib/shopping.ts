@@ -7,7 +7,7 @@ import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
 import { DONE_STATUS, ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { categoryStore, effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
-import { buyLabel, sumQty } from "@/lib/meal-amounts";
+import { buyLabel, convertQty, sumQty } from "@/lib/meal-amounts";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor, type Unit } from "@/lib/units";
 
 export const NO_STORE_TITLE = "בלי חנות";
@@ -88,6 +88,19 @@ export function forMealText(names: readonly string[]): string {
 /** Pantry item id -> names of the upcoming meals that need it (built in meals.ts). */
 export type PantryMeals = ReadonlyMap<string, readonly string[]>;
 
+/** Pantry item id -> how much the upcoming meals still need to buy of it (built in meals.ts). */
+export type PantryNeeds = ReadonlyMap<string, { qty: number; unit: Unit }>;
+
+/** The amount of a pantry line: the larger of the pantry's buy amount and what the meals need (#1447). */
+export function pantryLineQty(item: Item, need: { qty: number; unit: Unit } | undefined): string {
+  const own = qtyText(item);
+  if (!need) return own;
+  if (!item.counted) return buyLabel(need.qty, need.unit);
+  const have = convertQty(Math.max(stepFor(item.unit), toBuy(item)), item.unit, need.unit);
+  // Units that do not match: keep the pantry's own amount.
+  return have !== null && need.qty > have ? buyLabel(need.qty, need.unit) : own;
+}
+
 /** A one-off as a list line. Meal lines say which meal they are for. */
 function oneOffLine(o: OneOff): Line {
   const meal = o.group?.startsWith(MEAL_PREFIX) ? forMealText([o.group.slice(MEAL_PREFIX.length)]) : "";
@@ -136,6 +149,7 @@ export function buildSections(
   stores: readonly Store[],
   oneOffs: readonly OneOff[] = [],
   pantryMeals: PantryMeals = new Map(),
+  pantryNeeds: PantryNeeds = new Map(),
 ): Section[] {
   const storeIds = [...sortStores(stores).map((s) => s.id), ""];
   const title = (id: string) => stores.find((s) => s.id === id)?.name ?? NO_STORE_TITLE;
@@ -164,7 +178,7 @@ export function buildSections(
             .map((i) => ({
               key: `i:${i.id}`,
               name: i.name,
-              qty: qtyText(i),
+              qty: pantryLineQty(i, pantryNeeds.get(i.id)),
               note: [i.note, forMealText(pantryMeals.get(i.id) ?? [])].filter(Boolean).join(" · "),
               addedBy: i.addedBy,
               checked: i.checked,
@@ -269,7 +283,7 @@ export function shoppingText(sections: readonly Section[]): string {
 }
 
 /** Everything the page needs. */
-export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map(), known?: Item[]): Promise<Section[]> {
+export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map(), known?: Item[], pantryNeeds: PantryNeeds = new Map()): Promise<Section[]> {
   const [items, projectItems, projects, stores, oneOffs] = await Promise.all([
     known ?? listItems(db),
     listOpenBuyItems(db),
@@ -281,7 +295,7 @@ export async function loadSections(db: Db, pantryMeals: PantryMeals = new Map(),
   const names = new Map(projects.filter((p) => p.status !== DONE_STATUS).map((p) => [p.id, p.name]));
   // Items of a deleted project are not on the list.
   const shown = projectItems.filter((p) => names.has(p.projectId)).map((p) => ({ ...p, projectName: names.get(p.projectId)! }));
-  return buildSections(items, shown, stores, oneOffs, pantryMeals);
+  return buildSections(items, shown, stores, oneOffs, pantryMeals, pantryNeeds);
 }
 
 /** Tick or untick a line (shared by both phones). False when the line is gone (the other phone deleted or finished it). */

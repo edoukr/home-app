@@ -27,6 +27,7 @@ import {
   parseIngredients,
   pantryFor,
   pantryMealNames,
+  pantryMealNeeds,
   pantryText,
   parseTimeInput,
   removeDish,
@@ -271,6 +272,20 @@ describe("pantry matching", () => {
     ];
     const items = [item("ביצים", { amount: 1, want: 12 }), item("מלח")];
     expect([...pantryMealNames(meals, items, now)]).toEqual([["id-ביצים", ["ארוחת שישי", "ארוחת שבת"]]]);
+  });
+  it("pantryMealNeeds: adds up what upcoming meals still need, only for items on the list (#1447)", () => {
+    const now = new Date("2026-12-04T10:00:00Z");
+    const dish = (ing: string[]) => [{ id: "d", name: "x", ingredients: ing }];
+    const meals = [
+      meal("a", "2026-12-11", "20:00", { name: "ארוחת שישי", dishes: dish(["4 עגבניות", "עגבניות 3", "מלח", "2 ביצים"]) }),
+      meal("b", "2026-12-12", "13:00", { name: "ארוחת שבת", dishes: dish(["2 עגבניות", "ביצים"]) }),
+      meal("old", "2026-11-01", "13:00", { name: "ישנה", dishes: dish(["9 עגבניות"]) }),
+    ];
+    const items = [item("עגבניות", { counted: false, state: "out" }), item("מלח", { counted: false, state: "have" }), item("ביצים", { amount: 5 })];
+    expect([...pantryMealNeeds(meals, items, now)]).toEqual([["id-עגבניות", { qty: 9, unit: "יח׳" }]]);
+    // Ticked "buy" by hand although the pantry covers it: the whole need counts.
+    const forced = meal("c", "2026-12-13", "13:00", { name: "ארוחה", dishes: dish(["2 ביצים"]), overrides: { ביצים: "buy" } });
+    expect([...pantryMealNeeds([forced], [item("ביצים", { amount: 5, want: 12 })], now)]).toEqual([["id-ביצים", { qty: 2, unit: "יח׳" }]]);
   });
   it("upcoming meals share the pantry: the earliest uses the stock first (#1026)", () => {
     const now = new Date("2026-12-04T10:00:00Z");
