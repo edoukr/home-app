@@ -654,7 +654,7 @@ describe("one-offs", () => {
   it("rejects an empty or too long name", async () => {
     const db = getDb();
     expect(await addToShopping(db, "   ", "")).toEqual({ ok: false, error: ERRORS.name });
-    expect(await addToShopping(db, "א".repeat(81), "")).toEqual({ ok: false, error: ERRORS.name });
+    expect(await addToShopping(db, "א".repeat(81), "")).toEqual({ ok: false, error: ERRORS.nameTooLong });
     expect(await oneOffs()).toHaveLength(0);
   });
 

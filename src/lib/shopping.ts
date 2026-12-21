@@ -329,7 +329,8 @@ export function findPantryItem(items: readonly Item[], name: string): Item | und
  */
 export async function addToShopping(db: Db, name: string, addedBy: string, now: Date = new Date(), actor = ""): Promise<AddResult> {
   const clean = squash(name);
-  if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.name };
+  if (!clean) return { ok: false, error: ERRORS.name };
+  if (clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.nameTooLong };
   const match = findPantryItem(await listItems(db), clean);
   if (match) {
     const store = effectiveStore(match, await listStores(db))?.name ?? NO_STORE_TITLE;
@@ -376,8 +377,12 @@ export const UNDO = "shopping-undo";
 export const UNDO_WINDOW_SECONDS = 30 * 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Longest name on the list (the add box stops typing here). */
+export const NAME_MAX = MAX_NAME_LENGTH;
+
 export const ERRORS = {
-  name: `צריך שם (עד ${MAX_NAME_LENGTH} תווים)`,
+  name: "צריך שם",
+  nameTooLong: `השם ארוך מדי (עד ${MAX_NAME_LENGTH} תווים)`,
   nothing: "הקנייה כבר נשמרה",
   amount: "הסכום צריך להיות גדול מאפס, עד שתי ספרות אחרי הנקודה",
 } as const;
