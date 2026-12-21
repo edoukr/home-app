@@ -96,12 +96,34 @@ describe("remove a dish with undo", () => {
     expect(await oneOffs()).toHaveLength(2);
     expect(await undoRemoveDish(db, offer!.undoId, "me@x.com", NOW)).toBe(true);
     expect((await getMeal(db, m.id))!.dishes.map((d) => d.name)).toEqual(["א", "ב", "ג"]);
-    // The dish's ingredient is a ticked suggestion again; one tap sends it.
-    expect(await oneOffs()).toHaveLength(2);
-    await confirmMealList(db, m.id, NOW);
+    // Undo puts back the dish's shopping line too, with no extra tap.
     expect(await oneOffs()).toHaveLength(3);
+    expect(await confirmMealList(db, m.id, NOW)).toBe(0);
     // One undo per record.
     expect(await undoRemoveDish(db, offer!.undoId, "me@x.com", NOW)).toBe(false);
+  });
+
+  it("restores every line of a dish with several ingredients, and keeps other lines", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    await addDish(db, m.id, "חלה", "קמח 1 ק״ג, שמרים, סוכר");
+    await addDish(db, m.id, "סלט", "מלפפון");
+    const [challah] = (await getMeal(db, m.id))!.dishes;
+    const offer = await removeDishWithUndo(db, m.id, challah.id, "me@x.com", NOW);
+    expect((await oneOffs()).map((o) => o.name)).toEqual(["מלפפון"]);
+    await undoRemoveDish(db, offer!.undoId, "me@x.com", NOW);
+    expect((await oneOffs()).map((o) => o.name).sort()).toEqual(["מלפפון", "סוכר", "קמח", "שמרים"].sort());
+  });
+
+  it("undoes an old record that has no saved lines", async () => {
+    const db = getDb();
+    const m = await newMeal();
+    await addDishOnly(db, m.id, "א", "בצל");
+    const [a] = (await getMeal(db, m.id))!.dishes;
+    const offer = await removeDishWithUndo(db, m.id, a.id, "me@x.com", NOW);
+    await db.repo<{ id: string; listed?: string[] }>("meals-trash").update(offer!.undoId, { listed: undefined });
+    expect(await undoRemoveDish(db, offer!.undoId, "me@x.com", NOW)).toBe(true);
+    expect(await oneOffs()).toHaveLength(0);
   });
 
   it("does nothing for a missing meal or dish", async () => {

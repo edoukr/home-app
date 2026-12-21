@@ -435,10 +435,10 @@ export const UNDO_SECONDS = 10;
 const TRASH_KEEP_MS = 60 * 60 * 1000;
 
 /** What one delete took away: a whole meal, or one dish (with where it sat). */
-type TrashRecord = { id: string; by: string; createdAt: string; meal?: Meal; mealId?: string; dish?: Dish; index?: number };
+type TrashRecord = { id: string; by: string; createdAt: string; meal?: Meal; mealId?: string; dish?: Dish; index?: number; listed?: string[] };
 export type UndoOffer = { text: string; undoId: string };
 
-async function putInTrash(db: Db, by: string, now: Date, what: Pick<TrashRecord, "meal" | "mealId" | "dish" | "index">): Promise<string> {
+async function putInTrash(db: Db, by: string, now: Date, what: Pick<TrashRecord, "meal" | "mealId" | "dish" | "index" | "listed">): Promise<string> {
   const trash = db.repo<TrashRecord>(TRASH);
   // Old records are of no use: clear them here, no extra job.
   for (const old of await trash.list({ where: [{ field: "createdAt", op: "<", value: new Date(now.getTime() - TRASH_KEEP_MS).toISOString() }] })) {
@@ -515,7 +515,7 @@ export async function removeDishWithUndo(db: Db, mealId: string, dishId: string,
   const index = meal ? meal.dishes.findIndex((d) => d.id === dishId) : -1;
   if (!meal || index < 0) return undefined;
   const dish = meal.dishes[index];
-  const undoId = await putInTrash(db, by, now, { mealId, dish, index });
+  const undoId = await putInTrash(db, by, now, { mealId, dish, index, listed: meal.listed ?? [] });
   await removeDish(db, mealId, dishId);
   return { text: `הוסרה: ${dish.name}`, undoId };
 }
@@ -524,14 +524,15 @@ export async function removeDishWithUndo(db: Db, mealId: string, dishId: string,
 export async function undoRemoveDish(db: Db, undoId: string, by: string, now: Date = new Date()): Promise<boolean> {
   const record = await takeFromTrash(db, undoId, by, now);
   if (!record?.dish || !record.mealId) return false;
-  const { dish, index = 0 } = record;
+  const { dish, index = 0, listed = [] } = record;
   let put = false;
   await repo(db).mutate(record.mealId, (m) => {
     if (m.dishes.some((d) => d.id === dish.id)) return undefined;
     put = true;
     const dishes = [...m.dishes];
     dishes.splice(Math.min(index, dishes.length), 0, dish);
-    return { dishes };
+    // Removing the dish dropped its shopping lines: put them back too.
+    return { dishes, listed: [...new Set([...(m.listed ?? []), ...listed])] };
   });
   if (put) await syncAllMeals(db, now);
   return put;

@@ -60,6 +60,8 @@ test("removing a dish shows a toast with ביטול that puts it back", async ({
   await newMeal(page, meal);
   await addDish(page, "אורז", "אורז, מים");
   await addDish(page, "סלט", "מלפפון");
+  await page.getByRole("button", { name: /^הוספה לרשימה \(3\)/ }).click();
+  await expect(page.getByRole("link", { name: "ברשימה (3) ←" })).toBeVisible();
 
   const dishes = page.getByTestId("dishes");
   await page.getByRole("button", { name: "הסרת המנה אורז" }).click();
@@ -72,6 +74,8 @@ test("removing a dish shows a toast with ביטול that puts it back", async ({
   await expect(toast).toHaveCount(0);
   // Back in its place (first).
   await expect(dishes.getByRole("heading").first()).toHaveText("אורז");
+  // Its shopping lines come back with it.
+  await expect(page.getByRole("link", { name: "ברשימה (3) ←" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "מלפפון", exact: true })).toBeChecked();
 
   // Without undo the toast closes by itself.
