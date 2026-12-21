@@ -1448,7 +1448,7 @@ details.sync-details > summary { flex-wrap: wrap; }
 .meal-name { font-weight: 700; overflow-wrap: anywhere; }
 .meal-sub { color: var(--ink-soft); font-size: 0.875rem; }
 /* Flat text in the small line, not a button-looking box. */
-.meal-status { font-weight: 700; color: var(--rose-text); }
+.meal-status { white-space: nowrap; font-weight: 700; color: var(--rose-text); }
 .meal-status[data-ready="true"] { color: var(--ink-soft); font-weight: 400; }
 .meal-dish { padding-block: 12px; border-bottom: 1.5px solid var(--ink-soft); }
 .meal-dish-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

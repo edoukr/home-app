@@ -113,7 +113,7 @@ export function BoughtList({ listed, all }: { listed: BoughtRow[]; all: BoughtRo
           type="text"
           list="bought-names"
           aria-label="קניתי עוד משהו"
-          placeholder="קניתי עוד משהו? שם הפריט"
+          placeholder="קניתי עוד משהו?"
           value={name}
           autoComplete="off"
           onChange={(e) => setName(e.target.value)}
