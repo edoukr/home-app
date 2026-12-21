@@ -80,6 +80,8 @@ test("plan a meal with guests: dishes, pantry matches, shopping list", async ({ 
   await expect(row).toContainText("3 לקנות");
   // Flat text in the small line: no border (#784).
   await expect(row.getByTestId("meal-status")).toHaveCSS("border-top-width", "0px");
+  // Never breaks inside itself at 320px (#1421).
+  await expect(row.getByTestId("meal-status")).toHaveCSS("white-space", "nowrap");
   await expect(row).not.toContainText("אין מנות");
   await shot(page, "meals-list");
 

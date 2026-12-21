@@ -881,3 +881,23 @@ test("קניתי: a name that is not in the pantry becomes a new item", async ({
   await expect(chip(page, name)).toHaveText("4 יח׳");
   await removeItem(page, name);
 });
+
+test("320px: the קניתי add box placeholder is short enough to fit", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/inventory?mode=bought");
+  const box = page.getByLabel("קניתי עוד משהו");
+  await expect(box).toHaveAttribute("placeholder", "קניתי עוד משהו?");
+  const fits = await box.evaluate((el) => {
+    const i = el as HTMLInputElement;
+    const cs = getComputedStyle(i);
+    const s = document.createElement("span");
+    s.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:" + cs.font;
+    s.textContent = i.placeholder;
+    document.body.appendChild(s);
+    const w = s.getBoundingClientRect().width;
+    s.remove();
+    return w <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  });
+  expect(fits).toBe(true);
+});
