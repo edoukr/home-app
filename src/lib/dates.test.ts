@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateText, dayWhen, daysBetween, formatDate, shiftDay, weekdayHint, weekdayName } from "./dates";
+import { dateText, dayWhen, daysBetween, formatDate, shiftDay, shortWeekday, weekdayHint, weekdayName } from "./dates";
 
 describe("weekdayName and daysBetween", () => {
   it("names the weekday without 'יום'", () => {
@@ -19,12 +19,17 @@ describe("dayWhen", () => {
     expect(dayWhen("2026-12-05", today)).toBe("מחר");
     expect(dayWhen("2026-12-03", today)).toBe("אתמול");
   });
-  it("names the weekday this week and shortens it later", () => {
-    expect(dayWhen("2026-12-06", today)).toBe("יום ראשון, 06/12");
-    expect(dayWhen("2026-12-11", today)).toBe("יום שישי, 11/12");
-    expect(dayWhen("2026-12-12", today)).toBe("שבת, 12/12");
-    expect(dayWhen("2026-12-19", today)).toBe("שבת, 19/12");
-    expect(dayWhen("2026-11-28", today)).toBe("שבת, 28/11");
+  it("uses one short style for every other day", () => {
+    expect(dayWhen("2026-12-06", today)).toBe("יום א׳ 06/12");
+    expect(dayWhen("2026-12-11", today)).toBe("יום ו׳ 11/12");
+    expect(dayWhen("2026-12-12", today)).toBe("יום ש׳ 12/12");
+    expect(dayWhen("2026-12-19", today)).toBe("יום ש׳ 19/12");
+    expect(dayWhen("2026-11-28", today)).toBe("יום ש׳ 28/11");
+  });
+  it("short weekday covers all seven days", () => {
+    expect(["06", "07", "08", "09", "10", "11", "12"].map((d) => shortWeekday(`2026-12-${d}`))).toEqual([
+      "יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "יום ש׳",
+    ]);
   });
 });
 

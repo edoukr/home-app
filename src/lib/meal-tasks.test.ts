@@ -82,7 +82,7 @@ describe("words and days", () => {
     const d = { date: "2026-12-18" };
     expect(taskLine(d, { when: "twoDays" }, "2026-12-16")).toBe("יומיים לפני · היום");
     expect(taskLine(d, { when: "dayBefore" }, "2026-12-16")).toBe("יום לפני · מחר");
-    expect(taskLine(d, { when: "morning" }, "2026-12-16")).toBe("בבוקר · יום שישי");
+    expect(taskLine(d, { when: "morning" }, "2026-12-16")).toBe("בבוקר · יום ו׳");
     expect(taskLine(d, { when: "morning" }, "2026-12-19")).toBe("בבוקר · אתמול");
     expect(taskLine(d, { when: "morning" }, "2026-12-30")).toBe("בבוקר · 18/12");
   });

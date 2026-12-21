@@ -135,7 +135,7 @@ export function guestsText(n: number): string {
   return n === 1 ? "אדם אחד" : `${n} אנשים`;
 }
 
-/** The line of a meal (band and rows): "מחר · 20:00 · 8 אנשים", "יום שישי, 11/12 · 20:00 · 8 אנשים". */
+/** The line of a meal (band and rows): "מחר · 20:00 · 8 אנשים", "יום ו׳ 11/12 · 20:00 · 8 אנשים". */
 export function mealLine(meal: Pick<Meal, "date" | "time" | "guests">, today: string): string {
   return `${dayWhen(meal.date, today)} · ${meal.time} · ${guestsText(meal.guests)}`;
 }
