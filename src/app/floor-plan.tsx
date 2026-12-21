@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { withFrom } from "@/lib/nav";
 import { SECTIONS } from "@/lib/sections";
@@ -25,7 +26,10 @@ export function FloorPlan({
             <span className="room-holds">
               {/* The "·" leads the next word, so a wrapped line never ends with it. */}
               {s.holds.split(" · ").map((part, i) => (
-                <span key={part} className="room-hold">{i > 0 ? `· ${part}` : part}{" "}</span>
+                // The space sits outside the nowrap span: it is the only place a line can break.
+                <Fragment key={part}>
+                  <span className="room-hold">{i > 0 ? `· ${part}` : part}</span>{" "}
+                </Fragment>
               ))}
             </span>
             {info?.[s.slug] && <span className="room-live">{info[s.slug]}</span>}
