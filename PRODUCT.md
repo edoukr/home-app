@@ -219,6 +219,11 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   לילה, לכבות הכל, להדליק הכל**. The scene that ran last is filled.
 - Every scene and every timed automation sets the full state of every light in the house (on, off,
   brightness). It never relies on the scene that ran before it. (2026-12-12)
+- **One place for light levels** (Edo, 2026-12-21): Home Assistant's scripts. Each chip runs one script
+  (אורות חזקים: `script.bright_lights`, ארוחת ערב: `script.dinner_lights`, לילה: `script.night_lights`,
+  לכבות הכל: `script.all_lights_off`, להדליק הכל: `script.all_lights_on`), with no fade. The timed
+  automations run the same scripts, so a chip and its automation light the house the same way. The app
+  keeps no brightness table of its own; levels are changed in Home Assistant only.
 - **House map**: the real floor plan drawn with walls and door gaps (real plan stays out of git, see
   Privacy). A room's color shows its lights: light yellow = on and bright, dark yellow = on and dimmed,
   plain = off. Rooms with no devices are plain floor. Tapping a room turns all its lights on or off;
@@ -255,7 +260,7 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   An AC's own thermometer sits in the indoor unit, so while it heats it reads the warm air near it, not the room.
 - The app loads the real plan at runtime from the Firestore doc `settings/house-plan` (field `json`,
   the plan as a JSON string). Tests and e2e use a made-up house. Without a plan there is no map.
-  The app sends the per-light scene calls itself (it does not run Home Assistant scripts).
+  Scene chips run Home Assistant scripts (see "One place for light levels").
 
 ## One chore log per chore per day (Edo, 2026-12-19, #1318, option A)
 A chore's log for a day has a fixed id, `<choreId>_<YYYY-MM-DD>` (Jerusalem day). "Already done today?" is one read by id,

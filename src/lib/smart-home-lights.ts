@@ -2,13 +2,14 @@
  * The house's lights, by our own key. Home Assistant's entity ids for them carry part of
  * each bulb's MAC address, so they are not in the repo. They come from HA_LIGHTS
  * (Secret Manager): a JSON object of key to entity id, e.g. {"living_window": "light.abc"}.
- * A light missing from HA_LIGHTS shows with its HA name under "עוד" and scenes skip it.
+ * A light missing from HA_LIGHTS shows with its HA name under "עוד". Scenes are Home Assistant
+ * scripts (smart-home-scenes.ts), so they do not use these ids.
  */
 import type { RoomKey } from "@/lib/smart-home";
 
 type Env = Record<string, string | undefined>;
 
-/** In the order rooms and scenes list them. */
+/** In the order rooms list them. */
 export const LIGHTS = [
   { key: "living_window", name: "ליד החלון", room: "living" },
   { key: "living_internal", name: "פנימית", room: "living" },

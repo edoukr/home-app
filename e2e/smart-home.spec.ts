@@ -172,24 +172,29 @@ test("holding a room opens its sheet: room switch, sliders, AC", async ({ page }
   await expect(sheet(page)).toHaveCount(0);
 });
 
-test("scenes: one tap sets every light; the last one is filled", async ({ page }) => {
+test("scenes: one tap runs the Home Assistant script; the last one is filled", async ({ page }) => {
   await page.goto("/smart-home");
   const night = page.getByRole("button", { name: "לילה", exact: true });
   await night.click();
   await expect(night).toHaveAttribute("aria-pressed", "true");
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_window" } });
-  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.test_entrance", brightness_pct: 10 } });
-  const lights = (await calls(page)).filter((c) => c.domain === "light");
-  expect(lights).toHaveLength(13);
+  await expectCall(page, {
+    domain: "script",
+    service: "turn_on",
+    data: { entity_id: "script.night_lights", variables: { minutes: 0 } },
+  });
+  // The app sets no light itself: the script does.
+  expect((await calls(page)).filter((c) => c.domain === "light")).toHaveLength(0);
 
-  // Another scene: also all 13, with its own full state.
+  // Another scene: its own script.
   await page.request.post(`${FAKE}/__ha/reset`);
   await page.getByRole("button", { name: "אורות חזקים" }).click();
   await expect(page.getByRole("button", { name: "אורות חזקים" })).toHaveAttribute("aria-pressed", "true");
   await expect(night).toHaveAttribute("aria-pressed", "false");
-  await expectCall(page, { domain: "light", service: "turn_on", data: { entity_id: "light.test_living_window", brightness_pct: 100 } });
-  await expectCall(page, { domain: "light", service: "turn_off", data: { entity_id: "light.test_living_internal" } });
-  await expect(mapRoom(page, "living")).toHaveAttribute("data-paint", "bright", { timeout: 15_000 });
+  await expectCall(page, {
+    domain: "script",
+    service: "turn_on",
+    data: { entity_id: "script.bright_lights", variables: { minutes: 0 } },
+  });
 
   // It is still the last one after a reload.
   await page.reload();
