@@ -24,6 +24,8 @@ const UNIT_WORDS: Record<string, Unit> = {
 const COUNT_WORDS = new Set([
   "יח", "יחידה", "יחידות", "חבילה", "חבילות", "חבילת", "קופסה", "קופסא", "קופסאות", "קופסת",
   "שקית", "שקיות", "בקבוק", "בקבוקים", "בקבוקי", "פחית", "פחיות", "צנצנת", "צנצנות", "מגש", "מגשים",
+  // Kitchen measures: nobody buys "2 cups", so they count like items and stay out of the name.
+  "כוס", "כוסות", "כוסית", "כף", "כפות", "כפית", "כפיות", "קורט",
 ]);
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -74,7 +76,7 @@ function amountAt(words: readonly string[]): Amount | null {
   }
   const unit = unitOf(a);
   if (unit) return { qty: half(b) ? 1.5 : 1, unit, used: half(b) ? 2 : 1 };
-  if (isCountWord(a)) return { qty: 1, unit: DEFAULT_UNIT, used: 1 };
+  if (isCountWord(a)) return { qty: half(b) ? 1.5 : 1, unit: DEFAULT_UNIT, used: half(b) ? 2 : 1 };
   return null;
 }
 
@@ -100,8 +102,11 @@ export function parseLine(text: string): ParsedLine {
   const none: ParsedLine = { name: clean, qty: null, unit: DEFAULT_UNIT };
   if (words.length < 2) return none;
   // What is left must be a name, not more amount ("1 ק״ג" alone is not an ingredient).
-  const named = (rest: readonly string[], found: Amount): ParsedLine | null =>
-    rest.length > 0 && !amountAt(rest) ? { name: rest.join(" "), qty: found.qty, unit: found.unit } : null;
+  // A leading "של" ("2 כוסות של קמח") is dropped.
+  const named = (all: readonly string[], found: Amount): ParsedLine | null => {
+    const rest = all.length > 1 && all[0] === "של" ? all.slice(1) : all;
+    return rest.length > 0 && !amountAt(rest) ? { name: rest.join(" "), qty: found.qty, unit: found.unit } : null;
+  };
   const front = amountAt(words);
   const back = amountAtEnd(words);
   return (
