@@ -26,6 +26,13 @@ describe("dayWhen", () => {
     expect(dayWhen("2026-12-19", today)).toBe("יום ש׳ 19/12");
     expect(dayWhen("2026-11-28", today)).toBe("יום ש׳ 28/11");
   });
+  it("shows the year when it is not this year", () => {
+    expect(dayWhen("2027-09-11", "2026-12-21")).toBe("יום ש׳ 11/09/2027");
+    expect(dayWhen("2027-01-02", "2026-12-21")).toBe("יום ש׳ 02/01/2027");
+    expect(dayWhen("2025-12-31", "2026-12-21")).toBe("יום ד׳ 31/12/2025");
+    expect(dayWhen("2027-01-01", "2026-12-31")).toBe("מחר");
+    expect(dayWhen("2026-12-25", "2026-12-21")).toBe("יום ו׳ 25/12");
+  });
   it("short weekday covers all seven days", () => {
     expect(["06", "07", "08", "09", "10", "11", "12"].map((d) => shortWeekday(`2026-12-${d}`))).toEqual([
       "יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "יום ש׳",

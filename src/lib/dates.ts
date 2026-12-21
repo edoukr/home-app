@@ -58,8 +58,9 @@ export function dayWhen(date: string, today: string): string {
   if (diff === 0) return "היום";
   if (diff === 1) return "מחר";
   if (diff === -1) return "אתמול";
-  const [, m, d] = date.split("-");
-  return `${shortWeekday(date)} ${d}/${m}`;
+  const [y, m, d] = date.split("-");
+  // Outside the current year the year is shown, so "11/09" never reads as a past date.
+  return `${shortWeekday(date)} ${d}/${m}${y === today.slice(0, 4) ? "" : `/${y}`}`;
 }
 
 /** "יום שישי" for text typed as 11/12/2026 (or 11.12.26). "" when it is not a real date. */
