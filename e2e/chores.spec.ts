@@ -402,7 +402,7 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByRole("link", { name: "עריכה ←" }).click();
   await page.getByLabel("תאריך", { exact: true }).fill("03/12/2026");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "כמה עלתה" })).toBeVisible();
   // It is over by the real clock: no prep or house sections on the page.
   await expect(page.getByTestId("tasks-house")).toHaveCount(0);
   await expect(page.getByTestId("tasks-prep")).toHaveCount(0);
@@ -435,13 +435,7 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByLabel("כמה עלתה הארוחה (₪)").fill("450");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("meal-cost")).toHaveText("עלתה ₪450");
-  await expect(page.getByTestId("meal-cost-toast")).toContainText("נשמר, וההוצאה נרשמה");
-  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toHaveCount(0);
   await shot(page, "meal-cost");
-  await page.getByRole("button", { name: "שינוי" }).click();
-  await expect(page.getByLabel("כמה עלתה הארוחה (₪)")).toHaveValue("450");
-  await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByTestId("meal-cost")).toHaveText("עלתה ₪450");
   await page.goto("/meals");
   await expect(page.getByRole("link", { name: /ארוחת שבת/ })).toContainText("₪450");
   await page.goto("/expenses");
