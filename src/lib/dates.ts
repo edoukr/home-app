@@ -42,9 +42,16 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((utc(to) - utc(from)) / dayMs);
 }
 
+const SHORT_DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+
+/** "יום ד׳" for a YYYY-MM-DD date. */
+export function shortWeekday(date: string): string {
+  return `יום ${SHORT_DAYS[new Date(utc(date)).getUTCDay()]}`;
+}
+
 /**
- * A date as people say it: "היום", "מחר", "אתמול", "יום שישי, 11/12" in the next week,
- * else "שבת, 19/12" (weekday and day/month). "today" (Asia/Jerusalem) comes from the caller.
+ * A date as people say it: "היום", "מחר", "אתמול", else "יום ד׳ 23/12" (short weekday and
+ * day/month, one style for every other day). "today" (Asia/Jerusalem) comes from the caller.
  */
 export function dayWhen(date: string, today: string): string {
   const diff = daysBetween(today, date);
@@ -52,8 +59,7 @@ export function dayWhen(date: string, today: string): string {
   if (diff === 1) return "מחר";
   if (diff === -1) return "אתמול";
   const [, m, d] = date.split("-");
-  const label = `${weekdayName(date)}, ${d}/${m}`;
-  return diff >= 2 && diff <= 7 ? `יום ${label}` : label;
+  return `${shortWeekday(date)} ${d}/${m}`;
 }
 
 /** "יום שישי" for text typed as 11/12/2026 (or 11.12.26). "" when it is not a real date. */

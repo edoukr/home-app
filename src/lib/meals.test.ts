@@ -144,7 +144,8 @@ describe("texts", () => {
   it("formats", () => {
     expect(guestsText(1)).toBe("אדם אחד");
     expect(guestsText(8)).toBe("8 אנשים");
-    expect(mealLine({ date: "2026-12-11", time: "20:00", guests: 8 }, "2026-12-04")).toBe("יום שישי, 11/12 · 20:00 · 8 אנשים");
+    expect(mealLine({ date: "2026-12-11", time: "20:00", guests: 8 }, "2026-12-04")).toBe("יום ו׳ 11/12 · 20:00 · 8 אנשים");
+    expect(mealLine({ date: "2026-12-30", time: "20:00", guests: 8 }, "2026-12-21")).toBe("יום ד׳ 30/12 · 20:00 · 8 אנשים");
     expect(mealLine({ date: "2026-12-04", time: "20:00", guests: 1 }, "2026-12-04")).toBe("היום · 20:00 · אדם אחד");
     expect(addToListText(3)).toBe("הוספה לרשימה (3)");
     expect(onListLinkText(3)).toBe("ברשימה (3)");
@@ -489,8 +490,8 @@ describe("pages", () => {
     await newMeal({ name: "ישנה", date: "01/11/2026" });
     const r = await loadMealList(db, new Date("2026-12-04T10:00:00Z"));
     expect(r.upcoming).toEqual([
-      { id: soon.id, name: "ארוחת שישי", line: "יום שישי, 11/12 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true, cost: "" },
-      { id: later.id, name: "אחרי", line: "שישי, 18/12 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false, cost: "" },
+      { id: soon.id, name: "ארוחת שישי", line: "יום ו׳ 11/12 · 20:00 · 8 אנשים", chip: "הכול מוכן", ready: true, cost: "" },
+      { id: later.id, name: "אחרי", line: "יום ו׳ 18/12 · 20:00 · 8 אנשים", chip: "1 לקנות", ready: false, cost: "" },
     ]);
     expect(r.past).toMatchObject([{ name: "ישנה", chip: "", ready: false }]);
   });
@@ -524,7 +525,7 @@ describe("pages", () => {
     const m = await newMeal();
     await addDish(db, m.id, "מרק", "שום");
     const page = (await loadMealPage(db, m.id))!;
-    expect(page.line).toBe("יום שישי, 11/12 · 20:00 · 8 אנשים");
+    expect(page.line).toBe("יום ו׳ 11/12 · 20:00 · 8 אנשים");
     expect(page.rows).toMatchObject([{ name: "שום", status: "buy" }]);
     expect(page.onList).toBe(1);
     expect(page.copyFrom).toEqual([

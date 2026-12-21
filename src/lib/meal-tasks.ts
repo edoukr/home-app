@@ -21,7 +21,7 @@ import {
 } from "@/lib/chores";
 import { isPaused, loadPause } from "@/lib/chore-pause";
 import type { Db, Doc } from "@/lib/db";
-import { dayWhen, daysBetween, shiftDay, weekdayName } from "@/lib/dates";
+import { dayWhen, daysBetween, shiftDay, shortWeekday } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
 import { isCategory, validateExpense, ERRORS as EXPENSE_ERRORS, type Expense } from "@/lib/expenses";
 import { MAX_NAME_LENGTH } from "@/lib/inventory";
@@ -117,7 +117,7 @@ export type TaskView = { id: string; name: string; line: string; done: boolean; 
 export function taskLine(meal: Pick<Meal, "date">, task: Pick<MealTask, "when">, today: string = dayOf(clock())): string {
   const day = dueDate(meal, task.when);
   const diff = daysBetween(today, day);
-  const when = diff >= 2 && diff <= 7 ? `יום ${weekdayName(day)}` : dayWhen(day, today).split(", ").pop()!;
+  const when = diff >= 2 && diff <= 7 ? shortWeekday(day) : dayWhen(day, today).split(" ").pop()!;
   return `${WHEN_LABELS[task.when]} · ${when}`;
 }
 
