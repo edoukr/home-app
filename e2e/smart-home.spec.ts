@@ -389,9 +389,20 @@ test("the water heater: its row above the map, on for a timer, and off", async (
     service: "turn_on_with_timer",
     data: { entity_id: "switch.switcher_v4_d257", timer_minutes: 45 },
   });
+  // A timer closes the sheet, and the house joke says it was set (Edo, 2026-12-22).
+  await expect(heater).toHaveCount(0);
+  const toast = page.getByTestId("timer-toast");
+  await expect(toast).toContainText("כן, שמתי טיימר...");
+  await expect(page.getByTestId("boiler-line")).toHaveText(/נכבה ב-\d\d:\d\d · עוד 4[45] דק׳/);
+  await shot(page, "smart-home-boiler-timer");
+  await toast.getByRole("button", { name: "סגירה" }).click();
+  await expect(toast).toHaveCount(0);
+
+  await row.click();
   await expect(heater.getByTestId("boiler-state").locator("strong")).toHaveText("דולק");
   await expect(heater.getByTestId("reading")).toHaveText(["צריכת חשמל2,950 W"]);
-  await expect(heater.getByTestId("boiler-state")).toContainText(/נכבה ב-\d\d:\d\d · עוד 4[45] דק׳|בוצע ✓/);
+  await expect(heater.getByTestId("boiler-state")).toContainText(/נכבה ב-\d\d:\d\d · עוד 4[45] דק׳/);
+  await expect(heater.getByRole("heading", { name: "להדליק מחדש ל-" })).toBeVisible();
   await shot(page, "smart-home-boiler");
 
   await heater.getByRole("button", { name: "לכבות" }).click();

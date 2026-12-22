@@ -29,7 +29,7 @@ import {
   sheetMeasures,
 } from "@/lib/smart-home-readings";
 import { SCENES, type SceneKey } from "@/lib/smart-home-scenes";
-import { boilerLine, boilerPower, TIMER_MINUTES, timerLabel } from "@/lib/smart-home-boiler";
+import { boilerLine, boilerPower, TIMER_MINUTES, TIMER_TOAST, TIMER_TOAST_MS, timerLabel } from "@/lib/smart-home-boiler";
 import { withFrom } from "@/lib/nav";
 import { sceneAction, smartHomeAction } from "./actions";
 import { reloadIfNewVersion } from "../new-version";
@@ -76,6 +76,13 @@ export function SmartHome({
   const [more, setMore] = useState(false);
   const [net, setNet] = useState(false);
   const [boilerOpen, setBoilerOpen] = useState(false);
+  // Bumped on every timer tap: each tap shows "כן, שמתי טיימר..." again for its full time.
+  const [timerToast, setTimerToast] = useState(0);
+  useEffect(() => {
+    if (!timerToast) return;
+    const t = setTimeout(() => setTimerToast(0), TIMER_TOAST_MS);
+    return () => clearTimeout(t);
+  }, [timerToast]);
   const [scene, setScene] = useState(lastScene);
   const [sceneBusy, setSceneBusy] = useState<SceneKey | null>(null);
 
@@ -303,7 +310,25 @@ export function SmartHome({
       )}
 
       {boilerOpen && view.boiler && (
-        <BoilerSheet boiler={view.boiler} send={send} tap={taps[view.boiler.id]} onClose={() => setBoilerOpen(false)} />
+        <BoilerSheet
+          boiler={view.boiler}
+          send={send}
+          tap={taps[view.boiler.id]}
+          onClose={() => setBoilerOpen(false)}
+          onTimer={() => {
+            setBoilerOpen(false);
+            setTimerToast((n) => n + 1);
+          }}
+        />
+      )}
+
+      {timerToast > 0 && (
+        <div className="toast" role="status" data-testid="timer-toast">
+          <span>{TIMER_TOAST}</span>
+          <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setTimerToast(0)}>
+            ✕
+          </button>
+        </div>
       )}
 
       {room && (
@@ -482,8 +507,21 @@ function HouseMap({
 /**
  * The water heater: what it draws, whether it is on and until when, and "להדליק ל-" 30, 45 or 60 minutes
  * (the Switcher's own timer turns it off, also with the app closed), or "לכבות".
+ * A timer tap closes the sheet, and the page says "כן, שמתי טיימר...".
  */
-function BoilerSheet({ boiler, send, tap, onClose }: { boiler: BoilerView; send: Send; tap?: Tap; onClose: () => void }) {
+function BoilerSheet({
+  boiler,
+  send,
+  tap,
+  onClose,
+  onTimer,
+}: {
+  boiler: BoilerView;
+  send: Send;
+  tap?: Tap;
+  onClose: () => void;
+  onTimer: () => void;
+}) {
   const power = boilerPower(boiler);
   return (
     <Sheet title={boiler.name} onClose={onClose} testId="boiler-sheet">
@@ -512,7 +550,10 @@ function BoilerSheet({ boiler, send, tap, onClose }: { boiler: BoilerView; send:
               type="button"
               className="chip-btn"
               disabled={!boiler.available}
-              onClick={() => send({ kind: "boiler.timer", entity: boiler.id, value: m })}
+              onClick={() => {
+                send({ kind: "boiler.timer", entity: boiler.id, value: m });
+                onTimer();
+              }}
             >
               {timerLabel(m)}
             </button>

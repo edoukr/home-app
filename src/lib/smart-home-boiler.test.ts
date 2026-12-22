@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HaState } from "./ha";
-import { boilerLine, boilerPower, boilerView, isTimer, leftText, MAX_TIMER_MINUTES, TIMER_MINUTES, timerLabel } from "./smart-home-boiler";
+import { boilerLine, boilerPower, boilerView, isTimer, leftText, MAX_TIMER_MINUTES, TIMER_MINUTES, TIMER_TOAST, TIMER_TOAST_MS, timerLabel } from "./smart-home-boiler";
 
 const state = (entity_id: string, s: string, attributes: Record<string, unknown> = {}): HaState => ({ entity_id, state: s, attributes });
 // Tuesday 2026-12-01, 21:00 in Jerusalem.
@@ -78,5 +78,10 @@ describe("texts", () => {
     expect(isTimer(151)).toBe(false);
     expect(isTimer(2.5)).toBe(false);
     expect(isTimer("30")).toBe(false);
+  });
+
+  it("says the house joke after a timer, word for word", () => {
+    expect(TIMER_TOAST).toBe("כן, שמתי טיימר...");
+    expect(TIMER_TOAST_MS).toBe(5000);
   });
 });
