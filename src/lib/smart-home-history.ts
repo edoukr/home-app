@@ -232,7 +232,7 @@ const OUTSIDE = /outdoor|outside/;
 
 /**
  * What the graphs draw: each room's readings (as the smart home page picks them), the outside
- * temperature, and the internet speed test.
+ * temperature, the internet speed test and the water heater's power.
  */
 export function metricsOf(states: readonly HaState[], now: Date): Metric[] {
   const view = buildView(states, now);
@@ -254,6 +254,9 @@ export function metricsOf(states: readonly HaState[], now: Date): Metric[] {
   for (const m of view.internet?.measures ?? []) {
     metrics.push({ id: m.id, attr: null, name: MEASURE_NAMES[m.kind], kind: m.kind, unit: m.unit, haUnit: haUnit(m.id), indoor: false });
   }
+  // The water heater's power, on the same chart as the rooms' (0 while it is off).
+  const boiler = view.boiler?.power;
+  if (boiler) metrics.push({ id: boiler.id, attr: null, name: view.boiler!.name, kind: "power", unit: boiler.unit, haUnit: haUnit(boiler.id), indoor: false });
   return metrics;
 }
 

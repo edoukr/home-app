@@ -41,10 +41,21 @@ function readJson(req) {
   });
 }
 
+/** The water heater's sensors follow its switch, like the Switcher integration. */
+function boiler(s, on, minutes) {
+  const base = s.entity_id.slice("switch.".length);
+  const sensor = (name) => states.find((x) => x.entity_id === `sensor.${base}_${name}`);
+  s.state = on ? "on" : "off";
+  if (sensor("power")) sensor("power").state = on ? "2950" : "0";
+  if (sensor("shutdown_time")) sensor("shutdown_time").state = on ? new Date(Date.now() + minutes * 60_000).toISOString() : "unknown";
+}
+
 function apply(domain, service, data) {
   const s = states.find((x) => x.entity_id === data.entity_id);
   if (!s) return;
   const a = s.attributes;
+  if (domain === "switcher_kis" && service === "turn_on_with_timer") boiler(s, true, data.timer_minutes);
+  if (domain === "switch" && service === "turn_off") boiler(s, false, 0);
   if (domain === "light" && service === "turn_on") {
     s.state = "on";
     a.brightness = data.brightness_pct ? Math.round((data.brightness_pct / 100) * 255) : (a.brightness ?? 255);

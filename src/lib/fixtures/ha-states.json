@@ -24,5 +24,9 @@
   { "entity_id": "automation.lights_2_dinner_time_19_00", "state": "on", "attributes": { "friendly_name": "Lights 2 · Dinner time (19:00)", "last_triggered": "2026-12-01T17:00:00.385928+00:00" } },
   { "entity_id": "automation.lights_1_evening_90_min_before_sunset", "state": "on", "attributes": { "friendly_name": "Lights 1 · Evening", "last_triggered": null } },
   { "entity_id": "automation.presence_everyone_left_lights_off", "state": "off", "attributes": { "friendly_name": "Presence · Everyone left → lights off" } },
-  { "entity_id": "automation.presence_undo_notification_button", "state": "on", "attributes": { "friendly_name": "Presence · Undo" } }
+  { "entity_id": "automation.presence_undo_notification_button", "state": "on", "attributes": { "friendly_name": "Presence · Undo" } },
+  { "entity_id": "switch.switcher_v4_d257", "state": "off", "attributes": { "device_class": "switch", "friendly_name": "Switcher_V4_D257" } },
+  { "entity_id": "sensor.switcher_v4_d257_power", "state": "0", "attributes": { "state_class": "measurement", "unit_of_measurement": "W", "device_class": "power", "friendly_name": "Switcher_V4_D257 Power" } },
+  { "entity_id": "sensor.switcher_v4_d257_current", "state": "0.0", "attributes": { "state_class": "measurement", "unit_of_measurement": "A", "device_class": "current", "friendly_name": "Switcher_V4_D257 Current" } },
+  { "entity_id": "sensor.switcher_v4_d257_shutdown_time", "state": "unknown", "attributes": { "device_class": "timestamp", "friendly_name": "Switcher_V4_D257 Shutdown time" } }
 ]

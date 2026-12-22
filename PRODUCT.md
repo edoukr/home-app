@@ -250,6 +250,13 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   speed test (Speedtest.net or Fast.com): download and upload in the small line, a calm quality word at the
   end (מהיר מאוד: 100 Mbps and ping up to 30 ms; טוב: 25 Mbps and ping up to 80 ms; else איטי). Tapping it
   opens a sheet: quality, download, upload, ping, and when it was last checked.
+- **Water heater** (Edo, 2026-12-22): a Switcher on the דוד, in Home Assistant through the Switcher integration
+  (`switcher_kis`). Its own row "דוד" right under the scenes, above the map, only when Home Assistant has a Switcher.
+  The small line: כבוי, or "נכבה ב-14:30 · עוד 25 דק׳" while it heats (from its shutdown time); its power at the row's
+  end while it draws some. Tapping it opens a sheet: the power reading, on or off and until when, "להדליק ל-" 30 · 45 ·
+  60 דק׳ (the Switcher's own timer, so it turns itself off also with the app closed; on again resets the timer), and
+  "לכבות" while it is on. It counts in the plan tile's "מכשירים פועלים", and its power is a line on the graphs' צריכת
+  חשמל chart. The page may switch no other switch.
 - **"⋯"** sheet: automations (switches), גרפים, סרטים וסדרות, the Home Assistant connection.
 - **Graphs** (Edo, 2026-12-17, #1151): page `/smart-home/graphs`, "גרפים", opened from the "⋯" sheet. Every
   metric and state over time, like monitoring graphs. Range (Edo, 2026-12-17, #1178: "any range, not only 24h or

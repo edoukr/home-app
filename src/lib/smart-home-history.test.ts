@@ -185,6 +185,15 @@ describe("metricsOf", () => {
       { id: "sensor.speedtest_ping", attr: null, name: "פינג", kind: "ping", unit: "ms", haUnit: null, indoor: false },
     ]);
   });
+
+  it("adds the water heater's power, when it has a power sensor", () => {
+    const heater = state("switch.switcher_v4_d257", "off");
+    const power = state("sensor.switcher_v4_d257_power", "0", { unit_of_measurement: "W", device_class: "power" });
+    expect(metricsOf([heater, power], NOW)).toEqual<Metric[]>([
+      { id: "sensor.switcher_v4_d257_power", attr: null, name: "דוד", kind: "power", unit: "W", haUnit: "W", indoor: false },
+    ]);
+    expect(metricsOf([heater], NOW)).toEqual([]);
+  });
 });
 
 describe("chart geometry", () => {
