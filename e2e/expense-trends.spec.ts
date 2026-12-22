@@ -58,6 +58,15 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await expect(page.getByTestId("trend-average")).toHaveText("₪500");
   await expect(page.getByTestId("trend-cat").first()).toContainText("מכולת");
 
+  // A % chip never covers the amount next to it.
+  for (const row of await page.getByTestId("trend-cat").all()) {
+    const chip = row.locator(".trend-chip");
+    if ((await chip.count()) === 0) continue;
+    const a = (await row.locator(".cat-amount").boundingBox())!;
+    const c = (await chip.boundingBox())!;
+    expect(a.x + a.width <= c.x + 0.5 || c.x + c.width <= a.x + 0.5).toBe(true);
+  }
+
   // The average line stays inside the chart and never touches the heading.
   const chartBox = (await page.locator(".trend-chart").boundingBox())!;
   const lineBox = (await page.locator(".trend-avg-line").boundingBox())!;
