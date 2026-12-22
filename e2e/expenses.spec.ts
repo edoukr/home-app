@@ -46,6 +46,15 @@ test("an amount typed with ₪ is accepted", async ({ page }) => {
   await expect(page).toHaveURL(/\/expenses(\?.*)?$/);
 });
 
+test("an amount that starts with a dot is accepted", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill(".5");
+  await page.getByRole("radio", { name: "בית" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses(\?.*)?$/);
+});
+
 test("shows a too-big message for a huge amount", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");

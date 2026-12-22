@@ -51,6 +51,13 @@ describe("parseAmountToAgorot", () => {
     ["₪12,50", 1250],
     ["₪1,234.50", 123_450],
     ["1,234.50 ש״ח", 123_450],
+    [".5", 50],
+    [".90", 90],
+    [".05", 5],
+    [",5", 50],
+    [",75", 75],
+    ["₪.5", 50],
+    [" .5 ש״ח", 50],
   ])("accepts %s", (raw, agorot) => expect(parseAmountToAgorot(raw)).toBe(agorot));
 
   it("tells a too-big amount apart from a bad one", () => {
@@ -64,7 +71,7 @@ describe("parseAmountToAgorot", () => {
     });
   });
 
-  it.each(["", "0", "0.00", "-5", "1.234", "abc", "1.", ".5", "1e3", "1000000.01", "1,2345", ",234", "1,234.567", "₪", "ש״ח", "₪abc", "5₪0"])("rejects %j", (raw) =>
+  it.each(["", "0", "0.00", "-5", "1.234", "abc", "1.", ".", ".005", "..5", ".5.5", "1e3", "1000000.01", "1,2345", ",234", "1,234.567", "₪", "ש״ח", "₪abc", "5₪0"])("rejects %j", (raw) =>
     expect(parseAmountToAgorot(raw)).toBeUndefined(),
   );
 });
