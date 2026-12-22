@@ -54,8 +54,10 @@ function rawAgorot(raw: string): number | undefined {
   // Thousands separators ("1,234.50", "1,234"): a comma followed by exactly 3 digits groups.
   const grouped = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(trimmed);
   const text = grouped ? trimmed.replace(/,/g, "") : trimmed.replace(",", ".");
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  // A leading dot is fine (".5", ",90"): the decimal keypad starts that way.
+  const match = /^(?:(\d+)(?:\.(\d{1,2}))?|\.(\d{1,2}))$/.exec(text);
   if (!match) return undefined;
+  if (match[3] !== undefined) return Number(match[3].padEnd(2, "0"));
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
 }
 
