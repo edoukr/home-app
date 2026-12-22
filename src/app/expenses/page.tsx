@@ -12,7 +12,7 @@ import { RoomBand } from "../room-band";
 import { BottomAction } from "../bottom-action";
 import { countPending, pendingText } from "@/lib/bank-inbox";
 import { listOrphanReceipts, orphanText } from "@/lib/receipt-history";
-import { loadBudgets } from "@/lib/budgets";
+import { loadBudgetsForMonth } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
 import { parseAllowlist } from "@/lib/allowlist";
 import { addExpenseHref, buildCategoryView, buildMonthView, categoryHref, type MonthView, monthName, monthOf, parseMonth, shiftMonth } from "@/lib/expense-month";
@@ -69,7 +69,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   const [expenses, previous, budgets, session] = await Promise.all([
     listMonthExpenses(db, month),
     listMonthExpenses(db, prev),
-    loadBudgets(db),
+    loadBudgetsForMonth(db, month, thisMonth),
     auth(),
   ]);
   const myEmail = session?.user?.email;

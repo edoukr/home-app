@@ -1,4 +1,4 @@
-import { budgetedSpent, loadBudgets, totalStatus, type Budgets } from "@/lib/budgets";
+import { budgetedSpent, loadBudgetsForMonth, totalStatus, type Budgets } from "@/lib/budgets";
 import type { Db } from "@/lib/db";
 import { dayLabel, formatShekel, monthOf } from "@/lib/expense-month";
 import { EMPTY_PANTRY_TEXT, listItems, lowCountText, type Item } from "@/lib/inventory";
@@ -85,7 +85,7 @@ export async function loadHomeInfo(
   const pantryLoad = listItems(db);
   const [monthExpenses, budgets, sections, chores, pantry, meal, house] = await Promise.all([
     listMonthExpenses(db, month),
-    loadBudgets(db),
+    loadBudgetsForMonth(db, month, month),
     pantryLoad.then((items) => loadSyncedSections(db, now, { items })),
     loadToday(db),
     pantryLoad,
