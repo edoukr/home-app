@@ -43,7 +43,9 @@ export const NAMES: Readonly<Record<string, Named>> = {
   "sensor.bedroom_bedroom_ac_indoor_temperature": { name: "חדר שינה", room: "bedroom" },
   "sensor.office_office_ac_indoor_temperature": { name: "משרד", room: "office" },
   "sensor.living_room_living_room_ac_outdoor_temperature": { name: "בחוץ" },
-  // Scripts, in button order
+  // Scripts (scene chips run some of them, see smart-home-scenes.ts)
+  "script.bright_lights": { name: "אורות חזקים" },
+  "script.all_lights_on": { name: "להדליק הכל" },
   "script.evening_lights": { name: "אורות ערב" },
   "script.dinner_lights": { name: "ארוחת ערב" },
   "script.night_lights": { name: "לילה" },

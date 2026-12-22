@@ -38,8 +38,8 @@ import { RoomBand } from "../room-band";
 const POLL_MS = 10_000;
 /** Holding a room on the map this long opens its sheet instead of switching its lights. */
 const LONG_PRESS_MS = 500;
-/** After a scene, read the house again once the bulbs have had time to change. */
-const SCENE_REREAD_MS = 1500;
+/** After a scene, read the house again once its Home Assistant script has had time to set the bulbs. */
+const SCENE_REREAD_MS = 3000;
 
 type Taps = Readonly<Record<string, Tap>>;
 
