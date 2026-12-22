@@ -3,7 +3,7 @@ import { getDb, resetDb } from "@/lib/db";
 import type { Expense } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
 import { addProject, addProjectItem } from "@/lib/projects";
-import { houseWithin, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
+import { houseWithin, lastExpenseParts, lastExpenseText, loadHomeInfo, missingItemsText, monthTotalText } from "./home-info";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -64,6 +64,28 @@ describe("lastExpenseText", () => {
     expect(lastExpenseText([e("1", { note: "", paidBy: "dana@x.com" })], "2026-12-03")).toBe(
       "אחרונה: מכולת ₪45.90 · היום",
     );
+  });
+});
+
+describe("lastExpenseParts", () => {
+  it.each(["edge comma", "חלב וביצים 🥚 milk", "טיפול 30,000", "Netflix", "שופרסל", "קפה 3"])(
+    "keeps the note %j whole and apart from the amount",
+    (note) => {
+      expect(lastExpenseParts([e("1", { note })], "2026-12-03")).toEqual({
+        name: note,
+        amount: "₪45.90",
+        category: "מכולת",
+        day: "היום",
+      });
+    },
+  );
+  it("has no category part when the category is the name", () => {
+    expect(lastExpenseParts([e("1", { note: "" })], "2026-12-03")).toEqual({
+      name: "מכולת",
+      amount: "₪45.90",
+      day: "היום",
+    });
+    expect(lastExpenseParts([], "2026-12-03")).toBeUndefined();
   });
 });
 
