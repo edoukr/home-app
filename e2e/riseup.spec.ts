@@ -468,6 +468,22 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await expect(rows.filter({ hasText: "מסעדה" }).first()).toBeVisible();
   await expect(known).toHaveCount(0);
 
+  // Approve the other rows one by one too, so every business is known.
+  for (let left = await rows.count(); left > 0; left--) {
+    await rows.first().getByRole("button", { name: /^אישור/ }).click();
+    await expect(rows).toHaveCount(left - 1);
+  }
+
+  // Every row known: one button only, "אישור הכול", no "אישור כל המוכרים".
+  await page.request.post(reset);
+  await page.goto("/settings/riseup");
+  await page.getByRole("button", { name: "עדכן עכשיו" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /נוספו \d+ תנועות/ })).toBeVisible();
+  await page.goto("/expenses/inbox");
+  await expect(rows.filter({ hasText: "מסעדה" }).first()).toContainText("מוכר מהפעם הקודמת");
+  await expect(page.getByRole("button", { name: /אישור כל המוכרים/ })).toHaveCount(0);
+  await expect(page.getByTestId("inbox-actions").getByRole("button")).toHaveCount(1);
+
   // Leave the inbox empty for other tests.
   await page.getByRole("button", { name: /אישור הכול/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
