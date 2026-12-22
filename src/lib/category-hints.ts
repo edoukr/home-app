@@ -54,6 +54,11 @@ export function buildCategoryHints(expenses: Hint[], categories: readonly string
   return { ordered, preselect: top[0] ?? DEFAULT_CATEGORY, notes };
 }
 
+/** Category to show while typing a note: the guess, or the category from before any guess when nothing matches. */
+export function categoryWhileTyping(typed: string, notes: CategoryHints["notes"], before: string): string {
+  return categoryForNote(typed, notes) ?? before;
+}
+
 /** Category of the newest past expense whose note equals (or starts with) the typed note. */
 export function categoryForNote(typed: string, notes: CategoryHints["notes"]): string | undefined {
   const t = norm(typed);

@@ -300,6 +300,11 @@ test("repeat expense: common category first and pre-selected, note picks the cat
   await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו");
   await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
   await shot(page, "expense-category-auto");
+  // When the note stops matching, the guess goes back to the preselected category.
+  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו 2");
+  await expect(page.getByRole("radio", { name: "בילויים" })).toBeChecked();
+  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו");
+  await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
   await page.getByRole("radio", { name: "בית" }).check();
   await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו 2");
   await expect(page.getByRole("radio", { name: "בית" })).toBeChecked();
