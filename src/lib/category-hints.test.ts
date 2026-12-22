@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryDb } from "@/lib/db/memory";
 import { CATEGORIES, type Expense } from "./expenses";
-import { buildCategoryHints, categoryForNote, loadHintExpenses, type Hint } from "./category-hints";
+import { buildCategoryHints, categoryForNote, categoryWhileTyping, loadHintExpenses, type Hint } from "./category-hints";
 
 const TODAY = "2026-03-10";
 const h = (category: string, date: string, note = ""): Hint => ({ category: category as Hint["category"], note, date });
@@ -71,6 +71,19 @@ describe("categoryForNote", () => {
     expect(categoryForNote("ש", notes)).toBeUndefined();
     expect(categoryForNote("", notes)).toBeUndefined();
     expect(categoryForNote("פיצה", notes)).toBeUndefined();
+  });
+});
+
+describe("categoryWhileTyping", () => {
+  const notes = [{ note: "דלק", category: "רכב" }];
+  it.each([
+    ["דל", "רכב"],
+    ["דלק", "רכב"],
+    ["דלי", "מכולת"],
+    ["x", "מכולת"],
+    ["", "מכולת"],
+  ])("note %j -> %s", (typed, want) => {
+    expect(categoryWhileTyping(typed, notes, "מכולת")).toBe(want);
   });
 });
 

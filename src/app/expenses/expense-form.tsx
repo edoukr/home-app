@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
 import { dateText, formatDate, shiftDay } from "@/lib/dates";
 import type { CategoryHints } from "@/lib/category-hints";
-import { categoryForNote } from "@/lib/category-hints";
+import { categoryWhileTyping } from "@/lib/category-hints";
 import type { Payer } from "@/lib/users";
 import { saveExpense, type FormState } from "./actions";
 
@@ -47,6 +47,7 @@ export function ExpenseForm({
   const e = state.errors ?? {};
   const [date, setDate] = useState(v.date);
   const [category, setCategory] = useState(v.category || hints?.preselect || "");
+  const beforeGuess = v.category || hints?.preselect || ""; // what the chips show when the note guesses nothing
   const picked = useRef(!!v.category); // true once the user chose a category by hand
   const picker = useRef<HTMLInputElement>(null);
   const yesterday = shiftDay(today, -1);
@@ -193,8 +194,7 @@ export function ExpenseForm({
           autoComplete="off"
           onChange={(ev) => {
             if (!hints || picked.current) return;
-            const match = categoryForNote(ev.target.value, hints.notes);
-            if (match) setCategory(match);
+            setCategory(categoryWhileTyping(ev.target.value, hints.notes, beforeGuess));
           }}
         />
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
