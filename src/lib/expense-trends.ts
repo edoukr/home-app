@@ -79,6 +79,8 @@ export async function listRangeExpenses(db: Db, first: string, last: string): Pr
 }
 
 const shortMonth = new Intl.DateTimeFormat("he-IL", { month: "short", timeZone: "UTC" });
+const monthLabel = (month: string) =>
+  shortMonth.format(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1));
 
 export type TrendsView = {
   period: Period;
@@ -108,7 +110,8 @@ export type TrendsView = {
     name: string;
     total: string;
     sparkPoints: string;
-    chip?: { text: string; up: boolean };
+    /** `month` is the finished month the chip compares (short name, e.g. "נוב׳"). */
+    chip?: { text: string; up: boolean; month: string };
   }[];
 };
 
@@ -150,14 +153,19 @@ function insightLine(
 }
 
 /** Last finished month against the average of the other finished months. */
-function chipFor(series: number[], full: boolean[], last: number): { text: string; up: boolean } | undefined {
+function chipFor(
+  series: number[],
+  full: boolean[],
+  last: number,
+  month: string,
+): { text: string; up: boolean; month: string } | undefined {
   const others = series.filter((_, i) => full[i] && i !== last);
   if (last < 0 || others.length === 0) return undefined;
   const avg = add(others) / others.length;
   if (avg === 0) return undefined;
   const pct = percent(series[last] - avg, avg);
   if (Math.abs(pct) < CHIP_MIN_PERCENT) return undefined;
-  return { text: `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`, up: pct > 0 };
+  return { text: `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`, up: pct > 0, month };
 }
 
 function sparkline(series: number[]): string {
@@ -203,7 +211,7 @@ export function buildTrendsView(
     label:
       month === running
         ? "החודש"
-        : shortMonth.format(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1)),
+        : monthLabel(month),
     amount: formatShekel(totals[i]),
     ratio: totals[i] / max,
     partial: !full[i],
@@ -227,7 +235,7 @@ export function buildTrendsView(
   const lastFull = usable.lastIndexOf(true);
   const categories = ranked(current).map(([name, total]) => {
     const series = perMonth.map((list) => byCategory(list).get(name) ?? 0);
-    return { name, total: formatShekel(total), sparkPoints: sparkline(series), chip: chipFor(series, usable, lastFull) };
+    return { name, total: formatShekel(total), sparkPoints: sparkline(series), chip: chipFor(series, usable, lastFull, lastFull < 0 ? "" : monthLabel(months[lastFull])) };
   });
 
   return {

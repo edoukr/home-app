@@ -205,8 +205,8 @@ describe("buildTrendsView", () => {
     ];
     const v = buildTrendsView("6", months, expenses, [], "2026-04-09", undefined);
     expect(v.categories.map((c) => c.name)).toEqual(["מכולת", "אוכל בחוץ", "בית", "רכב"]);
-    expect(v.categories[0].chip).toEqual({ text: "+50%", up: true });
-    expect(v.categories[1].chip).toEqual({ text: "−60%", up: false });
+    expect(v.categories[0].chip).toEqual({ text: "+50%", up: true, month: "מרץ" });
+    expect(v.categories[1].chip).toEqual({ text: "−60%", up: false, month: "מרץ" });
     expect(v.categories[2].chip).toBeUndefined();
     expect(v.categories[3].chip).toBeUndefined();
     expect(v.categories[0].sparkPoints.split(" ")).toHaveLength(4);
