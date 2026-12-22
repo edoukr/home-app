@@ -79,6 +79,11 @@ export function boilerPower(b: Pick<BoilerView, "power">): Measure | null {
   return b.power && b.power.value > 0 ? b.power : null;
 }
 
+/** What the page says after a timer tap: a joke of Edo and Dafna's, word for word (Edo, 2026-12-22). */
+export const TIMER_TOAST = "כן, שמתי טיימר...";
+/** How long it stays. */
+export const TIMER_TOAST_MS = 5000;
+
 /** "30 דק׳": a timer button. */
 export function timerLabel(minutes: number): string {
   return `${minutes} דק׳`;

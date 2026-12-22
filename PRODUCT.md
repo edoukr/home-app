@@ -255,7 +255,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   The small line: כבוי, or "נכבה ב-14:30 · עוד 25 דק׳" while it heats (from its shutdown time); its power at the row's
   end while it draws some. Tapping it opens a sheet: the power reading, on or off and until when, "להדליק ל-" 30 · 45 ·
   60 דק׳ (the Switcher's own timer, so it turns itself off also with the app closed; on again resets the timer), and
-  "לכבות" while it is on. It counts in the plan tile's "מכשירים פועלים", and its power is a line on the graphs' צריכת
+  "לכבות" while it is on. A timer tap closes the sheet and the page shows a toast "כן, שמתי טיימר..." for 5 seconds,
+  word for word: a joke of Edo and Dafna's (Edo, 2026-12-22). It counts in the plan tile's "מכשירים פועלים", and its power is a line on the graphs' צריכת
   חשמל chart. The page may switch no other switch.
 - **"⋯"** sheet: automations (switches), גרפים, סרטים וסדרות, the Home Assistant connection.
 - **Graphs** (Edo, 2026-12-17, #1151): page `/smart-home/graphs`, "גרפים", opened from the "⋯" sheet. Every
