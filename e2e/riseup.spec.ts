@@ -120,6 +120,11 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await page.getByRole("button", { name: /אישור הכול/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.getByTestId("flash-toast")).toHaveText(new RegExp(`נוספה הוצאה אחת · פברואר ${year} ←`));
+  // Phone back skips the emptied inbox: it goes to where the person was before it (RiseUp).
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/riseup$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/expenses$/);
   await page.getByTestId("flash-toast").getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${year}-02$`));
   await page.goto("/expenses/inbox");
