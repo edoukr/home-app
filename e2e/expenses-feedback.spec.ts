@@ -43,7 +43,7 @@ test("saving says where it went, delete can be undone", async ({ page }, testInf
   await addExpense(page, { amount: "25", note: "פלאפל", date: `${y}-10-10` });
   // Saved in an older month than the one on screen: the toast links to it.
   const toast = page.getByTestId("flash-toast");
-  await expect(toast).toHaveText("נשמר באוקטובר ←");
+  await expect(toast).toHaveText(`נשמר באוקטובר ${y} ←`);
   await toast.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-10$`));
   await expect(page.getByText("פלאפל")).toBeVisible();
