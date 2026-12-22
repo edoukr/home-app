@@ -5,6 +5,7 @@
 import { dateText } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
 import { callService, getStates, haConfig, type FetchFn, type HaCall, type HaState } from "@/lib/ha";
+import { BOILER_RE, boilerView, isTimer, type BoilerView } from "@/lib/smart-home-boiler";
 import { lightNames } from "@/lib/smart-home-lights";
 import { internetView, roomKindOf, roomMeasures, type InternetView, type Measure } from "@/lib/smart-home-readings";
 
@@ -136,6 +137,8 @@ export type SmartHomeView = {
   lightsOn: number;
   /** Speed test readings; null when Home Assistant has none. */
   internet: InternetView | null;
+  /** The water heater (a Switcher); null when Home Assistant has none. */
+  boiler: BoilerView | null;
 };
 
 const degrees = new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 });
@@ -286,6 +289,7 @@ export function buildView(states: readonly HaState[], now: Date): SmartHomeView 
     rooms,
     lightsOn: lights.filter((l) => l.on).length,
     internet: internetView(shown),
+    boiler: boilerView(shown),
   };
 }
 
@@ -296,9 +300,10 @@ export function lightsOnText(count: number): string {
   return `${count} אורות דולקים`;
 }
 
-/** The plan's live line: lights and ACs that are on. "הכול כבוי", "מכשיר אחד פועל", "2 מכשירים פועלים". */
-export function devicesOnText(view: Pick<SmartHomeView, "rooms">): string {
-  const count = view.rooms.reduce((n, r) => n + r.lights.filter((l) => l.on).length + r.acs.filter((a) => a.on).length, 0);
+/** The plan's live line: lights, ACs and the water heater that are on. "הכול כבוי", "מכשיר אחד פועל", "2 מכשירים פועלים". */
+export function devicesOnText(view: Pick<SmartHomeView, "rooms"> & { boiler?: Pick<BoilerView, "on"> | null }): string {
+  const rooms = view.rooms.reduce((n, r) => n + r.lights.filter((l) => l.on).length + r.acs.filter((a) => a.on).length, 0);
+  const count = rooms + (view.boiler?.on ? 1 : 0);
   if (count === 0) return "הכול כבוי";
   if (count === 1) return "מכשיר אחד פועל";
   return `${count} מכשירים פועלים`;
@@ -383,12 +388,14 @@ export const COMMAND_KINDS = [
   "ac.temp",
   "ac.mode",
   "ac.fan",
+  "boiler.timer",
+  "boiler.off",
 ] as const;
 
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 export type Command = { kind: CommandKind; entity: string; value?: number | string };
 
-const DOMAIN: Record<string, string> = { script: "script", automation: "automation", light: "light", ac: "climate" };
+const DOMAIN: Record<string, string> = { script: "script", automation: "automation", light: "light", ac: "climate", boiler: "switch" };
 
 /**
  * Turn what the page sent into one Home Assistant call. Anything else is null:
@@ -403,6 +410,8 @@ export function toCall(input: unknown): HaCall | null {
   if (typeof entity !== "string" || !new RegExp(`^${domain}\\.[a-z0-9_]{1,100}$`).test(entity) || HIDDEN.has(entity)) {
     return null;
   }
+  // The only switch the page touches is the water heater.
+  if (domain === "switch" && !BOILER_RE.test(entity)) return null;
   const at = (service: string, data: Record<string, unknown> = {}): HaCall => ({
     domain,
     service,
@@ -422,7 +431,13 @@ export function toCall(input: unknown): HaCall | null {
     case "automation.off":
     case "light.off":
     case "ac.off":
+    case "boiler.off":
       return at("turn_off");
+    case "boiler.timer":
+      // The Switcher's own timer: it turns itself off, also when the app is closed.
+      return isTimer(value)
+        ? { domain: "switcher_kis", service: "turn_on_with_timer", data: { entity_id: entity, timer_minutes: value } }
+        : null;
     case "light.brightness":
       return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 100
         ? at("turn_on", { brightness_pct: value })
@@ -467,7 +482,17 @@ export function applyCommand(view: SmartHomeView, cmd: Command): SmartHomeView {
     return a;
   });
   const lightsOn = rooms.reduce((n, r) => n + r.lights.filter((l) => l.on).length, 0);
-  return { ...view, rooms, scripts, automations, lightsOn };
+  return { ...view, rooms, scripts, automations, lightsOn, boiler: applyBoiler(view.boiler, cmd) };
+}
+
+/** The water heater right after a tap: on until the timer's end, or off. */
+function applyBoiler(boiler: BoilerView | null, cmd: Command): BoilerView | null {
+  if (!boiler || boiler.id !== cmd.entity) return boiler;
+  if (cmd.kind === "boiler.timer") {
+    return { ...boiler, on: true, offAt: new Date(Date.now() + Number(cmd.value) * 60_000).toISOString() };
+  }
+  if (cmd.kind === "boiler.off") return { ...boiler, on: false, offAt: null };
+  return boiler;
 }
 
 /** The next target temperature, one step up or down, kept inside the AC's range. */
@@ -543,6 +568,7 @@ export function isApplied(view: SmartHomeView, cmd: Command): boolean {
   }
   const automation = view.automations.find((a) => a.id === cmd.entity);
   if (automation) return cmd.kind === "automation.on" ? automation.on : !automation.on;
+  if (view.boiler?.id === cmd.entity) return cmd.kind === "boiler.timer" ? view.boiler.on : !view.boiler.on;
   return true;
 }
 

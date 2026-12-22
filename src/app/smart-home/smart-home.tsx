@@ -17,6 +17,7 @@ import {
   type SmartHomeView,
   type Tap,
 } from "@/lib/smart-home";
+import type { BoilerView } from "@/lib/smart-home-boiler";
 import { roomLine, roomPaint, roomTappable, roomToggleCommands, type PlanLayout } from "@/lib/smart-home-map";
 import {
   checkedText,
@@ -28,6 +29,7 @@ import {
   sheetMeasures,
 } from "@/lib/smart-home-readings";
 import { SCENES, type SceneKey } from "@/lib/smart-home-scenes";
+import { boilerLine, boilerPower, TIMER_MINUTES, timerLabel } from "@/lib/smart-home-boiler";
 import { withFrom } from "@/lib/nav";
 import { sceneAction, smartHomeAction } from "./actions";
 import { reloadIfNewVersion } from "../new-version";
@@ -73,6 +75,7 @@ export function SmartHome({
   const [open, setOpen] = useState<RoomKey | null>(null);
   const [more, setMore] = useState(false);
   const [net, setNet] = useState(false);
+  const [boilerOpen, setBoilerOpen] = useState(false);
   const [scene, setScene] = useState(lastScene);
   const [sceneBusy, setSceneBusy] = useState<SceneKey | null>(null);
 
@@ -215,6 +218,26 @@ export function SmartHome({
         ))}
       </div>
 
+      {view.boiler && (
+        <button
+          type="button"
+          className="ha-room-row ha-boiler-row"
+          data-on={view.boiler.on}
+          data-testid="boiler-row"
+          onClick={() => setBoilerOpen(true)}
+        >
+          <span className="ha-room-text">
+            <strong>{view.boiler.name}</strong>
+            <small data-testid="boiler-line">{boilerLine(view.boiler, new Date())}</small>
+          </span>
+          {boilerPower(view.boiler) && (
+            <span className="ha-room-value" dir="ltr">
+              {measureText(boilerPower(view.boiler)!)}
+            </span>
+          )}
+        </button>
+      )}
+
       {layout && (
         <HouseMap
           layout={layout}
@@ -277,6 +300,10 @@ export function SmartHome({
             {view.internet.at && <MeasureRow name="נבדק" value={checkedText(view.internet.at, new Date())} />}
           </ul>
         </Sheet>
+      )}
+
+      {boilerOpen && view.boiler && (
+        <BoilerSheet boiler={view.boiler} send={send} tap={taps[view.boiler.id]} onClose={() => setBoilerOpen(false)} />
       )}
 
       {room && (
@@ -449,6 +476,60 @@ function HouseMap({
         <line key={i} x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} strokeWidth={w.width} className="ha-map-wall" />
       ))}
     </svg>
+  );
+}
+
+/**
+ * The water heater: what it draws, whether it is on and until when, and "להדליק ל-" 30, 45 or 60 minutes
+ * (the Switcher's own timer turns it off, also with the app closed), or "לכבות".
+ */
+function BoilerSheet({ boiler, send, tap, onClose }: { boiler: BoilerView; send: Send; tap?: Tap; onClose: () => void }) {
+  const power = boilerPower(boiler);
+  return (
+    <Sheet title={boiler.name} onClose={onClose} testId="boiler-sheet">
+      {power && (
+        <dl className="ha-readings" aria-label={`מדידות: ${boiler.name}`} data-testid="readings">
+          <div className="ha-reading" data-testid="reading">
+            <dt>{MEASURE_NAMES.power}</dt>
+            <dd dir="ltr">{measureText(power)}</dd>
+          </div>
+        </dl>
+      )}
+      <ul className="ha-list">
+        <li className="ha-row" data-testid="boiler-state">
+          <span className="ha-info">
+            <strong>{boiler.on ? "דולק" : "כבוי"}</strong>
+            <TapLine tap={tap} fallback={boilerLine(boiler, new Date())} send={send} />
+          </span>
+        </li>
+      </ul>
+      <section className="sheet-group" aria-labelledby="boiler-timer">
+        <h3 id="boiler-timer">{boiler.on ? "להדליק מחדש ל-" : "להדליק ל-"}</h3>
+        <div className="ha-timers" role="group" aria-label="להדליק ל-">
+          {TIMER_MINUTES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              className="chip-btn"
+              disabled={!boiler.available}
+              onClick={() => send({ kind: "boiler.timer", entity: boiler.id, value: m })}
+            >
+              {timerLabel(m)}
+            </button>
+          ))}
+        </div>
+      </section>
+      {boiler.on && (
+        <button
+          type="button"
+          className="button button-quiet ha-boiler-off"
+          disabled={!boiler.available}
+          onClick={() => send({ kind: "boiler.off", entity: boiler.id })}
+        >
+          לכבות
+        </button>
+      )}
+    </Sheet>
   );
 }
 

@@ -1936,6 +1936,12 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .ha-room-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .ha-room-value { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ha-net-row { margin-block-start: 6px; }
+/* The water heater (Switcher): its own row above the map; bolder while it heats. Timer chips in its sheet. */
+.ha-boiler-row { margin-block-end: 12px; }
+.ha-boiler-row[data-on="true"] { border-width: 3px; }
+.ha-boiler-row[data-on="true"] strong { font-weight: 800; }
+.ha-timers { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 4px 12px; }
+.ha-boiler-off { width: 100%; }
 .ha-measure-value { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* A room's readings: their own strip above the device list, one cell each, value large and name small.
    Not rows: a row in the device list is something to switch (Edo, 2026-12-17, #1156). */

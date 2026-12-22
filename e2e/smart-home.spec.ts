@@ -358,6 +358,44 @@ test("the API needs a session", async ({ playwright }) => {
 
 // ---------- Graphs (/smart-home/graphs): Home Assistant's history, made up by the fake ----------
 
+test("the water heater: its row above the map, on for a timer, and off", async ({ page }) => {
+  await page.goto("/smart-home");
+  const row = page.getByTestId("boiler-row");
+  await expect(row).toContainText("דוד");
+  await expect(page.getByTestId("boiler-line")).toHaveText("כבוי");
+  await expect(row).toHaveAttribute("data-on", "false");
+  // Above the map.
+  const rowBox = (await row.boundingBox())!;
+  const mapBox = (await page.getByTestId("house-map").boundingBox())!;
+  expect(rowBox.y).toBeLessThan(mapBox.y);
+
+  await row.click();
+  const heater = page.getByTestId("boiler-sheet");
+  await expect(heater.getByRole("heading", { name: "דוד", level: 2 })).toBeVisible();
+  await expect(heater.getByTestId("boiler-state")).toContainText("כבוי");
+  const timers = heater.getByRole("group", { name: "להדליק ל-" }).getByRole("button");
+  await expect(timers).toHaveText(["30 דק׳", "45 דק׳", "60 דק׳"]);
+  await expect(heater.getByRole("button", { name: "לכבות" })).toHaveCount(0);
+  await expect(heater.getByTestId("reading")).toHaveCount(0);
+
+  await timers.filter({ hasText: "45" }).click();
+  await expectCall(page, {
+    domain: "switcher_kis",
+    service: "turn_on_with_timer",
+    data: { entity_id: "switch.switcher_v4_d257", timer_minutes: 45 },
+  });
+  await expect(heater.getByTestId("boiler-state").locator("strong")).toHaveText("דולק");
+  await expect(heater.getByTestId("reading")).toHaveText(["צריכת חשמל2,950 W"]);
+  await expect(heater.getByTestId("boiler-state")).toContainText(/נכבה ב-\d\d:\d\d · עוד 4[45] דק׳|בוצע ✓/);
+  await shot(page, "smart-home-boiler");
+
+  await heater.getByRole("button", { name: "לכבות" }).click();
+  await expectCall(page, { domain: "switch", service: "turn_off", data: { entity_id: "switch.switcher_v4_d257" } });
+  await expect(heater.getByTestId("boiler-state").locator("strong")).toHaveText("כבוי");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("boiler-line")).toHaveText("כבוי");
+});
+
 /** Tap a timeline at a fraction of its width (0 = the start of the range, 1 = now). */
 async function tapAt(page: Page, track: ReturnType<Page["getByRole"]>, fraction: number) {
   const box = (await track.boundingBox())!;

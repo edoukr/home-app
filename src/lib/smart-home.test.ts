@@ -66,6 +66,11 @@ describe("formatting", () => {
     expect(of(room([true, false], [false]))).toBe("מכשיר אחד פועל");
     expect(of(room([true], [true]), room([false], []))).toBe("2 מכשירים פועלים");
     expect(of(room([true, true, true], [true]), room([true], []))).toBe("5 מכשירים פועלים");
+    // The water heater counts too.
+    expect(devicesOnText({ rooms: [], boiler: { on: true } })).toBe("מכשיר אחד פועל");
+    expect(devicesOnText({ rooms: [room([true], [])] as never, boiler: { on: false } })).toBe("מכשיר אחד פועל");
+    expect(devicesOnText({ rooms: [room([true], [])] as never, boiler: { on: true } })).toBe("2 מכשירים פועלים");
+    expect(devicesOnText({ rooms: [], boiler: null })).toBe("הכול כבוי");
   });
 });
 
@@ -218,7 +223,17 @@ describe("toCall", () => {
     expect(call("ac.temp", "climate.x", 23.5)?.data).toEqual({ entity_id: "climate.x", temperature: 23.5 });
     expect(call("ac.mode", "climate.x", "heat")?.data).toEqual({ entity_id: "climate.x", hvac_mode: "heat" });
     expect(call("ac.fan", "climate.x", "silent")?.data).toEqual({ entity_id: "climate.x", fan_mode: "silent" });
-    expect(COMMAND_KINDS).toHaveLength(12);
+    expect(call("boiler.off", "switch.switcher_v4_d257")).toEqual({
+      domain: "switch",
+      service: "turn_off",
+      data: { entity_id: "switch.switcher_v4_d257" },
+    });
+    expect(call("boiler.timer", "switch.switcher_v4_d257", 45)).toEqual({
+      domain: "switcher_kis",
+      service: "turn_on_with_timer",
+      data: { entity_id: "switch.switcher_v4_d257", timer_minutes: 45 },
+    });
+    expect(COMMAND_KINDS).toHaveLength(14);
   });
 
   it("refuses anything else", () => {
@@ -227,6 +242,13 @@ describe("toCall", () => {
     expect(call("homeassistant.restart", "light.x")).toBeNull();
     expect(call("light.on", 3 as unknown as string)).toBeNull();
     expect(call("light.on", "switch.x")).toBeNull();
+    // The water heater is the only switch, and its timer is whole minutes, 1-150.
+    expect(call("boiler.off", "switch.living_room_living_room_ac_self_clean")).toBeNull();
+    expect(call("boiler.off", "light.switcher_x")).toBeNull();
+    expect(call("boiler.timer", "switch.switcher_v4_d257", 0)).toBeNull();
+    expect(call("boiler.timer", "switch.switcher_v4_d257", 151)).toBeNull();
+    expect(call("boiler.timer", "switch.switcher_v4_d257", 30.5)).toBeNull();
+    expect(call("boiler.timer", "switch.switcher_v4_d257", "30")).toBeNull();
     expect(call("light.on", "light.x; rm")).toBeNull();
     expect(call("light.on", "light.")).toBeNull();
     expect(call("script.run", "script.fade_lights")).toBeNull();
@@ -287,6 +309,21 @@ describe("applyCommand", () => {
     expect(apply({ kind: "automation.on", entity: left }).automations[2].on).toBe(true);
     expect(apply({ kind: "automation.off", entity: "automation.lights_2_dinner_time_19_00" }).automations[1].on).toBe(false);
     expect(apply({ kind: "automation.trigger", entity: left }).automations).toEqual(view().automations);
+  });
+
+  it("turns the water heater on for its timer, and off", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const id = "switch.switcher_v4_d257";
+    expect(view().boiler).toMatchObject({ id, on: false, offAt: null });
+    const on = apply({ kind: "boiler.timer", entity: id, value: 30 });
+    expect(on.boiler).toMatchObject({ on: true, offAt: "2026-12-01T19:30:00.000Z" });
+    expect(applyCommand(on, { kind: "boiler.off", entity: id }).boiler).toMatchObject({ on: false, offAt: null });
+    // Not the heater's command, or not the heater: unchanged.
+    expect(apply({ kind: "light.on", entity: id }).boiler).toEqual(view().boiler);
+    expect(apply({ kind: "boiler.off", entity: "switch.switcher_other" }).boiler).toEqual(view().boiler);
+    expect(applyCommand({ ...view(), boiler: null }, { kind: "boiler.off", entity: id }).boiler).toBeNull();
+    vi.useRealTimers();
   });
 });
 
@@ -352,6 +389,20 @@ describe("loading and running", () => {
 
   it("has words for every failure", () => {
     expect(Object.keys(FAILURE_TEXT)).toEqual(["off", "auth", "down", "bad", "session"]);
+  });
+});
+
+describe("tap status: the water heater", () => {
+  it("is done when the heater shows it", () => {
+    const id = "switch.switcher_v4_d257";
+    const timer: Command = { kind: "boiler.timer", entity: id, value: 30 };
+    const off: Command = { kind: "boiler.off", entity: id };
+    const v = view();
+    expect(isApplied(v, timer)).toBe(false);
+    expect(isApplied(v, off)).toBe(true);
+    const on = applyCommand(v, timer);
+    expect(isApplied(on, timer)).toBe(true);
+    expect(isApplied(on, off)).toBe(false);
   });
 });
 
