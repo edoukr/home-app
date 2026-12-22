@@ -154,7 +154,7 @@ export function TrendsView(props: {
               <span className="cat-amount">{c.total}</span>
               {c.chip ? (
                 <span className="trend-chip" data-up={c.chip.up}>
-                  <bdi dir="ltr">{c.chip.text}</bdi>
+                  {c.chip.month} <bdi dir="ltr">{c.chip.text}</bdi>
                 </span>
               ) : (
                 <span />

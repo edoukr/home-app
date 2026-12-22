@@ -1338,7 +1338,7 @@ details.sync-details > summary { flex-wrap: wrap; }
   text-decoration: none;
 }
 .spark { width: 60px; height: 20px; color: var(--sky); }
-.trend-chip { justify-self: end; padding: 2px 6px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 700; background: var(--sage); color: var(--on-paint); }
+.trend-chip { justify-self: end; white-space: nowrap; padding: 2px 6px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 700; background: var(--sage); color: var(--on-paint); }
 .trend-chip[data-up="true"] { background: var(--rose); }
 
 .photo-stage h3 { margin: 14px 0 6px; font-size: 1rem; }
