@@ -23,17 +23,18 @@ async function resize(file: File, max: number): Promise<Blob> {
 }
 
 /** One button per stage. The phone offers camera or gallery. */
-export function PhotoAdd({ projectId, stage }: { projectId: string; stage: string }) {
+export function PhotoAdd({ projectId, stage, resetKey = "" }: { projectId: string; stage: string; /** Changes when something else on the page changed; hides a stale error. */ resetKey?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errorState, setError] = useState({ text: "", resetKey });
+  const error = errorState.resetKey === resetKey ? errorState.text : "";
 
   async function onPick(input: HTMLInputElement) {
     const files = Array.from(input.files ?? []);
     input.value = "";
     if (files.length === 0) return;
     setBusy(true);
-    setError("");
+    setError({ text: "", resetKey });
     try {
       for (const file of files) {
         const form = new FormData();
@@ -48,7 +49,7 @@ export function PhotoAdd({ projectId, stage }: { projectId: string; stage: strin
       }
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error && /[א-ת]/.test(e.message) ? e.message : "ההעלאה נכשלה, נסו שוב");
+      setError({ text: e instanceof Error && /[א-ת]/.test(e.message) ? e.message : "ההעלאה נכשלה, נסו שוב", resetKey });
     } finally {
       setBusy(false);
     }

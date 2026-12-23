@@ -1,15 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { MAX_ITEM_LENGTH } from "@/lib/projects";
 import { addCostAction, type CostFormState } from "./actions";
 
 /** Inline add for a cost entered on the project: what it was and how much. */
-export function CostAdd({ projectId }: { projectId: string }) {
+export function CostAdd({ projectId, resetKey = "" }: { projectId: string; /** Changes when something else on the page changed; hides a stale error. */ resetKey?: string }) {
   const [state, action, pending] = useActionState<CostFormState, FormData>(addCostAction, {});
-  const e = state.errors ?? {};
+  const [seen, setSeen] = useState({ state, resetKey, dismissed: false });
+  if (seen.state !== state) setSeen({ state, resetKey, dismissed: false });
+  const stale = seen.state === state && (seen.dismissed || seen.resetKey !== resetKey);
+  const e = stale ? {} : (state.errors ?? {});
+  const dismiss = () => { if (!seen.dismissed) setSeen({ ...seen, dismissed: true }); };
   return (
-    <form action={action} className="proj-add proj-add-cost" key={JSON.stringify(state.values ?? {})}>
+    <form action={action} className="proj-add proj-add-cost" onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
       <input type="hidden" name="projectId" value={projectId} />
       <input
         name="text"
