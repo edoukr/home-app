@@ -122,12 +122,12 @@ function Timeline({ project }: { project: { status: (typeof STATUSES)[number]; s
   );
 }
 
-function Photos({ projectId, status, photos }: { projectId: string; status: (typeof STATUSES)[number]; photos: ProjectPhoto[] }) {
+function Photos({ projectId, status, photos, resetKey }: { resetKey: string; projectId: string; status: (typeof STATUSES)[number]; photos: ProjectPhoto[] }) {
   return (
     <section aria-labelledby="photos-title" data-testid="photos">
       <div className="section-head">
         <h2 id="photos-title" className="section-title">תמונות</h2>
-        <PhotoAdd projectId={projectId} stage={status} />
+        <PhotoAdd projectId={projectId} stage={status} resetKey={resetKey} />
       </div>
       {photoStages(status).map((stage) => {
         const list = photosForStage(photos, stage);
@@ -178,14 +178,14 @@ function MoneyLine({ budget, costs, items, finished }: { budget: number | null; 
   );
 }
 
-function Budget({ projectId, costs, items, stores }: { projectId: string; costs: ProjectCost[]; items: ProjectItem[]; stores: Store[] }) {
+function Budget({ projectId, costs, items, stores, resetKey }: { resetKey: string; projectId: string; costs: ProjectCost[]; items: ProjectItem[]; stores: Store[] }) {
   // Bought to-buy items with a price count here without typing them again.
   const boughtIds = new Set(boughtCosts(items).map((b) => b.id));
   const bought = items.filter((i) => boughtIds.has(i.id));
   return (
     <section aria-labelledby="costs-title" data-testid="costs">
       <h2 id="costs-title" className="section-title">תקציב ועלויות</h2>
-      <CostAdd projectId={projectId} />
+      <CostAdd projectId={projectId} resetKey={resetKey} />
       {costs.length === 0 && bought.length === 0 ? (
         <p className="todo-empty">אין עלויות.</p>
       ) : (
@@ -265,7 +265,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   ) : null;
 
   const step = nextStage(project.status);
-  const resetKey =`${items.length}-${costs.length}`;
+  const resetKey = `${items.length}-${items.filter((i) => i.done).length}-${costs.length}-${photos.length}`;
 
   return (
     <UndoHost>
@@ -292,8 +292,8 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         items={items.filter((i) => i.kind === "buy")}
       />
 
-      <Budget projectId={id} costs={costs} items={items} stores={stores} />
-      <Photos projectId={id} status={project.status} photos={photos} />
+      <Budget projectId={id} costs={costs} items={items} stores={stores} resetKey={resetKey} />
+      <Photos projectId={id} status={project.status} photos={photos} resetKey={resetKey} />
 
       <details className="proj-edit">
         <summary>עריכת פרויקט</summary>
