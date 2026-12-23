@@ -45,6 +45,12 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await expect(sheet).not.toHaveCSS("border-top-width", "0px");
   await expect(page.getByTestId("stage-sheet")).toContainText("נשארו משימה אחת ופריט אחד לקנות");
   await shot(page, "project-finish-sheet");
+  // Consecutive confirm buttons are 12px apart (PRODUCT.md, service spacing).
+  const first = await page.getByRole("button", { name: "כן, לסיים ולסמן הכול" }).boundingBox();
+  const second = await page.getByRole("button", { name: "כן, לסיים בלי לסמן" }).boundingBox();
+  const third = await page.getByRole("button", { name: "לא, להשאיר" }).boundingBox();
+  expect(second!.y - (first!.y + first!.height)).toBeCloseTo(12, 0);
+  expect(third!.y - (second!.y + second!.height)).toBeCloseTo(12, 0);
   await expect(page.getByTestId("stage-sheet-money")).toContainText("לא ייספר כהוצאה");
   // "לא, להשאיר" closes the sheet and finishes nothing.
   await page.getByRole("button", { name: "לא, להשאיר" }).click();

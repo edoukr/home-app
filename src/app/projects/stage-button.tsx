@@ -10,20 +10,22 @@ export function StageButton({ projectId, label, finishing, openText, hasTasks, h
     return (
       <details className="stage-sheet" data-testid="stage-sheet">
         <summary className="button">{label}</summary>
-        <p>{openText}</p>
-        {hasBuys && <p data-testid="stage-sheet-money">מה שלא נקנה לא ייספר כהוצאה</p>}
-        {hasTasks && (
+        <div className="stage-sheet-body">
+          <p>{openText}</p>
+          {hasBuys && <p data-testid="stage-sheet-money">מה שלא נקנה לא ייספר כהוצאה</p>}
+          {hasTasks && (
+            <form action={advanceStageAction}>
+              <input type="hidden" name="id" value={projectId} />
+              <input type="hidden" name="markAll" value="true" />
+              <button type="submit" className="button">כן, לסיים ולסמן הכול</button>
+            </form>
+          )}
           <form action={advanceStageAction}>
             <input type="hidden" name="id" value={projectId} />
-            <input type="hidden" name="markAll" value="true" />
-            <button type="submit" className="button">כן, לסיים ולסמן הכול</button>
+            <button type="submit" className="button button-quiet">{hasTasks ? "כן, לסיים בלי לסמן" : "כן, לסיים"}</button>
           </form>
-        )}
-        <form action={advanceStageAction}>
-          <input type="hidden" name="id" value={projectId} />
-          <button type="submit" className="button button-quiet">{hasTasks ? "כן, לסיים בלי לסמן" : "כן, לסיים"}</button>
-        </form>
-        <CloseSheetButton label="לא, להשאיר" />
+          <CloseSheetButton label="לא, להשאיר" />
+        </div>
       </details>
     );
   }
