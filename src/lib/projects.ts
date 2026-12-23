@@ -184,11 +184,19 @@ export function validateProject(input: ProjectInput): ProjectValidation {
   return { ok: true, value: { name, status: status as Status, note, budget, stageDates } };
 }
 
-/** "03/12/2026" (or "3.12.2026", "3-12-2026") to "2026-12-03". undefined when not a real date. */
+/**
+ * "03/12/2026" (or "3.12.2026", "3-12-2026", "3 12 2026", "1/12/26", "01122026", "011226")
+ * to "2026-12-03". A 2-digit year means 20YY. undefined when not a real date.
+ * Digits only is for the iPhone numeric keypad, which has no separator keys.
+ */
 export function parseDisplayDate(raw: string): string | undefined {
-  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw.trim());
+  const text = raw.trim();
+  const m =
+    /^(\d{1,2})[/.\-\s,](\d{1,2})[/.\-\s,](\d{4}|\d{2})$/.exec(text) ??
+    /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(text);
   if (!m) return undefined;
-  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const year = m[3].length === 2 ? `20${m[3]}` : m[3];
+  const iso = `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   return isValidDate(iso) ? iso : undefined;
 }
 
