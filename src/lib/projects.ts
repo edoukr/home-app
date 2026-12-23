@@ -301,21 +301,28 @@ export function droppedStages(previous: Pick<Project, "stageDates">, status: Sta
 }
 
 /** Status and dates in one URL-safe text: "בעבודה|2026-12-01|2026-12-03|". For the undo after a move back. */
-export function encodeStageState(project: Pick<Project, "status" | "stageDates">): string {
-  return [project.status, ...STATUSES.map((s) => project.stageDates[s] ?? "")].join("|");
+export function encodeStageState(project: Pick<Project, "status" | "stageDates">, ticked: readonly string[] = []): string {
+  const parts = [project.status, ...STATUSES.map((s) => project.stageDates[s] ?? "")];
+  // Ids of the tasks the same tap ticked ("ולסמן הכול"): the undo unticks them. Ids never hold "|" or ",".
+  if (ticked.length > 0) parts.push(ticked.join(","));
+  return parts.join("|");
 }
 
+export type StageState = Pick<Project, "status" | "stageDates"> & { ticked?: string[] };
+
 /** Reverse of `encodeStageState`; undefined when the text is not one. */
-export function decodeStageState(text: string): Pick<Project, "status" | "stageDates"> | undefined {
-  const [status, ...dates] = text.split("|");
-  if (!isStatus(status) || dates.length !== STATUSES.length) return undefined;
+export function decodeStageState(text: string): StageState | undefined {
+  const [status, ...rest] = text.split("|");
+  const dates = rest.slice(0, STATUSES.length);
+  if (!isStatus(status) || dates.length !== STATUSES.length || rest.length > STATUSES.length + 1) return undefined;
+  const ticked = (rest[STATUSES.length] ?? "").split(",").filter((t) => t !== "");
   const stageDates: Partial<Record<Status, string>> = {};
   for (const [i, date] of dates.entries()) {
     if (date === "") continue;
     if (!isValidDate(date)) return undefined;
     stageDates[STATUSES[i]] = date;
   }
-  return { status, stageDates };
+  return ticked.length > 0 ? { status, stageDates, ticked } : { status, stageDates };
 }
 
 export function costTotal(list: readonly Pick<ProjectCost, "amount">[]): number {
@@ -782,12 +789,14 @@ export async function updateProject(
 }
 
 /** Puts a project back to a stage and its dates (the undo of a move back). false when it does not exist. */
-export async function restoreStage(db: Db, id: string, state: Pick<Project, "status" | "stageDates">, now: Date = new Date(), actor = ""): Promise<boolean> {
+export async function restoreStage(db: Db, id: string, state: StageState, now: Date = new Date(), actor = ""): Promise<boolean> {
   const previous = await projects(db).get(id);
   if (!previous) return false;
   const saved = await projects(db).mutate(id, () => ({ status: state.status, stageDates: state.stageDates, updatedAt: now.toISOString() }));
   if (!saved) return false;
   await logProjectSave(db, actor, previous, saved, now);
+  // Tasks the finishing tap ticked go back to open; ones done before are not in the list.
+  for (const itemId of state.ticked ?? []) await setItemDone(db, id, itemId, false, actor, now);
   return true;
 }
 
@@ -805,11 +814,15 @@ export async function advanceStage(db: Db, id: string, markAll = false, now: Dat
   const stageDates = mergeStageDates(previous, { status: next.stage, stageDates: previous.stageDates }, todayIso(now));
   await projects(db).mutate(id, () => ({ status: next.stage, stageDates, updatedAt: now.toISOString() }));
   await logProjectSave(db, actor, previous, { name: previous.name, status: next.stage }, now);
+  const ticked: string[] = [];
   if (markAll && next.stage === DONE_STATUS) {
     const open = (await items(db).list({ where: [{ field: "projectId", op: "==", value: id }] })).filter((i) => i.kind === "task" && !i.done);
-    for (const i of open) await setItemDone(db, id, i.id, true, actor);
+    for (const i of open) {
+      await setItemDone(db, id, i.id, true, actor);
+      ticked.push(i.id);
+    }
   }
-  return { ok: true, undo: encodeStageState(previous), label: next.label };
+  return { ok: true, undo: encodeStageState(previous, ticked), label: next.label };
 }
 
 /** A deleted project can be restored for this long, then it is purged. */
