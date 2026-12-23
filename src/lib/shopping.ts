@@ -6,6 +6,7 @@ import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGO
 import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
 import { DONE_STATUS, ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
+import { budgetInputText } from "@/lib/budgets";
 import { categoryStore, effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { buyLabel, convertQty, sumQty } from "@/lib/meal-amounts";
 import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor, type Unit } from "@/lib/units";
@@ -49,6 +50,8 @@ export type Line = {
   /** First name, "" when unknown. */
   addedBy: string;
   checked: boolean;
+  /** Agorot, project items only. */
+  price?: number | null;
 };
 export type Group = { title: string; project: boolean; lines: Line[] };
 /** One store (storeId "" is "בלי חנות"). Finishing shopping works on one section. */
@@ -194,7 +197,7 @@ export function buildSections(
         lines: sortLines(
           theirs
             .filter((p) => p.projectName === name)
-            .map((p) => ({ key: `p:${p.id}`, name: p.text, qty: "", note: "", addedBy: "", checked: p.checked })),
+            .map((p) => ({ key: `p:${p.id}`, name: p.text, qty: "", note: "", addedBy: "", checked: p.checked, price: p.price })),
         ),
       }));
       // One-offs have no store: they sit under "בלי חנות".
@@ -258,6 +261,12 @@ export function finishSummary(section: Section): string[] {
   const oneOffs = ticked.flatMap((t) => t.lines).filter((l) => l.key.startsWith("o:")).length;
   if (oneOffs > 0) out.push(oneOffs === 1 ? "פריט אחד נקנה" : `${oneOffs} פריטים נקנים`);
   return out;
+}
+
+/** What the finish sheet starts with: the sum of the ticked project items' prices ("30", "12.50"), "" when none has one. */
+export function finishPrefill(section: Section): string {
+  const sum = sectionLines(section).reduce((n, l) => n + (l.checked && l.key.startsWith("p:") ? (l.price ?? 0) : 0), 0);
+  return sum > 0 ? budgetInputText(sum) : "";
 }
 
 /** Store headings only matter once a store is set up: with none, the list is one plain list. */

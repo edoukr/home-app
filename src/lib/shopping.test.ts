@@ -13,6 +13,7 @@ import {
   expenseNote,
   MAX_TRIP_NOTE,
   finishShopping,
+  finishPrefill,
   finishSummary,
   splitExpense,
   allocateToProjects,
@@ -144,6 +145,16 @@ describe("finish summary and headings", () => {
     expect(finishSummary(sec([grp("פרויקט: מטבח", [line("p:1", { checked: true })], true)]))).toEqual(["פריט אחד לפרויקט מטבח"]);
   });
 
+  it.each([
+    ["one priced project item", [line("p:1", { checked: true, price: 3000 })], "30"],
+    ["a sum with agorot", [line("p:1", { checked: true, price: 1250 }), line("p:2", { checked: true, price: 1000 })], "22.50"],
+    ["unticked items do not count", [line("p:1", { checked: true, price: 3000 }), line("p:2", { price: 500 })], "30"],
+    ["no price", [line("p:1", { checked: true, price: null }), line("p:2", { checked: true })], ""],
+    ["pantry lines are ignored", [line("i:1", { checked: true, price: 700 })], ""],
+  ])("finish sheet prefill: %s (#1498)", (_n, lines, want) => {
+    expect(finishPrefill(sec([grp("פרויקט: מטבח", lines, true)]))).toBe(want);
+  });
+
   it("store headings show only when a store is set up (#252)", () => {
     expect(showStoreHeadings([sec([])])).toBe(false);
     expect(showStoreHeadings([sec([]), { ...sec([]), storeId: "a" }])).toBe(true);
@@ -255,7 +266,7 @@ describe("buildSections", () => {
   it("project items with no default store go to the no-store section", () => {
     const sections = buildSections([], [pitem("צבע")], [store("b", "ירקן")]);
     expect(sections).toEqual([
-      { storeId: "", title: "בלי חנות", groups: [{ title: "פרויקט: מטבח", project: true, lines: [line("p:צבע", { name: "צבע" })] }] },
+      { storeId: "", title: "בלי חנות", groups: [{ title: "פרויקט: מטבח", project: true, lines: [line("p:צבע", { name: "צבע", price: null })] }] },
     ]);
   });
 });
