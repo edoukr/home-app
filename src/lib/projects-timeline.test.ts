@@ -37,6 +37,24 @@ describe("parseDisplayDate", () => {
     expect(parseDisplayDate("3.2.2026")).toBe("2026-02-03");
     expect(parseDisplayDate(" 3-2-2026 ")).toBe("2026-02-03");
   });
+  it.each([
+    ["01122026", "2026-12-01"],
+    ["011226", "2026-12-01"],
+    ["1/12/26", "2026-12-01"],
+    ["1.12.26", "2026-12-01"],
+    ["1-2-26", "2026-02-01"],
+    ["1 12 2026", "2026-12-01"],
+    ["1,12,2026", "2026-12-01"],
+    ["29/02/2028", "2028-02-29"],
+  ])("reads %s", (raw, iso) => {
+    expect(parseDisplayDate(raw)).toBe(iso);
+  });
+  it.each(["1122026", "0112202", "31022026", "3112", "", "1/12", "1/12/2", "01/12/20266"])(
+    "rejects %s",
+    (raw) => {
+      expect(parseDisplayDate(raw)).toBeUndefined();
+    },
+  );
   it("rejects junk and impossible dates", () => {
     expect(parseDisplayDate("2026-12-03")).toBeUndefined();
     expect(parseDisplayDate("31/02/2026")).toBeUndefined();
