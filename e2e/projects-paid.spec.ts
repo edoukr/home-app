@@ -21,6 +21,12 @@ test("ticking a priced to-buy item asks what was paid and logs an office expense
   const form = page.getByTestId("paid-form");
   await expect(form.getByLabel("כמה שילמנו?")).toHaveValue("1890");
   await shot(page, "project-paid-prompt");
+  // The button is a normal 48px one on its own row under the full-width field (#1502).
+  const saveBox = (await form.getByRole("button", { name: "שמירה" }).boundingBox())!;
+  const fieldBox = (await form.getByLabel("כמה שילמנו?").boundingBox())!;
+  expect(saveBox.height).toBeLessThan(60);
+  expect(fieldBox.height).toBeLessThan(60);
+  expect(saveBox.y).toBeGreaterThan(fieldBox.y + fieldBox.height - 1);
   await form.getByLabel("כמה שילמנו?").fill("1750");
   await form.getByRole("button", { name: "שמירה" }).click();
   await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).toBeChecked();

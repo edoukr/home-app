@@ -838,8 +838,9 @@ fieldset.field > .field { margin-top: 8px; }
 .todo-items li > .proj-add-cost { flex-basis: 100%; }
 /* The paid form never grows past its row (#1310): its label shrinks, and the buttons wrap. */
 .todo-items li > .proj-add-cost { min-width: 0; max-width: 100%; box-sizing: border-box; }
-.proj-add-cost > label.field { flex: 1 1 8rem; min-width: 0; }
-.proj-add-cost > label.field input { min-width: 0; max-width: 100%; }
+.proj-add-cost > label.field { flex: 1 1 100%; min-width: 0; }
+/* The label is a column: its input must not take the row's flex sizing as a height (#1502). */
+.proj-add-cost > label.field input { flex: 0 0 auto; min-width: 0; max-width: 100%; }
 /* Numbers read left-to-right (so -5 is not shown as 5-); the text stays at the inline start. */
 input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-align: end; }
 .confirm-inline .button, .confirm-inline .text-button { min-height: 44px; padding-inline: 12px; }
