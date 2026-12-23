@@ -57,7 +57,7 @@ describe("validateProject budget and dates", () => {
     expect(r).toMatchObject({ ok: true, value: { budget: 100000, stageDates: { רעיון: "2026-12-01" } } });
   });
   it("reports a bad budget and a bad date", () => {
-    expect(validateProject({ ...base, budget: "abc", dates: { הושלם: "99/99/2026" } })).toEqual({
+    expect(validateProject({ ...base, budget: "abc", dates: { הושלם: "אתמול" } })).toEqual({
       ok: false,
       errors: { budget: ERRORS.budget, dates: ERRORS.dates, date2: ERRORS.dates },
     });

@@ -140,6 +140,9 @@ test("stage date fields: labels above, no sample date, error under the wrong fie
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator("label.field", { has: fields[1] }).locator(".field-error")).toContainText("יום/חודש/שנה");
   await expect(page.locator("label.field", { has: fields[0] }).locator(".field-error")).toHaveCount(0);
+  await fields[1].fill("31/02/2026");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator("label.field", { has: fields[1] }).locator(".field-error")).toHaveText("אין 31 בפברואר");
   await shot(page, "project-date-fields");
 });
 
