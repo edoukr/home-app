@@ -62,7 +62,8 @@ describe("listing", () => {
     expect(await countPending(db)).toBe(3);
   });
   it("texts", () => {
-    expect(pendingText(3)).toBe("3 לאישור מהבנק");
+    expect(pendingText(1)).toBe("תנועה אחת מהבנק לאישור");
+    expect(pendingText(3)).toBe("3 תנועות מהבנק לאישור");
     expect(agorotText(12350)).toBe("123.50");
     expect(agorotText(5)).toBe("0.05");
   });

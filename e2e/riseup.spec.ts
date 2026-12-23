@@ -46,6 +46,10 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   // Both people see the strip: on home and on the expenses page.
   await page.goto("/");
   await expect(page.getByTestId("home-inbox-strip")).toBeVisible();
+  await expect(page.getByTestId("home-inbox-strip")).toContainText(/תנועות מהבנק לאישור$|תנועה אחת מהבנק לאישור$/);
+  // The same wording shows once: no pill next to ניהול for it.
+  await expect(page.getByTestId("admin-badge").filter({ hasText: "לאישור" })).toHaveCount(0);
+  await shot(page, "home-bank-strip");
   await signIn(page, "partner@example.com");
   await page.goto("/");
   await expect(page.getByTestId("home-inbox-strip")).toBeVisible();

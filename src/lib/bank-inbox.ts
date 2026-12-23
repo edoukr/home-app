@@ -17,9 +17,9 @@ export async function countPending(db: Db): Promise<number> {
   return (await listPending(db)).length;
 }
 
-/** "3 לאישור מהבנק" */
+/** "3 תנועות מהבנק לאישור": the one wording for waiting bank items. */
 export function pendingText(count: number): string {
-  return `${count} לאישור מהבנק`;
+  return count === 1 ? "תנועה אחת מהבנק לאישור" : `${count} תנועות מהבנק לאישור`;
 }
 
 export type InboxRow = {
