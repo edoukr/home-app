@@ -82,6 +82,9 @@ export type ProjectItem = {
   checked: boolean;
   /** The office expense logged when this item was ticked with "כמה שילמנו?" (#912). "" for none. */
   expenseId?: string;
+  /** The shopping-trip expense that paid for this item ("סיימנו קניות"), and the item's share of it in agorot (#1496). */
+  tripExpenseId?: string;
+  tripShare?: number;
   createdAt: string;
 };
 
@@ -1013,10 +1016,16 @@ export function itemFormValues(item: Pick<ProjectItem, "text" | "price" | "store
 export async function setItemDone(db: Db, projectId: string, id: string, done: boolean, actor = "", now: Date = new Date()): Promise<void> {
   const item = await items(db).get(id);
   if (item?.projectId !== projectId) return;
-  await items(db).update(id, done || !item.expenseId ? { done } : { done, expenseId: "" });
+  const trip = !done ? item.tripExpenseId : undefined;
+  await items(db).update(id, {
+    done,
+    ...(!done && item.expenseId ? { expenseId: "" } : {}),
+    ...(trip ? { tripExpenseId: "", tripShare: 0 } : {}),
+  });
   await touchProject(db, projectId, now);
   // Unticking (the undo too) takes back the expense that the tick logged.
   if (!done && item.expenseId) await removeTickExpense(db, item.expenseId, actor);
+  if (trip) await removeTripShare(db, trip, item.tripShare!, actor, now);
   const project = await projects(db).get(projectId);
   if (project && item.done !== done) {
     const action = item.kind === "task" ? (done ? "done" : "undone") : done ? "tick" : "untick";
@@ -1057,6 +1066,23 @@ async function syncTickExpense(
 
 async function removeTickExpense(db: Db, expenseId: string, actor: string): Promise<void> {
   if (isTickExpense(await getExpense(db, expenseId))) await deleteExpense(db, expenseId, actor);
+}
+
+/** An item bought on a shopping trip is unticked: its share leaves the trip expense (the whole expense when it was the only line). */
+async function removeTripShare(db: Db, expenseId: string, share: number, actor: string, now: Date): Promise<void> {
+  const expense = await getExpense(db, expenseId);
+  if (!expense || share <= 0) return;
+  if (expense.amount <= share) {
+    await deleteExpense(db, expenseId, actor);
+    return;
+  }
+  await updateExpense(
+    db,
+    expenseId,
+    { amount: ((expense.amount - share) / 100).toFixed(2), category: expense.category, note: expense.note, date: expense.date },
+    now,
+    actor,
+  );
 }
 
 export type BuyResult = { ok: true } | { ok: false; error: string } | { notFound: true };

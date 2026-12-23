@@ -162,6 +162,17 @@ test("shopping: finishing with only a project item logs one project expense for 
     await expect(expense).toHaveCount(1);
     await expect(page.getByRole("link", { name: /קניות: פריט אחד/ }).filter({ hasText: store })).toHaveCount(0);
     await shot(page, "project-shopping-expense");
+
+    // Unticking the item on the project page takes the trip expense back (#1496).
+    await page.goto("/projects");
+    await page.getByRole("link", { name: project }).first().click();
+    const box = page.getByTestId("list-buy").getByRole("checkbox", { name: new RegExp(screws) });
+    await box.click();
+    await expect(box).not.toBeChecked();
+    await expect(async () => {
+      await page.goto("/expenses");
+      await expect(expense).toHaveCount(0, { timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
   } finally {
     await cleanup(page, { items: [], project, store });
   }

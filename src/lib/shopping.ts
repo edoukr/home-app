@@ -538,6 +538,12 @@ export async function finishShopping(
       const added = await addExpense(db, input.paidBy, { amount: (part.agorot / 100).toFixed(2), category: part.category, note: part.note }, now);
       ids.push((added as { expense: Expense }).expense.id);
     }
+    // Each project item remembers its project's trip expense, so unticking it later takes its share back (#1496).
+    for (const l of projectLines) {
+      const at = (parts ?? []).findIndex((p) => p.category === HOME && p.note.endsWith(`קניות: פרויקט ${l.project}`));
+      const share = (await projectRepo.get(l.id))!.price ?? 0;
+      if (at >= 0 && share > 0) await projectRepo.update(l.id, { tripExpenseId: ids[at], tripShare: share });
+    }
     undo.expenseId = ids[0];
     if (ids.length > 1) undo.extraExpenseIds = ids.slice(1);
   }
@@ -618,7 +624,7 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
     await db.repo<Item>(INVENTORY).mutate(i.id, (current) => (sameValues(current, i.after) ? stockValues(i.before) : undefined));
   }
   for (const id of undo.projectIds) {
-    await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, (p) => (p.done && !p.checked ? { done: false, checked: true } : undefined));
+    await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(id, (p) => (p.done && !p.checked ? { done: false, checked: true, ...(p.tripExpenseId ? { tripExpenseId: "", tripShare: 0 } : {}) } : undefined));
   }
   for (const p of undo.projectPrices ?? []) {
     await db.repo<ProjectItem>(PROJECT_ITEMS).mutate(p.id, (current) => (current.price === p.after ? { price: p.before } : undefined));

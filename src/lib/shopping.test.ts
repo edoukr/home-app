@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { ERRORS as EXPENSE_ERRORS, type Expense } from "@/lib/expenses";
 import { addItem, getItem, type Item } from "@/lib/inventory";
-import { addProject, addProjectItem, deleteProject, listProjectItems } from "@/lib/projects";
+import { addProject, addProjectItem, deleteProject, listProjectItems, setItemDone } from "@/lib/projects";
 import { addStore } from "@/lib/stores";
 import {
   backToStockText,
@@ -410,6 +410,57 @@ describe("storage", () => {
     expect(await undoFinish(s.db, r.undoId, "a@x.com", new Date("2026-12-04T10:01:00Z"))).toBe(true);
     expect((await s.db.repo<{ id: string; price: number }>("project-items").get(s.paint.id))?.price).toBe(8990);
     expect(await s.db.repo("expenses").list()).toHaveLength(0);
+  });
+
+  it("#1496: unticking a project item bought on a trip takes back its expense, or only its share", async () => {
+    const s = await setup();
+    const screws = await addProjectItem(s.db, s.project.id, "buy", { text: "ברגים" });
+    if (!screws.ok) throw new Error("screws");
+    const projectItems = s.db.repo<{ id: string; price?: number; tripExpenseId?: string; tripShare?: number; done: boolean }>("project-items");
+    await projectItems.update(s.paint.id, { price: 3000 });
+    await projectItems.update(screws.item.id, { price: 1000 });
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    await setLineChecked(s.db, `p:${screws.item.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "40", paidBy: "a" });
+    if (!r.ok) throw new Error(r.error);
+    const expenses = s.db.repo<Expense>("expenses");
+    const [trip] = await expenses.list();
+    expect(await projectItems.get(s.paint.id)).toMatchObject({ tripExpenseId: trip.id, tripShare: 3000 });
+    // One of two lines: its share leaves, the other stays.
+    await setItemDone(s.db, s.project.id, screws.item.id, false, "a");
+    expect(await expenses.list()).toMatchObject([{ id: trip.id, amount: 3000 }]);
+    expect(await projectItems.get(screws.item.id)).toMatchObject({ done: false, tripExpenseId: "" });
+    // The last line: the whole expense goes. Unticking twice does nothing more.
+    await setItemDone(s.db, s.project.id, s.paint.id, false, "a");
+    expect(await expenses.list()).toHaveLength(0);
+    await setItemDone(s.db, s.project.id, s.paint.id, false, "a");
+    expect(await expenses.list()).toHaveLength(0);
+  });
+
+  it("#1496: an item with no price, or an expense already gone, leaves the books alone", async () => {
+    const s = await setup();
+    const projectItems = s.db.repo<{ id: string }>("project-items");
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    await setLineChecked(s.db, `i:${s.milk.id}`, true);
+    await finishShopping(s.db, { storeId: s.shop.id, amount: "20", paidBy: "a" });
+    expect(await projectItems.get(s.paint.id)).not.toHaveProperty("tripExpenseId");
+    await setItemDone(s.db, s.project.id, s.paint.id, false, "a");
+    expect(await s.db.repo("expenses").list()).toHaveLength(1);
+    await projectItems.update(s.paint.id, { done: true, tripExpenseId: "gone", tripShare: 500 });
+    await setItemDone(s.db, s.project.id, s.paint.id, false, "a");
+    await projectItems.update(s.paint.id, { done: true, tripExpenseId: "gone", tripShare: 0 });
+    await setItemDone(s.db, s.project.id, s.paint.id, false, "a");
+    expect(await s.db.repo("expenses").list()).toHaveLength(1);
+  });
+
+  it("#1496: undoing the finish clears the link", async () => {
+    const s = await setup();
+    await s.db.repo("project-items").update(s.paint.id, { price: 3000 });
+    await setLineChecked(s.db, `p:${s.paint.id}`, true);
+    const r = await finishShopping(s.db, { storeId: s.shop.id, amount: "30", paidBy: "a" }, new Date("2026-12-04T10:00:00Z"));
+    if (!r.ok) throw new Error(r.error);
+    await undoFinish(s.db, r.undoId, "a", new Date("2026-12-04T10:01:00Z"));
+    expect(await s.db.repo("project-items").get(s.paint.id)).toMatchObject({ done: false, checked: true, tripExpenseId: "" });
   });
 
   it("finish: only project items with no price get the paid sum; a price changed after the finish is kept on undo", async () => {

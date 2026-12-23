@@ -186,6 +186,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   project page asks "כמה שילמנו?" (prefilled with the price) with "שמירה" / "רק לסמן". Saving logs an expense in
   משרד (category בית, note "פרויקט: <name> · <item>") and the item's price becomes what was paid. "רק לסמן" logs
   nothing. Unticking removes that expense. Never logged silently (rule 8). Typed project costs: not yet.
+  Same for an item bought through "סיימנו קניות" (bug #1496, 2026-12-23): the item is linked to the trip expense it
+  made; unticking it on the project removes its share of that expense (the whole expense when it was the only line).
 - **After saving a chore** (Edo, 2026-12-16, #965, option A): the list scrolls to the saved row, marks it for a
   moment, and shows the dark toast "<name> נשמרה" (no "בטל"; closes by itself or with ✕). Saved from today's empty
   state, the toast shows on /chores. The toast never says who saved (rule 2).
