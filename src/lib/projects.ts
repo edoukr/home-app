@@ -1072,10 +1072,17 @@ export async function buyProjectItem(db: Db, projectId: string, id: string, amou
   if (item.done) return { ok: true };
   const agorot = parseAmountToAgorot(amountText.trim());
   if (agorot === undefined) return { ok: false, error: isTooBigAmount(amountText.trim()) ? ERRORS.priceTooBig : ERRORS.price };
+  // Claim the item first, atomically: only the request that flips done logs the expense (#1522).
+  let claimed = false;
+  await items(db).mutate(id, (i) => {
+    claimed = !i.done;
+    return claimed ? { done: true, price: agorot } : undefined;
+  });
+  if (!claimed) return { ok: true };
   const added = await addExpense(db, actor, { amount: (agorot / 100).toFixed(2), category: "בית", note: projectExpenseNote(project.name, item.text) }, now);
   // The amount, category and note were checked above, so the expense is valid.
   const expenseId = (added as { expense: { id: string } }).expense.id;
-  await items(db).update(id, { done: true, price: agorot, expenseId });
+  await items(db).update(id, { expenseId });
   await touchProject(db, projectId, now);
   await logProject(db, actor, "tick", project, itemLabel(project, item.kind, item.text), [], now);
   return { ok: true };
