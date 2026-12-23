@@ -8,6 +8,7 @@ import {
   checkedCount,
   ERRORS,
   countText,
+  finishPrefill,
   finishSummary,
   goneLineText,
   lineCount,
@@ -40,7 +41,7 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
 /** The sheet of one store: how many go back to stock, what we paid. */
 function FinishSheet({ section, onDone, onCancel, onSettled }: { section: Section; onDone: (undoId: string, bought: string[]) => void; onCancel: () => void; onSettled: (message: string) => void }) {
   const [error, setError] = useState("");
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(() => finishPrefill(section));
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   // Re-read the list on open: the other phone may have ticked or finished already.
