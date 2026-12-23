@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { deletedFlash, flashShownOn, savedFlash } from "@/lib/expense-flash";
 import { afterSave, safeFrom } from "@/lib/nav";
 import { addExpense, deleteExpense, restoreExpense, todayIso, updateExpense, type ExpenseField } from "@/lib/expenses";
+import { retickItemsOfExpense, syncItemsToExpense, untickItemsOfExpense } from "@/lib/projects";
 import { recordAdd } from "@/lib/usage-events";
 import { userLabel } from "@/lib/web-metrics";
 import { setFlash } from "./flash-cookie";
@@ -59,6 +60,10 @@ export async function saveExpense(_prev: FormState, formData: FormData): Promise
   }
   const from = safeFrom(formData.get("from"));
   if (result.ok) {
+    if (id) {
+      if (asNew) await retickItemsOfExpense(db, id);
+      else await syncItemsToExpense(db, result.expense);
+    }
     if (!id || asNew) await recordAdd(db, "expense", formData.get("openMs"), userLabel(email), new Date());
     // The screen we return to may not show a toast, so drop the client cache: it must still show the change.
     revalidatePath("/", "layout");
@@ -74,6 +79,7 @@ export async function deleteExpenseAction(formData: FormData) {
   if (!email) redirect("/login");
   const id = String(formData.get("id") ?? "");
   const deleted = id ? await deleteExpense(getDb(), id, email) : undefined;
+  if (deleted) await untickItemsOfExpense(getDb(), id);
   const to = afterSave(formData.get("from"), "/expenses");
   revalidatePath("/", "layout");
   if (deleted && flashShownOn(to)) await setFlash(deletedFlash(deleted));
@@ -84,5 +90,8 @@ export async function deleteExpenseAction(formData: FormData) {
 export async function undoDeleteAction(expense: unknown): Promise<void> {
   const email = (await auth())?.user?.email;
   if (!email) return;
-  if (await restoreExpense(getDb(), expense, email)) revalidatePath("/expenses", "layout");
+  if (await restoreExpense(getDb(), expense, email)) {
+    await retickItemsOfExpense(getDb(), (expense as { id: string }).id);
+    revalidatePath("/", "layout");
+  }
 }
