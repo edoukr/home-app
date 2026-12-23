@@ -59,6 +59,15 @@ describe("buying a project item logs an expense (#912)", () => {
     expect(await expenses(db)).toHaveLength(1);
   });
 
+  it("two parallel saves (two phones, a retry) log one expense (#1522)", async () => {
+    const { db, pid, id } = await setup("850");
+    const results = await Promise.all([buyProjectItem(db, pid, id, "850", "a@x.com"), buyProjectItem(db, pid, id, "850", "b@x.com")]);
+    expect(results).toEqual([{ ok: true }, { ok: true }]);
+    const rows = await expenses(db);
+    expect(rows).toHaveLength(1);
+    expect((await listProjectItems(db, pid))[0]).toMatchObject({ done: true, price: 85000, expenseId: rows[0].id });
+  });
+
   it("unticking removes the expense; a plain tick and untick log none", async () => {
     const { db, pid, id } = await setup();
     await buyProjectItem(db, pid, id, "1750");
