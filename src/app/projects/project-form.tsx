@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/app/back-link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ERRORS, MAX_NAME_LENGTH, STATUSES } from "@/lib/projects";
 import { saveProject, type ProjectFormState } from "./actions";
@@ -118,7 +118,7 @@ export function ProjectForm({
           ביטול
         </button>
       ) : (
-        <Link href={cancelHref} className="text-button">ביטול</Link>
+        <BackLink href={cancelHref} label="ביטול" className="text-button" />
       )}
     </form>
   );

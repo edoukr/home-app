@@ -169,3 +169,15 @@ test("meal edit: save and ביטול return to the meal", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`${meal}`));
   await expect(page.getByRole("heading", { name })).toBeVisible();
 });
+
+test("new project: ביטול leaves the form, so phone back does not reopen it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects");
+  await page.getByRole("link", { name: "+ פרויקט" }).click();
+  await expect(page).toHaveURL(/\/projects\/new/);
+  await page.getByLabel("שם הפרויקט").fill("טיוטה");
+  await page.getByRole("link", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/projects\/new/);
+});
