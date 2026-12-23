@@ -113,6 +113,19 @@ describe("validateProject", () => {
     const r = validateProject({ name: "a", status: "רעיון", note: "x".repeat(501) });
     expect(r).toMatchObject({ ok: false, errors: { note: expect.any(String) } });
   });
+  it.each([
+    ["31/02/2026", "אין 31 בפברואר"],
+    ["31.4.2026", "אין 31 באפריל"],
+    ["5/13/2026", "התאריך לא קיים"],
+    ["0/5/2026", "התאריך לא קיים"],
+    ["אתמול", "התאריך צריך להיות בצורה יום/חודש/שנה, למשל 03/12/2026"],
+    ["2026", "התאריך צריך להיות בצורה יום/חודש/שנה, למשל 03/12/2026"],
+  ])("says why stage date %s is wrong", (raw, message) => {
+    expect(validateProject({ name: "a", status: "רעיון", dates: { רעיון: raw } })).toMatchObject({
+      ok: false,
+      errors: { dates: message, date0: message },
+    });
+  });
 });
 
 describe("validateItem", () => {

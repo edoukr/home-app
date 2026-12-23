@@ -87,9 +87,9 @@ export function parseTimeInput(text: string): string {
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 
 /** Why a typed date is wrong: "אין 31 בפברואר" when it has the date shape but does not exist, else the format example. */
-export function dateError(text: string): string {
+export function dateError(text: string, shapeMessage: string = ERRORS.date): string {
   const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(text);
-  if (!m) return ERRORS.date;
+  if (!m) return shapeMessage;
   const [day, month] = [Number(m[1]), Number(m[2])];
   return month >= 1 && month <= 12 && day >= 1 ? `אין ${day} ב${MONTHS[month - 1]}` : "התאריך לא קיים";
 }

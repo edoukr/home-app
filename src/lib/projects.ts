@@ -3,6 +3,7 @@ import { buyLabel, costLabel, logProject, logProjectSave, projectSnapshot, taskL
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
 import { dateText, formatDate } from "@/lib/dates";
+import { dateError } from "@/lib/meals";
 import {
   addExpense,
   deleteExpense,
@@ -168,8 +169,9 @@ export function validateProject(input: ProjectInput): ProjectValidation {
     if (raw === "") continue;
     const iso = parseDisplayDate(raw);
     if (iso === undefined) {
-      errors.dates = ERRORS.dates;
-      errors[`date${i}`] = ERRORS.dates;
+      const why = dateError(raw, ERRORS.dates);
+      errors.dates ??= why;
+      errors[`date${i}`] = why;
     } else if (i <= last) {
       if (iso < before) {
         errors.dates ??= ERRORS.datesOrder;
