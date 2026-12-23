@@ -209,6 +209,11 @@ function ItemList({ items, stores = [], defaultStore, foldDone = false, onDelete
   if (items.some((i) => !seen.has(i.id))) {
     setSeen(new Map([...seen, ...items.filter((i) => !seen.has(i.id)).map((i): [string, boolean] => [i.id, i.done])]));
   }
+  // A folded task that was unticked and saved goes back among the open ones, by its place in the list.
+  const reopened = foldDone ? items.filter((i) => !i.done && seen.get(i.id)) : [];
+  if (reopened.length > 0) {
+    setSeen(new Map([...seen, ...reopened.map((i): [string, boolean] => [i.id, false])]));
+  }
   const sorted = sortItemsStable(items, seen);
   // Tasks that were already done when the page loaded fold away; a task ticked just now stays where it is.
   // A folded task that is open again (unticked, saved) leaves the fold on the next render.

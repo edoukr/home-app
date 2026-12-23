@@ -32,4 +32,6 @@ test("done tasks fold under בוצעו after a reload", async ({ page }) => {
   await unsaved;
   await expect(page.getByTestId("folded-tasks")).toHaveCount(0);
   await expect(tasks.getByRole("checkbox", { name: "למדוד" })).toHaveAttribute("aria-checked", "false");
+  // It goes back to its own place (first, it was added first), not to the bottom.
+  await expect(tasks.getByRole("checkbox").first()).toHaveAccessibleName("למדוד");
 });
