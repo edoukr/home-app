@@ -480,6 +480,13 @@ test("chores: day view with the week strip, past days and future days", async ({
   await expect(days.first()).toContainText("29");
   const box = await days.first().boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
+  // Every day and both arrows are 44px+ wide (#1534), at the test phone width.
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  for (const id of ["week-prev", "week-next"]) {
+    const a = await page.getByTestId(id).boundingBox();
+    expect(a!.width).toBeGreaterThanOrEqual(44);
+    expect(a!.height).toBeGreaterThanOrEqual(44);
+  }
   // No done dots and no range bar.
   await expect(page.locator(".week-dot")).toHaveCount(0);
   await expect(page.getByTestId("week-range")).toHaveCount(0);
