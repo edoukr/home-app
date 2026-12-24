@@ -218,6 +218,16 @@ describe("groupChores", () => {
     const groups = groupChores([chore("2", { ...same, name: "ב" }), chore("1", { ...same, name: "ב" }), chore("3", { ...same, name: "א" })], NOW);
     expect(groups[0].chores.map((c) => c.id)).toEqual(["3", "1", "2"]);
   });
+  it.each([
+    ["מטלה", ["מטלה 2", "מטלה 14", "מטלה 22", "מטלה 26"]],
+    ["ארון", ["ארון 1", "ארון 2", "ארון 10"]],
+    ["window", ["window 2", "window 10"]],
+    ["חלון", ["חלון 1", "חלון 2", "חלון 11"]],
+  ])("sorts numbers in names by value (%s)", (_label, names) => {
+    const shuffled = [...names].reverse();
+    const groups = groupChores(shuffled.map((name, i) => chore(`n${i}`, { name, intervalDays: 14 })), NOW);
+    expect(groups[0].chores.map((c) => c.name)).toEqual(names);
+  });
 });
 
 describe("days (Asia/Jerusalem)", () => {
