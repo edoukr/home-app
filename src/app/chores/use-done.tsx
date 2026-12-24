@@ -82,8 +82,13 @@ export function useDone(cardsKey = "") {
   function undone(id: string) {
     if (saving.current.has(id)) return;
     if (toast?.id === id && toast.state !== "skip") {
-      undo();
-      return;
+      // An "already done" toast carries someone else's log: undo() would be refused by the
+      // server, so untick today's log like a tap without a toast does.
+      if (!toast.state.already) {
+        undo();
+        return;
+      }
+      setToast(null);
     }
     setOverrides((o) => ({ ...o, [id]: false }));
     startTransition(async () => {
