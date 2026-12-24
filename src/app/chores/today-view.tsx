@@ -143,7 +143,7 @@ export function TodayView({
   const nextOrder = stableOrder(order, allCards.map((c) => c.id));
   if (nextOrder.join(",") !== order.join(",")) setOrder(nextOrder);
   const byId = new Map(allCards.map((c) => [c.id, c] as const));
-  const cards = nextOrder.map((id) => byId.get(id)!).filter((c) => !hidden[c.id]);
+  const cards = nextOrder.flatMap((id) => (byId.has(id) && !hidden[id] ? [byId.get(id)!] : []));
   const clear = allClear || cards.every(isDone);
 
   const statusLine = cards.length === 0 ? idleText : more === 0 ? "הכול נקי להיום" : "";

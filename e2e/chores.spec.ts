@@ -709,6 +709,8 @@ test("chores: 'לא היום' hides a card for today and can be undone", async (
   const infoBox = await mine.locator(".chore-info").boundingBox();
   expect(skipBox!.width).toBeLessThan(infoBox!.width * 0.7);
   expect(skipBox!.height).toBeGreaterThanOrEqual(43);
+  const indexOf = () => cards.evaluateAll((els) => els.findIndex((e) => e.textContent?.includes("דילוג לבדיקה")));
+  const indexBefore = await indexOf();
   await skip.click();
   await expect(page.getByRole("status")).toContainText("דילוג לבדיקה: לא היום");
   await expect(mine).toHaveCount(0);
@@ -728,6 +730,8 @@ test("chores: 'לא היום' hides a card for today and can be undone", async (
   // Undo from the toast brings it back.
   await page.getByRole("button", { name: "בטל" }).click();
   await expect(mine).toHaveCount(1);
+  // It comes back in its own place, not at the end.
+  expect(await indexOf()).toBe(indexBefore);
   await page.reload();
   await expect(mine).toHaveCount(1);
 
