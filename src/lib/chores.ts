@@ -190,9 +190,12 @@ function groupOf(chore: Chore): number {
   return perWeek >= 2 ? 1 : 2;
 }
 
+/** Names in Hebrew order, numbers by value ("2" before "14"). */
+const NAME_ORDER = new Intl.Collator("he", { numeric: true });
+
 function byWear(chores: readonly Chore[], now: number): Chore[] {
   return [...chores].sort(
-    (a, b) => wear(b, now) - wear(a, now) || a.intervalDays - b.intervalDays || a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id),
+    (a, b) => wear(b, now) - wear(a, now) || a.intervalDays - b.intervalDays || NAME_ORDER.compare(a.name, b.name) || a.id.localeCompare(b.id),
   );
 }
 
@@ -989,6 +992,6 @@ export function buildDay(
     logs: dayLogs.map((l) => ({ id: l.id, choreId: l.choreId, name: l.name })),
     expected: kind === "future" ? expectedFor([...chores], day, now, meals, pause).map((c) => ({ id: c.id, name: c.name, sub: choreSub(c) })) : [],
     shabbat: weekdayOf(day) === 6,
-    choices: [...chores].filter((c) => !dayLogs.some((l) => l.choreId === c.id)).sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),
+    choices: [...chores].filter((c) => !dayLogs.some((l) => l.choreId === c.id)).sort((a, b) => NAME_ORDER.compare(a.name, b.name) || a.id.localeCompare(b.id)).map((c) => ({ id: c.id, name: c.name })),
   };
 }
