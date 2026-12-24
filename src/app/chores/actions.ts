@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { endPause, savePause, type PauseErrors } from "@/lib/chore-pause";
@@ -39,9 +39,13 @@ async function email(): Promise<string | undefined> {
   return (await auth())?.user?.email ?? undefined;
 }
 
-/** The chore lists and the home card: not the whole layout, which re-fetches every link in view. */
+/**
+ * Tick, undo, skip: re-render only the page the person is on. `revalidatePath` clears the whole client cache,
+ * so every link in view (other rooms) was fetched again (#1547). Other pages are dynamic, so they render fresh
+ * when opened; a prefetched one can be up to `staleTimes.static` old.
+ */
 function revalidateChores() {
-  for (const path of ["/chores", "/chores/all", "/meals", "/"]) revalidatePath(path);
+  refresh();
 }
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
