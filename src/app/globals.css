@@ -1198,19 +1198,20 @@ details.sync-details > summary { flex-wrap: wrap; }
   font-weight: 700;
   cursor: pointer;
 }
-.week-row { display: flex; align-items: center; gap: 2px; }
-.week-row .week-days { flex: 1 1 auto; }
+.week-head { display: flex; align-items: center; }
+.week-head .week-toggle { margin-inline-end: auto; }
 .week-arrow {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 32px;
+  min-inline-size: 44px;
   min-block-size: 44px;
   color: var(--ink);
   font-size: 1.25rem;
   text-decoration: none;
 }
-.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; list-style: none; margin: 0; padding: 0; }
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; list-style: none; margin: 0; padding: 0; }
+@media (max-width: 360px) { .week-days { margin-inline: -8px; } }
 .week-day {
   display: grid;
   justify-items: center;
