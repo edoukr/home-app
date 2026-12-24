@@ -66,9 +66,15 @@ describe("day helpers", () => {
     expect(dayTitle("2026-12-02", "2026-12-02")).toBe("היום");
     expect(dayTitle("2026-12-01", "2026-12-02")).toBe("אתמול");
     expect(dayTitle("2026-12-03", "2026-12-02")).toBe("מחר");
+    expect(dayTitle("2026-12-05", "2026-12-02")).toBe("יום ש׳");
+    expect(dayTitle("2026-11-29", "2026-12-02")).toBe("יום א׳");
+    expect(dayTitle("2026-11-28", "2026-12-02")).toBe("יום ש׳ 28/11");
+    expect(dayTitle("2026-12-06", "2026-12-02")).toBe("יום א׳ 06/12");
+    expect(dayTitle("2026-12-19", "2026-12-24")).toBe("יום ש׳ 19/12");
+    expect(dayTitle("2027-01-02", "2026-12-24")).toBe("יום ש׳ 02/01/2027");
     // Every weekday, Sunday first (2026-11-29 is a Sunday).
     const week = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"];
-    expect(week.map((d) => dayTitle(d, "2026-11-01"))).toEqual(["יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "יום ש׳"]);
+    expect(week.map((d) => dayTitle(d, "2026-12-02"))).toEqual(["יום א׳", "יום ב׳", "אתמול", "היום", "מחר", "יום ו׳", "יום ש׳"]);
   });
   it("weekStrip is Sunday to Saturday with today and selected marked", () => {
     const strip = weekStrip("2026-12-01", "2026-12-02");
