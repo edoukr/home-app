@@ -11,7 +11,7 @@ export async function OrderDayRow() {
       <ul>
         <li>
           <form action={restoreOrderAction}>
-            <button type="submit" className="sheet-row" data-testid="restore-order">
+            <button type="submit" className="sheet-row" aria-label="להחזיר את יום הזמנת סופר (ימי שני)" data-testid="restore-order">
               <span>
                 יום הזמנת סופר
                 <small>ימי שני</small>

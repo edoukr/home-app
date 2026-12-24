@@ -21,9 +21,13 @@ test("chores: after deleting הזמנת סופר, the ⋯ sheet brings the order
   await expect(row).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(row).toHaveCSS("border-top-width", "0px");
   await shot(page, "restore-order-day");
+  // The visible word "להחזיר" is part of the accessible name (WCAG 2.5.3).
+  await expect(page.getByRole("button", { name: /להחזיר.*הזמנת סופר/ })).toBeVisible();
   await page.getByTestId("restore-order").click();
-  // The row leaves the sheet once the chore is back.
+  // The toast says the day is back, and the sheet row is gone.
+  await expect(page.getByRole("status").filter({ hasText: "יום הזמנת סופר חזר" })).toBeVisible();
+  await shot(page, "restore-order-toast");
   await expect(page.getByTestId("restore-order")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await page.goto("/chores/all");
   await expect(page.getByRole("link", { name: /הזמנת סופר/ }).first()).toBeVisible();
 });

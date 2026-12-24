@@ -11,6 +11,7 @@ import {
   markDone,
   markDoneOn,
   parseLastDone,
+  ORDER_ID,
   restoreOrderChore,
   skipToday,
   undoDone,
@@ -164,6 +165,7 @@ export async function restoreOrderAction(): Promise<void> {
   if (!(await email())) redirect("/login");
   await restoreOrderChore(getDb(), clock());
   revalidatePath("/", "layout");
+  redirect(`/chores?saved=${ORDER_ID}&restored=1`, RedirectType.replace);
 }
 
 export async function deleteChoreAction(formData: FormData): Promise<void> {
