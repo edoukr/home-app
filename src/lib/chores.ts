@@ -368,14 +368,13 @@ export function pickToday(
 }
 
 /**
- * Keeps cards where they were while the screen is open: ids already shown keep their place
- * (those that are gone are dropped), new ids go at the end in the order given.
+ * Keeps cards where they were while the screen is open: ids already seen keep their place, even
+ * while the server hides them (a skipped card must come back where it was on undo). New ids go at
+ * the end in the order given. Callers show only the ids the server currently sends.
  */
 export function stableOrder(prev: readonly string[], ids: readonly string[]): string[] {
-  const now = new Set(ids);
-  const kept = prev.filter((id) => now.has(id));
-  const known = new Set(kept);
-  return [...kept, ...ids.filter((id) => !known.has(id))];
+  const known = new Set(prev);
+  return [...prev, ...ids.filter((id) => !known.has(id))];
 }
 
 export type IdGroup = { title: string; ids: string[] };
