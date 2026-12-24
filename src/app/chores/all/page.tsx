@@ -16,7 +16,7 @@ export default async function AllChoresPage(props: PageProps<"/chores/all">) {
   const done = await doneToday(getDb(), now);
   const groups = groupChores(chores, now).map((g) => ({ title: g.title, rows: g.chores.map((c) => rowOf(c, now)) }));
 
-  const saved = await loadSaved(getDb(), (await props.searchParams).saved);
+  const saved = await loadSaved(getDb(), (await props.searchParams).saved, (await props.searchParams).restored);
 
   return (
     <main>

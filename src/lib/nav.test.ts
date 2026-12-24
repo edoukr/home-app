@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSave, backLabel, backTarget, cameFromOutside, parseStack, popPath, previousPath, pushPath, safeFrom, saveExit, savedText, screenLabel, withFrom, withSaved } from "./nav";
+import { afterSave, backLabel, backTarget, cameFromOutside, parseStack, popPath, previousPath, pushPath, safeFrom, saveExit, restoredText, savedText, screenLabel, withFrom, withSaved } from "./nav";
 
 describe("safeFrom", () => {
   it("accepts same-origin paths", () => {
@@ -67,6 +67,12 @@ describe("withSaved", () => {
 describe("savedText", () => {
   it("names the chore", () => {
     expect(savedText("השקיית עציצים")).toBe("השקיית עציצים נשמרה");
+  });
+});
+
+describe("restoredText", () => {
+  it("says the day is back", () => {
+    expect(restoredText("יום הזמנת סופר")).toBe("יום הזמנת סופר חזר");
   });
 });
 

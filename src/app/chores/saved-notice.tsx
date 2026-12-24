@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { savedText } from "@/lib/nav";
+import { restoredText, savedText } from "@/lib/nav";
 import type { Saved } from "./saved";
 
 /**
@@ -15,6 +15,7 @@ export function SavedNotice({ saved }: { saved: Saved }) {
     if (!id) return;
     const url = new URL(window.location.href);
     url.searchParams.delete("saved");
+    url.searchParams.delete("restored");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     const row = document.querySelector<HTMLElement>(`[data-chore-id="${CSS.escape(id)}"]`);
     row?.scrollIntoView({ block: "center" });
@@ -31,7 +32,7 @@ export function SavedNotice({ saved }: { saved: Saved }) {
     <>
       <div className="toast-spacer" aria-hidden="true" />
       <div className="toast" role="status">
-        <span>{savedText(shown.name)}</span>
+        <span>{shown.restored ? restoredText(`יום ${shown.name}`) : savedText(shown.name)}</span>
         <button type="button" className="toast-close" aria-label="סגירה" onClick={() => setShown(null)}>✕</button>
       </div>
     </>
