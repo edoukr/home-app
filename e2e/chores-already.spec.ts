@@ -26,12 +26,11 @@ test("chores: a chore the partner already did says so, and has no undo", async (
   await expect(toast).toContainText("כבר סומן היום");
   await expect(toast.getByRole("button", { name: "בטל" })).toHaveCount(0);
   await shot(page, "chores-already-done");
-  await page.reload();
-  await expect(circle).toHaveAttribute("aria-pressed", "true");
-  // Put it back: other specs share this chore.
-  const reset = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
+  // Unticking while the toast is still up works like after it closes: the house record changes too.
+  const untick = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/chores/all"));
   await circle.click();
-  await reset;
+  await untick;
+  await expect(circle).toHaveAttribute("aria-pressed", "false");
   await page.reload();
   await expect(circle).toHaveAttribute("aria-pressed", "false");
   await other.close();
