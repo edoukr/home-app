@@ -28,7 +28,7 @@ export default async function AllChoresPage(props: PageProps<"/chores/all">) {
           <strong>אין מטלות</strong>
         </div>
       ) : (
-        <AllList key={groups.flatMap((g) => g.rows.map((r) => r.id)).sort().join(",")} groups={groups} done={done} />
+        <AllList groups={groups} done={done} />
       )}
       <SavedNotice saved={saved} />
     </main>

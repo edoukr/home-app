@@ -29,6 +29,7 @@ import {
   idleText,
   pickToday,
   stableOrder,
+  stableGroups,
   rowOf,
   seedChores,
   STARTERS,
@@ -265,6 +266,20 @@ describe("stableOrder", () => {
     [["a"], [], []],
   ])("%j + %j -> %j", (prev, ids, want) => {
     expect(stableOrder(prev, ids)).toEqual(want);
+  });
+});
+
+describe("stableGroups", () => {
+  const g = (title: string, ...ids: string[]) => ({ title, ids });
+  it.each([
+    ["first open", [], [g("A", "a", "b")], [g("A", "a", "b")]],
+    ["server re-sorts: order stays", [g("A", "a", "b", "c")], [g("A", "c", "a", "b")], [g("A", "a", "b", "c")]],
+    ["new id goes to the end of its group", [g("A", "a"), g("B", "b")], [g("A", "x", "a"), g("B", "b")], [g("A", "a", "x"), g("B", "b")]],
+    ["deleted id and empty group drop", [g("A", "a"), g("B", "b")], [g("A", "a")], [g("A", "a")]],
+    ["a moved id keeps its group", [g("A", "a"), g("B", "b")], [g("A", "a", "b")], [g("A", "a"), g("B", "b")]],
+    ["new group is appended", [g("A", "a")], [g("A", "a"), g("C", "c")], [g("A", "a"), g("C", "c")]],
+  ])("%s", (_n, prev, next, want) => {
+    expect(stableGroups(prev, next)).toEqual(want);
   });
 });
 

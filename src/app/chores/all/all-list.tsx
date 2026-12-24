@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { withFrom } from "@/lib/nav";
-import type { ChoreRow } from "@/lib/chores";
+import { stableGroups, type ChoreRow } from "@/lib/chores";
 import { ChoreBar } from "../chore-bar";
 import { useDone } from "../use-done";
 
@@ -13,11 +13,15 @@ export type ListGroup = { title: string; rows: ChoreRow[] };
 export function AllList({ groups, done: doneIds }: { groups: ListGroup[]; done: string[] }) {
   const { overrides, done, undone, toastView } = useDone();
   // Order is set when the page opens. A tap changes the row, never where it sits, until you leave.
-  const [order] = useState(() => groups.map((g) => ({ title: g.title, ids: g.rows.map((r) => r.id) })));
+  // The server may add or drop chores meanwhile (the other phone): this component stays mounted, so the toast stays.
+  const idGroups = groups.map((g) => ({ title: g.title, ids: g.rows.map((r) => r.id) }));
+  const [order, setOrder] = useState(idGroups);
+  const nextOrder = stableGroups(order, idGroups);
+  if (JSON.stringify(nextOrder) !== JSON.stringify(order)) setOrder(nextOrder);
   const rows = new Map(groups.flatMap((g) => g.rows.map((r) => [r.id, r] as const)));
   return (
     <>
-      {order.map((g) => (
+      {nextOrder.map((g) => (
         <section key={g.title} aria-label={g.title}>
           <h2 className="section-title">{g.title}</h2>
           <ul className="chore-rows">

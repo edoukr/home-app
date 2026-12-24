@@ -373,6 +373,26 @@ export function stableOrder(prev: readonly string[], ids: readonly string[]): st
   return [...kept, ...ids.filter((id) => !known.has(id))];
 }
 
+export type IdGroup = { title: string; ids: string[] };
+
+/**
+ * Same idea as `stableOrder`, for titled groups: ids already shown keep their group and place
+ * (gone ones are dropped, empty groups too), new ids go at the end of the group with their title.
+ */
+export function stableGroups(prev: readonly IdGroup[], next: readonly IdGroup[]): IdGroup[] {
+  const alive = new Set(next.flatMap((g) => g.ids));
+  const shown = new Set(prev.flatMap((g) => g.ids));
+  const out = prev.map((g) => ({ title: g.title, ids: g.ids.filter((id) => alive.has(id)) }));
+  for (const g of next) {
+    const fresh = g.ids.filter((id) => !shown.has(id));
+    if (fresh.length === 0) continue;
+    const into = out.find((o) => o.title === g.title);
+    if (into) into.ids.push(...fresh);
+    else out.push({ title: g.title, ids: fresh });
+  }
+  return out.filter((g) => g.ids.length > 0);
+}
+
 /** The line on the chores screen when there are no cards: Shabbat, no chores at all, or really clean. */
 export function idleText(today: Pick<Today, "shabbat" | "empty"> & { paused?: boolean }): string {
   if (today.paused) return ""; // the pause banner already says it
