@@ -243,12 +243,17 @@ export function parseDay(raw: string | undefined, today: string): string {
   return Math.abs(Date.parse(`${raw}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) > MAX_DAYS_AWAY * DAY_MS ? today : raw;
 }
 
-/** "היום" / "אתמול" / "מחר", else the short weekday ("יום ד׳"). No full date: the week row shows the numbers. */
+/** "היום" / "אתמול" / "מחר", else the short weekday ("יום ד׳") this week, and "יום ש׳ 19/12" (plus the year when not this year) outside it. */
 export function dayTitle(day: string, today: string): string {
   if (day === today) return "היום";
   if (day === shiftDay(today, -1)) return "אתמול";
   if (day === shiftDay(today, 1)) return "מחר";
-  return `יום ${STRIP_LABELS[weekdayOf(day)]}`;
+  const sunday = shiftDay(today, -weekdayOf(today));
+  const name = `יום ${STRIP_LABELS[weekdayOf(day)]}`;
+  if (day >= sunday && day <= shiftDay(sunday, 6)) return name;
+  // Outside this week the weekday alone is ambiguous: add the date, and the year when not this year.
+  const [y, m, d] = day.split("-");
+  return `${name} ${d}/${m}${y === today.slice(0, 4) ? "" : `/${y}`}`;
 }
 
 const DOT_LABELS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;

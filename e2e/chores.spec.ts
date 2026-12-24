@@ -488,7 +488,7 @@ test("chores: day view with the week strip, past days and future days", async ({
   await shot(page, "chores-week-open");
   await page.getByTestId("week-prev").click();
   await expect(page).toHaveURL(/\/chores\?day=2026-11-25$/);
-  await expect(page.getByTestId("day-title")).toHaveText("יום ד׳");
+  await expect(page.getByTestId("day-title")).toHaveText("יום ד׳ 25/11");
   await openWeek();
   await expect(days.first()).toContainText("22");
   await expect(page.getByTestId("to-today")).toBeVisible();
@@ -535,7 +535,7 @@ test("chores: day view with the week strip, past days and future days", async ({
   // Expected chores are a quiet list: no border, so they do not look tappable.
   await expect(page.getByTestId("expected-row").first()).toHaveCSS("border-top-width", "0px");
   await page.goto("/chores?day=2026-12-08");
-  await expect(page.getByTestId("day-title")).toHaveText("יום ג׳");
+  await expect(page.getByTestId("day-title")).toHaveText("יום ג׳ 08/12");
   await page.goto("/chores?day=2026-12-03");
   await expect(page.getByRole("button", { name: /סימון כבוצע/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "נעשה עוד משהו ביום הזה" })).toHaveCount(0);
@@ -548,7 +548,7 @@ test("chores: day view with the week strip, past days and future days", async ({
   await page.goto("/chores?day=2026-11-28");
   await page.reload();
   await expect(page).toHaveURL(/day=2026-11-28$/);
-  await expect(page.getByTestId("day-title")).toHaveText("יום ש׳");
+  await expect(page.getByTestId("day-title")).toHaveText("יום ש׳ 28/11");
   await page.goto("/chores?day=nope");
   await expect(page.getByTestId("day-title")).toHaveText("היום");
 });

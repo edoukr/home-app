@@ -45,7 +45,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   little when pressed, and give a short vibration on touch where the phone supports it. (#689, 2026-12-12)
 - **Less text.** If the screen already shows it, don't write it. No subtitles under titles, no hint
   lines ("לחצו ותגידו..."), no counts nobody acts on (how many projects, how many done). Dates are
-  "היום" / "אתמול" / "יום ד׳", not the full date with the day name. (2026-12-12)
+  "היום" / "אתמול" / "יום ד׳", not the full date with the day name. Exception: a day outside the current week
+  shows its date too (#1532, 2026-12-24). (2026-12-12)
 - **Short dates show the year when it is not this year** (#1448, 2026-12-21, a bug against the DD/MM/YYYY rule in
   CLAUDE.md): "יום ש׳ 11/09" this year, "יום ש׳ 11/09/2027" any other year, so a next-year meal never reads as past.
 - **Home screen top** (Edo, 2026-12-16, #1009, option A): "היי <שם>" is the page title; there is no date line
@@ -292,7 +293,9 @@ Nothing changes on screen; ticking and "בטל" are faster and read less. Old lo
 - When the bridge has not reported for 15 minutes the page says so, with the last time seen.
 
 ## Service (Edo, 2026-12-12)
-- היום: the title is just "היום" (or "אתמול" / "יום ד׳"). The week is closed; "שבוע ▾" opens one
+- היום: the title is just "היום" (or "אתמול" / "מחר" / "יום ד׳" for a day of this week). A day outside this week
+  adds its date, and the year when it is not this year: "יום ש׳ 19/12", "יום ש׳ 02/01/2027", so two Saturdays never
+  look the same (#1532, 2026-12-24, a bug: an ambiguous title, same rule as #1448). The week is closed; "שבוע ▾" opens one
   small row of 7 days. No done dots, no week range bar. "הפסקה במטלות" moves to "⋯".
 - No done counts anywhere in שירות, project cards included (#1247, 2026-12-19; the bar alone): no "נעשו 1 מתוך 3", no week line, no "0 מתוך 1 היום" on the home
   tile (the tile shows a line only when there are no cards). A screen says a thing once: during a pause
