@@ -22,8 +22,9 @@ test("chores: one tick makes no week-day or pause requests in the background", a
   expect(urls.filter((u) => u.includes("day="))).toEqual([]);
   expect(urls.filter((u) => u.includes("/chores/pause"))).toEqual([]);
   expect(urls.filter((u) => u.startsWith("/?"))).toEqual([]); // no full home render
-  // What is left is the light prefetch of the bottom bar and the room tabs (#707 keeps those).
-  expect(urls.length, urls.join("\n")).toBeLessThanOrEqual(8);
+  for (const room of ["/inventory", "/expenses", "/smart-home"]) expect(urls.filter((u) => u.startsWith(room)), urls.join("\n")).toEqual([]);
+  expect(new Set(urls).size, urls.join("\n")).toBe(urls.length); // each URL once
+  expect(urls.length, urls.join("\n")).toBeLessThanOrEqual(5);
 
   await button.click(); // untick, so other specs see the chore as before
 });

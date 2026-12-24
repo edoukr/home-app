@@ -191,7 +191,8 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
   moment, and shows the dark toast "<name> נשמרה" (no "בטל"; closes by itself or with ✕). Saved from today's empty
   state, the toast shows on /chores. The toast never says who saved (rule 2).
 - **Fewer background loads on chores** (Edo, 2026-12-16, #966, option A): the week-strip links and "הפסקה" on /chores
-  are not prefetched, and a tick, undo or skip refreshes only the chore pages and the home tile, never the whole layout.
+  are not prefetched, and a tick, undo or skip refreshes only the chore pages and the home tile, never the whole layout. Only the page on screen is re-rendered (`refresh()`), so other rooms
+  are not fetched again (#1547, 2026-12-24): at most 5 background GETs after one tick, none to other rooms, no URL twice.
 - **Home "last expense" line** (Edo, 2026-12-16, #957, option A): never shows who paid (rule 4). With a note:
   "אחרונה: <note> ₪84.50 · <category> · היום"; without: "אחרונה: מכולת ₪84.50 · היום".
 - **ניהול**: setup and health of the house (stores, budget, sync runs, what the app learned, decisions).
