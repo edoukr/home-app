@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryDb } from "./db/memory";
-import { CONNECT_LINE, connectHrefFrom, HOME_MESSAGES, RECONNECT_LINE, dismissConnectLine, loadConnectLine,connectAccount, disconnectAccount, listAccounts, loadGmailView, loadReconnectLine, saveAccount } from "./gmail-accounts";
+import { CONNECT_LINE, connectNote, connectHrefFrom, HOME_MESSAGES, RECONNECT_LINE, dismissConnectLine, loadConnectLine,connectAccount, disconnectAccount, listAccounts, loadGmailView, loadReconnectLine, saveAccount } from "./gmail-accounts";
 import { decryptToken } from "./gmail-crypto";
 
 const env = { AUTH_SECRET: "s", AUTH_GOOGLE_ID: "cid", AUTH_GOOGLE_SECRET: "csec" };
@@ -130,5 +130,19 @@ describe("connectHrefFrom", () => {
   it("starts the connect flow and returns to the given screen", () => {
     expect(connectHrefFrom("/expenses")).toBe("/api/gmail/connect?from=%2Fexpenses");
     expect(connectHrefFrom("/")).toBe(CONNECT_LINE.href);
+  });
+});
+
+describe("connectNote", () => {
+  it.each([
+    ["connected", {}],
+    ["disconnected", {}],
+    ["failed", { text: "החיבור נכשל, נסו שוב" }],
+    ["denied", { text: "החיבור בוטל" }],
+  ])("%s", (key, note) => {
+    expect(connectNote(key)).toEqual(note);
+  });
+  it.each([[undefined], [""], ["other"]])("ignores %s", (key) => {
+    expect(connectNote(key)).toBeUndefined();
   });
 });

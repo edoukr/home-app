@@ -100,11 +100,16 @@ export async function loadReconnectLine(db: Db, email: string | null | undefined
 export const connectHrefFrom = (from: string): string => `/api/gmail/connect?from=${encodeURIComponent(from)}`;
 
 export const CONNECT_MESSAGES: Record<string, string> = {
-  connected: "Gmail חובר",
   failed: "החיבור נכשל, נסו שוב",
   denied: "החיבור בוטל",
-  disconnected: "Gmail נותק",
 };
+
+/**
+ * The note after coming back from Google or after disconnecting. Connected and disconnected have no text:
+ * the status line already says it, so only the URL is cleaned. undefined for an unknown key.
+ */
+export const connectNote = (key: string | undefined): { text?: string } | undefined =>
+  key && ["connected", "disconnected", ...Object.keys(CONNECT_MESSAGES)].includes(key) ? { text: CONNECT_MESSAGES[key] } : undefined;
 
 export const CONNECT_LINE = { text: "חיבור המייל שלך, לקבלות מהחנויות", href: "/api/gmail/connect?from=%2F", dismissText: "לא עכשיו" };
 
