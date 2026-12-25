@@ -23,6 +23,8 @@ export function SettingsForm({ soonDays, windowDays }: Props) {
   return (
     <>
       <form ref={form} action={action} className="expense-form" key={`${soonDays}-${windowDays}`}>
+        <input type="hidden" name="baseSoonDays" value={soonDays} />
+        <input type="hidden" name="baseWindowDays" value={windowDays} />
         <label className="field">
           <span>להכניס לרשימה מה שייגמר בתוך כמה ימים</span>
           <input name="soonDays" inputMode="numeric" autoComplete="off" defaultValue={values.soonDays} aria-invalid={!!errors.soonDays} />
