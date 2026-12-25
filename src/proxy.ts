@@ -1,12 +1,13 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { isPublicPath } from "@/lib/public-paths";
+import { loginPath } from "@/lib/login-redirect";
 import { appOrigin } from "@/lib/app-origin";
 import { isBackgroundRequest, stripSessionCookies } from "@/lib/session-refresh";
 
 const guard = auth((req) => {
   if (!req.auth && !isPublicPath(req.nextUrl.pathname)) {
-    return NextResponse.redirect(new URL("/login", appOrigin(req.nextUrl.origin)));
+    return NextResponse.redirect(new URL(loginPath(req.nextUrl.pathname, req.nextUrl.search), appOrigin(req.nextUrl.origin)));
   }
 });
 
