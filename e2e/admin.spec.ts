@@ -36,5 +36,11 @@ test("partner is asked to connect their own mail on the expenses screen", async 
 
 test("signed out: ניהול sends to login", async ({ page }) => {
   await page.goto("/settings/stores");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fstores$/);
+});
+
+test("signed out: a deck link keeps its page and filter, and sign-in returns to it", async ({ page }) => {
+  await page.goto("/settings/decisions?kind=design");
+  await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fdecisions%3Fkind%3Ddesign$/);
+  await expect(page.getByRole("button", { name: "התחברות עם Google" })).toBeVisible();
 });
