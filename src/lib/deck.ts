@@ -256,8 +256,9 @@ export function filterChoices(deck: Deck, picks: Record<number, Pick>, f: DeckFi
 
 /** "3 מחכות להחלטה", "הכול הוחלט". */
 export function openText(deck: Deck, picks: Record<number, Pick>): string {
-  const open = deck.sections.filter((s) => !isFinal(picks[s.issue])).length;
-  if (open === 0) return "הכול הוחלט";
+  const states = deck.sections.map((s) => statusOf(picks[s.issue]));
+  const open = states.filter((s) => s === "open").length;
+  if (open === 0) return states.includes("later") ? "אין מחכות להחלטה" : "הכול הוחלט";
   return open === 1 ? "אחת מחכה להחלטה" : `${open} מחכות להחלטה`;
 }
 
