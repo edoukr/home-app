@@ -162,7 +162,9 @@ describe("texts", () => {
 
   it("counts what is still open", () => {
     expect(openText(deck, {})).toBe("3 מחכות להחלטה");
-    expect(openText(deck, { 1: p(1, "option", "A"), 2: p(2, "later") })).toBe("2 מחכות להחלטה");
+    expect(openText(deck, { 1: p(1, "option", "A"), 2: p(2, "later") })).toBe("אחת מחכה להחלטה");
+    expect(openText(deck, { 1: p(1, "later") })).toBe("2 מחכות להחלטה");
+    expect(openText(deck, { 1: p(1, "later"), 2: p(2, "later"), 3: p(3, "no") })).toBe("אין מחכות להחלטה");
     expect(openText(deck, { 1: p(1, "option", "A"), 2: p(2, "no") })).toBe("אחת מחכה להחלטה");
     expect(openText(deck, { 1: p(1, "no"), 2: p(2, "no"), 3: p(3, "option", "B") })).toBe("הכול הוחלט");
   });
