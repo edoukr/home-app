@@ -62,7 +62,7 @@ export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | 
     const mine = c.account === me;
     return {
       ...base,
-      title: `המייל של ${accountLabel(c.account)}`,
+      title: mine ? "המייל שלך" : `המייל של ${accountLabel(c.account)}`,
       text: mine ? `מנותק ${since}` : `מנותק ${since} · רק ${accountLabel(c.account)} יכול לחבר`,
       href: mine ? CONNECTION_HREF.gmail : "",
     };
