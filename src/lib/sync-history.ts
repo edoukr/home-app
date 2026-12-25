@@ -387,3 +387,29 @@ export async function loadHistoryView(
   const details = await loadDetails(db, shown.filter((r) => r.items?.length), now);
   return { connections: buildConnections(shown, now), days: buildDays(shown, now, details, await countPending(db)), filter, people, person };
 }
+
+/** The part of a Gmail account record that tells whether a failure is still current. */
+export type AccountState = { id: string; status: "ok" | "reauth"; connectedAt: string };
+
+/**
+ * Gmail failures end when the person acts: a disconnect removes the account (its line goes),
+ * a reconnect after the last failed run makes the line healthy. Other lines are kept as they are.
+ */
+export function settleGmail(lines: readonly ConnectionLine[], accounts: readonly AccountState[], now: Date): ConnectionLine[] {
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const out: ConnectionLine[] = [];
+  for (const line of lines) {
+    if (line.source !== "gmail" || !line.streak || !line.owner) {
+      out.push(line);
+      continue;
+    }
+    const account = byId.get(line.owner.toLowerCase());
+    if (!account) continue;
+    if (account.status === "ok" && account.connectedAt > line.streak.endIso) {
+      out.push({ ...line, failed: false, streak: undefined, text: "תקין · " + runTimeText(account.connectedAt, now) });
+    } else {
+      out.push(line);
+    }
+  }
+  return out;
+}

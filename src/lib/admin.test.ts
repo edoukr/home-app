@@ -42,6 +42,15 @@ describe("badge text", () => {
 });
 
 describe("loadAdminBadge", () => {
+  it("a Gmail failure ends when the account is reconnected or removed", async () => {
+    const db = createMemoryDb();
+    await db.repo<SyncRun>("sync-runs").set("g", run({ id: "g", source: "gmail", account: "עדו", owner: "edo@x.com", result: "expired" }));
+    expect(await loadAdminBadge(db, "עדו", NOW)).toHaveLength(0);
+    await db.repo("gmail-accounts").set("edo@x.com", { status: "reauth", connectedAt: "2026-12-04T10:00:00Z" } as never);
+    expect(await loadAdminBadge(db, "עדו", NOW)).toHaveLength(1);
+    await db.repo("gmail-accounts").set("edo@x.com", { status: "ok", connectedAt: "2026-12-04T19:30:00Z" } as never);
+    expect(await loadAdminBadge(db, "עדו", NOW)).toHaveLength(0);
+  });
   it("empty when all is fine", async () => {
     expect(await loadAdminBadge(createMemoryDb(), "עדו", NOW)).toEqual([]);
   });

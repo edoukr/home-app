@@ -110,6 +110,10 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await expect(page.getByTestId("gmail-status")).toHaveText("מחובר: e2e.person@gmail.example");
   await page.goto("/");
   await expect(page.getByTestId("gmail-reconnect")).toHaveCount(0);
+  // The old failure is over: no pill on home, no row in ניהול.
+  await expect(page.getByTestId("admin-badge")).not.toContainText("המייל");
+  await page.goto("/settings");
+  await expect(page.getByTestId("attention")).not.toContainText("מנותק");
 
   // Disconnect: revoked at Google and gone.
   await page.goto("/settings/gmail");

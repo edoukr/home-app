@@ -2,7 +2,8 @@ import type { Db } from "@/lib/db";
 import { countPending } from "@/lib/bank-inbox";
 import { pendingLine } from "@/lib/manage";
 import { withFrom } from "@/lib/nav";
-import { buildConnections, loadRuns, type ConnectionLine } from "@/lib/sync-history";
+import { listAccounts } from "@/lib/gmail-accounts";
+import { buildConnections, loadRuns, settleGmail, type ConnectionLine } from "@/lib/sync-history";
 import { accountLabel } from "@/lib/sync-log";
 
 /** One pill next to ניהול on home. It opens the screen that fixes it. */
@@ -26,8 +27,8 @@ export function failingBadge(c: ConnectionLine, me = ""): BadgePart {
 
 /** What home shows next to ניהול: broken connections first, then bank items waiting. [] = nothing. */
 export async function loadAdminBadge(db: Db, me = "", now: Date = new Date()): Promise<BadgePart[]> {
-  const [runs, pending] = await Promise.all([loadRuns(db), countPending(db)]);
-  const parts = buildConnections(runs, now)
+  const [runs, pending, accounts] = await Promise.all([loadRuns(db), countPending(db), listAccounts(db)]);
+  const parts = settleGmail(buildConnections(runs, now), accounts, now)
     .filter((c) => c.streak)
     .map((c) => failingBadge(c, me));
   if (pending > 0) parts.push({ text: pendingLine(pending), href: withFrom("/expenses/inbox", "/") });
