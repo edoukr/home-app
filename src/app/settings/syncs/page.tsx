@@ -61,7 +61,6 @@ export default async function SyncsPage({ searchParams }: Props) {
       {view.days.length === 0 ? (
         <div className="empty">
           <strong>עוד אין עדכונים</strong>
-          העדכונים יופיעו כאן אחרי העדכון הבא.
         </div>
       ) : (
         <div data-testid="sync-list">

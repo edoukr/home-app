@@ -186,11 +186,15 @@ async function AllProjects({ query }: { query: Query }) {
         </select>
         <button type="submit" className="button">סינון</button>
       </form>
-      <p data-testid="projects-total">
-        <strong>{view.count === 1 ? "פרויקט אחד" : `${view.count} פרויקטים`}</strong>
-      </p>
+      {view.count > 0 && (
+        <p data-testid="projects-total">
+          <strong>{view.count === 1 ? "פרויקט אחד" : `${view.count} פרויקטים`}</strong>
+        </p>
+      )}
       {view.rows.length === 0 ? (
-        <div className="empty"><strong>אין פרויקטים</strong>אין פרויקטים שמתאימים לסינון.</div>
+        <div className="empty">
+          <strong>{view.filter.q || view.filter.stage || view.filter.status ? "אין פרויקטים שמתאימים לסינון" : "אין פרויקטים"}</strong>
+        </div>
       ) : (
         <ul className="sync-list" data-testid="projects-list">
           {view.rows.map((r) => {
