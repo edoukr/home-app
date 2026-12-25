@@ -41,6 +41,18 @@ describe("load / save / reset", () => {
     expect((await saveSettings(db, { soonDays: "5", windowDays: "90" })).ok).toBe(true);
     expect(await loadSettings(db)).toEqual({ soonDays: 5, windowDays: 90 });
   });
+  it.each([
+    ["only the changed field is written", { soonDays: "3", windowDays: "90", baseSoonDays: "3", baseWindowDays: "60" }, { soonDays: 5, windowDays: 90 }],
+    ["the other field is written when it changed", { soonDays: "7", windowDays: "60", baseSoonDays: "3", baseWindowDays: "60" }, { soonDays: 7, windowDays: 40 }],
+    ["spaces around the base are ignored", { soonDays: "3", windowDays: "90", baseSoonDays: " 3 ", baseWindowDays: "60" }, { soonDays: 5, windowDays: 90 }],
+    ["no base writes both", { soonDays: "3", windowDays: "90" }, { soonDays: 3, windowDays: 90 }],
+  ])("stale form: %s", async (_name, input, expected) => {
+    const db = getDb();
+    await db.repo("settings").set("household", { soonDays: 5, windowDays: 40 });
+    const res = await saveSettings(db, input);
+    expect(res).toEqual({ ok: true, value: expected });
+    expect(await loadSettings(db)).toEqual(expected);
+  });
   it("does not save invalid input", async () => {
     const db = getDb();
     expect((await saveSettings(db, { soonDays: "99", windowDays: "90" })).ok).toBe(false);
