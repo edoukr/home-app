@@ -29,8 +29,8 @@ describe("attentionLine", () => {
   });
   it("my Gmail links to the connect page, someone else's does not", () => {
     const [c] = lines([run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]);
-    expect(attentionLine(c, "דפנה", NOW)).toMatchObject({ title: "המייל של דפנה", text: "מנותק מאז 13:34", href: "/settings/gmail" });
-    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ text: "מנותק מאז 13:34 · רק דפנה יכול לחבר", href: "" });
+    expect(attentionLine(c, "דפנה", NOW)).toMatchObject({ title: "המייל שלך", text: "מנותק מאז 13:34", href: "/settings/gmail" });
+    expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "המייל של דפנה", text: "מנותק מאז 13:34 · רק דפנה יכול לחבר", href: "" });
   });
   it("other failures link to the history", () => {
     const [c] = lines([run({ result: "error" })]);

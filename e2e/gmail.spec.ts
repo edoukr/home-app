@@ -97,7 +97,8 @@ test("Gmail: connect, sync a receipt, reconnect after invalid_grant, disconnect"
   await expect(failed).toContainText("צריך לחבר מחדש את המייל של Test");
   // ניהול says it too.
   await page.goto("/settings");
-  await expect(page.getByTestId("attention")).toContainText("מנותק");
+  await expect(page.getByTestId("attention")).toContainText("המייל שלך");
+  await expect(page.getByTestId("attention")).not.toContainText("המייל של Test");
 
   await page.request.post(`${FAKE}/__grant?bad=0`);
   // The person's own home shows one quiet line.
