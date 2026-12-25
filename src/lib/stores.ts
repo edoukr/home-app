@@ -1,5 +1,6 @@
 import { logStoreAdded, logStoreDeleted, logStoreEdited } from "@/lib/audit-settings";
 import type { Db } from "@/lib/db";
+import { compareNames } from "@/lib/name-order";
 import { CATEGORIES, COLLECTION as INVENTORY, isCategory, type Category, type Item } from "@/lib/inventory";
 import { ITEMS as PROJECT_ITEMS } from "@/lib/projects";
 
@@ -163,7 +164,7 @@ export function validateStore(input: StoreInput, others: readonly Store[] = []):
 
 /** Stores by name. */
 export function sortStores(stores: readonly Store[]): Store[] {
-  return [...stores].sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id));
+  return [...stores].sort((a, b) => compareNames(a.name, b.name) || a.id.localeCompare(b.id));
 }
 
 /** The patch that takes `categories` and the project-default flag away from `store`, or undefined when it has none of them. */
@@ -212,7 +213,7 @@ export type StoreGroup = { key: string; label: string; items: Item[] };
 
 /** Items by their effective store, stores by name, "בלי חנות" last. Empty groups are left out. */
 export function groupByStore(items: readonly Item[], stores: readonly Store[]): StoreGroup[] {
-  const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id));
+  const sorted = [...items].sort((a, b) => compareNames(a.name, b.name) || a.id.localeCompare(b.id));
   const groups = sortStores(stores).map((s) => ({
     key: s.id,
     label: s.name,

@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db";
+import { compareNames } from "@/lib/name-order";
 import { parseAmountToAgorot } from "@/lib/expenses";
 import { DEFAULT_UNIT, formatAmountWithUnit, formatQuantity, isUnit, round2, stepFor, type Unit } from "@/lib/units";
 import { itemChanges, itemEntity, itemSnapshot, log, logTap, type ItemFields } from "@/lib/audit-inventory";
@@ -209,7 +210,7 @@ export function toBuy(item: Pick<Item, "amount" | "want">): number {
   return Math.max(0, round2(item.want - item.amount));
 }
 
-const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "he") || a.id.localeCompare(b.id);
+const byName = (a: Item, b: Item) => compareNames(a.name, b.name) || a.id.localeCompare(b.id);
 const categoryOrder = (c: Category) => CATEGORIES.indexOf(c);
 
 /** On the list: marked by hand, or counted and below "צריך", or not counted and not "יש". Not when taken off by hand. */
