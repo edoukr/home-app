@@ -375,12 +375,13 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   // A meal on Thursday 03/12/2026. The server clock is Wednesday, so "a day before" is today.
   // By the real clock the meal is over, so the cost field is there.
   await page.goto("/meals/new");
-  await page.getByLabel("שם הארוחה").fill("ארוחת שבת");
+  const meal = `ארוחת שבת ${uid()}`;
+  await page.getByLabel("שם הארוחה").fill(meal);
   // It starts in the future, so the prep and house sections are open; the date moves to 03/12/2026 below.
   await page.getByLabel("תאריך", { exact: true }).fill("03/12/2036");
   await page.getByLabel("שעה").fill("20:00");
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByRole("heading", { name: "ארוחת שבת" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: meal })).toBeVisible();
 
   // A dish gets its prep line in one tap, and the house defaults come in one tap.
   await openAdd(page, "+ מנה");
@@ -409,25 +410,24 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
 
   // In שירות the two day-before tasks come first, with the meal name on the card.
   await page.goto("/chores");
-  const cards = page.getByTestId("chore-card");
+  // Only this meal's cards: other specs tick or create chores with the same names.
+  const cards = page.getByTestId("chore-card").filter({ hasText: meal });
   // The chores with the same names are not offered a second time.
-  await expect(page.getByRole("button", { name: "סימון כבוצע: שירותים" })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "סימון כבוצע: שואב אבק" })).toHaveCount(1);
+  await expect(cards.getByRole("button", { name: "סימון כבוצע: שירותים" })).toHaveCount(1);
+  await expect(cards.getByRole("button", { name: "סימון כבוצע: שואב אבק" })).toHaveCount(1);
   await expect(cards.nth(0)).toContainText("שירותים");
-  await expect(cards.nth(0)).toContainText("ארוחת שבת");
   await expect(cards.nth(1)).toContainText("שואב אבק");
-  await expect(cards.nth(1)).toContainText("ארוחת שבת");
   await shot(page, "meal-chores");
 
   // Tick a card, then untick it.
-  await page.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
+  await cards.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
   await expect(cards.nth(0)).toHaveAttribute("data-done", "true");
-  await page.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
+  await cards.getByRole("button", { name: "סימון כבוצע: שירותים" }).click();
   await expect(cards.nth(0)).toHaveAttribute("data-done", "false");
 
   // After the meal: one amount makes an expense, and the row on the tab shows it.
   await page.goto("/meals");
-  await page.getByRole("link", { name: /ארוחת שבת/ }).click();
+  await page.getByRole("link", { name: meal }).click();
   await page.getByLabel("כמה עלתה הארוחה (₪)").fill("abc");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("סכום");
@@ -437,9 +437,9 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await expect(page.getByTestId("meal-cost")).toHaveText("עלתה ₪450");
   await shot(page, "meal-cost");
   await page.goto("/meals");
-  await expect(page.getByRole("link", { name: /ארוחת שבת/ })).toContainText("₪450");
+  await expect(page.getByRole("link", { name: meal })).toContainText("₪450");
   await page.goto("/expenses");
-  const expense = page.getByRole("link", { name: /₪450/ }).filter({ hasText: "ארוחת שבת" });
+  const expense = page.getByRole("link", { name: /₪450/ }).filter({ hasText: meal });
   await expect(expense).toBeVisible();
   await expect(expense).toContainText("מכולת");
 
@@ -448,12 +448,12 @@ test("meal tasks: house prep shows in שירות on its day, ticks both ways, an
   await page.getByRole("button", { name: "מחיקת הוצאה" }).click();
   await expect(page.getByTestId("flash-toast")).toContainText("ההוצאה נמחקה");
   await page.goto("/meals");
-  await page.getByRole("link", { name: /ארוחת שבת/ }).click();
+  await page.getByRole("link", { name: meal }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   // Wait for the delete to finish before leaving the page.
   await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/chores");
-  await expect(page.getByTestId("chore-card").first()).not.toContainText("ארוחת שבת");
+  await expect(page.getByTestId("chore-card").filter({ hasText: meal })).toHaveCount(0);
 });
 
 test("chores: day view with the week strip, past days and future days", async ({ page }) => {
@@ -631,21 +631,22 @@ test("chores: the list keeps a lasting ✓ and row place, and says when it was d
 
 test("chores: a chore can have a fixed weekday, and switch back", async ({ page }) => {
   await signIn(page);
+  const trash = `זבל לרחוב ${uid()}`;
   await page.goto("/chores/new");
-  await page.getByLabel("שם המטלה").fill("זבל לרחוב");
+  await page.getByLabel("שם המטלה").fill(trash);
   await page.getByRole("button", { name: "ביום קבוע" }).click();
   await page.getByRole("checkbox", { name: "שלישי" }).check();
   await shot(page, "chores-fixed-day");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/chores\/all$/);
-  const row = page.getByTestId("chore-row").filter({ hasText: "זבל לרחוב" });
+  const row = page.getByTestId("chore-row").filter({ hasText: trash });
   await expect(row).toContainText("כל יום שלישי");
   // No freshness bar for a fixed day.
   await expect(row.locator(".chore-bar")).toHaveCount(0);
 
   // The next Tuesday lists it as expected.
   await page.goto("/chores?day=2026-12-08");
-  await expect(page.getByTestId("expected-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
+  await expect(page.getByTestId("expected-row").filter({ hasText: trash })).toHaveCount(1);
 
   // Edit: it opens on "ביום קבוע · שלישי" and can go back to every N days.
   await page.goto("/chores/all");
@@ -672,16 +673,16 @@ test("chores: a chore can have a fixed weekday, and switch back", async ({ page 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(row).toContainText("כל יום ראשון ורביעי");
   await page.goto("/chores");
-  await expect(page.getByTestId("chore-card").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
+  await expect(page.getByTestId("chore-card").filter({ hasText: trash })).toHaveCount(1);
   await shot(page, "chores-two-days");
   // On the full list, two days a week sits under "several times a week", not "once a week".
   await page.goto("/chores/all");
-  await expect(page.getByRole("region", { name: "כמה פעמים בשבוע" }).getByTestId("chore-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "פעם בשבוע-שבועיים" }).getByTestId("chore-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "כמה פעמים בשבוע" }).getByTestId("chore-row").filter({ hasText: trash })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "פעם בשבוע-שבועיים" }).getByTestId("chore-row").filter({ hasText: trash })).toHaveCount(0);
   await page.goto("/chores?day=2026-12-06");
-  await expect(page.getByTestId("expected-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(1);
+  await expect(page.getByTestId("expected-row").filter({ hasText: trash })).toHaveCount(1);
   await page.goto("/chores?day=2026-12-07");
-  await expect(page.getByTestId("expected-row").filter({ hasText: "זבל לרחוב" })).toHaveCount(0);
+  await expect(page.getByTestId("expected-row").filter({ hasText: trash })).toHaveCount(0);
 
   // No day picked: an error, nothing saved.
   await page.goto("/chores/all");
@@ -691,7 +692,7 @@ test("chores: a chore can have a fixed weekday, and switch back", async ({ page 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByText("בוחרים יום אחד לפחות")).toBeVisible();
 
-  await remove(page, "/chores/all", "זבל לרחוב", "מחיקת מטלה");
+  await remove(page, "/chores/all", trash, "מחיקת מטלה");
 });
 
 test("chores: 'לא היום' hides a card for today and can be undone", async ({ page }) => {
