@@ -20,7 +20,9 @@ import {
   parsePerson,
   quietFoldText,
   rangeText,
+  settleGmail,
   withoutLeftovers,
+  type AccountState,
 } from "./sync-history";
 import type { SyncRun } from "./sync-log";
 
@@ -359,5 +361,34 @@ describe("loadHistoryView", () => {
     expect(parsePerson("דפנה", ["דפנה"])).toBe("דפנה");
     expect(parsePerson("x", ["דפנה"])).toBe("");
     expect(parsePerson(undefined, ["דפנה"])).toBe("");
+  });
+});
+
+describe("settleGmail", () => {
+  const failed = (over: Partial<SyncRun> = {}): SyncRun =>
+    run({ source: "gmail", finishedAt: "2026-12-04T07:15:00Z", result: "expired", account: "עדו", owner: "edo@x.com", ...over });
+  const conns = (runs: SyncRun[]) => buildConnections(runs, NOW);
+  const acct = (over: Partial<AccountState> = {}): AccountState => ({ id: "edo@x.com", status: "ok", connectedAt: "2026-12-04T08:00:00Z", ...over });
+
+  it.each([
+    ["reconnected after the last failure", acct(), "healthy"],
+    ["still needs reconnect", acct({ status: "reauth" }), "failing"],
+    ["connected before the last failure", acct({ connectedAt: "2026-12-04T06:00:00Z" }), "failing"],
+    ["account removed", undefined, "gone"],
+  ])("%s", (_n, account, want) => {
+    const out = settleGmail(conns([failed()]), account ? [account] : [], NOW);
+    if (want === "gone") {
+      expect(out).toEqual([]);
+    } else {
+      expect(out).toHaveLength(1);
+      expect(out[0].failed).toBe(want === "failing");
+      expect(!!out[0].streak).toBe(want === "failing");
+    }
+  });
+  it("keeps riseup, healthy lines and runs without an owner", () => {
+    const riseup = failed({ source: "riseup" });
+    const noOwner = failed({ owner: "", account: "דפנה" });
+    const ok = failed({ result: "ok", account: "נועה", owner: "n@x.com" });
+    expect(settleGmail(conns([riseup, noOwner, ok]), [], NOW)).toHaveLength(3);
   });
 });

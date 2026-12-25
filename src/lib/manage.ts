@@ -8,7 +8,8 @@ import { loadSettings } from "@/lib/settings";
 import { cleanHidden, type HomeAction } from "@/lib/home-actions";
 import { userName, type Payer, type User } from "@/lib/users";
 import type { Store } from "@/lib/stores";
-import { buildConnections, failText, fromText, loadRuns, type ConnectionLine } from "@/lib/sync-history";
+import { listAccounts, type GmailAccount } from "@/lib/gmail-accounts";
+import { buildConnections, failText, fromText, loadRuns, settleGmail, type ConnectionLine } from "@/lib/sync-history";
 import { accountLabel, type Source } from "@/lib/sync-log";
 
 /** At most this many lines in "צריך טיפול". */
@@ -77,6 +78,7 @@ export async function loadManageView(db: Db, me: string, now: Date = new Date())
 export type ManageData = {
   runs: Awaited<ReturnType<typeof loadRuns>>;
   pending: number;
+  accounts: GmailAccount[];
   stores: Store[];
   settings: Awaited<ReturnType<typeof loadSettings>>;
   itemCount: number;
@@ -85,15 +87,16 @@ export type ManageData = {
 
 /** One parallel read of everything ניהול shows (no use history: the item row is only a count). */
 export async function fetchManageData(db: Db): Promise<ManageData> {
-  const [runs, pending, stores, settings, items, budgets] = await Promise.all([
+  const [runs, pending, accounts, stores, settings, items, budgets] = await Promise.all([
     loadRuns(db),
     countPending(db),
+    listAccounts(db),
     db.repo<Store>("stores").list(),
     loadSettings(db),
     listItems(db),
     loadBudgets(db),
   ]);
-  return { runs, pending, stores, settings, itemCount: items.length, budgets };
+  return { runs, pending, accounts, stores, settings, itemCount: items.length, budgets };
 }
 
 /** The viewer's shown name, the people list and the viewer's hidden home buttons, from one users read. */
@@ -113,8 +116,8 @@ export function itemsText(n: number): string {
 }
 
 export function buildManageView(data: ManageData, me: string, now: Date): ManageView {
-  const { runs, pending, stores, settings, itemCount, budgets } = data;
-  const lines = buildConnections(runs, now);
+  const { runs, pending, accounts, stores, settings, itemCount, budgets } = data;
+  const lines = settleGmail(buildConnections(runs, now), accounts, now);
   const attention: Line[] = [];
   if (pending > 0) {
     attention.push({ key: "inbox", title: pendingLine(pending), text: "", href: withFrom("/expenses/inbox", "/settings"), failed: false });
