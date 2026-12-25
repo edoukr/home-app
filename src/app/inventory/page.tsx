@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { compareNames } from "@/lib/name-order";
 import { loadSettings } from "@/lib/settings";
 import {
   buyAmount,
@@ -137,8 +138,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         ) : mode === "bought" ? (
           <BoughtList
             key={query.bought ?? "bought"}
-            listed={items.filter(needsBuying).sort((a, b) => a.name.localeCompare(b.name, "he")).map((i) => boughtRow(i, true))}
-            all={[...items].sort((a, b) => a.name.localeCompare(b.name, "he")).map((i) => boughtRow(i, false))}
+            listed={items.filter(needsBuying).sort((a, b) => compareNames(a.name, b.name)).map((i) => boughtRow(i, true))}
+            all={[...items].sort((a, b) => compareNames(a.name, b.name)).map((i) => boughtRow(i, false))}
           />
         ) : (
         <SheetProvider>

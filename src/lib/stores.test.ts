@@ -102,6 +102,11 @@ describe("helpers", () => {
     expect(normalizeWebsite("a b.com")).toBeUndefined();
     expect(normalizeWebsite(`https://a.com/${"x".repeat(200)}`)).toBeUndefined();
   });
+  it("sortStores puts branch numbers in number order", () => {
+    const names = ["שופרסל סניף 12", "שופרסל סניף 3", "שופרסל סניף 1"];
+    expect(sortStores(names.map((name, i) => store(String(i), { name }))).map((s) => s.name)).toEqual(["שופרסל סניף 1", "שופרסל סניף 3", "שופרסל סניף 12"]);
+  });
+
   it("sortStores by name", () => {
     expect(sortStores([store("2", { name: "ב" }), store("1", { name: "ב" }), store("3", { name: "א" })]).map((s) => s.id)).toEqual(["3", "1", "2"]);
   });

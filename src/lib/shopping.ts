@@ -1,5 +1,6 @@
 import { itemEntity, log } from "@/lib/audit-inventory";
 import type { Db } from "@/lib/db";
+import { compareNames } from "@/lib/name-order";
 import type { Meal } from "@/lib/meals";
 import { addExpense, deleteExpense, ERRORS as EXPENSE_ERRORS, getExpense, isTooBigAmount, parseAmountToAgorot, type Expense } from "@/lib/expenses";
 import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, toBuy, type Item, type StockState } from "@/lib/inventory";
@@ -72,7 +73,7 @@ export function lineLabel(line: Pick<Line, "name" | "qty">): string {
   return line.qty ? `${line.name} ${line.qty}` : line.name;
 }
 
-const byName = (a: Line, b: Line) => a.name.localeCompare(b.name, "he") || a.key.localeCompare(b.key);
+const byName = (a: Line, b: Line) => compareNames(a.name, b.name) || a.key.localeCompare(b.key);
 /** Open lines first, ticked ones at the bottom. */
 const sortLines = (lines: Line[]) => [...lines].sort((a, b) => Number(a.checked) - Number(b.checked) || byName(a, b));
 
