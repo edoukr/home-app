@@ -24,6 +24,16 @@ test("ניהול pages show only the title in the band", async ({ page }) => {
   await shot(page, "settings-shopping-clean");
 });
 
+test("ניהול list rows are at least 56px tall", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  const rows = page.locator(".manage-row");
+  await expect(rows.first()).toBeVisible();
+  const heights = await rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(0);
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(56);
+});
+
 test("store form has no (לא חובה) on its section and fields", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings/stores/new");
