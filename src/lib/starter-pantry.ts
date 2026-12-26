@@ -89,7 +89,7 @@ export async function addStarterItems(db: Db, names: readonly string[], missing:
       continue;
     }
     const result = await addItem(db, { name: item.name, place: starterPlace(item), category: item.category, amount: "", unit: item.unit, want: "1", counted: "no" }, now, addedBy, actor);
-    if (result.ok && out.has(normalizeName(item.name))) await setState(db, result.item.id, "out", actor, now);
+    if (result.ok && out.has(normalizeName(item.name))) await setState(db, result.item.id, "out", actor, now, false);
     added++;
   }
   return { added, skipped };

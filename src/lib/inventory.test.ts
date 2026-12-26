@@ -59,7 +59,7 @@ import {
   TRASH,
   type Item,
 } from "./inventory";
-import { logUse, USES_COLLECTION, type Use } from "./inventory-usage";
+import { listUses, logUse, USES_COLLECTION, type Use } from "./inventory-usage";
 
 beforeEach(() => {
   process.env.DATA_BACKEND = "memory";
@@ -387,6 +387,11 @@ describe("storage", () => {
     await setState(db, cId, "out");
     expect((await getItem(db, cId))?.state).toBe("have");
     await setState(db, "nope", "out");
+    const quiet = await addItem(db, { ...good, name: "טחינה", counted: "no" });
+    const qId = quiet.ok ? quiet.item.id : "";
+    await setState(db, qId, "out", "", new Date(), false);
+    expect((await getItem(db, qId))?.state).toBe("out");
+    expect(await listUses(db, qId)).toEqual([]);
     expect(isStockState("out")).toBe(true);
     expect(isStockState("gone")).toBe(false);
   });
