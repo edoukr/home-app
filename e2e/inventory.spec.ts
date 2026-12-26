@@ -11,7 +11,7 @@ async function addItem(page: Page, f: { name: string; place: string; category?: 
   if (f.counted !== undefined) await page.getByRole("radio", { name: f.counted ? "כן" : "לא, רק יש / נגמר" }).check();
   if (f.counted !== false) await page.getByLabel("יש עכשיו", { exact: true }).fill(f.amount ?? "1");
   if (f.want && f.counted !== false) await fillNeed(page, f.want);
-  if (f.price) await page.getByLabel("מחיר (₪, לא חובה)").fill(f.price);
+  if (f.price) await page.getByLabel("מחיר").fill(f.price);
   await page.getByRole("button", { name: "שמירה" }).click();
   // A fresh form to add another one.
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
@@ -423,14 +423,14 @@ test("a failed save keeps the picked place, unit and category, and saves them", 
   await page.getByText("עוד פרטים").click();
   await page.getByRole("radio", { name: "גרם" }).check();
   await page.getByRole("group", { name: "לספור כמויות?" }).getByRole("radio", { name: "כן" }).check();
-  await page.getByLabel("מחיר (₪, לא חובה)").fill("abc");
+  await page.getByLabel("מחיר").fill("abc");
   await page.getByLabel("יש עכשיו", { exact: true }).fill("500");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error").first()).toBeVisible();
   await expect(place.getByRole("radio", { name: "מקרר" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "גרם" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "מוצרי חלב וביצים" })).toBeChecked();
-  await page.getByLabel("מחיר (₪, לא חובה)").fill("7");
+  await page.getByLabel("מחיר").fill("7");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/added=/);
   await page.goto("/inventory");
@@ -645,7 +645,7 @@ test("editing an item the other person deleted says so and can add it again", as
   await addItem(page, { name, place: "מזווה", amount: "2", want: "1" });
   await page.getByRole("link", { name, exact: true }).first().click();
   await page.getByLabel("יש עכשיו", { exact: true }).fill("5");
-  await page.getByLabel("הערה (מותג, אחוזים… לא חובה)").fill("מריר 70%");
+  await page.getByLabel("הערה").fill("מריר 70%");
 
   // The other phone deletes it meanwhile.
   const other = await context.newPage();
@@ -657,7 +657,7 @@ test("editing an item the other person deleted says so and can add it again", as
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("gone")).toContainText("הפריט נמחק בינתיים");
   await expect(page.getByLabel("יש עכשיו", { exact: true })).toHaveValue("5");
-  await expect(page.getByLabel("הערה (מותג, אחוזים… לא חובה)")).toHaveValue("מריר 70%");
+  await expect(page.getByLabel("הערה")).toHaveValue("מריר 70%");
   await shot(page, "item-deleted-meanwhile");
   await page.getByRole("button", { name: "להוסיף אותו מחדש" }).click();
   await expect(page).toHaveURL(/\/inventory(\?saved=|$)/);

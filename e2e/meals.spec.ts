@@ -164,8 +164,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByText(/6 אנשים/)).toBeVisible();
 
-  // The form tells about the amount; the same ingredient in two dishes adds up.
-  await expect(page.getByText("אפשר לכתוב כמות לפני או אחרי")).toBeVisible();
+  // No hint line on the form (#1620); the same ingredient in two dishes adds up.
   const addDish = async (name: string, ingredients: string) => {
     await openAdd(page, "+ מנה");
     await page.getByLabel("שם המנה").fill(name);

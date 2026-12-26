@@ -21,9 +21,8 @@ export function DishForm({ mealId, open }: { mealId: string; open: boolean }) {
         <input name="name" autoComplete="off" required maxLength={80} aria-invalid={!!state.error} />
       </label>
       <label className="field">
-        <span>מרכיבים (שורה לכל אחד, או עם פסיקים)</span>
-        <textarea name="ingredients" rows={4} aria-describedby="ingredients-hint" />
-        <small className="field-hint" id="ingredients-hint">אפשר לכתוב כמות לפני או אחרי: 6 ביצים, שמן ליטר</small>
+        <span>מרכיבים</span>
+        <textarea name="ingredients" rows={4} />
       </label>
       {state.error && <small className="field-error" role="alert">{state.error}</small>}
       <button className="button" type="submit" disabled={pending}>

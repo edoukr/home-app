@@ -63,7 +63,7 @@ function FinishSheet({ section, onDone, onCancel, onSettled }: { section: Sectio
     <form action={submit} className="shop-sheet" role="group" aria-label={`סיום קניות: ${section.title}`}>
       {finishSummary(section).map((text) => <strong key={text}>{text}</strong>)}
       <label className="field">
-        <span>כמה שילמנו? (₪, לא חובה)</span>
+        <span>כמה שילמנו?</span>
         <input name="amount" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={!!error} autoFocus />
         {error && <small className="field-error" role="alert">{error}</small>}
       </label>
