@@ -183,6 +183,8 @@ export type IngredientRow = {
   itemId: string;
   /** What the dishes need, when an amount was typed (added up over the dishes). */
   need: { qty: number; unit: Unit } | null;
+  /** A cooking measure typed for it ("2 כוסות"): only checks the pantry has the item, no amounts compared. */
+  measure: string;
   /** How much is missing (need minus the pantry), when there is an amount. 0 when the pantry has enough. */
   missing: number | null;
 };
@@ -202,12 +204,14 @@ export function ingredientRows(meal: Pick<Meal, "dishes" | "overrides">, items: 
   for (const i of items) if (!pantry.has(normalizeName(i.name))) pantry.set(normalizeName(i.name), i);
   const names = new Map<string, string>();
   const amounts = new Map<string, { qty: number; unit: Unit }[]>();
+  const measures = new Map<string, string[]>();
   for (const dish of meal.dishes) {
     for (const line of dish.ingredients) {
       const p = parseLine(line);
       const key = normalizeName(p.name);
       if (!names.has(key)) names.set(key, p.name);
-      if (p.qty !== null) amounts.set(key, [...(amounts.get(key) ?? []), { qty: p.qty, unit: p.unit }]);
+      if (p.qty !== null && p.measure) measures.set(key, [...(measures.get(key) ?? []), qtyLabel(p.qty, p.unit, p.measure)]);
+      else if (p.qty !== null) amounts.set(key, [...(amounts.get(key) ?? []), { qty: p.qty, unit: p.unit }]);
     }
   }
   return [...names].map(([key, name]) => {
@@ -217,12 +221,14 @@ export function ingredientRows(meal: Pick<Meal, "dishes" | "overrides">, items: 
     const have = need && item?.counted ? convertQty(item.amount, item.unit, need.unit) : null;
     const inPantry = !!item && inStock(item) && (have !== null && need ? have >= need.qty : !chipLow(item));
     const missing = need ? (have === null ? (inPantry ? 0 : need.qty) : round2(Math.max(0, need.qty - have))) : null;
-    const has = item ? pantryText(item) : "";
+    const measure = (measures.get(key) ?? []).join(" + ");
+    const has = item ? (measure && !need && inPantry ? "יש" : pantryText(item)) : "";
     return {
       key,
       name,
       inPantry,
-      pantry: need ? [`צריך ${qtyLabel(need.qty, need.unit)}`, has].filter(Boolean).join(" · ") : has,
+      pantry: need ? [`צריך ${qtyLabel(need.qty, need.unit)}`, has].filter(Boolean).join(" · ") : [measure, has].filter(Boolean).join(" · "),
+      measure,
       itemId: item?.id ?? "",
       status: meal.overrides[key] ?? (inPantry ? "have" : "buy"),
       need,
