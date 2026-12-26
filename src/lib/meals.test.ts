@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
+import { todayIso } from "@/lib/expenses";
 import { addItem, type Item } from "@/lib/inventory";
 import { loadSections, ONE_OFFS, type OneOff } from "@/lib/shopping";
 import {
@@ -83,6 +84,15 @@ describe("parsing", () => {
     expect(parseDateInput("31/02/2026")).toBe("");
     expect(parseDateInput("2026-12-11")).toBe("");
     expect(parseDateInput("")).toBe("");
+  });
+  it("parses digits-only dates from the iPhone keypad", () => {
+    expect(parseDateInput("01012027")).toBe("2027-01-01");
+    expect(parseDateInput("010127")).toBe("2027-01-01");
+    expect(parseDateInput("1 1 2027")).toBe("2027-01-01");
+    expect(parseDateInput("0101")).toMatch(/^\d{4}-01-01$/);
+    expect(parseDateInput("0101") >= todayIso(new Date())).toBe(true);
+    expect(dateError("31022027")).toBe("אין 31 בפברואר");
+    expect(dateError("0113")).toBe("התאריך לא קיים");
   });
   it("parses times", () => {
     expect(parseTimeInput("20:00")).toBe("20:00");

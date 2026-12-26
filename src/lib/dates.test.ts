@@ -1,5 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { dateText, dayWhen, daysBetween, formatDate, shiftDay, shortWeekday, weekdayHint, weekdayName } from "./dates";
+import { dateText, dayWhen, daysBetween, formatDate, parseTypedDate, shiftDay, shortWeekday, typedDateParts, weekdayHint, weekdayName } from "./dates";
+
+describe("parseTypedDate", () => {
+  it.each([
+    ["11/12/2026", "2026-12-11"],
+    ["1/2/2027", "2027-02-01"],
+    ["11.12.26", "2026-12-11"],
+    ["11-12-2026", "2026-12-11"],
+    ["1,1,2027", "2027-01-01"],
+    ["1 1 2027", "2027-01-01"],
+    [" 01 01 27 ", "2027-01-01"],
+    ["01012027", "2027-01-01"],
+    ["010127", "2027-01-01"],
+    ["11122026", "2026-12-11"],
+    ["29022028", "2028-02-29"],
+  ])("%s -> %s", (raw, iso) => expect(parseTypedDate(raw)).toBe(iso));
+
+  it.each(["", "abc", "31/02/2026", "29022027", "32012027", "01132027", "00012027", "2026-12-11", "0101", "01012", "1/1", "1/1/202"])(
+    "%j is not a date",
+    (raw) => expect(parseTypedDate(raw)).toBe(""),
+  );
+
+  it("reads DDMM as the next such day when today is given", () => {
+    expect(parseTypedDate("2412", "2026-12-26")).toBe("2027-12-24");
+    expect(parseTypedDate("2612", "2026-12-26")).toBe("2026-12-26");
+    expect(parseTypedDate("0101", "2026-12-26")).toBe("2027-01-01");
+    expect(parseTypedDate("3112", "2026-12-26")).toBe("2026-12-31");
+    expect(parseTypedDate("3102", "2026-12-26")).toBe("");
+  });
+});
+
+describe("typedDateParts", () => {
+  it("gives the parts without checking the date exists", () => {
+    expect(typedDateParts("31/02/2026")).toEqual([31, 2, 2026]);
+    expect(typedDateParts("3102", "2026-12-26")).toEqual([31, 2, 2026]);
+    expect(typedDateParts("hello")).toBeNull();
+  });
+  it("weekdayHint works for digits alone", () => {
+    expect(weekdayHint("11122026")).toBe("יום שישי");
+  });
+});
 
 describe("weekdayName and daysBetween", () => {
   it("names the weekday without 'יום'", () => {

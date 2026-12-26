@@ -84,7 +84,7 @@ export function ProjectForm({
               <input
                 name={`date${i}`}
                 defaultValue={v[`date${i}`] ?? ""}
-                inputMode="numeric"
+                inputMode="decimal"
                 placeholder={ERRORS.datePlaceholder}
                 autoComplete="off"
                 aria-label={`תאריך: ${s}`}
