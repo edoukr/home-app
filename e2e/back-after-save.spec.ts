@@ -12,10 +12,35 @@ test("store: back after save skips the blank form", async ({ page }) => {
   await expect(page).toHaveURL(/\/settings\/stores\/new/);
   await page.getByLabel("שם").first().fill(`חנות ${Date.now()}`);
   await page.getByRole("button", { name: "שמירה" }).click();
-  await expect(page).toHaveURL(/\/settings\/stores$/);
+  await expect(page).toHaveURL(/\/settings\/stores(\?.*)?$/);
   await page.goBack();
-  await expect(page).toHaveURL(/\/settings\/stores/);
-  await expect(page).not.toHaveURL(/\/new/);
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+test("store: back after edit-save and after delete leaves the list", async ({ page }) => {
+  await signIn(page);
+  const name = `חנות ${Date.now()}`;
+  await page.goto("/settings/stores/new");
+  await page.getByLabel("שם").first().fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores$/);
+  // Edit, change nothing, save: one back leaves the list.
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "מקומות קנייה" }).click();
+  await page.getByRole("link", { name }).first().click();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores(\?.*)?$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
+  // Delete: same.
+  await page.getByRole("link", { name: "מקומות קנייה" }).click();
+  await page.getByRole("link", { name }).first().click();
+  await page.getByRole("button", { name: "מחיקת מקום קנייה" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/settings\/stores(\?.*)?$/);
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
 });
 
 test("chore: save lands where the form was opened from (today), like ביטול", async ({ page }) => {

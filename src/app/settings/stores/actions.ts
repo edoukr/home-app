@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect, RedirectType } from "next/navigation";
 import { requireAdmin } from "@/app/settings/require-admin";
 import { getDb } from "@/lib/db";
 import { afterSave } from "@/lib/nav";
@@ -15,6 +14,8 @@ export type StoreFormState = {
   deleted?: boolean;
   /** Echoed back so a failed submit keeps what was typed. */
   input?: StoreInput;
+  /** Saved or deleted: the next screen. The client steps back in history or replaces (`useSaveExit`). */
+  done?: string;
 };
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
@@ -38,14 +39,15 @@ export async function saveStore(_prev: StoreFormState, formData: FormData): Prom
   if (!result.ok && "notFound" in result) return { message: DELETED_MESSAGE, deleted: true, input };
   if (result.ok) {
     revalidatePath("/", "layout");
-    redirect(afterSave(formData.get("from"), "/settings/stores"), RedirectType.replace);
+    return { done: afterSave(formData.get("from"), "/settings/stores") };
   }
   return { errors: result.errors, input };
 }
 
-export async function deleteStoreAction(formData: FormData) {
+export async function deleteStoreAction(_prev: StoreFormState, formData: FormData): Promise<StoreFormState> {
   const actor = await requireAdmin();
   await deleteStore(getDb(), text(formData, "id"), actor);
-  revalidatePath("/", "layout");
-  redirect(afterSave(formData.get("from"), "/settings/stores"), RedirectType.replace);
+  // No revalidate: it would re-render this store's page as "not found" before the client leaves it.
+  // `useSaveExit(done, true)` loads the list fresh instead.
+  return { done: afterSave(formData.get("from"), "/settings/stores") };
 }
