@@ -87,6 +87,8 @@ test("home at 320px: every room subtitle stays inside its room", async ({ page }
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page);
   await page.goto("/");
+  // The loading skeleton (aria-busy) also renders a floor plan: wait for the real page.
+  await expect(page.locator("main[aria-busy='true']")).toHaveCount(0);
   await expect(page.locator(".room-service")).toBeVisible();
   const outside = await page.locator(".plan .room").evaluateAll((rooms) =>
     rooms.flatMap((room) => {
