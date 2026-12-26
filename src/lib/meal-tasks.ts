@@ -117,7 +117,10 @@ export type TaskView = { id: string; name: string; line: string; done: boolean; 
 export function taskLine(meal: Pick<Meal, "date">, task: Pick<MealTask, "when">, today: string = dayOf(clock())): string {
   const day = dueDate(meal, task.when);
   const diff = daysBetween(today, day);
-  const when = diff >= 2 && diff <= 7 ? shortWeekday(day) : dayWhen(day, today).split(" ").pop()!;
+  // Same week (Sunday to Saturday): the weekday alone. Any other day shows its date too, like dayWhen.
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const sameWeek = diff >= -weekday && diff <= 6 - weekday;
+  const when = diff >= 2 && sameWeek ? shortWeekday(day) : dayWhen(day, today);
   return `${WHEN_LABELS[task.when]} · ${when}`;
 }
 
