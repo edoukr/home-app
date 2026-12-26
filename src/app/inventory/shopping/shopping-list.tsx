@@ -79,28 +79,31 @@ function FinishSheet({ section, onDone, onCancel, onSettled }: { section: Sectio
 function AddBox({ suggestions, status, onResult, onFocusChange }: { suggestions: string[]; status: string; onResult: (result: AddResult) => void; onFocusChange: (focused: boolean) => void }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const matches = suggestNames(name, suggestions);
-  function add(text: string) {
+  // Never disabled while saving: clear at once so the next name can be typed; saves run one after another.
+  function add(text: string, clear: boolean) {
+    if (clear) setName("");
+    setError("");
     startTransition(async () => {
       const result = await addLineAction(text);
       onResult(result);
-      if (result.ok) {
-        setName("");
-        setError("");
-      } else setError(result.error);
+      if (!result.ok) {
+        setError(result.error);
+        if (clear) setName((cur) => cur || text);
+      }
     });
   }
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    add(name);
+    add(name, true);
   }
   return (
     <form onSubmit={submit} className="field" role="search" aria-label="הוספה לרשימה">
       {matches.length > 0 && (
         <div className="chips" role="group" aria-label="הצעות">
           {matches.map((n) => (
-            <button key={n} type="button" className="chip-btn" aria-label={`להוסיף לרשימה: ${n}`} onClick={() => add(n)}>
+            <button key={n} type="button" className="chip-btn" aria-label={`להוסיף לרשימה: ${n}`} onClick={() => add(n, false)}>
               {n}
             </button>
           ))}
@@ -114,7 +117,6 @@ function AddBox({ suggestions, status, onResult, onFocusChange }: { suggestions:
         aria-invalid={!!error}
         autoComplete="off"
         enterKeyHint="done"
-        disabled={pending}
         onFocus={() => onFocusChange(true)}
         onBlur={() => onFocusChange(false)}
       />
