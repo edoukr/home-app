@@ -11,6 +11,9 @@
 // - Old Telegram ✅ / ❌ answers still work: ✅ adds `approved`, ❌ closes, a reply
 //   becomes an issue comment. They come from the app's webhook (/api/telegram).
 // - A build stuck for 4 hours: one Telegram alert.
+// - A dev PR whose checks failed gets one more dev run on that PR (label `retried`)
+//   before the next issue starts (owner decision 2026-12-26). Only PRs from the last
+//   3 days: older red PRs are closed and their issues go back to the queue.
 // Pure logic is exported for tests; main() talks to gh and Telegram.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -212,6 +215,34 @@ export function stuck(issues, openPrBodies, devRunning, now) {
   );
 }
 
+export const RETRY_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+/** Checks that must pass before a PR merges (the main branch ruleset). */
+export const REQUIRED_CHECKS = ["app", "infra", "review"];
+const FAILED = ["FAILURE", "CANCELLED", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"];
+
+/**
+ * The red dev PR to give one more dev run, or null: opened by our agent in the last
+ * 3 days, not a draft, not retried yet, every check finished and a required one failed.
+ * Newest first, so the latest work lands first.
+ */
+export function toRetry(prs, now) {
+  const red = prs.filter((p) => {
+    const checks = p.statusCheckRollup ?? [];
+    return (
+      TRUSTED.includes(p.author?.login) &&
+      p.author.login !== "edoukr" &&
+      !p.isDraft &&
+      !(p.labels ?? []).some((l) => ["retried", "needs-human"].includes(l.name)) &&
+      now - Date.parse(p.createdAt) <= RETRY_WINDOW_MS &&
+      checks.length > 0 &&
+      checks.every((c) => !c.status || c.status === "COMPLETED") &&
+      checks.some((c) => REQUIRED_CHECKS.includes(c.name) && FAILED.includes(c.conclusion))
+    );
+  });
+  red.sort((a, b) => b.number - a.number);
+  return red[0] ?? null;
+}
+
 const gh = (...args) => execFileSync("gh", args, { encoding: "utf8" });
 const json = (...args) => JSON.parse(gh(...args));
 
@@ -340,7 +371,10 @@ async function main() {
   const issues = listIssues();
   const runs = json("run", "list", "--workflow", "claude.yml", "--limit", "20", "--json", "status");
   const devRunning = runs.some((r) => r.status !== "completed");
-  const prs = json("pr", "list", "--state", "open", "--json", "number,body,statusCheckRollup");
+  const prs = json(
+    "pr", "list", "--state", "open", "--limit", "200",
+    "--json", "number,body,statusCheckRollup,author,labels,createdAt,isDraft",
+  );
   const ciPending = prs.some((p) =>
     (p.statusCheckRollup ?? []).some((c) => c.status && c.status !== "COMPLETED"));
 
@@ -355,6 +389,16 @@ async function main() {
   }
 
   if (devRunning || ciPending) return console.log(`busy: dev=${devRunning} ci=${ciPending}`);
+  const retry = toRetry(prs, Date.now());
+  if (retry) {
+    console.log(`retry: PR ${retry.number}`);
+    if (!dry) {
+      // Label first: if the dispatch fails, the PR is not retried again and again.
+      gh("pr", "edit", String(retry.number), "--add-label", "retried");
+      gh("workflow", "run", "claude.yml", "-f", `pr=${retry.number}`);
+    }
+    return;
+  }
   const next = nextToBuild(issues);
   if (!next) return console.log("queue empty");
   console.log(`build: ${next.number} ${next.title}`);
