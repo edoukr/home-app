@@ -71,7 +71,7 @@ test("settings: days ahead moves an item on and off the shopping list, item hist
     await shot(page, "learned-open");
     const row = page.getByTestId("learned").getByRole("link", { name });
     await expect(row).toContainText("בשבוע");
-    await expect(row).toContainText("ייגמר בעוד ~9 ימים");
+    await expect(row).toContainText("ייגמר בעוד כ־9 ימים");
     await expect(row).toContainText("שימוש אחרון: היום");
     await expect(row).toContainText("3 שימושים");
 

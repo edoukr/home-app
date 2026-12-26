@@ -80,14 +80,14 @@ describe("texts", () => {
     expect(daysLeftText(0)).toBe("נגמר היום");
     expect(daysLeftText(0.4)).toBe("נגמר היום");
     expect(daysLeftText(1)).toBe("ייגמר מחר");
-    expect(daysLeftText(2.4)).toBe("ייגמר בעוד ~2 ימים");
+    expect(daysLeftText(2.4)).toBe("ייגמר בעוד כ־2 ימים");
   });
   it("rateText", () => {
     expect(rateText(undefined)).toBe("עוד לומדים כמה מהר זה נגמר");
-    expect(rateText(0.4)).toBe("קצב: ~0.4 ביום / ~2.8 בשבוע");
-    expect(rateText(3)).toBe("קצב: ~3 ביום / ~21 בשבוע");
-    expect(rateText(0.5, "ק״ג")).toBe("קצב: ~0.5 ק״ג ביום / ~3.5 ק״ג בשבוע");
-    expect(rateText(0.5, "גרם")).toBe("קצב: ~50 גרם ביום / ~350 גרם בשבוע");
+    expect(rateText(0.4)).toBe("קצב: כ־0.4 ביום / כ־2.8 בשבוע");
+    expect(rateText(3)).toBe("קצב: כ־3 ביום / כ־21 בשבוע");
+    expect(rateText(0.5, "ק״ג")).toBe("קצב: כ־0.5 ק״ג ביום / כ־3.5 ק״ג בשבוע");
+    expect(rateText(0.5, "גרם")).toBe("קצב: כ־50 גרם ביום / כ־350 גרם בשבוע");
   });
 });
 
@@ -162,7 +162,7 @@ describe("settings helpers", () => {
     expect(ids).toEqual([...ids].sort().reverse());
   });
   it("weeklyRateText", () => {
-    expect(weeklyRateText(1 / 7, "ליטר")).toBe("~1 ליטר בשבוע");
-    expect(weeklyRateText(0.4)).toBe("~2.8 בשבוע");
+    expect(weeklyRateText(1 / 7, "ליטר")).toBe("כ־1 ליטר בשבוע");
+    expect(weeklyRateText(0.4)).toBe("כ־2.8 בשבוע");
   });
 });

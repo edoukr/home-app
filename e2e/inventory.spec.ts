@@ -323,12 +323,12 @@ test("undo of a delete brings back the item with its refill rate", async ({ page
   for (const n of ["4", "3", "2"]) await setCount(page, name, n);
   await page.goto("/inventory");
   await page.getByRole("link", { name, exact: true }).first().click();
-  await expect(page.getByTestId("rate")).toContainText("קצב: ~");
+  await expect(page.getByTestId("rate")).toContainText("קצב: כ־");
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await page.getByTestId("delete-toast").getByRole("button", { name: "ביטול" }).click();
   await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name, exact: true }).first().click();
-  await expect(page.getByTestId("rate")).toContainText("קצב: ~");
+  await expect(page.getByTestId("rate")).toContainText("קצב: כ־");
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
@@ -495,7 +495,7 @@ test("the edit page shows how fast an item is used", async ({ page }) => {
   await page.goto("/inventory");
   // It runs out soon, so it is a suggestion at the top and also in its group.
   await page.getByRole("link", { name, exact: true }).first().click();
-  await expect(page.getByTestId("rate")).toContainText("קצב: ~");
+  await expect(page.getByTestId("rate")).toContainText("קצב: כ־");
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await expect(page.getByTestId("delete-toast")).toBeVisible();
   await expect(page).toHaveURL(/\/inventory(\?|$)/);
