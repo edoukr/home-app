@@ -57,6 +57,13 @@ describe("savedFlash", () => {
     });
     expect(savedFlash(exp, "/expenses?month=2026-11", TODAY)).toEqual({ text: "נשמר בדצמבר ←", href: "/expenses" });
   });
+  it.each([
+    ["1999-01-01", "נשמר בינואר 1999 ←", "/expenses?month=1999-01"],
+    ["2025-12-31", "נשמר בדצמבר 2025 ←", "/expenses?month=2025-12"],
+    ["2027-01-01", "נשמר בינואר 2027 ←", "/expenses?month=2027-01"],
+  ])("says the year when %s is not this year", (date, text, href) => {
+    expect(savedFlash({ ...exp, date }, "/expenses", TODAY)).toEqual({ text, href });
+  });
 });
 
 describe("deletedFlash / approvedFlash", () => {

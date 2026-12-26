@@ -42,7 +42,9 @@ export function monthHref(month: string, today: string): string {
 export function savedFlash(expense: Expense, from: string | null | undefined, today: string): Flash {
   const month = monthOf(expense.date);
   if (month !== shownMonth(from, today)) {
-    return { text: `נשמר ב${monthName(month)} ←`, href: monthHref(month, today) };
+    const sameYear = month.slice(0, 4) === monthOf(today).slice(0, 4);
+    const label = sameYear ? monthName(month) : monthTitle(month);
+    return { text: `נשמר ב${label} ←`, href: monthHref(month, today) };
   }
   return { text: `נשמר · ${formatShekel(expense.amount)} ${expense.category}` };
 }
