@@ -629,6 +629,16 @@ export async function dismissSuggestion(db: Db, id: string, now: Date = new Date
   await mutateItem(db, id, () => ({ hiddenUntil }));
 }
 
+/** "ביטול" after "הוסף לרשימה" (takes the item off the list again) or "לא צריך" (shows the suggestion again). */
+export async function undoSuggestion(db: Db, id: string, kind: "add" | "dismiss", actor = "", now: Date = new Date()): Promise<void> {
+  if (kind === "dismiss") {
+    await mutateItem(db, id, () => ({ hiddenUntil: null }));
+    return;
+  }
+  const result = await mutateItem(db, id, () => ({ needNow: false, offList: false, checked: false, addedBy: "" }));
+  if (result && needsBuying(result.before)) await log(db, actor, "unlist", itemEntity(result.after), [], now);
+}
+
 export async function deleteItem(db: Db, id: string, actor = "", now: Date = new Date()): Promise<void> {
   const before = actor ? await getItem(db, id) : undefined;
   await stored(db).delete(id);

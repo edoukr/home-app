@@ -7,6 +7,7 @@ import {
   chipText,
   defaultCounted,
   dismissSuggestion,
+  undoSuggestion,
   missingText,
   isStockState,
   subText,
@@ -471,6 +472,19 @@ describe("storage", () => {
     await dismissSuggestion(db, id, new Date("2026-12-04T08:00:00Z"));
     expect((await getItem(db, id))?.hiddenUntil).toBe("2026-12-11T08:00:00.000Z");
     await dismissSuggestion(db, "nope");
+  });
+  it("undoSuggestion takes the item off the list or shows the suggestion again", async () => {
+    const db = getDb();
+    const a = await addItem(db, { ...good, amount: "5" });
+    const id = a.ok ? a.item.id : "";
+    await addToList(db, id, "x");
+    await undoSuggestion(db, id, "add", "me@x.com");
+    expect(await getItem(db, id)).toMatchObject({ needNow: false, offList: false, addedBy: "" });
+    await undoSuggestion(db, id, "add");
+    await undoSuggestion(db, "nope", "add");
+    await dismissSuggestion(db, id);
+    await undoSuggestion(db, id, "dismiss");
+    expect((await getItem(db, id))?.hiddenUntil).toBeNull();
   });
   it("editing a not counted item keeps its amounts and state", async () => {
     const db = getDb();

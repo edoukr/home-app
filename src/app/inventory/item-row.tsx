@@ -6,6 +6,7 @@ import { createContext, useContext, useOptimistic, useState, useTransition, type
 import type { ChipTone } from "@/lib/inventory";
 import { deleteItemsAction, rowAction, type RowAction } from "./actions";
 import { useGone } from "./gone-toast";
+import { useSuggestionToast } from "./suggestion-toast";
 
 export type RowData = {
   id: string;
@@ -118,7 +119,15 @@ export function ItemRow({ item, pick }: { item: RowData; pick?: RowPick }) {
 export function SuggestionRow({ id, name, sub }: { id: string; name: string; sub: string }) {
   const [, startTransition] = useTransition();
   const [goneToast, onResult] = useGone(name);
-  const run = (action: RowAction) => startTransition(async () => onResult(await rowAction(id, action)));
+  const toast = useSuggestionToast();
+  const run = (action: RowAction) =>
+    startTransition(async () => {
+      const result = await rowAction(id, action);
+      onResult(result);
+      if (result.gone || result.error) return;
+      const add = action.kind === "addToList";
+      toast({ id, kind: add ? "add" : "dismiss", text: add ? `נוסף לרשימה: ${name}` : `לא נציע את ${name} השבוע` });
+    });
   return (
     <li className="inv-item">
       <div className="inv-row">
