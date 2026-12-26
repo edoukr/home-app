@@ -310,13 +310,13 @@ export async function saveCost(db: Db, mealId: string, paidBy: string, amount: s
   const meal = await getMeal(db, mealId);
   if (!meal) return { ok: false, notFound: true };
   if (!isOver(meal, now)) return { ok: false, error: COST_ERRORS.early };
-  const valid = validateExpense({ amount, category: await mealCategory(db), note: meal.name }, now);
+  const valid = validateExpense({ amount, category: await mealCategory(db), note: meal.name, date: meal.date }, now);
   if (!valid.ok) return { ok: false, error: COST_ERRORS.amount };
   const expenses = db.repo<Expense>("expenses");
   const old = meal.expenseId ? await expenses.get(meal.expenseId) : undefined;
   let expenseId: string;
   if (old) {
-    await expenses.update(old.id, { amount: valid.value.amount, category: valid.value.category });
+    await expenses.update(old.id, { amount: valid.value.amount, category: valid.value.category, date: valid.value.date });
     expenseId = old.id;
   } else {
     expenseId = (await expenses.create({ ...valid.value, paidBy, createdAt: now.toISOString() })).id;
