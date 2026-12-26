@@ -292,6 +292,10 @@ describe("shoppingText", () => {
     ];
     expect(shoppingText(sections)).toBe("רשימת קניות\n\nשופרסל\nחלב\n- חלב ×2 (3%)\n- גבינה");
   });
+  it("has no store header when there is only 'בלי חנות'", () => {
+    const sections: Section[] = [{ storeId: "", title: "בלי חנות", groups: [{ title: "לחם ומאפים", project: false, lines: [line("1", { name: "לחם" })] }] }];
+    expect(shoppingText(sections)).toBe("רשימת קניות\n\nלחם ומאפים\n- לחם");
+  });
   it("is empty when nothing is left", () => {
     expect(shoppingText([])).toBe("");
   });
@@ -596,7 +600,7 @@ describe("one-offs", () => {
 
   it("a new name becomes a one-off line under בלי חנות, not a pantry item", async () => {
     const db = getDb();
-    expect(await addToShopping(db, "  נורות   לד ", "דנה", new Date("2026-12-04T10:00:00Z"))).toEqual({ ok: true, kind: "oneoff", name: "נורות לד", already: false, store: "בלי חנות" });
+    expect(await addToShopping(db, "  נורות   לד ", "דנה", new Date("2026-12-04T10:00:00Z"))).toEqual({ ok: true, kind: "oneoff", name: "נורות לד", already: false, store: "" });
     expect(await oneOffs()).toMatchObject([{ name: "נורות לד", checked: false, addedBy: "דנה", createdAt: "2026-12-04T10:00:00.000Z" }]);
     expect(await db.repo("inventory").list()).toHaveLength(0);
     const sections = await loadSections(db);
@@ -616,7 +620,7 @@ describe("one-offs", () => {
     const db = getDb();
     const milk = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "3", want: "1" });
     if (!milk.ok) throw new Error("setup");
-    expect(await addToShopping(db, " חלב ", "דנה")).toEqual({ ok: true, kind: "pantry", name: "חלב", already: false, store: "בלי חנות" });
+    expect(await addToShopping(db, " חלב ", "דנה")).toEqual({ ok: true, kind: "pantry", name: "חלב", already: false, store: "" });
     expect(await getItem(db, milk.item.id)).toMatchObject({ needNow: true, addedBy: "דנה", checked: false });
     expect(await oneOffs()).toHaveLength(0);
   });
@@ -626,9 +630,9 @@ describe("one-offs", () => {
     const first = await addToShopping(db, "מתנה", "דנה");
     if (!first.ok) throw new Error("setup");
     expect(first.already).toBe(false);
-    expect(addStatusText(first)).toBe("נוסף: מתנה · בלי חנות");
+    expect(addStatusText(first)).toBe("נוסף: מתנה");
     const again = await addToShopping(db, "מתנה", "יוסי");
-    expect(again).toEqual({ ok: true, kind: "oneoff", name: "מתנה", already: true, store: "בלי חנות" });
+    expect(again).toEqual({ ok: true, kind: "oneoff", name: "מתנה", already: true, store: "" });
     if (!again.ok) throw new Error("setup");
     expect(addStatusText(again)).toBe("מתנה כבר ברשימה");
     expect(await oneOffs()).toHaveLength(1);
@@ -641,6 +645,17 @@ describe("one-offs", () => {
     // Ticked: adding again puts it back as open.
     await setLineChecked(db, `i:${milk.item.id}`, true);
     expect(await addToShopping(db, "חלב", "דנה")).toMatchObject({ already: false });
+  });
+
+  it("says 'בלי חנות' only when the house has stores", async () => {
+    const db = getDb();
+    await db.repo("stores").create({ ...store("x", "שופרסל"), id: undefined } as never);
+    const one = await addToShopping(db, "מתנה", "דנה");
+    if (!one.ok) throw new Error("setup");
+    expect(addStatusText(one)).toBe("נוסף: מתנה · בלי חנות");
+    const milk = await addItem(db, { name: "חלב", place: "מקרר", category: "מוצרי חלב וביצים", amount: "3", want: "1" });
+    if (!milk.ok) throw new Error("setup");
+    expect(await addToShopping(db, "חלב", "דנה")).toMatchObject({ store: "בלי חנות" });
   });
 
   it("names the store of a pantry item", async () => {

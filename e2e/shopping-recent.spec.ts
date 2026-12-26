@@ -81,7 +81,8 @@ test("shopping: the add box says what happened", async ({ page }) => {
   const status = page.getByRole("search").getByRole("status");
   await box.fill(name);
   await box.press("Enter");
-  await expect(status).toHaveText(`נוסף: ${name} · בלי חנות`);
+  // With no stores the message has no store; other specs may add stores to the shared house.
+  await expect(status).toHaveText(new RegExp(`^נוסף: ${name}( · בלי חנות)?$`));
   await expect(line(page, name)).toHaveCount(1);
   await shot(page, "shopping-add-status");
 

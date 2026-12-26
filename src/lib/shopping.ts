@@ -273,12 +273,13 @@ export function lineCount(sections: readonly Section[]): number {
 
 /** Text to copy: what is left to buy, per store and group. Empty when all is ticked. */
 export function shoppingText(sections: readonly Section[]): string {
+  const headings = showStoreHeadings(sections);
   const parts = sections.flatMap((s) => {
     const groups = s.groups
       .map((g) => ({ ...g, lines: g.lines.filter((l) => !l.checked) }))
       .filter((g) => g.lines.length > 0);
     if (groups.length === 0) return [];
-    return ["", s.title, ...groups.flatMap((g) => [g.title, ...g.lines.map((l) => `- ${lineLabel(l)}${l.note ? ` (${l.note})` : ""}`)])];
+    return ["", ...(headings ? [s.title] : []), ...groups.flatMap((g) => [g.title, ...g.lines.map((l) => `- ${lineLabel(l)}${l.note ? ` (${l.note})` : ""}`)])];
   });
   return parts.length === 0 ? "" : ["רשימת קניות", ...parts].join("\n");
 }
@@ -322,12 +323,13 @@ export function goneLineText(line: Pick<Line, "key" | "name">): string {
   return line.key.startsWith("i:") ? `${line.name} נמחק מהמלאי בינתיים` : `${line.name} כבר לא ברשימה`;
 }
 
-/** `already`: it was on the list and not ticked, so nothing changed. `store`: where it will be bought. */
+/** `already`: it was on the list and not ticked, so nothing changed. `store`: where it will be bought ("" when the house has no stores: nothing to say). */
 export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string; already: boolean; store: string } | { ok: false; error: string };
 
 /** What to tell the user after an add: "נוסף: חלב · שופרסל" or "חלב כבר ברשימה". */
 export function addStatusText(result: Extract<AddResult, { ok: true }>): string {
-  return result.already ? `${result.name} כבר ברשימה` : `נוסף: ${result.name} · ${result.store}`;
+  if (result.already) return `${result.name} כבר ברשימה`;
+  return result.store ? `נוסף: ${result.name} · ${result.store}` : `נוסף: ${result.name}`;
 }
 
 const squash = (s: string) => s.trim().replace(/\s+/g, " ");
@@ -347,21 +349,23 @@ export async function addToShopping(db: Db, name: string, addedBy: string, now: 
   if (!clean || clean.length > MAX_NAME_LENGTH) return { ok: false, error: ERRORS.name };
   const match = findPantryItem(await listItems(db), clean);
   if (match) {
-    const store = effectiveStore(match, await listStores(db))?.name ?? NO_STORE_TITLE;
+    const stores = await listStores(db);
+    const store = stores.length === 0 ? "" : (effectiveStore(match, stores)?.name ?? NO_STORE_TITLE);
     if (needsBuying(match) && !match.checked) return { ok: true, kind: "pantry", name: match.name, already: true, store };
     await db.repo<Item>(INVENTORY).mutate(match.id, () => ({ needNow: true, addedBy, checked: false }));
     await log(db, actor, "list", itemEntity(match), [], now);
     return { ok: true, kind: "pantry", name: match.name, already: false, store };
   }
+  const store = (await listStores(db)).length === 0 ? "" : NO_STORE_TITLE;
   const repo = db.repo<OneOff>(ONE_OFFS);
   const existing = (await repo.list()).find((o) => !o.mealId && sameName(o.name, clean));
-  if (existing && !existing.checked) return { ok: true, kind: "oneoff", name: clean, already: true, store: NO_STORE_TITLE };
+  if (existing && !existing.checked) return { ok: true, kind: "oneoff", name: clean, already: true, store };
   if (existing) await repo.update(existing.id, { checked: false });
   else {
     const created = await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
     await log(db, actor, "list", itemEntity(created), [], now);
   }
-  return { ok: true, kind: "oneoff", name: clean, already: false, store: NO_STORE_TITLE };
+  return { ok: true, kind: "oneoff", name: clean, already: false, store };
 }
 
 /** The stock fields a finish changes. */
