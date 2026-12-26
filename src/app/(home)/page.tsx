@@ -93,7 +93,20 @@ export default async function Home({ searchParams }: Props) {
           {show("receipt") && <ReceiptPhoto />}
         </div>
       ) : null}
-      {info.lastExpense && <p className="home-last home-last-one" data-testid="last-expense">{info.lastExpense}</p>}
+      {info.lastExpenseParts && (
+        <p className="home-last home-last-one" data-testid="last-expense">
+          {"אחרונה: "}
+          <bdi>{info.lastExpenseParts.name}</bdi> <bdi>{info.lastExpenseParts.amount}</bdi>
+          {" · "}
+          {info.lastExpenseParts.category && (
+            <>
+              <bdi>{info.lastExpenseParts.category}</bdi>
+              {" · "}
+            </>
+          )}
+          {info.lastExpenseParts.day}
+        </p>
+      )}
       <div className="home-footer">
         <span className="admin-links">
           <Link href="/settings" className="text-button">ניהול</Link>
