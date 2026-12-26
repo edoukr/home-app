@@ -190,6 +190,10 @@ The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
 - **After saving a chore** (Edo, 2026-12-16, #965, option A): the list scrolls to the saved row, marks it for a
   moment, and shows the dark toast "<name> נשמרה" (no "בטל"; closes by itself or with ✕). Saved from today's empty
   state, the toast shows on /chores. The toast never says who saved (rule 2).
+- **Missed fixed-day chore** (Edo, 2026-12-16, #980, option A): a chore with a fixed day (e.g. הזמנת סופר on Monday)
+  that was not done stays a card on the next days, with the small line "היה ביום שני", until it is ticked, "לא היום"
+  is tapped, or its next day comes. After today's fixed cards, before interval chores. No red, no count, no
+  "overdue" word (rule 5). The order card keeps its sheet and "לרשימה ←" (and no "לא היום", as today).
 - **Fewer background loads on chores** (Edo, 2026-12-16, #966, option A): the week-strip links and "הפסקה" on /chores
   are not prefetched, and a tick, undo or skip refreshes only the chore pages and the home tile, never the whole layout. Only the page on screen is re-rendered (`refresh()`), so other rooms
   are not fetched again (#1547, 2026-12-24): at most 5 background GETs after one tick, none to other rooms, no URL twice.

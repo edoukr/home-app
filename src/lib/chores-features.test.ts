@@ -75,7 +75,10 @@ describe("several fixed weekdays", () => {
     const wed = pickToday([garbage], [], NOW);
     expect(wed.cards.map((c) => c.chore.id)).toEqual(["garbage"]);
     const tue = pickToday([garbage], [], at("2026-12-01"));
-    expect(tue.cards).toEqual([]);
+    // Sunday was missed, so it stays on Tuesday, saying which day it was.
+    expect(tue.cards.map((c) => c.missed)).toEqual([0]);
+    // Skipped on Tuesday, it is gone until its next day.
+    expect(pickToday([{ ...garbage, skippedOn: "2026-12-01" }], [], at("2026-12-01")).cards).toEqual([]);
   });
 
   it("is expected on each picked day ahead", () => {

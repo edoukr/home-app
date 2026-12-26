@@ -8,6 +8,8 @@ import {
   getChore,
   isDue,
   isFixed,
+  missedDay,
+  missedText,
   loadChores,
   ORDER_ID,
   ORDER_NAME,
@@ -65,7 +67,8 @@ describe("fixed-day chores", () => {
     expect(monday.cards.map((c) => c.chore.id)).toEqual(["order", "a", "b"]);
     expect(monday.more).toBe(1);
     const wednesday = pickToday([...worn, order], [], NOW);
-    expect(wednesday.cards.map((c) => c.chore.id)).not.toContain("order");
+    // Not done on Monday: it stays a card on Wednesday, saying which day it was.
+    expect(wednesday.cards.find((c) => c.chore.id === "order")?.missed).toBe(1);
   });
 
   it("stays checked when done, moves to next week when missed, and is never a bonus", () => {
@@ -73,9 +76,40 @@ describe("fixed-day chores", () => {
     const done = pickToday([order, chore("x")], [log("order", MONDAY)], MONDAY);
     expect(done.cards).toEqual([{ chore: order, done: true }]);
     expect(done.bonus?.id).toBe("x");
-    expect(pickToday([order], [], MONDAY + DAY_MS).cards).toHaveLength(0);
+    // Missed on Monday: still a card on Tuesday, and a plain card again on the next Monday.
+    expect(pickToday([order], [], MONDAY + DAY_MS).cards).toHaveLength(1);
     expect(pickToday([order], [], MONDAY + 7 * DAY_MS).cards).toHaveLength(1);
     expect(pickToday([order, fixed("y", 2)], [log("order", MONDAY)], MONDAY).bonus).toBeUndefined();
+  });
+
+  it("a missed fixed day stays a card after today's fixed ones, saying which day it was", () => {
+    const order = fixed("order", 1);
+    const today = pickToday([chore("w", { lastDoneAt: NOW - 30 * DAY_MS }), order, fixed("wed", 3)], [], NOW);
+    expect(today.cards.map((c) => [c.chore.id, c.missed])).toEqual([["wed", undefined], ["order", 1], ["w", undefined]]);
+    expect(missedText(1)).toBe("היה ביום שני");
+  });
+
+  it("is not missed when done on or after its day, skipped since, added later, or not fixed", () => {
+    const at = (o: Partial<Chore>) => pickToday([fixed("o", 1, o)], [], NOW).cards.length;
+    expect(at({})).toBe(1);
+    expect(at({ lastDoneAt: MONDAY })).toBe(0);
+    expect(at({ lastDoneAt: MONDAY - DAY_MS })).toBe(1);
+    expect(at({ skippedOn: "2026-12-01" })).toBe(0);
+    expect(at({ skippedOn: "2026-11-30" })).toBe(0);
+    expect(at({ skippedOn: "2026-11-29" })).toBe(1);
+    expect(at({ createdAt: NOW })).toBe(0);
+    expect(at({ createdAt: MONDAY })).toBe(1);
+    expect(missedDay(fixed("o", 2), "2026-12-02")).toBe("2026-12-01");
+    expect(missedDay(fixed("o", 3, { lastDoneAt: MONDAY }), "2026-12-02")).toBeNull();
+    expect(missedDay(chore("n"), "2026-12-02")).toBeNull();
+  });
+
+  it("is dropped by לא היום until its next day, and is a done card once ticked today", () => {
+    const o = fixed("o", 1);
+    expect(pickToday([{ ...o, skippedOn: "2026-12-02" }], [], NOW).cards).toHaveLength(0);
+    expect(pickToday([{ ...o, skippedOn: "2026-12-02" }], [], NOW + DAY_MS).cards).toHaveLength(0);
+    expect(pickToday([o], [log("o", NOW)], NOW).cards.map((c) => [c.done, c.missed])).toEqual([[true, undefined]]);
+    expect(pickToday([{ ...o, skippedOn: "2026-12-02" }], [], MONDAY + 7 * DAY_MS).cards).toHaveLength(1);
   });
 
   it("keeps its place when three other cards are already done", () => {
