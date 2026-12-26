@@ -638,7 +638,7 @@ export async function undoFinish(db: Db, undoId: string, by: string, now: Date =
 }
 
 /** Force one ingredient of a meal to "have" or "buy" (the same as a tap on the meal page). A deleted meal is ignored. */
-async function setMealOverride(db: Db, mealId: string, key: string, status: "have" | "buy"): Promise<void> {
+export async function setMealOverride(db: Db, mealId: string, key: string, status: "have" | "buy"): Promise<void> {
   await db.repo<Meal>("meals").mutate(mealId, (m) => ({ overrides: { ...m.overrides, [key]: status } }));
 }
 

@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { compareNames } from "@/lib/name-order";
+import { boughtListed, mealLinesByItem, mealQty } from "@/lib/bought-meals";
+import { ONE_OFFS, type OneOff } from "@/lib/shopping";
 import { loadSettings } from "@/lib/settings";
 import {
   buyAmount,
@@ -57,13 +59,13 @@ function countRow(item: Item): CountRow {
 }
 
 /** For "קניתי": listed items buy what is missing; others start at one step. */
-function boughtRow(item: Item, listed: boolean): BoughtRow {
+function boughtRow(item: Item, listed: boolean, mealQtyOverride?: number): BoughtRow {
   return {
     id: item.id,
     name: item.name,
     counted: item.counted,
     unit: item.unit,
-    qty: formatQuantity(listed ? buyAmount(item) : stepFor(item.unit)).replace(/,/g, ""),
+    qty: formatQuantity(mealQtyOverride ?? (listed ? buyAmount(item) : stepFor(item.unit))).replace(/,/g, ""),
     sub: item.counted ? `יש ${formatAmountWithUnit(item.amount, item.unit)}` : STATE_LABELS[item.state],
   };
 }
@@ -85,6 +87,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const view = parseViewMode((await cookies()).get(VIEW_COOKIE)?.value);
   const query = await searchParams;
   const mode = parseListMode(query.mode);
+  const meals = mode === "bought" ? mealLinesByItem(items, await db.repo<OneOff>(ONE_OFFS).list()) : new Map<string, OneOff[]>();
   const grouped =
     view === "category"
       ? groupByCategory(items).map((g) => ({ key: g.category, items: g.items }))
@@ -138,7 +141,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         ) : mode === "bought" ? (
           <BoughtList
             key={query.bought ?? "bought"}
-            listed={items.filter(needsBuying).sort((a, b) => compareNames(a.name, b.name)).map((i) => boughtRow(i, true))}
+            listed={boughtListed(items, meals)
+              .sort((a, b) => compareNames(a.item.name, b.item.name))
+              .map(({ item, mealOnly }) => boughtRow(item, true, mealOnly ? mealQty(item, meals.get(item.id) ?? []) : undefined))}
             all={[...items].sort((a, b) => compareNames(a.name, b.name)).map((i) => boughtRow(i, false))}
           />
         ) : (

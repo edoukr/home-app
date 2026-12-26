@@ -5,11 +5,11 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
+import { addBoughtWithMeals, undoBoughtWithMeals } from "@/lib/bought-meals";
 import { afterSave, safeFrom } from "@/lib/nav";
 import { addAnotherUrl, savedItemUrl, duplicateOf, LAST_PLACE_COOKIE, type DuplicateInfo } from "@/lib/inventory-add";
 import {
   addItem,
-  addBought,
   addToList,
   deleteItemsWithUndo,
   getItem,
@@ -156,7 +156,7 @@ export async function addGoneToListAction(name: string): Promise<void> {
 export async function boughtAction(lines: BoughtLine[]): Promise<BoughtResult> {
   if (!(await signedIn())) redirect("/login");
   const me = await emailOf();
-  const result = await addBought(getDb(), lines.slice(0, 500), me, me);
+  const result = await addBoughtWithMeals(getDb(), lines.slice(0, 500), me, me);
   refreshKitchen(revalidatePath);
   return result;
 }
@@ -164,7 +164,7 @@ export async function boughtAction(lines: BoughtLine[]): Promise<BoughtResult> {
 /** The "ביטול" on the toast after "עדכון המלאי". */
 export async function undoBoughtAction(undoId: string): Promise<void> {
   if (!(await signedIn())) redirect("/login");
-  await undoBought(getDb(), undoId, await emailOf());
+  await undoBoughtWithMeals(getDb(), undoId, await emailOf(), undoBought);
   refreshKitchen(revalidatePath);
 }
 
