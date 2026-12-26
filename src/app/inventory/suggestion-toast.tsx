@@ -33,8 +33,11 @@ export function SuggestionToastProvider({ children }: { children: ReactNode }) {
             disabled={pending}
             onClick={() =>
               startTransition(async () => {
-                await undoSuggestionAction(shown.id, shown.kind);
-                setShown(null);
+                try {
+                  await undoSuggestionAction(shown.id, shown.kind);
+                } finally {
+                  setShown(null);
+                }
               })
             }
           >

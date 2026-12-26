@@ -120,6 +120,10 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   deck because the app already promises the tap): a toast "<name> נמחק בינתיים" with "להוסיף לרשימה" (adds a one-off
   shopping line). The row stays until the toast closes, then the list refreshes.
 
+- **"אולי נגמר?" taps say what they did** (bug #1618, 2026-12-26, built without a deck because every other pantry action
+  already has a toast with ביטול): "הוסף לרשימה" shows "נוסף לרשימה: X" and "לא צריך" shows "לא נציע את X השבוע", each with
+  ביטול for 10 s. The toast lives above the rows, so it stays when the row leaves.
+
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
