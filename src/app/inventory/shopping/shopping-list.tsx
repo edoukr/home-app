@@ -97,15 +97,6 @@ function AddBox({ suggestions, status, onResult, onFocusChange }: { suggestions:
   }
   return (
     <form onSubmit={submit} className="field" role="search" aria-label="הוספה לרשימה">
-      {matches.length > 0 && (
-        <div className="chips" role="group" aria-label="הצעות">
-          {matches.map((n) => (
-            <button key={n} type="button" className="chip-btn" aria-label={`להוסיף לרשימה: ${n}`} onClick={() => add(n)}>
-              {n}
-            </button>
-          ))}
-        </div>
-      )}
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -118,6 +109,15 @@ function AddBox({ suggestions, status, onResult, onFocusChange }: { suggestions:
         onFocus={() => onFocusChange(true)}
         onBlur={() => onFocusChange(false)}
       />
+      {matches.length > 0 && (
+        <div className="chips" role="group" aria-label="הצעות">
+          {matches.map((n) => (
+            <button key={n} type="button" className="chip-btn" aria-label={`להוסיף לרשימה: ${n}`} onClick={() => add(n)}>
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <small className="field-error" role="alert">{error}</small>}
       {status && <small className="field-hint" role="status">{status}</small>}
     </form>
