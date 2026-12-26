@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { auth } from "@/auth";
 import { approveAll, approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
 import { approveChosen, approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
@@ -20,7 +20,8 @@ async function me(): Promise<string> {
 
 function done(to = "/expenses/inbox") {
   revalidatePath("/expenses", "layout");
-  redirect(to);
+  // replace: the emptied inbox must not stay in history, so phone back skips it
+  redirect(to, RedirectType.replace);
 }
 
 export async function approveAction(formData: FormData) {
