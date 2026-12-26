@@ -1173,6 +1173,14 @@ details.sync-details > summary { flex-wrap: wrap; }
 .chore-done:disabled { opacity: 1; cursor: default; }
 .chore-order-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .chore-order-link { display: inline-flex; align-items: center; min-block-size: 44px; color: inherit; font-weight: 700; white-space: nowrap; }
+/* All-chores list (#983): one frame per group, 56px rows, thin dividers, thin freshness line. */
+.chore-list { display: block; border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 0 12px; }
+.chore-list .chore-row { min-height: 56px; padding: 6px 0; gap: 12px; border: 0; border-radius: 0; }
+.chore-list .chore-row + .chore-row { border-block-start: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper)); }
+.chore-list .chore-name { font-size: 1rem; }
+.chore-list .chore-sub { font-size: 0.85rem; }
+.chore-list .chore-bar { block-size: 3px; margin-block-start: 2px; }
+.chore-list .chore-done-small { inline-size: 44px; block-size: 44px; }
 .chore-row[data-done="true"] .chore-name { text-decoration: line-through; font-weight: 400; color: var(--ink-soft); }
 .day-expected { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .day-expected li { color: var(--ink); }
