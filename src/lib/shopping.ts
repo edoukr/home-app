@@ -244,6 +244,20 @@ export function backToStockText(n: number): string {
 }
 
 /**
+ * The toast after finishing. `shown`: names on the sheet when it was saved; `saved`: names the server
+ * really saved. Same set: "הקנייה נשמרה". Otherwise it says what stayed on the list or was added.
+ */
+export function finishToastText(shown: readonly string[], saved: readonly string[]): string {
+  const left = shown.filter((n) => !saved.includes(n));
+  const extra = saved.filter((n) => !shown.includes(n));
+  if (left.length === 0 && extra.length === 0) return "הקנייה נשמרה";
+  const parts: string[] = [];
+  if (left.length > 0) parts.push(`${left.join(", ")} נשאר ברשימה`);
+  if (extra.length > 0) parts.push(`${extra.join(", ")} נוסף לקנייה`);
+  return `הקנייה נשמרה: ${saved.join(", ")} · ${parts.join(" · ")}`;
+}
+
+/**
  * What "סיימנו קניות" will do, one line each: pantry items go back to stock, project items are
  * bought for their project, one-offs are just bought.
  */
@@ -403,7 +417,7 @@ export function amountError(raw: string): string {
 }
 
 /** `bought`: names of the one-off lines that were bought, to offer "save to pantry". */
-export type FinishResult = { ok: true; count: number; undoId: string; bought: string[] } | { ok: false; error: string };
+export type FinishResult = { ok: true; count: number; undoId: string; bought: string[]; names: string[] } | { ok: false; error: string };
 
 /** Expense category of some lines: home only when every line is a project item, else groceries (pantry and one-off lines). */
 export function linesCategory(lines: readonly Pick<Line, "key">[]): typeof GROCERIES | typeof HOME {
@@ -578,7 +592,7 @@ export async function finishShopping(
   await recordBought(db, ticked.map((l) => l.name), now);
   const bought = undo.oneOffs.map((o) => o.name).filter((n, i, all) => all.indexOf(n) === i && !findPantryItem(stock, n));
   const record = await undoRepo.create({ ...undo, createdAt: now.toISOString(), by: input.paidBy });
-  return { ok: true, count: ticked.length, undoId: record.id, bought };
+  return { ok: true, count: ticked.length, undoId: record.id, bought, names: ticked.map((l) => l.name) };
 }
 
 /** "לשמור במלאי?" after shopping: the bought one-offs become pantry items (stocked: 1). Names already in the pantry are skipped. Returns how many were saved. */
