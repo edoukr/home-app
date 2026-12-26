@@ -17,7 +17,7 @@ test.afterEach(async ({ page }) => {
 test("pick starter basics: nothing ticked, add the ticked, they show in the pantry and on the shopping list", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory/starter");
-  await expect(page.getByRole("heading", { name: "התחילו עם מוצרי בסיס" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "מוצרי בסיס", exact: true })).toBeVisible();
   await expect(page.locator(".room-header p")).toHaveCount(0);
 
   // Nothing is pre-ticked, so the button is off.
