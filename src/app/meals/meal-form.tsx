@@ -58,7 +58,7 @@ export function MealForm({
             name="date"
             value={date}
             onChange={(ev) => setDate(ev.target.value)}
-            inputMode="numeric"
+            inputMode="decimal"
             placeholder="11/12/2026"
             autoComplete="off"
             aria-invalid={!!e.date}

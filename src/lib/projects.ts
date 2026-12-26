@@ -2,7 +2,7 @@ import type { Change } from "@/lib/audit";
 import { buyLabel, costLabel, logProject, logProjectSave, projectSnapshot, taskLabel } from "@/lib/audit-projects";
 import type { Db } from "@/lib/db";
 import { formatShekel } from "@/lib/expense-month";
-import { dateText, formatDate } from "@/lib/dates";
+import { dateText, formatDate, parseTypedDate } from "@/lib/dates";
 import {
   addExpense,
   deleteExpense,
@@ -186,10 +186,7 @@ export function validateProject(input: ProjectInput): ProjectValidation {
 
 /** "03/12/2026" (or "3.12.2026", "3-12-2026") to "2026-12-03". undefined when not a real date. */
 export function parseDisplayDate(raw: string): string | undefined {
-  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw.trim());
-  if (!m) return undefined;
-  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return isValidDate(iso) ? iso : undefined;
+  return parseTypedDate(raw) || undefined;
 }
 
 export type CostInput = { text?: string; amount?: string };

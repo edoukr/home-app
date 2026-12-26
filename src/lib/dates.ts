@@ -63,12 +63,42 @@ export function dayWhen(date: string, today: string): string {
   return `${shortWeekday(date)} ${d}/${m}${y === today.slice(0, 4) ? "" : `/${y}`}`;
 }
 
-/** "יום שישי" for text typed as 11/12/2026 (or 11.12.26). "" when it is not a real date. */
+/** "יום שישי" for text typed as 11/12/2026 (or 11.12.26, 11122026). "" when it is not a real date. */
 export function weekdayHint(text: string): string {
-  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(text);
-  if (!m) return "";
-  const year = m[3].length === 2 ? `20${m[3]}` : m[3];
-  const iso = `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  if (new Date(utc(iso)).toISOString().slice(0, 10) !== iso) return "";
-  return `יום ${weekdayName(iso)}`;
+  const iso = parseTypedDate(text);
+  return iso ? `יום ${weekdayName(iso)}` : "";
+}
+
+/**
+ * The day, month and year of typed date text, or null when it does not have a date's shape.
+ * Forms: 11/12/2026, 11.12.26, 11-12-2026, 11 12 2026 (day first), and digits alone for the
+ * iPhone keypad: 11122026 (DDMMYYYY), 111226 (DDMMYY), and 1112 (DDMM, the next 11/12 from
+ * `today`; only when `today` is given). Not checked for being a real date.
+ */
+export function typedDateParts(text: string, today?: string): [number, number, number] | null {
+  const t = text.trim();
+  const year2 = (y: string) => (y.length === 2 ? 2000 + Number(y) : Number(y));
+  const sep = /^(\d{1,2})[/.,\-\s]+(\d{1,2})[/.,\-\s]+(\d{4}|\d{2})$/.exec(t);
+  if (sep) return [Number(sep[1]), Number(sep[2]), year2(sep[3])];
+  const digits = /^(\d{2})(\d{2})(\d{4}|\d{2})?$/.exec(t);
+  if (!digits) return null;
+  const [day, month] = [Number(digits[1]), Number(digits[2])];
+  if (digits[3]) return [day, month, year2(digits[3])];
+  if (!today) return null;
+  const year = Number(today.slice(0, 4));
+  const past = isRealDate(year, month, day) && `${today.slice(0, 4)}-${digits[2]}-${digits[1]}` < today;
+  return [day, month, past ? year + 1 : year];
+}
+
+function isRealDate(y: number, m: number, d: number): boolean {
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** Typed date text (see typedDateParts) to YYYY-MM-DD. "" when it is not a real date. */
+export function parseTypedDate(text: string, today?: string): string {
+  const parts = typedDateParts(text, today);
+  if (!parts || !isRealDate(parts[2], parts[1], parts[0])) return "";
+  const [d, m, y] = parts;
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }

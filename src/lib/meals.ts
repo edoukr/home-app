@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/lib/db";
-import { dayWhen, formatDate, shiftDay } from "@/lib/dates";
+import { dayWhen, formatDate, parseTypedDate, shiftDay, typedDateParts } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
-import { isValidDate, todayIso } from "@/lib/expenses";
+import { todayIso } from "@/lib/expenses";
 import { chipLow, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, type Item } from "@/lib/inventory";
 import { convertQty, parseLine, qtyLabel, scaleLine, sumQty } from "@/lib/meal-amounts";
 import { formatAmount, round2, type Unit } from "@/lib/units";
@@ -66,13 +66,9 @@ export function normalizeName(name: string): string {
   );
 }
 
-/** "11/12/2026" (or "11.12.26", "11-12-2026") to YYYY-MM-DD. "" when it is not a real date. */
+/** "11/12/2026", "11.12.26", "11122026", "1112" to YYYY-MM-DD. "" when it is not a real date. */
 export function parseDateInput(text: string): string {
-  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(text);
-  if (!m) return "";
-  const year = m[3].length === 2 ? `20${m[3]}` : m[3];
-  const iso = `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return isValidDate(iso) ? iso : "";
+  return parseTypedDate(text, todayIso(new Date()));
 }
 
 /** "20:00", "8:30" or "2000" to HH:MM. "" when it is not a time. */
@@ -88,9 +84,9 @@ const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", 
 
 /** Why a typed date is wrong: "אין 31 בפברואר" when it has the date shape but does not exist, else the format example. */
 export function dateError(text: string): string {
-  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*$/.exec(text);
-  if (!m) return ERRORS.date;
-  const [day, month] = [Number(m[1]), Number(m[2])];
+  const parts = typedDateParts(text, todayIso(new Date()));
+  if (!parts) return ERRORS.date;
+  const [day, month] = parts;
   return month >= 1 && month <= 12 && day >= 1 ? `אין ${day} ב${MONTHS[month - 1]}` : "התאריך לא קיים";
 }
 

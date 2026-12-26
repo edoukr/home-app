@@ -1,7 +1,6 @@
-import { formatDate, shiftDay } from "@/lib/dates";
+import { formatDate, parseTypedDate, shiftDay } from "@/lib/dates";
 import type { Db, Doc } from "@/lib/db";
 import { clock, dayOf, META, pauseShift, type Chore, type Pause } from "@/lib/chores";
-import { parseDisplayDate } from "@/lib/projects";
 
 const PAUSE_ID = "pause";
 /** A pause is at most a year. */
@@ -25,8 +24,8 @@ export const PAUSE_ERRORS = {
 /** Both days typed as DD/MM/YYYY. A start in the past starts today. */
 export function validatePause(input: { from?: string; to?: string }, today: string): PauseResult {
   const errors: PauseErrors = {};
-  const from = parseDisplayDate(input.from ?? "");
-  const to = parseDisplayDate(input.to ?? "");
+  const from = parseTypedDate(input.from ?? "", today);
+  const to = parseTypedDate(input.to ?? "", today);
   if (!from) errors.from = PAUSE_ERRORS.from;
   if (!to) errors.to = PAUSE_ERRORS.to;
   if (!from || !to) return { ok: false, errors };
