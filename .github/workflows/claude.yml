@@ -1,6 +1,7 @@
 # Dev agent. Triggers:
 #  - label an issue `agent:build`  -> implements it and opens a PR (auto-merge on)
 #  - workflow_dispatch with an issue number (the build queue) -> same
+#  - workflow_dispatch with a PR number (the build queue, once per red PR) -> fixes its failed checks
 #  - comment `@claude ...` on an issue or PR -> does what you ask
 name: claude-dev
 
@@ -15,11 +16,15 @@ on:
     inputs:
       issue:
         description: Issue number to build
-        required: true
+        required: false
+        type: number
+      pr:
+        description: Red PR to fix (its checks failed)
+        required: false
         type: number
 
 concurrency:
-  group: claude-dev-${{ github.event.issue.number || github.event.pull_request.number || inputs.issue }}
+  group: claude-dev-${{ github.event.issue.number || github.event.pull_request.number || inputs.issue || inputs.pr }}
   cancel-in-progress: false
 
 jobs:
@@ -61,8 +66,8 @@ jobs:
           allowed_bots: "claude[bot],github-actions[bot]"
           track_progress: ${{ github.event_name != 'workflow_dispatch' }}
           # Quoted: a bare ` #` would start a YAML comment.
-          prompt: "${{ github.event_name == 'workflow_dispatch' && format('Build issue #{0} (gh issue view {0} --comments; comments from the owner are part of the ask). Follow your dev instructions end to end.', inputs.issue) || '' }}"
+          prompt: "${{ github.event_name == 'workflow_dispatch' && (inputs.pr && format('PR #{0} is yours and its checks failed. Check it out (gh pr checkout {0}), merge origin/main into it, read why each failed check failed (gh pr checks {0}; gh run view RUN_ID --log-failed; the reviewer comment on the PR), fix the cause and push to the same branch. A failing test your change did not touch is still yours to fix (CLAUDE.md). Do not open a new PR. Follow your dev instructions end to end.', inputs.pr) || format('Build issue #{0} (gh issue view {0} --comments; comments from the owner are part of the ask). Follow your dev instructions end to end.', inputs.issue)) || '' }}"
           claude_args: >-
             --agent dev
             --max-turns 250
-            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git:*),Bash(gh pr:*),Bash(gh issue:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(rm:*),Bash(mv:*)"
+            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git:*),Bash(gh pr:*),Bash(gh issue:*),Bash(gh run view:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(rm:*),Bash(mv:*)"
