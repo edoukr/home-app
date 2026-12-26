@@ -27,11 +27,12 @@ export type ItemValues = {
   note: string;
 };
 
-export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "", lastPlace = null, oneOff = "" }: { /** The list line this item replaces. */ oneOff?: string; places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string; /** Place of the last item added. */ lastPlace?: string | null }) {
+export function ItemForm({ places, categories, units, countedUnits, initial, id, from, stores, defaults, oldStore = "", lastPlace = null, oneOff = "", added = "" }: { /** Name of the item just added: shown until the next save or a new name. */ added?: string; /** The list line this item replaces. */ oneOff?: string; places: readonly string[]; categories: readonly string[]; units: readonly string[]; countedUnits: readonly string[]; initial: ItemValues; id?: string; from?: string | null; stores: readonly { id: string; name: string }[]; /** Category -> name of its default store. */ defaults: Record<string, string>; /** Old free-text store that matches no store. */ oldStore?: string; /** Place of the last item added. */ lastPlace?: string | null }) {
   const [state, action, pending] = useActionState<ItemFormState, FormData>(saveItem, {});
   useSaveExit(state.done);
   const v = state.values ?? initial;
   const { e, onChange: clearOnChange, edited } = useFieldErrors(state, state.errors);
+  const [addedGone, setAddedGone] = useState(false);
   const [category, setCategory] = useState(v.category || "אחר");
   const [catOpen, setCatOpen] = useState(false);
   // Adding: follow the name until the user picks a category by hand.
@@ -56,6 +57,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   // the chips back to their first render while the state still held the pick (#1022).
   const submit = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
+    setAddedGone(true);
     const data = new FormData(ev.currentTarget, (ev.nativeEvent as SubmitEvent).submitter);
     startTransition(() => action(data));
   };
@@ -63,6 +65,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
 
   return (
     <form onSubmit={submit} onChange={clearOnChange} noValidate className="expense-form">
+      {added && !addedGone && <p className="field-hint" role="status" data-testid="added">נוסף: {added}</p>}
       {!id && <OpenTimer />}
       {state.gone && (
         <div className="confirm" role="alert" data-testid="gone">
@@ -78,7 +81,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
 
       <label className="field">
         <span>שם</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} onChange={(ev) => guess(ev.target.value)} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required aria-invalid={!!e.name} onChange={(ev) => { setAddedGone(true); guess(ev.target.value); }} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
         {state.duplicate && !edited("name") && (
           <small className="field-error" role="alert" data-testid="duplicate">
