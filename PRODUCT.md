@@ -336,6 +336,8 @@ Nothing changes on screen; ticking and "בטל" are faster and read less. Old lo
   item off holds until its amount changes), edit, copy to a new item, delete.
 - קניתי starts from what is on the list with the missing amount; people change it to what they bought.
   Filling it from a receipt photo or a receipt email is a later proposal.
+  Meal lines on the list that are pantry items count as on the list: they start ticked in קניתי, and saving takes
+  them off the list, like "סיימנו קניות" (bug #1616, 2026-12-26). "ביטול" brings them back.
 - מה יש rows: the name, the amount chip and "⋯". No small line under the name.
 - Top of the מלאי tab: only the mode switch (one segmented control). No "נגמר" tiles and no "n לקנות"
   line (the קניות tab has it). "לפי קטגוריה / לפי חנות", stores and the starter list are in "⋯".
