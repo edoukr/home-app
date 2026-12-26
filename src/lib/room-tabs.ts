@@ -68,3 +68,13 @@ export function tabAt(path: string): { room: RoomKey; tab: string } | null {
   }
   return null;
 }
+
+/**
+ * True when leaving tab page `pathname` for `target` stays in the same room (budget form "ביטול" to the month).
+ * Tabs replace each other, so this leaves by replace too: no extra history step for back to loop through.
+ */
+export function leavesTabByReplace(pathname: string, target: string): boolean {
+  const here = tabAt(pathname);
+  const there = tabAt(target);
+  return here !== null && there !== null && here.room === there.room;
+}
