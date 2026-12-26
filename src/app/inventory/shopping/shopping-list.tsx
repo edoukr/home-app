@@ -13,6 +13,7 @@ import {
   lineCount,
   lineLabel,
   lineSub,
+  NAME_MAX,
   showStoreHeadings,
   suggestNames,
   toggleLine,
@@ -108,7 +109,11 @@ function AddBox({ suggestions, status, onResult, onFocusChange }: { suggestions:
       )}
       <input
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value);
+          setError("");
+        }}
+        maxLength={NAME_MAX}
         placeholder="מה להוסיף לרשימה?"
         aria-label="הוספה לרשימה"
         aria-invalid={!!error}
