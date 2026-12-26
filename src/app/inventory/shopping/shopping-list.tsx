@@ -9,6 +9,8 @@ import {
   ERRORS,
   countText,
   finishSummary,
+  finishToastText,
+  sectionLines,
   goneLineText,
   lineCount,
   lineLabel,
@@ -38,7 +40,7 @@ function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
 }
 
 /** The sheet of one store: how many go back to stock, what we paid. */
-function FinishSheet({ section, onDone, onCancel, onSettled }: { section: Section; onDone: (undoId: string, bought: string[]) => void; onCancel: () => void; onSettled: (message: string) => void }) {
+function FinishSheet({ section, onDone, onCancel, onSettled }: { section: Section; onDone: (undoId: string, bought: string[], text: string) => void; onCancel: () => void; onSettled: (message: string) => void }) {
   const [error, setError] = useState("");
   const [amount, setAmount] = useState("");
   const [pending, startTransition] = useTransition();
@@ -47,10 +49,12 @@ function FinishSheet({ section, onDone, onCancel, onSettled }: { section: Sectio
   useEffect(() => {
     router.refresh();
   }, [router]);
+  // What the sheet promised when it was open; the server may have saved something else.
+  const shownNames = sectionLines(section).filter((l) => l.checked).map((l) => l.name);
   function submit() {
     startTransition(async () => {
       const result = await finishAction(section.storeId, amount);
-      if (result.ok) onDone(result.undoId, result.bought);
+      if (result.ok) onDone(result.undoId, result.bought, finishToastText(shownNames, result.names));
       else {
         // The other phone saved this trip: the sheet goes away with the refresh, so the message goes to the toast.
         if (result.error === ERRORS.nothing) onSettled(result.error);
@@ -163,6 +167,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   const [saving, startTransition] = useTransition();
   const [openStore, setOpenStore] = useState<string | null>(null);
   const [undo, setUndo] = useState<string | null>(null);
+  const [undoText, setUndoText] = useState("הקנייה נשמרה");
   const [offer, setOffer] = useState<string[]>([]);
   const [status, setStatus] = useState("");
   const [adding, setAdding] = useState(false);
@@ -296,7 +301,8 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
                     setOpenStore(null);
                     setGone(message);
                   }}
-                  onDone={(u, bought) => {
+                  onDone={(u, bought, text) => {
+                    setUndoText(text);
                     setOpenStore(null);
                     setUndo(u);
                     setOffer(bought);
@@ -328,7 +334,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
       )}
       {undo && (
         <div className="toast" role="status">
-          <span>הקנייה נשמרה</span>
+          <span>{undoText}</span>
           <button
             type="button"
             className="toast-btn"
