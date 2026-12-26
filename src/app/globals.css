@@ -1474,6 +1474,8 @@ details.sync-details > summary { flex-wrap: wrap; }
 .meal-date input[type="date"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
 .meal-ing-row > :first-child { min-inline-size: 0; }
 .meal-ing-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; border-bottom: 1.5px solid var(--ink-soft); }
+.meal-task-row { min-block-size: 64px; padding-block: 8px; }
+.meal-task-row .chore-done { inline-size: 44px; block-size: 44px; }
 
 .audit-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .audit-filters select, .audit-filters input[type="search"] {

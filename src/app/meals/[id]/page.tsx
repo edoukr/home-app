@@ -41,7 +41,7 @@ function TaskSection({
       {tasks.length > 0 && (
         <ul className="inv-list" data-testid={`tasks-${group}`}>
           {tasks.map((t) => (
-            <li key={t.id} className="meal-ing-row">
+            <li key={t.id} className="meal-ing-row meal-task-row">
               <TaskTick mealId={id} taskId={t.id} name={t.name} done={t.done} />
               <span className="meal-info">
                 <span className="meal-name">{t.name}</span>
