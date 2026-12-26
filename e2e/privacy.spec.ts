@@ -9,4 +9,7 @@ test("privacy page lists every kind of data that leaves the phone", async ({ pag
   await expect(main).toContainText("צילומי פרויקטים");
   await expect(main).toContainText("התראות");
   await expect(main).toContainText("Gemini");
+  await expect(main).toContainText("צילום קבלה יחד עם רשומת הקבלה");
+  await expect(main).toContainText("נתק את Claude");
+  await expect(main).not.toContainText("צילום קבלה לא נשמר");
 });
