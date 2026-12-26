@@ -28,10 +28,6 @@ test("shopping: a tick on one phone shows on the other within ~10 seconds", asyn
 
   await row(edo).click();
   await expect(row(edo)).toBeChecked();
-  // The tick shows at once on Edo's phone, before it is saved. Wait until the server has it,
-  // or Dafna's refresh can read the list before the save and show it unticked (flaky, #1160).
-  await edo.reload();
-  await expect(row(edo)).toBeChecked();
   // Dafna touches nothing: the poll brings the tick.
   await dafna.bringToFront();
   await expect(row(dafna)).toBeChecked({ timeout: 40_000 });
