@@ -394,7 +394,8 @@ async function main() {
     console.log(`retry: PR ${retry.number}`);
     if (!dry) {
       // Label first: if the dispatch fails, the PR is not retried again and again.
-      gh("pr", "edit", String(retry.number), "--add-label", "retried");
+      // Through the issues API: `issues: write` covers PR labels, so the queue needs no PR write access.
+      gh("api", "-X", "POST", `repos/{owner}/{repo}/issues/${retry.number}/labels`, "-f", "labels[]=retried");
       gh("workflow", "run", "claude.yml", "-f", `pr=${retry.number}`);
     }
     return;
