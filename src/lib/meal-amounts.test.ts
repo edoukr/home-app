@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buyLabel, convertQty, lineText, parseLine, qtyLabel, scaleLine, scalePreview, scaleQty, sumQty } from "./meal-amounts";
+import { buyLabel, convertQty, lineText, parseLine, qtyLabel, scaleLine, scalePreview, scaleQty, scalePreviewByDish, sumQty } from "./meal-amounts";
 
 describe("parseLine", () => {
   it("a line without an amount is just a name", () => {
@@ -156,6 +156,23 @@ describe("scaling", () => {
       { name: "עגבניות", from: "1 ק״ג", to: "1.3 ק״ג" },
     ]);
     expect(scalePreview(["מלפפון"], 6, 8)).toEqual([]);
+  });
+  it("scalePreviewByDish groups by dish and drops dishes without amounts", () => {
+    expect(
+      scalePreviewByDish(
+        [
+          { name: "שקשוקה", ingredients: ["6 ביצים"] },
+          { name: "סלט", ingredients: ["מלפפון"] },
+          { name: "עוגה", ingredients: ["ביצים 3"] },
+        ],
+        6,
+        8,
+      ),
+    ).toEqual([
+      { dish: "שקשוקה", changes: [{ name: "ביצים", from: "6", to: "8" }] },
+      { dish: "עוגה", changes: [{ name: "ביצים", from: "3", to: "4" }] },
+    ]);
+    expect(scalePreviewByDish([], 6, 8)).toEqual([]);
   });
 });
 

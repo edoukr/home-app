@@ -198,6 +198,10 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await expect(ask).toContainText("לעדכן כמויות ל-8 אנשים?");
   await expect(ask).toContainText("4 ← 6");
   await expect(ask).toContainText("1 ק״ג ← 1.3 ק״ג");
+  // Rows sit under their dish, so the two egg lines are told apart.
+  await expect(ask.getByRole("group", { name: "שקשוקה" })).toContainText("4 ← 6");
+  await expect(ask.getByRole("group", { name: "עוגת שוקולד" })).toContainText("2 ← 3");
+  await shot(page, "meal-scale-by-dish");
   await ask.getByRole("button", { name: "להשאיר" }).click();
   await expect(page.getByText(/8 אנשים/)).toBeVisible();
   await expect(page.getByTestId("dishes")).toContainText("4 ביצים");
