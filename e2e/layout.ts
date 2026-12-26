@@ -105,11 +105,33 @@ async function collect(page: Page): Promise<LayoutSnapshot> {
       });
     }
 
+    // What makes the page scroll sideways: elements past a side of the viewport, unless an
+    // ancestor clips or scrolls them. Keep the innermost ones, the actual culprits.
+    const wide: NonNullable<LayoutSnapshot["wide"]> = [];
+    if (document.documentElement.scrollWidth > vw) {
+      const sticksOut = (el: Element): boolean => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0 || (r.right <= vw + 0.5 && r.left >= -0.5)) return false;
+        for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+          if (getComputedStyle(n).overflowX !== "visible") return false;
+        }
+        return true;
+      };
+      const out = [...document.body.querySelectorAll("*")].filter((el) => !hidden(el) && sticksOut(el));
+      const outSet = new Set(out);
+      for (const el of out) {
+        if ([...el.querySelectorAll("*")].some((c) => outSet.has(c))) continue;
+        const r = el.getBoundingClientRect();
+        wide.push({ selector: selectorOf(el), text: (el.textContent ?? "").trim(), left: r.left, right: r.right });
+      }
+    }
+
     return {
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
       boxes,
       clipped,
+      wide,
     };
   });
 }

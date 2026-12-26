@@ -144,10 +144,13 @@ test("meals say 'tomorrow', the form shows the weekday, and home shows the next 
 
 test("amounts: compare with the pantry, put the missing amount on the list, scale with guests", async ({ page }) => {
   await signIn(page);
+  // Own pantry item (letters only: a number in the name would be read as an amount).
+  const tag = String(Date.now()).slice(-5).split("").map((d) => "אבגדהוזחטי"[Number(d)]).join("");
+  const eggs = `ביצים ${tag}`;
 
   // One egg at home.
   await page.goto("/inventory/new");
-  await page.getByLabel("שם").fill("ביצים");
+  await page.getByLabel("שם").fill(eggs);
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
@@ -173,10 +176,10 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
     await page.getByRole("button", { name: "הוספה", exact: true }).click();
     await expect(page.getByTestId("dishes").getByRole("heading", { name })).toBeVisible();
   };
-  await addDish("שקשוקה", "4 ביצים, 1 ק״ג עגבניות, מלפפון");
-  await addDish("עוגת שוקולד", "2 ביצים");
-  await expect(page.getByTestId("pantry-ביצים")).toContainText("צריך 6 · יש 1");
-  await expect(page.getByRole("checkbox", { name: "ביצים", exact: true })).toBeChecked();
+  await addDish("שקשוקה", `4 ${eggs}, 1 ק״ג עגבניות, מלפפון`);
+  await addDish("עוגת שוקולד", `2 ${eggs}`);
+  await expect(page.getByTestId(`pantry-${eggs}`)).toContainText("צריך 6 · יש 1");
+  await expect(page.getByRole("checkbox", { name: eggs, exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "עגבניות", exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "מלפפון", exact: true })).toBeChecked();
   await shot(page, "meal-amounts");
@@ -184,7 +187,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   // The list line has the missing amount and the meal, after the confirm.
   await page.getByRole("button", { name: "הוספה לרשימה (3)" }).click();
   await page.getByRole("link", { name: /ברשימה/ }).click();
-  await expect(page.getByText("ביצים ×5")).toBeVisible();
+  await expect(page.getByText(`${eggs} ×5`)).toBeVisible();
   await expect(page.getByText("עגבניות 1 ק״ג")).toBeVisible();
 
   // Guests 6 -> 8: ask once. "להשאיר" keeps the amounts.
@@ -200,7 +203,7 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await expect(ask).toContainText("1 ק״ג ← 1.3 ק״ג");
   await ask.getByRole("button", { name: "להשאיר" }).click();
   await expect(page.getByText(/8 אנשים/)).toBeVisible();
-  await expect(page.getByTestId("dishes")).toContainText("4 ביצים");
+  await expect(page.getByTestId("dishes")).toContainText(`4 ${eggs}`);
 
   // Back to 6: ask again, this time update.
   await page.getByRole("link", { name: "עריכה ←" }).click();
@@ -208,14 +211,14 @@ test("amounts: compare with the pantry, put the missing amount on the list, scal
   await page.getByRole("button", { name: "פחות אנשים" }).click();
   await page.getByTestId("scale-ask").getByRole("button", { name: "לעדכן", exact: true }).click();
   await expect(page.getByText(/6 אנשים/)).toBeVisible();
-  await expect(page.getByTestId("dishes")).toContainText("3 ביצים");
+  await expect(page.getByTestId("dishes")).toContainText(`3 ${eggs}`);
   await expect(page.getByTestId("dishes")).toContainText("0.8 ק״ג עגבניות");
 
   // Clean up.
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
   await expect(page).toHaveURL(/\/meals(\?|$)/);
   await page.goto("/inventory");
-  await page.getByRole("link", { name: "ביצים", exact: true }).first().click();
+  await page.getByRole("link", { name: eggs, exact: true }).first().click();
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await expect(page.getByTestId("delete-toast")).toBeVisible();
 });

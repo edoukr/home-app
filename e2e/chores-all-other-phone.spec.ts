@@ -39,9 +39,10 @@ test("chores: a tick after the other phone added a chore keeps the toast and the
   await row.getByRole("button", { name: /סימון כבוצע/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "✓" }).getByRole("button", { name: "בטל" })).toBeVisible();
   await expect(row).toHaveAttribute("data-done", "true");
-  // Same rows in the same order (a new one goes at the end of its group).
-  const after = (await rowIds(page)).filter((id) => before.includes(id));
-  expect(after).toEqual(before);
+  // Same rows in the same order (a new one goes at the end of its group). Other specs share the
+  // seeded chores and may move one out of this list meanwhile: compare the rows both lists have.
+  const now = await rowIds(page);
+  expect(now.filter((id) => before.includes(id))).toEqual(before.filter((id) => now.includes(id)));
 
   // Clean up: other specs count chores.
   await removeChore(page, name);

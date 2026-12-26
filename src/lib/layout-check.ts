@@ -29,11 +29,22 @@ export type ClipItem = {
   ellipsis: boolean;
 };
 
+/** An element that reaches past the viewport's side, so the page scrolls sideways. */
+export type WideItem = {
+  selector: string;
+  text: string;
+  /** Viewport x of the element's left and right edges. */
+  left: number;
+  right: number;
+};
+
 export type LayoutSnapshot = {
   scrollWidth: number;
   clientWidth: number;
   boxes: LayoutBox[];
   clipped: ClipItem[];
+  /** The innermost elements that stick out past a side of the viewport. */
+  wide?: WideItem[];
 };
 
 /** Overlaps thinner than this (px) are rounding noise or borders touching. */
@@ -69,10 +80,16 @@ export function findOverlaps(boxes: LayoutBox[]): string[] {
   return problems;
 }
 
-export function findSidewaysScroll(s: Pick<LayoutSnapshot, "scrollWidth" | "clientWidth">): string[] {
-  return s.scrollWidth > s.clientWidth
-    ? [`sideways scroll: page is ${s.scrollWidth}px wide in a ${s.clientWidth}px viewport`]
-    : [];
+/** Most elements named in a sideways-scroll message. */
+const WIDE_SHOWN = 3;
+
+export function findSidewaysScroll(s: Pick<LayoutSnapshot, "scrollWidth" | "clientWidth" | "wide">): string[] {
+  if (s.scrollWidth <= s.clientWidth) return [];
+  const culprits = (s.wide ?? [])
+    .slice(0, WIDE_SHOWN)
+    .map((w) => `${describe(w)} spans x ${Math.round(w.left)}..${Math.round(w.right)}`);
+  const why = culprits.length > 0 ? ` (sticks out: ${culprits.join("; ")})` : "";
+  return [`sideways scroll: page is ${s.scrollWidth}px wide in a ${s.clientWidth}px viewport${why}`];
 }
 
 export function findClipped(items: ClipItem[]): string[] {
