@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { hydrateOnGoto, pickCategory, shot, signIn, openAdd, uid, fillNeed } from "./helpers";
+import { hydrateOnGoto, pickCategory, shot, signIn, openAdd, uid, fillNeed, waitHydrated } from "./helpers";
 
 test.beforeEach(({ page }) => hydrateOnGoto(page));
 
@@ -167,13 +167,17 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // Reload keeps the same 3 done cards.
   await page.reload();
+  await waitHydrated(page);
   await expect(cards).toHaveCount(3);
   await expect(page.getByTestId("day-log")).toHaveCount(0);
 
   // A checked chore can be unticked later (after the toast is gone), and it stays unticked.
   await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
   await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
+  // Let the save finish before reloading, or the reload can cancel it.
+  await page.waitForLoadState("networkidle");
   await page.reload();
+  await waitHydrated(page);
   await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" }).click();
   await expect(page.getByRole("button", { name: "סימון כבוצע: ניגוב משטחים" })).toHaveAttribute("aria-pressed", "true");
