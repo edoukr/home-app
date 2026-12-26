@@ -18,6 +18,8 @@ export function InboxList({ days, payers, knownCount }: { days: (Omit<InboxDay, 
   const [pending, startTransition] = useTransition();
   const forms = useRef(new Map<string, HTMLFormElement>());
   const ids = days.flatMap((d) => d.rows.map((r) => r.id));
+  // Two buttons only when some rows are known and some are not; otherwise they do the same.
+  const someKnown = knownCount > 0 && knownCount < ids.length;
   // A row approved or ignored on its own leaves the inbox, and the pick with it.
   const chosen = ids.filter((id) => picked.has(id));
   const allPicked = chosen.length === ids.length;
@@ -116,14 +118,14 @@ export function InboxList({ days, payers, knownCount }: { days: (Omit<InboxDay, 
         </div>
       ) : (
         <div className="shop-finish" data-testid="inbox-actions">
-          {knownCount > 0 && (
+          {someKnown && (
             <form action={approveAllAction}>
               <button type="submit" className="button button-quiet">אישור הכול ({ids.length})</button>
             </form>
           )}
-          <form action={knownCount > 0 ? approveKnownAction : approveAllAction}>
+          <form action={someKnown ? approveKnownAction : approveAllAction}>
             <button type="submit" className="button">
-              {knownCount > 0 ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${ids.length})`}
+              {someKnown ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${ids.length})`}
             </button>
           </form>
         </div>
