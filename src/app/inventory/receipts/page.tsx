@@ -18,9 +18,7 @@ export default async function ReceiptsPage(props: PageProps<"/inventory/receipts
       </header>
       {days.length === 0 ? (
         <div className="empty" data-testid="receipts-empty">
-          <strong>עוד אין קבלות</strong>
-          קבלה שמצלמים במסך הבית, או שמגיעה במייל, תופיע כאן עם מה שהיא עדכנה.
-        </div>
+          <strong>עוד אין קבלות</strong>        </div>
       ) : (
         <div data-testid="receipts">
           {days.map((day) => (

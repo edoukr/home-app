@@ -22,7 +22,7 @@ async function addLowItem(page: Page, name: string, store: string) {
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
   await fillNeed(page, "1");
-  await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: store }).check();
+  await page.getByRole("group", { name: "איפה קונים" }).getByRole("radio", { name: store }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 }

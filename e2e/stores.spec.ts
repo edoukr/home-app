@@ -132,7 +132,7 @@ test("stores: item gets the category default, can override it, falls back when t
     // Override with the other store.
     await page.goto("/inventory");
     await page.getByRole("link", { name: item, exact: true }).first().click();
-    await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: a }).check();
+    await page.getByRole("group", { name: "איפה קונים" }).getByRole("radio", { name: a }).check();
     await expect(page.getByText("ברירת מחדל לפי קטגוריה")).toHaveCount(0);
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/inventory$/);
