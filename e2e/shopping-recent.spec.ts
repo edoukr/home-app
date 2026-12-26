@@ -92,4 +92,12 @@ test("shopping: the add box says what happened", async ({ page }) => {
 
   // The message goes away by itself.
   await expect(status).toHaveCount(0, { timeout: 6000 });
+
+  // In the cart: typing it again keeps the tick and says so.
+  await line(page, name).click();
+  await expect(line(page, name)).toBeChecked();
+  await box.fill(name);
+  await box.press("Enter");
+  await expect(status).toHaveText(`${name} כבר בעגלה`);
+  await expect(line(page, name)).toBeChecked();
 });

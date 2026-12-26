@@ -322,11 +322,12 @@ export function goneLineText(line: Pick<Line, "key" | "name">): string {
   return line.key.startsWith("i:") ? `${line.name} נמחק מהמלאי בינתיים` : `${line.name} כבר לא ברשימה`;
 }
 
-/** `already`: it was on the list and not ticked, so nothing changed. `store`: where it will be bought. */
-export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string; already: boolean; store: string } | { ok: false; error: string };
+/** `already`: it was on the list (ticked or not), so nothing changed. `inCart`: it was ticked. `store`: where it will be bought. */
+export type AddResult = { ok: true; kind: "pantry" | "oneoff"; name: string; already: boolean; store: string; inCart?: boolean } | { ok: false; error: string };
 
 /** What to tell the user after an add: "נוסף: חלב · שופרסל" or "חלב כבר ברשימה". */
 export function addStatusText(result: Extract<AddResult, { ok: true }>): string {
+  if (result.already && result.inCart) return `${result.name} כבר בעגלה`;
   return result.already ? `${result.name} כבר ברשימה` : `נוסף: ${result.name} · ${result.store}`;
 }
 
@@ -348,19 +349,16 @@ export async function addToShopping(db: Db, name: string, addedBy: string, now: 
   const match = findPantryItem(await listItems(db), clean);
   if (match) {
     const store = effectiveStore(match, await listStores(db))?.name ?? NO_STORE_TITLE;
-    if (needsBuying(match) && !match.checked) return { ok: true, kind: "pantry", name: match.name, already: true, store };
+    if (needsBuying(match)) return { ok: true, kind: "pantry", name: match.name, already: true, store, ...(match.checked ? { inCart: true } : {}) };
     await db.repo<Item>(INVENTORY).mutate(match.id, () => ({ needNow: true, addedBy, checked: false }));
     await log(db, actor, "list", itemEntity(match), [], now);
     return { ok: true, kind: "pantry", name: match.name, already: false, store };
   }
   const repo = db.repo<OneOff>(ONE_OFFS);
   const existing = (await repo.list()).find((o) => !o.mealId && sameName(o.name, clean));
-  if (existing && !existing.checked) return { ok: true, kind: "oneoff", name: clean, already: true, store: NO_STORE_TITLE };
-  if (existing) await repo.update(existing.id, { checked: false });
-  else {
-    const created = await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
-    await log(db, actor, "list", itemEntity(created), [], now);
-  }
+  if (existing) return { ok: true, kind: "oneoff", name: clean, already: true, store: NO_STORE_TITLE, ...(existing.checked ? { inCart: true } : {}) };
+  const created = await repo.create({ name: clean, checked: false, addedBy, createdAt: now.toISOString() });
+  await log(db, actor, "list", itemEntity(created), [], now);
   return { ok: true, kind: "oneoff", name: clean, already: false, store: NO_STORE_TITLE };
 }
 
