@@ -1059,6 +1059,37 @@ async function removeTickExpense(db: Db, expenseId: string, actor: string): Prom
   if (isTickExpense(await getExpense(db, expenseId))) await deleteExpense(db, expenseId, actor);
 }
 
+const itemsOfExpense = (db: Db, expenseId: string) => items(db).list({ where: [{ field: "expenseId", op: "==", value: expenseId }] });
+
+/** An expense edited in משרד: the project item it was logged from takes the new amount (one purchase, one amount). */
+export async function syncItemsToExpense(db: Db, expense: Pick<Expense, "id" | "amount">, now: Date = new Date()): Promise<void> {
+  for (const item of await itemsOfExpense(db, expense.id)) {
+    if (!item.done || item.price === expense.amount) continue;
+    await items(db).update(item.id, { price: expense.amount });
+    await touchProject(db, item.projectId, now);
+  }
+}
+
+/** An expense deleted in משרד: its project item goes back to unticked. It keeps the link, so an undo can tick it again. */
+export async function untickItemsOfExpense(db: Db, expenseId: string, now: Date = new Date()): Promise<void> {
+  for (const item of await itemsOfExpense(db, expenseId)) {
+    if (!item.done) continue;
+    await items(db).update(item.id, { done: false });
+    await touchProject(db, item.projectId, now);
+  }
+}
+
+/** An expense brought back (undo): the item that was unticked by its delete is ticked again, at the expense's amount. */
+export async function retickItemsOfExpense(db: Db, expenseId: string, now: Date = new Date()): Promise<void> {
+  const expense = await getExpense(db, expenseId);
+  if (!expense) return;
+  for (const item of await itemsOfExpense(db, expenseId)) {
+    if (item.done) continue;
+    await items(db).update(item.id, { done: true, price: expense.amount });
+    await touchProject(db, item.projectId, now);
+  }
+}
+
 export type BuyResult = { ok: true } | { ok: false; error: string } | { notFound: true };
 
 /**

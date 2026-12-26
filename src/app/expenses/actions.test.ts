@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.fn();
 const deleteExpense = vi.fn();
+const untick = vi.fn();
 const redirect = vi.fn((url: string, type?: string) => {
   throw new Error(`REDIRECT:${url}:${type ?? "push"}`);
 });
@@ -20,6 +21,11 @@ vi.mock("@/lib/expense-flash", async (orig) => ({
   savedFlash: vi.fn(),
 }));
 vi.mock("@/lib/users", () => ({ allowedPayer: vi.fn(), loadOtherUsers: vi.fn(), resolvePayer: vi.fn() }));
+vi.mock("@/lib/projects", () => ({
+  untickItemsOfExpense: (...a: unknown[]) => untick(...a),
+  retickItemsOfExpense: vi.fn(),
+  syncItemsToExpense: vi.fn(),
+}));
 vi.mock("@/lib/expenses", () => ({ deleteExpense: (...a: unknown[]) => deleteExpense(...a) }));
 
 import { deleteExpenseAction } from "./actions";
@@ -47,6 +53,7 @@ describe("deleteExpenseAction", () => {
     await expect(deleteExpenseAction(form("e1"))).rejects.toThrow("REDIRECT:/expenses:replace");
     expect(deleteExpense).toHaveBeenCalledWith({}, "e1", "a@b.c");
     expect(setFlash).toHaveBeenCalledWith({ undo: { id: "e1" } });
+    expect(untick).toHaveBeenCalledWith({}, "e1");
   });
 
   it("shows the undo toast on the bills tab, not on a screen without a toast", async () => {
@@ -63,5 +70,6 @@ describe("deleteExpenseAction", () => {
     deleteExpense.mockResolvedValue(undefined);
     await expect(deleteExpenseAction(form("e1"))).rejects.toThrow("REDIRECT:/expenses:replace");
     expect(setFlash).not.toHaveBeenCalled();
+    expect(untick).not.toHaveBeenCalled();
   });
 });
