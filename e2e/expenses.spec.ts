@@ -260,25 +260,21 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await expect(page.getByTestId("budget-line")).toHaveText(/^בתקציב: .* מתוך ₪200 · נשארו .*(ימים|יום אחד|היום האחרון)/);
   await shot(page, "expenses-budget-line");
 
+  // Past months were not under this budget: no line, no "מתוך" rows.
   await page.goto(`/expenses?month=${y}-07`);
-  const groceries = page.locator(".cat-bars li", { hasText: "מכולת" });
+  await expect(page.getByTestId("budget-line")).toHaveCount(0);
+  await expect(page.locator(".cat-bars li", { hasText: "מכולת" })).not.toContainText("מתוך");
+  await expect(page.locator(".cat-bars li", { hasText: "רכב" })).not.toContainText("חריגה");
+  await shot(page, "past-month-no-budget");
+
+  // This month is under it. 150 on a 100 category is over, whatever else the shared data holds.
+  await addExpense(page, { amount: "150", category: "רכב" });
+  await page.goto("/expenses");
   const car = page.locator(".cat-bars li", { hasText: "רכב" });
-  await expect(groceries).toContainText("₪40 מתוך ₪100");
-  await expect(groceries).toHaveAttribute("data-over", "false");
-  await expect(car).toContainText("חריגה של ₪50");
+  await expect(car).toContainText("חריגה של");
   await expect(car).toHaveAttribute("data-over", "true");
   await expect(car.locator(".cat-fill")).toHaveAttribute("style", /width:\s*100%/);
-  await expect(groceries.locator(".cat-fill")).toHaveAttribute("style", /width:\s*40%/);
-  // ₪190 spent of ₪200
-  await expect(page.getByTestId("budget-line")).toHaveText("נשאר ₪10 מהתקציב");
-
-  await addExpense(page, { amount: "20", category: "מכולת", date: `${y}-07-07` });
-  await page.goto(`/expenses?month=${y}-07`);
-  await expect(page.getByTestId("budget-line")).toHaveText("חריגה של ₪10");
-  // Over budget is a rose wall, not a wavy underline.
-  const line = page.getByTestId("budget-line");
-  await expect(line).toHaveCSS("border-inline-start-width", "4px");
-  await expect(line).not.toHaveCSS("text-decoration-style", "wavy");
+  await expect(page.getByTestId("budget-line")).toBeVisible();
   await shot(page, "work-039-budget-saved-month");
 
   // The form shows what was saved.
@@ -291,7 +287,7 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   await page.getByLabel("רכב").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
-  await page.goto(`/expenses?month=${y}-07`);
+  await page.goto("/expenses");
   await expect(page.getByTestId("budget-line")).toHaveCount(0);
 });
 
@@ -367,9 +363,9 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 
-  // The budget shows on last month's screen.
+  // The budget starts this month: last month's screen has none.
   await page.goto(`/expenses?month=${monthsAgo(1).slice(0, 7)}`);
-  await expect(page.locator(".cat-bars li", { hasText: "בריאות" })).toContainText("₪120 מתוך ₪150");
+  await expect(page.locator(".cat-bars li", { hasText: "בריאות" })).not.toContainText("מתוך");
 
   // Saved budgets are not overwritten by averages. Clear them all for other tests
   // (other categories were filled from the data other tests added).

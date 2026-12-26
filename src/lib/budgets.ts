@@ -1,12 +1,15 @@
 import { logBudgets } from "@/lib/audit-settings";
 import type { Db, Doc } from "@/lib/db";
 import { formatShekel, monthOf, shiftMonth } from "@/lib/expense-month";
-import { CATEGORIES, isCategory, isTooBigAmount, parseAmountToAgorot, type Expense } from "@/lib/expenses";
+import { CATEGORIES, isCategory, isTooBigAmount, parseAmountToAgorot, todayIso, type Expense } from "@/lib/expenses";
 
 /** Monthly budget per category, in agorot. A missing category has no budget. */
 export type Budgets = Partial<Record<string, number>>;
 
 export const BUDGET_DOC = "household";
+
+/** One document per month a save happened in (id YYYY-MM): the budgets in force from that month on. */
+export const BUDGET_VERSIONS = "budget-versions";
 
 /** Hidden form field prefix: the value each category had when the form opened. */
 export const LOADED_PREFIX = "loaded:";
@@ -34,14 +37,28 @@ export function validateBudgets(input: Record<string, string>): BudgetResult {
 
 type BudgetDoc = Doc & Record<string, unknown>;
 
-/** Read the household budgets. Ignores anything that is not a known category with a positive number. */
-export async function loadBudgets(db: Db): Promise<Budgets> {
-  const doc = await db.repo<BudgetDoc>("budgets").get(BUDGET_DOC);
+function cleanBudgets(doc: Record<string, unknown> | undefined): Budgets {
   const budgets: Budgets = {};
   for (const [key, value] of Object.entries(doc ?? {})) {
     if (isCategory(key) && typeof value === "number" && value > 0) budgets[key] = value;
   }
   return budgets;
+}
+
+/** Read the household budgets as they are now. Ignores anything that is not a known category with a positive number. */
+export async function loadBudgets(db: Db): Promise<Budgets> {
+  return cleanBudgets(await db.repo<BudgetDoc>("budgets").get(BUDGET_DOC));
+}
+
+/**
+ * The budgets in force in `month` (YYYY-MM): the latest saved version that starts in or before it.
+ * Months before the first budget have none. Budgets saved before versions existed count from `thisMonth`.
+ */
+export async function loadBudgetsForMonth(db: Db, month: string, thisMonth: string): Promise<Budgets> {
+  const versions = await db.repo<BudgetDoc>(BUDGET_VERSIONS).list();
+  if (versions.length === 0) return month >= thisMonth ? loadBudgets(db) : {};
+  const inForce = versions.filter((v) => v.id <= month).sort((a, b) => b.id.localeCompare(a.id))[0];
+  return cleanBudgets(inForce);
 }
 
 export type SaveBudgetsResult = { ok: true } | { ok: false; errors: Record<string, string> };
@@ -71,6 +88,7 @@ export async function saveBudgets(
     if (v !== undefined) value[c] = v;
   }
   await db.repo<BudgetDoc>("budgets").set(BUDGET_DOC, value);
+  await db.repo<BudgetDoc>(BUDGET_VERSIONS).set(monthOf(todayIso(now)), value);
   if (actor) await logBudgets(db, actor, before, value, now);
   return { ok: true };
 }

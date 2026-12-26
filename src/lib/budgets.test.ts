@@ -8,6 +8,7 @@ import {
   categoryStatus,
   fillFromAverage,
   loadBudgets,
+  loadBudgetsForMonth,
   saveBudgets,
   totalBudget,
   totalStatus,
@@ -177,5 +178,43 @@ describe("fillFromAverage", () => {
       { מכולת: "", רכב: "30", בית: "5" },
     );
     expect(next).toEqual({ מכולת: "150", רכב: "30", בית: "5" });
+  });
+});
+
+describe("loadBudgetsForMonth", () => {
+  const at = (iso: string) => new Date(`${iso}T09:00:00+02:00`);
+
+  it("has no budget before the first save, and old budgets count from this month", async () => {
+    const db = getDb();
+    expect(await loadBudgetsForMonth(db, "2026-12", "2026-12")).toEqual({});
+    await db.repo("budgets").set("household", { מכולת: 60000 });
+    expect(await loadBudgetsForMonth(db, "2026-12", "2026-12")).toEqual({ מכולת: 60000 });
+    expect(await loadBudgetsForMonth(db, "2026-11", "2026-12")).toEqual({});
+  });
+
+  it("judges each month by the version in force then", async () => {
+    const db = getDb();
+    await saveBudgets(db, { מכולת: "600" }, "", at("2026-10-05"));
+    await saveBudgets(db, { מכולת: "800" }, "", at("2026-12-02"));
+    expect(await loadBudgetsForMonth(db, "1999-01", "2026-12")).toEqual({});
+    expect(await loadBudgetsForMonth(db, "2026-09", "2026-12")).toEqual({});
+    expect(await loadBudgetsForMonth(db, "2026-10", "2026-12")).toEqual({ מכולת: 60000 });
+    expect(await loadBudgetsForMonth(db, "2026-11", "2026-12")).toEqual({ מכולת: 60000 });
+    expect(await loadBudgetsForMonth(db, "2026-12", "2026-12")).toEqual({ מכולת: 80000 });
+  });
+
+  it("a second save in the same month replaces that month's version", async () => {
+    const db = getDb();
+    await saveBudgets(db, { מכולת: "600" }, "", at("2026-12-02"));
+    await saveBudgets(db, { מכולת: "700" }, "", at("2026-12-20"));
+    expect(await loadBudgetsForMonth(db, "2026-12", "2026-12")).toEqual({ מכולת: 70000 });
+  });
+
+  it("clearing every budget means none from that month on", async () => {
+    const db = getDb();
+    await saveBudgets(db, { מכולת: "600" }, "", at("2026-10-05"));
+    await saveBudgets(db, { מכולת: "" }, "", at("2026-12-02"));
+    expect(await loadBudgetsForMonth(db, "2026-11", "2026-12")).toEqual({ מכולת: 60000 });
+    expect(await loadBudgetsForMonth(db, "2026-12", "2026-12")).toEqual({});
   });
 });

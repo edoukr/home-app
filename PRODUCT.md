@@ -120,6 +120,11 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   deck because the app already promises the tap): a toast "<name> נמחק בינתיים" with "להוסיף לרשימה" (adds a one-off
   shopping line). The row stays until the toast closes, then the list refreshes.
 
+## Budgets
+- **A month is judged by the budget in force in that month** (bug #1478, 2026-12-22, built without a deck because
+  the app already promises true numbers): each budget save is kept from the month it was made. Months before the
+  first budget show no budget line and no "מתוך" rows. Changing a budget never rewrites past months.
+
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.
