@@ -294,17 +294,27 @@ a.button:visited {
 /* ---------- Room page ---------- */
 
 .room-header {
-  margin: 12px -20px 24px;
-  padding: 40px 20px 22px;
+  box-sizing: border-box;
+  min-block-size: 72px;
+  margin: 0 -20px 20px;
+  padding-block: 10px;
+  padding-inline: 20px 72px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  column-gap: 12px;
   color: var(--on-paint);
   border-bottom: var(--outer-wall) solid var(--ink);
 }
+/* First thing on the page: flush with the top edge (cancels main's top padding). */
+main > .room-header:first-child { margin-block-start: -28px; }
 .room-header[data-paint="ochre"] { background: var(--ochre); }
 .room-header[data-paint="sage"] { background: var(--sage); }
 .room-header[data-paint="sky"] { background: var(--sky); }
 .room-header[data-paint="rose"] { background: var(--rose); }
 .room-header[data-paint="lilac"] { background: var(--lilac); }
-.room-header h1 { margin: 0; font-size: 2.4rem; line-height: 1.05; }
+.room-header h1 { margin: 0; font-size: 1.9rem; line-height: 1.1; }
 .room-header p { margin: 4px 0 0; opacity: 0.8; }
 
 .empty {
@@ -330,7 +340,8 @@ a.button:visited {
   font-family: var(--font-display), sans-serif;
   font-weight: 700;
 }
-.greeting, .login h1, .room-header h1 { font-size: 2.7rem; line-height: 1; }
+.greeting, .login h1 { font-size: 2.7rem; line-height: 1; }
+.room-header h1 { font-size: 1.9rem; line-height: 1.1; }
 /* Room titles scale with their room so long names (פרויקטים) always fit. */
 .room { container-type: inline-size; }
 .room-title { font-size: clamp(0.95rem, 16cqi, 1.5rem); line-height: 1.05; }
@@ -1964,7 +1975,7 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 /* ---------- Room band "⋯", bottom sheet, bottom action (#838) ---------- */
 .room-more {
   position: absolute;
-  inset-block-start: 12px;
+  inset-block-start: 14px;
   inset-inline-end: 12px;
   inline-size: 44px;
   block-size: 44px;
