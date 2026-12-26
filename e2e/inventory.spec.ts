@@ -938,7 +938,7 @@ test("more details stays open while fixing an error in it", async ({ page }) => 
   await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "אחר" }).check();
   await pickCategory(page, "אחר");
   await page.getByText("עוד פרטים").click();
-  const have = page.getByLabel("יש עכשיו", { exact: true });
+  const have = page.locator('input[name="amount"]');
   await have.fill("1.234");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("מספר בין 0");
