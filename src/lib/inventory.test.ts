@@ -714,7 +714,7 @@ describe("new item fields", () => {
   it("subText: place, on the list or what we need, days left", () => {
     expect(subText(item("1"), undefined)).toBe("מקרר · צריך\u00a01" + " יח׳");
     expect(subText(item("1", { amount: 0, want: 1 }), undefined)).toBe("מקרר · ברשימה · לקנות\u00a01" + " יח׳");
-    expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · צריך\u00a01 יח׳ · ייגמר בעוד ~2 ימים");
+    expect(subText(item("1", { amount: 2 }), 1)).toBe("מקרר · צריך\u00a01 יח׳ · ייגמר בעוד כ־2 ימים");
     expect(subText(item("1", { counted: false }), 1)).toBe("מקרר");
     expect(subText(item("1", { counted: false, state: "out" }), 1)).toBe("מקרר · ברשימה");
   });
