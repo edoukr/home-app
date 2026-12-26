@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDb } from "@/lib/db";
 import { addItem, CATEGORIES, isCategory, isPlace, listItems } from "@/lib/inventory";
+import { listUses } from "@/lib/inventory-usage";
 import { isUnit } from "@/lib/units";
 import { addStarterItems, starterInPantry, STARTER_IN_PANTRY, starterButtonText, starterGroups, starterPlace, starterResultText, starterStateText, STARTER_ITEMS } from "./starter-pantry";
 
@@ -44,6 +45,7 @@ describe("addStarterItems", () => {
     const milk = items.find((i) => i.name === "חלב")!;
     const eggs = items.find((i) => i.name === "ביצים")!;
     expect(eggs).toMatchObject({ counted: false, state: "out" });
+    expect(await listUses(db, eggs.id)).toEqual([]);
     expect(milk).toMatchObject({ counted: false, state: "have", place: "מקרר", category: "מוצרי חלב וביצים", addedBy: "דנה" });
   });
 
