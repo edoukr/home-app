@@ -1,7 +1,13 @@
 import { DEFAULT_UNIT, formatAmount, round2, type Unit } from "@/lib/units";
 
 /** An ingredient line split into an optional amount and the name: "1 ק״ג עגבניות", "שמן ליטר". */
-export type ParsedLine = { name: string; qty: number | null; unit: Unit };
+export type ParsedLine = {
+  name: string;
+  qty: number | null;
+  unit: Unit;
+  /** A cooking measure as typed ("כוסות", "כף"): the amount is for the recipe, not something to buy. */
+  measure?: string;
+};
 
 /** Unit words as people type them, with no quotes or dots. */
 const UNIT_WORDS: Record<string, Unit> = {
@@ -24,9 +30,10 @@ const UNIT_WORDS: Record<string, Unit> = {
 const COUNT_WORDS = new Set([
   "יח", "יחידה", "יחידות", "חבילה", "חבילות", "חבילת", "קופסה", "קופסא", "קופסאות", "קופסת",
   "שקית", "שקיות", "בקבוק", "בקבוקים", "בקבוקי", "פחית", "פחיות", "צנצנת", "צנצנות", "מגש", "מגשים",
-  // Kitchen measures: nobody buys "2 cups", so they count like items and stay out of the name.
-  "כוס", "כוסות", "כוסית", "כף", "כפות", "כפית", "כפיות", "קורט",
 ]);
+
+/** Kitchen measures: nobody buys "2 cups". They stay out of the name and are kept apart from the count. */
+const MEASURE_WORDS = new Set(["כוס", "כוסות", "כוסית", "כף", "כפות", "כפית", "כפיות", "קורט"]);
 
 const NUMBER_WORDS: Record<string, number> = {
   חצי: 0.5, רבע: 0.25, אחד: 1, אחת: 1, שניים: 2, שתיים: 2, שני: 2, שתי: 2, זוג: 2,
@@ -55,9 +62,11 @@ function readNumber(token: string): number | null {
 
 const bare = (word: string) => word.replace(/["'׳״.]/g, "").toLowerCase();
 const unitOf = (word: string): Unit | undefined => UNIT_WORDS[bare(word)];
-const isCountWord = (word: string) => COUNT_WORDS.has(bare(word));
+const isMeasure = (word: string) => MEASURE_WORDS.has(bare(word));
+const isCountWord = (word: string) => COUNT_WORDS.has(bare(word)) || isMeasure(word);
+const measureOf = (word: string): { measure?: string } => (isMeasure(word) ? { measure: bare(word) } : {});
 
-type Amount = { qty: number; unit: Unit; used: number };
+type Amount = { qty: number; unit: Unit; used: number; measure?: string };
 
 /**
  * An amount at the start of the words, read forwards: "1 ק״ג", "חצי קילו", "קילו וחצי",
@@ -70,13 +79,13 @@ function amountAt(words: readonly string[]): Amount | null {
   if (num !== null) {
     const unit = b === undefined ? undefined : unitOf(b);
     if (unit) return { qty: num + (half(c) ? 0.5 : 0), unit, used: half(c) ? 3 : 2 };
-    if (b !== undefined && isCountWord(b)) return { qty: num, unit: DEFAULT_UNIT, used: 2 };
+    if (b !== undefined && isCountWord(b)) return { qty: num, unit: DEFAULT_UNIT, used: 2, ...measureOf(b) };
     if (half(b)) return { qty: num + 0.5, unit: DEFAULT_UNIT, used: 2 };
     return { qty: num, unit: DEFAULT_UNIT, used: 1 };
   }
   const unit = unitOf(a);
   if (unit) return { qty: half(b) ? 1.5 : 1, unit, used: half(b) ? 2 : 1 };
-  if (isCountWord(a)) return { qty: half(b) ? 1.5 : 1, unit: DEFAULT_UNIT, used: half(b) ? 2 : 1 };
+  if (isCountWord(a)) return { qty: half(b) ? 1.5 : 1, unit: DEFAULT_UNIT, used: half(b) ? 2 : 1, ...measureOf(a) };
   return null;
 }
 
@@ -105,7 +114,7 @@ export function parseLine(text: string): ParsedLine {
   // A leading "של" ("2 כוסות של קמח") is dropped.
   const named = (all: readonly string[], found: Amount): ParsedLine | null => {
     const rest = all.length > 1 && all[0] === "של" ? all.slice(1) : all;
-    return rest.length > 0 && !amountAt(rest) ? { name: rest.join(" "), qty: found.qty, unit: found.unit } : null;
+    return rest.length > 0 && !amountAt(rest) ? { name: rest.join(" "), qty: found.qty, unit: found.unit, ...(found.measure ? { measure: found.measure } : {}) } : null;
   };
   const front = amountAt(words);
   const back = amountAtEnd(words);
@@ -124,17 +133,20 @@ function plain(n: number): string {
 /** The line as it is typed: "6 ביצים", "1.5 ק״ג עגבניות". */
 export function lineText(p: ParsedLine): string {
   if (p.qty === null) return p.name;
-  return `${plain(p.qty)} ${p.unit === DEFAULT_UNIT ? "" : `${p.unit} `}${p.name}`;
+  const word = p.measure ?? (p.unit === DEFAULT_UNIT ? "" : p.unit);
+  return `${plain(p.qty)} ${word ? `${word} ` : ""}${p.name}`;
 }
 
 /** The amount alone, for showing: "6", "1.5 ק״ג". */
-export function qtyLabel(qty: number, unit: Unit): string {
-  return formatAmount(qty, unit);
+export function qtyLabel(qty: number, unit: Unit, measure?: string): string {
+  return measure ? `${plain(qty)} ${measure}` : formatAmount(qty, unit);
 }
 
 /** Round to what you can buy: count items up to whole, grams and ml to 10, kg and liters to 0.1. Never to zero. */
-export function scaleQty(qty: number, unit: Unit, factor: number): number {
+export function scaleQty(qty: number, unit: Unit, factor: number, measure?: string): number {
   const n = qty * factor;
+  // A measure is not bought: round to quarters, never up to a whole cup.
+  if (measure) return Math.max(0.25, Math.round(round2(n * 4)) / 4);
   if (unit === DEFAULT_UNIT) return Math.ceil(round2(n));
   const step = unit === "גרם" || unit === "מ״ל" ? 10 : 0.1;
   return Math.max(step, round2(Math.round(round2(n / step)) * step));
@@ -143,7 +155,7 @@ export function scaleQty(qty: number, unit: Unit, factor: number): number {
 /** Multiply the amount of a typed line. A line without an amount stays as it is. */
 export function scaleLine(text: string, from: number, to: number): string {
   const p = parseLine(text);
-  return p.qty === null ? text : lineText({ ...p, qty: scaleQty(p.qty, p.unit, to / from) });
+  return p.qty === null ? text : lineText({ ...p, qty: scaleQty(p.qty, p.unit, to / from, p.measure) });
 }
 
 export type ScaleChange = { name: string; from: string; to: string };
@@ -153,7 +165,7 @@ export function scalePreview(lines: readonly string[], from: number, to: number)
   return lines.flatMap((line) => {
     const p = parseLine(line);
     if (p.qty === null) return [];
-    return [{ name: p.name, from: qtyLabel(p.qty, p.unit), to: qtyLabel(scaleQty(p.qty, p.unit, to / from), p.unit) }];
+    return [{ name: p.name, from: qtyLabel(p.qty, p.unit, p.measure), to: qtyLabel(scaleQty(p.qty, p.unit, to / from, p.measure), p.unit, p.measure) }];
   });
 }
 

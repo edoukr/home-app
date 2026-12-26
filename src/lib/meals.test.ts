@@ -196,10 +196,32 @@ describe("pantry matching", () => {
     });
     const items = [item("עגבניות"), item("שמן זית"), item("בצל", { amount: 0 }), item("מלח", { amount: 0 })];
     expect(ingredientRows(m, items)).toEqual([
-      { key: "עגבניות", name: "עגבניות", inPantry: true, pantry: "יש 1", itemId: "id-עגבניות", status: "buy", need: null, missing: null },
-      { key: "שמן זית", name: "שמן זית", inPantry: true, pantry: "יש 1", itemId: "id-שמן זית", status: "have", need: null, missing: null },
-      { key: "בצל", name: "בצל", inPantry: false, pantry: "נגמר", itemId: "id-בצל", status: "buy", need: null, missing: null },
-      { key: "מלח", name: "מלח", inPantry: false, pantry: "נגמר", itemId: "id-מלח", status: "have", need: null, missing: null },
+      { key: "עגבניות", name: "עגבניות", inPantry: true, pantry: "יש 1", itemId: "id-עגבניות", status: "buy", need: null, measure: "", missing: null },
+      { key: "שמן זית", name: "שמן זית", inPantry: true, pantry: "יש 1", itemId: "id-שמן זית", status: "have", need: null, measure: "", missing: null },
+      { key: "בצל", name: "בצל", inPantry: false, pantry: "נגמר", itemId: "id-בצל", status: "buy", need: null, measure: "", missing: null },
+      { key: "מלח", name: "מלח", inPantry: false, pantry: "נגמר", itemId: "id-מלח", status: "have", need: null, measure: "", missing: null },
+    ]);
+  });
+  it("a cooking measure only checks that the pantry has the item (#1593)", () => {
+    const m = meal("m", "2026-12-11", "20:00", {
+      dishes: [
+        { id: "1", name: "עוגה", ingredients: ["קמח 2 כוסות", "2 כפות סוכר", "חצי כוס שמן", "1 כוס אורז", "מלח כפית"] },
+        { id: "2", name: "עוגייה", ingredients: ["1 כוס קמח"] },
+      ],
+    });
+    const items = [
+      item("קמח", { amount: 1 }),
+      item("סוכר", { amount: 0 }),
+      item("שמן", { counted: false, state: "soon" }),
+      item("מלח", { counted: false, state: "have" }),
+    ];
+    const rows = ingredientRows(m, items);
+    expect(rows.map((r) => [r.name, r.pantry, r.status, r.need, r.measure])).toEqual([
+      ["קמח", "2 כוסות + 1 כוס · יש", "have", null, "2 כוסות + 1 כוס"],
+      ["סוכר", "2 כפות · נגמר", "buy", null, "2 כפות"],
+      ["שמן", "0.5 כוס · נגמר בקרוב", "buy", null, "0.5 כוס"],
+      ["אורז", "1 כוס", "buy", null, "1 כוס"],
+      ["מלח", "1 כפית · יש", "have", null, "1 כפית"],
     ]);
   });
   it("compares a typed amount with the pantry (#556)", () => {

@@ -284,6 +284,35 @@ test("two meals share the pantry: the earlier one uses the stock first (#1026)",
   await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
 
+test("a cooking measure only checks the pantry has it (#1593)", async ({ page }) => {
+  await signIn(page);
+  const tag = String(Date.now()).split("").map((d) => "אבגדהוזחטי"[Number(d)]).join("");
+  const flour = `קמח ${tag}`;
+
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(flour);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "מזווה" }).check();
+  await pickCategory(page, "אחר");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/inventory\/new\?added=/);
+
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill(`עוגה ${tag}`);
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
+  await page.getByLabel("שעה").fill("18:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+  await openAdd(page, "+ מנה");
+  await page.getByLabel("שם המנה").fill("עוגת שוקולד");
+  await page.getByLabel(/מרכיבים/).fill(`2 כוסות ${flour}`);
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
+  const row = page.getByTestId(`pantry-${flour}`);
+  await expect(row).toContainText("2 כוסות");
+  await expect(row).toContainText("יש");
+  await expect(row).not.toContainText("צריך");
+  await shot(page, "meal-measure-have");
+});
+
 test("amounts written after the name or in words reach the list as amounts", async ({ page }) => {
   await signIn(page);
   // Letters only: a number in the name would be read as an amount.
