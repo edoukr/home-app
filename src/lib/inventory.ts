@@ -182,7 +182,8 @@ export function validateItem(input: ItemInput): ItemValidation {
   const minRaw = (input.min ?? "").trim();
   const min = !counted || minRaw === "" ? want : parseQuantity(minRaw);
   // Empty follows "משלימים עד", so only a typed value can be wrong.
-  if (min !== want && (min === undefined || (want !== undefined && min > want))) errors.min = ERRORS.min;
+  const minTyped = counted && minRaw !== "";
+  if (minTyped && (min === undefined || (want !== undefined && min > want))) errors.min = ERRORS.min;
 
   const storeId = (input.storeId ?? "").trim();
 
