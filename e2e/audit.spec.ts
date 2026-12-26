@@ -20,6 +20,8 @@ test("add, edit and delete an expense: three events and the full list", async ({
   // Wait for the all-expenses tab first: text typed on the old tab is lost when the new one swaps in.
   await expect(page).toHaveURL(/tab=all/);
   await expect(page.getByTestId("all-filters")).toBeVisible();
+  // Rule 4: no payer filter.
+  await expect(page.getByLabel("מי שילם")).toHaveCount(0);
   await page.getByLabel("חיפוש").fill(note);
   await page.getByRole("button", { name: "סינון" }).click();
   // Wait for the filter to apply, so only our own row is counted.
