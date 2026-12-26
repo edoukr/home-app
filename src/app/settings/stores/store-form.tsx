@@ -54,7 +54,7 @@ export function StoreForm({
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="expense-form">
+    <form ref={formRef} action={action} className="expense-form" noValidate>
       {id && <input type="hidden" name="id" value={id} />}
       {id && version !== undefined && <input type="hidden" name="version" value={version} />}
       {state.message && (
@@ -74,7 +74,7 @@ export function StoreForm({
 
       <label className="field">
         <span>שם</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={60} aria-invalid={!!e.name} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} maxLength={60} aria-invalid={!!e.name} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
 
@@ -83,7 +83,7 @@ export function StoreForm({
         <div className="chips">
           {kinds.map((k) => (
             <label key={k} className="chip">
-              <input type="radio" name="kind" value={k} defaultChecked={v.kind === k} required />
+              <input type="radio" name="kind" value={k} defaultChecked={v.kind === k} />
               <span>{k}</span>
             </label>
           ))}
