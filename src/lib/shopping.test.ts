@@ -603,13 +603,16 @@ describe("one-offs", () => {
     expect(sections).toMatchObject([{ storeId: "", title: "בלי חנות", groups: [{ title: "עוד דברים", lines: [{ name: "נורות לד", addedBy: "דנה", qty: "" }] }] }]);
   });
 
-  it("typing it again adds it once and unticks it", async () => {
+  it("typing a ticked one-off again keeps it ticked and says it is in the cart", async () => {
     const db = getDb();
     await addToShopping(db, "מתנה", "");
     const [one] = await oneOffs();
     await setLineChecked(db, `o:${one.id}`, true);
-    await addToShopping(db, "מתנה ", "");
-    expect(await oneOffs()).toMatchObject([{ id: one.id, checked: false }]);
+    const again = await addToShopping(db, "מתנה ", "");
+    expect(again).toMatchObject({ already: true, inCart: true });
+    if (!again.ok) throw new Error("setup");
+    expect(addStatusText(again)).toBe("מתנה כבר בעגלה");
+    expect(await oneOffs()).toMatchObject([{ id: one.id, checked: true }]);
   });
 
   it("a pantry name puts that item on the list instead", async () => {
@@ -638,9 +641,13 @@ describe("one-offs", () => {
     expect(await addToShopping(db, "חלב", "דנה")).toMatchObject({ already: false });
     expect(await addToShopping(db, "חלב", "יוסי")).toMatchObject({ kind: "pantry", already: true });
     expect(await getItem(db, milk.item.id)).toMatchObject({ addedBy: "דנה" });
-    // Ticked: adding again puts it back as open.
+    // Ticked (in the cart): adding again changes nothing and says so.
     await setLineChecked(db, `i:${milk.item.id}`, true);
-    expect(await addToShopping(db, "חלב", "דנה")).toMatchObject({ already: false });
+    const inCart = await addToShopping(db, "חלב", "יוסי");
+    expect(inCart).toMatchObject({ kind: "pantry", already: true, inCart: true });
+    if (!inCart.ok) throw new Error("setup");
+    expect(addStatusText(inCart)).toBe("חלב כבר בעגלה");
+    expect(await getItem(db, milk.item.id)).toMatchObject({ addedBy: "דנה", checked: true });
   });
 
   it("names the store of a pantry item", async () => {
