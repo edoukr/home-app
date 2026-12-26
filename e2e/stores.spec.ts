@@ -167,6 +167,7 @@ test("stores: item gets the category default, can override it, falls back when t
       await p.click();
       await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
       await page.getByRole("button", { name: "כן, למחוק" }).click();
+      await expect(page.getByTestId("deleted-toast")).toBeVisible();
     }
     await page.goto("/inventory");
     const i = page.getByRole("link", { name: item, exact: true }).first();
