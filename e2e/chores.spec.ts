@@ -249,11 +249,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
   // Edit keeps the big-task toggle: an old heavy chore shows it on.
   await page.getByTestId("chore-row").filter({ hasText: "שואב אבק" }).getByRole("link").click();
   await expect(page.getByLabel("משימה גדולה")).toBeChecked();
-  await expect(page.getByText("לא יותר ממשימה גדולה אחת ביום")).toBeVisible();
-  // The hint sits on its own line under the chip, 4px below it.
-  const chipBox = await page.locator("label.chip", { hasText: "משימה גדולה" }).boundingBox();
-  const hintBox = await page.getByText("לא יותר ממשימה גדולה אחת ביום").boundingBox();
-  expect(hintBox!.y - (chipBox!.y + chipBox!.height)).toBeGreaterThanOrEqual(4);
+  await expect(page.getByText("לא יותר ממשימה גדולה אחת ביום")).toHaveCount(0);
   await page.getByRole("link", { name: "ביטול" }).click();
 
   // Delete the extra one. The other phone deletes it first: saving a rename says so, instead of looking saved.
@@ -819,13 +815,16 @@ test("chores: an overlong name is kept and rejected with a visible error", async
   await page.goto("/chores/new");
 
   const longName = "x".repeat(245);
-  await page.getByLabel("שם המטלה").fill(longName);
-  await expect(page.getByText(/עד 60 תווים/)).toBeVisible();
+  const name = page.getByLabel("שם המטלה");
+  await expect(name).toHaveAttribute("maxlength", "60");
+  // The phone stops typing at 60; a client that ignores that still gets a clear error.
+  await name.evaluate((el) => el.removeAttribute("maxlength"));
+  await name.fill(longName);
   await page.getByRole("button", { name: "כל שבוע", exact: true }).click();
   await page.getByRole("button", { name: "שמירה" }).click();
 
-  await expect(page.locator(".field-error")).toContainText("60");
-  await expect(page.getByLabel("שם המטלה")).toHaveValue(longName);
+  await expect(page.locator(".field-error")).toHaveText("עד 60 תווים");
+  await expect(name).toHaveValue(longName);
 });
 
 test("chores: a new chore asks when it was last done", async ({ page }) => {

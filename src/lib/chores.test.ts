@@ -410,7 +410,9 @@ describe("validateChore", () => {
   });
   it("handles missing fields and limits", () => {
     expect(validateChore({})).toMatchObject({ ok: false });
-    expect(validateChore({ ...ok, name: "x".repeat(61) })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+    expect(validateChore({ ...ok, name: "x".repeat(61) })).toEqual({ ok: false, errors: { name: "עד 60 תווים" } });
+    expect(validateChore({ ...ok, name: "x".repeat(60) }).ok).toBe(true);
+    expect(validateChore({ ...ok, name: "  " })).toEqual({ ok: false, errors: { name: "כותבים שם" } });
     expect(validateChore({ ...ok, intervalDays: "366" })).toMatchObject({ ok: false });
     expect(validateChore({ ...ok, intervalDays: "365" })).toMatchObject({ ok: true });
     expect(validateChore({ ...ok, minutes: "241" })).toMatchObject({ ok: false });
