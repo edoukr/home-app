@@ -94,7 +94,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await shop.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   await shop.getByRole("button", { name: /אישור/ }).click();
   await expect(rows).toHaveCount(2);
-  await expect(page.getByTestId("flash-toast")).toHaveText("נוספה הוצאה אחת");
+  // The row is from an earlier month: the toast names it and links to it (like approving several).
+  await expect(page.getByTestId("flash-toast")).toHaveText(new RegExp(`נוספה הוצאה אחת · פברואר ${year} ←`));
   // The one primary action is at the bottom, with no other button above the list.
   const bar = page.getByTestId("inbox-actions");
   expect((await bar.boundingBox())!.y).toBeGreaterThan((await rows.first().boundingBox())!.y);
