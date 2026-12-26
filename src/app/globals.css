@@ -83,6 +83,7 @@ a { color: inherit; }
 /* ---------- Home header ---------- */
 
 .greeting {
+  overflow-wrap: anywhere;
   font-size: 2.4rem;
   line-height: 1.05;
   font-weight: 600;
@@ -1104,7 +1105,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
 .chip input:checked + span.chip-two small { color: var(--on-paint); font-weight: 700; }
 .sync-day-title { margin: 20px 0 4px; font-size: 1.05rem; }
 .sync-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
-.sync-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 10px; }
+.sync-row { overflow-wrap: anywhere; min-inline-size: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 10px; }
 .sync-row[data-kind="quiet"] { color: var(--ink-soft); }
 .sync-row.error { border-inline-start: var(--wall) solid var(--rose); background: color-mix(in srgb, var(--rose) 24%, var(--paper)); }
 .sync-hint { flex-basis: 100%; }
