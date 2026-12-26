@@ -16,7 +16,7 @@ export default async function NewStorePage(props: PageProps<"/settings/stores/ne
     <main>
       <BackLink href="/settings/stores" from={from} />
       <header className="room-header" data-paint="sky">
-        <h1>מקום קנייה חדש</h1>
+        <h1 data-long>מקום קנייה חדש</h1>
       </header>
       <StoreForm
         from={from}
