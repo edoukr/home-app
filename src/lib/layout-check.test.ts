@@ -66,6 +66,16 @@ describe("findSidewaysScroll", () => {
   it("passes when equal", () => {
     expect(findSidewaysScroll({ scrollWidth: 360, clientWidth: 360 })).toEqual([]);
   });
+  it("names up to 3 elements that stick out", () => {
+    const wide = [1, 2, 3, 4].map((i) => ({ selector: `span.n${i}`, text: `שם ${i}`, left: -6.4, right: 300 }));
+    const [msg] = findSidewaysScroll({ scrollWidth: 418, clientWidth: 412, wide });
+    expect(msg).toContain('sticks out: span.n1 "שם 1" spans x -6..300; span.n2');
+    expect(msg).toContain("span.n3");
+    expect(msg).not.toContain("span.n4");
+  });
+  it("says nothing more when no element was found", () => {
+    expect(findSidewaysScroll({ scrollWidth: 418, clientWidth: 412, wide: [] })[0]).not.toContain("sticks out");
+  });
 });
 
 describe("findClipped", () => {
