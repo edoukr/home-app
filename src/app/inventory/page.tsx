@@ -31,6 +31,7 @@ import { CountList, type CountRow } from "./count-list";
 import { BoughtList, type BoughtRow } from "./bought-list";
 import { ItemGroups } from "./item-groups";
 import { DeleteToast } from "./delete-toast";
+import { SuggestionToastProvider } from "./suggestion-toast";
 
 /** A "מה יש" row: the name, the amount chip and "⋯". No small line under the name (less text, 2026-12-12). */
 function rowData(item: Item): RowData {
@@ -143,6 +144,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           />
         ) : (
         <SheetProvider>
+          <SuggestionToastProvider>
           <ItemGroups groups={groups}>
             {maybe.length > 0 && (
               <section aria-labelledby="inv-maybe" className="inv-maybe">
@@ -155,6 +157,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               </section>
             )}
           </ItemGroups>
+          </SuggestionToastProvider>
         </SheetProvider>
         )}
         </>

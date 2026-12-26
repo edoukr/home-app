@@ -269,7 +269,23 @@ test("suggestions: 'אולי נגמר?' can add to the list or hide", async ({ p
   await page.getByRole("button", { name: `הוסף לרשימה: ${add}` }).click();
   await expect(chip(page, add)).toHaveClass(/inv-chip-low/);
   await expect(maybe).not.toContainText(add);
+  const toast = page.getByTestId("suggestion-toast");
+  await expect(toast).toContainText(`נוסף לרשימה: ${add}`);
+  await shot(page, "pantry-maybe-toast");
 
+  // Undo: off the list, and the suggestion is back.
+  await toast.getByRole("button", { name: "ביטול" }).click();
+  await expect(toast).toHaveCount(0);
+  await expect(page.getByTestId("maybe-list")).toContainText(add);
+  await expect(chip(page, add)).not.toHaveClass(/inv-chip-low/);
+  await page.getByRole("button", { name: `הוסף לרשימה: ${add}` }).click();
+  await expect(chip(page, add)).toHaveClass(/inv-chip-low/);
+
+  await page.getByRole("button", { name: `לא צריך: ${skip}` }).click();
+  await expect(toast).toContainText(`לא נציע את ${skip} השבוע`);
+  await expect(page.getByTestId("maybe-list")).toHaveCount(0);
+  await toast.getByRole("button", { name: "ביטול" }).click();
+  await expect(page.getByTestId("maybe-list")).toContainText(skip);
   await page.getByRole("button", { name: `לא צריך: ${skip}` }).click();
   await expect(page.getByTestId("maybe-list")).toHaveCount(0);
   await page.reload();

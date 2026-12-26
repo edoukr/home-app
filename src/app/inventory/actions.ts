@@ -10,6 +10,7 @@ import { addAnotherUrl, savedItemUrl, duplicateOf, LAST_PLACE_COOKIE, type Dupli
 import {
   addItem,
   addBought,
+  undoSuggestion,
   addToList,
   deleteItemsWithUndo,
   getItem,
@@ -143,6 +144,13 @@ export async function rowAction(id: string, action: RowAction): Promise<{ error?
   }
   refreshKitchen(revalidatePath);
   return {};
+}
+
+/** The "ביטול" on the toast after a suggestion's "הוסף לרשימה" or "לא צריך". */
+export async function undoSuggestionAction(id: string, kind: "add" | "dismiss"): Promise<void> {
+  if (!(await signedIn())) redirect("/login");
+  await undoSuggestion(getDb(), id, kind, await emailOf());
+  refreshKitchen(revalidatePath);
 }
 
 /** "להוסיף לרשימה" on the "deleted by now" toast: a one-off line with the same name. */
