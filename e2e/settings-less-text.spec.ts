@@ -31,7 +31,8 @@ test("ניהול list rows are at least 56px tall", async ({ page }) => {
   await expect(rows.first()).toBeVisible();
   const heights = await rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   expect(heights.length).toBeGreaterThan(0);
-  for (const h of heights) expect(h).toBeGreaterThanOrEqual(56);
+  // Tolerance: Chrome can report 55.99997 for a 56px row (subpixel rounding).
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(55.9);
 });
 
 test("store form has no (לא חובה) on its section and fields", async ({ page }) => {
