@@ -169,6 +169,19 @@ export function scalePreview(lines: readonly string[], from: number, to: number)
   });
 }
 
+export type ScaleGroup = { dish: string; changes: ScaleChange[] };
+
+/** The scale question grouped by dish. Dishes with no typed amount are left out. */
+export function scalePreviewByDish(
+  dishes: readonly { name: string; ingredients: readonly string[] }[],
+  from: number,
+  to: number,
+): ScaleGroup[] {
+  return dishes
+    .map((d) => ({ dish: d.name, changes: scalePreview(d.ingredients, from, to) }))
+    .filter((g) => g.changes.length > 0);
+}
+
 const BASE: Record<Unit, { kind: string; mult: number }> = {
   "יח׳": { kind: "count", mult: 1 },
   "ק״ג": { kind: "mass", mult: 1000 },

@@ -23,7 +23,7 @@ export default async function EditMealPage(props: PageProps<"/meals/[id]/edit">)
         id={id}
         from={from}
         initial={{ name: meal.name, date: formatDate(meal.date), time: meal.time, guests: String(meal.guests) }}
-        amountLines={meal.dishes.flatMap((d) => d.ingredients)}
+        dishes={meal.dishes.map((d) => ({ name: d.name, ingredients: d.ingredients }))}
         cancelHref={from ?? `/meals/${id}`}
       />
     </main>
