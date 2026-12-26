@@ -931,6 +931,9 @@ input[inputmode="decimal"], input[inputmode="numeric"] { direction: ltr; text-al
   border-radius: var(--radius);
 }
 
+/* In the edit row the store has a line of its own, so its name can be read. */
+.proj-edit-item select.proj-store { flex-basis: 100%; }
+
 /* Settings: learned items stay closed until asked for. */
 .learn-group summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 /* ---------- Shopping list ---------- */
