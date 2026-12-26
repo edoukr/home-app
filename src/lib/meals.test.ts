@@ -426,6 +426,20 @@ describe("dishes and the shopping list", () => {
     expect(await oneOffs()).toMatchObject([{ id: before.id, group: "ארוחה: חג", checked: true }]);
   });
 
+  it("a typed line with the same name becomes the meal's line, not a second one", async () => {
+    const db = getDb();
+    const typed = await db.repo<OneOff>(ONE_OFFS).create({ name: " בצל ", checked: true, addedBy: "", createdAt: "x" });
+    const other = await db.repo<OneOff>(ONE_OFFS).create({ name: "חסה", checked: false, addedBy: "", createdAt: "x" });
+    const m = await newMeal();
+    await addDish(db, m.id, "א", "בצל");
+    const list = await oneOffs();
+    expect(list).toHaveLength(2);
+    expect(list.find((o) => o.id === typed.id)).toMatchObject({ name: "בצל", mealId: m.id, group: `ארוחה: ${m.name}`, checked: true });
+    expect(list.find((o) => o.id === other.id)?.mealId).toBeUndefined();
+    await syncShopping(db, m.id);
+    expect(await oneOffs()).toHaveLength(2);
+  });
+
   it("a line with an old spelling gets the current one", async () => {
     const db = getDb();
     const m = await newMeal();

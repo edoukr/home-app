@@ -352,7 +352,13 @@ export async function syncShopping(db: Db, mealId: string, now: Date = new Date(
   for (const r of wanted) {
     const have = mine.find((o) => o.mealKey === r.key);
     const buy = r.need ? { amount: r.missing || r.need.qty, unit: r.need.unit } : { amount: null, unit: null };
-    if (!have) {
+    // A typed line with the same name is the same thing: the meal takes it over (one line, not two).
+    const typed = have ? undefined : all.find((o) => !o.mealId && normalizeName(o.name) === normalizeName(r.name));
+    if (typed) {
+      const patch = { mealId, mealKey: r.key, group, name: r.name, ...buy };
+      await oneOffs.update(typed.id, patch);
+      Object.assign(typed, patch);
+    } else if (!have) {
       await oneOffs.create({ name: r.name, checked: false, addedBy: "", createdAt: now.toISOString(), mealId, mealKey: r.key, group, ...buy });
     } else if (have.group !== group || have.name !== r.name || (have.amount ?? null) !== buy.amount || (have.unit ?? null) !== buy.unit) {
       await oneOffs.update(have.id, { group, name: r.name, ...buy });
