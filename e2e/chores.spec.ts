@@ -87,6 +87,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // The שירות room on the floor plan shows today's progress and links to the chores.
   await page.goto("/");
+  await expect(page.locator("main[aria-busy='true']")).toHaveCount(0);
   await expect(page.locator(".room-service")).not.toContainText("מתוך");
   await expect(page.locator(".room-service")).toHaveAttribute("href", "/chores");
 
@@ -180,6 +181,7 @@ test("chores: see 3 cards, done, undo, finish all, add, edit and delete", async 
 
   // All of today's cards are done: the room says so.
   await page.goto("/");
+  await expect(page.locator("main[aria-busy='true']")).toHaveCount(0);
   await expect(page.locator(".room-service")).not.toContainText("מתוך");
 
   // All chores: grouped, add one.
