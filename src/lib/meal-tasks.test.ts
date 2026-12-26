@@ -78,13 +78,22 @@ describe("words and days", () => {
     expect(dueDate({ date: "2026-12-11" }, "dayBefore")).toBe("2026-12-10");
     expect(dueDate({ date: "2026-12-11" }, "morning")).toBe("2026-12-11");
     expect(dueDate({ date: "2026-12-11" }, "hourBefore")).toBe("2026-12-11");
-    expect(taskLine({ date: "2026-12-11" }, { when: "dayBefore" }, "2026-12-01")).toBe("יום לפני · 10/12");
+    expect(taskLine({ date: "2026-12-11" }, { when: "dayBefore" }, "2026-12-01")).toBe("יום לפני · יום ה׳ 10/12");
     const d = { date: "2026-12-18" };
     expect(taskLine(d, { when: "twoDays" }, "2026-12-16")).toBe("יומיים לפני · היום");
     expect(taskLine(d, { when: "dayBefore" }, "2026-12-16")).toBe("יום לפני · מחר");
     expect(taskLine(d, { when: "morning" }, "2026-12-16")).toBe("בבוקר · יום ו׳");
     expect(taskLine(d, { when: "morning" }, "2026-12-19")).toBe("בבוקר · אתמול");
-    expect(taskLine(d, { when: "morning" }, "2026-12-30")).toBe("בבוקר · 18/12");
+    // Saturday 26/12/2026: next week's days show the date, and the year when it is not this year.
+    const f = { date: "2027-01-01" };
+    expect(taskLine(f, { when: "twoDays" }, "2026-12-26")).toBe("יומיים לפני · יום ד׳ 30/12");
+    expect(taskLine(f, { when: "dayBefore" }, "2026-12-26")).toBe("יום לפני · יום ה׳ 31/12");
+    expect(taskLine(f, { when: "morning" }, "2026-12-26")).toBe("בבוקר · יום ו׳ 01/01/2027");
+    // Sunday 20/12: Wednesday 23/12 and Saturday 26/12 are this week; Sunday 27/12 is next week.
+    expect(taskLine({ date: "2026-12-23" }, { when: "morning" }, "2026-12-20")).toBe("בבוקר · יום ד׳");
+    expect(taskLine({ date: "2026-12-26" }, { when: "morning" }, "2026-12-20")).toBe("בבוקר · יום ש׳");
+    expect(taskLine({ date: "2026-12-27" }, { when: "morning" }, "2026-12-20")).toBe("בבוקר · יום א׳ 27/12");
+    expect(taskLine(d, { when: "morning" }, "2026-12-30")).toBe("בבוקר · יום ו׳ 18/12");
   });
 
   it("builds and reads card ids", () => {
@@ -102,8 +111,8 @@ describe("words and days", () => {
       { ...base, id: "c", name: "ג", when: "dayBefore" as const, group: "house" as const },
     ];
     expect(taskViews({ date: "2026-12-11", tasks }, "prep", "2026-12-01")).toEqual([
-      { id: "b", name: "ב", line: "יומיים לפני · 09/12", done: true, group: "prep" },
-      { id: "a", name: "א", line: "בבוקר · 11/12", done: false, group: "prep" },
+      { id: "b", name: "ב", line: "יומיים לפני · יום ד׳ 09/12", done: true, group: "prep" },
+      { id: "a", name: "א", line: "בבוקר · יום ו׳ 11/12", done: false, group: "prep" },
     ]);
   });
 });
