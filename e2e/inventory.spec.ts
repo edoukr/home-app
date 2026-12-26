@@ -74,7 +74,7 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
 
   // Other specs' items share the store, so only check the room shows a stock line.
   await page.goto("/");
-  await expect(page.locator(".room-kitchen .room-live")).toHaveText(/במלאי|להיגמר|חסר/);
+  await expect(page.locator(".room-kitchen .room-live")).toHaveText(/במלאי|להיגמר|לקנות/);
 
   await setCount(page, milk, "0");
   await page.goto("/inventory");
@@ -88,7 +88,7 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
   await page.getByRole("button", { name: "קניות", exact: true }).click();
   await expect(page.getByTestId("shopping-list")).toContainText(milk);
   await page.goto("/");
-  await expect(page.locator(".room-kitchen .room-live")).toContainText("חסר:");
+  await expect(page.locator(".room-kitchen .room-live")).toContainText("לקנות:");
 
   // "קניתי": it is ticked with what was missing; buying 2 adds 2.
   await page.goto("/inventory?mode=bought");

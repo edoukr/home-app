@@ -39,10 +39,10 @@ describe("missingItemsText", () => {
   it("lists up to two names and counts the rest", () => {
     expect(missingItemsText([])).toBe("הכול במלאי");
     expect(missingItemsText([], 0)).toBe("להוסיף מה יש במטבח");
-    expect(missingItemsText([{ name: "חלב" }], 0)).toBe("חסר: חלב");
-    expect(missingItemsText([{ name: "חלב" }])).toBe("חסר: חלב");
-    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }])).toBe("חסר: חלב, יוגורט");
-    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }, { name: "ביצים" }])).toBe("חסר: חלב, יוגורט ועוד 1");
+    expect(missingItemsText([{ name: "חלב" }], 0)).toBe("לקנות: חלב");
+    expect(missingItemsText([{ name: "חלב" }])).toBe("לקנות: חלב");
+    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }])).toBe("לקנות: חלב, יוגורט");
+    expect(missingItemsText([{ name: "חלב" }, { name: "יוגורט" }, { name: "ביצים" }])).toBe("לקנות: חלב, יוגורט ועוד 1");
   });
 });
 
@@ -96,7 +96,7 @@ describe("loadHomeInfo", () => {
     const info = await loadHomeInfo(db, now);
     expect(info.rooms).toMatchObject({
       work: "₪55.90 החודש",
-      kitchen: "חסר: חלב",
+      kitchen: "לקנות: חלב",
       service: serviceLine,
     });
     // Two expenses share the same time here, so either can be "last"; lastExpenseText's own tests check the exact text.
@@ -108,7 +108,7 @@ describe("loadHomeInfo", () => {
     await addItem(db, { name: "חלב", place: "מקרר", category: "אחר", amount: "0" });
     await db.repo("shopping-oneoffs").create({ name: "נורות", checked: false, addedBy: "", createdAt: "x" });
     await db.repo("shopping-oneoffs").create({ name: "מתנה", checked: false, addedBy: "", createdAt: "x" });
-    expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("חסר: חלב, מתנה ועוד 1");
+    expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("לקנות: חלב, מתנה ועוד 1");
   });
 
   it("project to-buy items are not missing in the kitchen (#904)", async () => {
@@ -118,7 +118,7 @@ describe("loadHomeInfo", () => {
     if (!proj.ok) throw new Error("project");
     await addProjectItem(db, proj.project.id, "buy", { text: "ארון כיור 80" });
     await addProjectItem(db, proj.project.id, "buy", { text: "אריחים 60x60" });
-    expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("חסר: חלב");
+    expect((await loadHomeInfo(db, now)).rooms.kitchen).toBe("לקנות: חלב");
   });
 
   it("carries the next meal for the kitchen tile (#373)", async () => {
