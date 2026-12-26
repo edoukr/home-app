@@ -66,7 +66,12 @@ export function DishList({ mealId, dishes, seconds }: { mealId: string; dishes: 
                   </div>
                   {d.ingredients.length > 0 && (
                     <p className="meal-ingredients">
-                      <button type="button" className="dish-tap" onClick={() => setEditing(d.id)}>{d.ingredients.join(" · ")}</button>
+                      <button type="button" className="dish-tap" onClick={() => setEditing(d.id)}>{d.ingredients.map((ing, i) => (
+                        <span key={i}>
+                          <bdi className="ingredient-part" data-testid="ingredient-part">{ing}</bdi>
+                          {i < d.ingredients.length - 1 ? " · " : ""}
+                        </span>
+                      ))}</button>
                     </p>
                   )}
                 </>
