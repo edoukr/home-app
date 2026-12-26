@@ -930,3 +930,23 @@ test("a tick on an item the other phone just deleted says so and can add it to t
   await page.goto("/inventory/shopping");
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 });
+
+test("more details stays open while fixing an error in it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill("לבנה " + uid());
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
+  await page.getByText("עוד פרטים").click();
+  const have = page.locator('input[name="amount"]');
+  await have.fill("1.234");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("מספר בין 0");
+  await have.fill("");
+  await have.pressSequentially("2");
+  await expect(page.locator(".field-error")).toHaveCount(0);
+  await expect(have).toBeVisible();
+  await expect(have).toHaveValue("2");
+  await page.getByText("עוד פרטים").click();
+  await expect(have).toBeHidden();
+});
