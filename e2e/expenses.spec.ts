@@ -160,6 +160,16 @@ test("edit an expense", async ({ page }, testInfo) => {
   await expect(page.getByTestId("month-total")).toHaveText("₪25");
 });
 
+test("edit shows agorot with two digits, like the row", async ({ page }, testInfo) => {
+  await signIn(page);
+  const y = 2020 + testInfo.retry;
+  const note = `אגורות ${uid()}`;
+  await addExpense(page, { amount: "212.4", category: "בית", note, date: `${y}-08-05` });
+  await page.goto(`/expenses?month=${y}-08`);
+  await page.getByRole("link", { name: new RegExp(note) }).click();
+  await expect(page.getByLabel("סכום (₪)")).toHaveValue("212.40");
+});
+
 test("edit: a change the other person saved meanwhile is kept", async ({ page, context }, testInfo) => {
   await signIn(page);
   const y = 2020 + testInfo.retry;
