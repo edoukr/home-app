@@ -24,14 +24,16 @@ test("partner has ניהול and opens every screen under it", async ({ page }) 
   }
 });
 
-test("partner is asked to connect their own mail on the expenses screen", async ({ page }) => {
+test("the expenses screen has no connect-mail invitation", async ({ page }) => {
   await signIn(page, "partner@example.com");
   await page.goto("/settings/stores/new");
   await page.getByLabel("שם", { exact: true }).fill("חנות עם מייל");
   await page.getByLabel("שולחי חשבוניות במייל").fill("orders@partner-shop.com");
   await page.getByRole("button", { name: "שמירה" }).click();
   await page.goto("/expenses");
-  await expect(page.getByTestId("expenses-gmail-connect")).toContainText("חיבור המייל שלך");
+  await expect(page.getByTestId("month-total")).toBeVisible();
+  await expect(page.getByTestId("expenses-gmail-connect")).toHaveCount(0);
+  await expect(page.getByText("חיבור המייל שלך")).toHaveCount(0);
 });
 
 test("signed out: ניהול sends to login", async ({ page }) => {
