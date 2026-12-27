@@ -414,7 +414,9 @@ test("RiseUp: tick several rows, then approve or ignore them together", async ({
 test("RiseUp: a business approved before is remembered and approved in one tap", async ({ page }, testInfo) => {
   const year = 2012 + testInfo.retry;
   const shopName = `סופר שכונתי ${uid()}`;
-  const reset = `${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}`;
+  // A restaurant no earlier test approved, so it is new here.
+  const foodName = `מסעדה חדשה ${uid()}`;
+  const reset = `${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}&food=${encodeURIComponent(foodName)}`;
   // Partner must have signed in once, so there is a second person to pick.
   await signIn(page, "partner@example.com");
   await signIn(page);
@@ -454,7 +456,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await expect(again).toContainText("מוכר מהפעם הקודמת");
   await expect(again.getByLabel(/קטגוריה/)).toHaveValue("אוכל בחוץ");
   await expect(again.getByLabel(/מי שילם/)).toHaveValue("partner@example.com");
-  await expect(rows.filter({ hasText: "מסעדה" }).first()).not.toContainText("מוכר מהפעם הקודמת");
+  await expect(rows.filter({ hasText: foodName }).first()).not.toContainText("מוכר מהפעם הקודמת");
   await shot(page, "inbox-known");
 
   const known = page.getByRole("button", { name: /אישור כל המוכרים/ });
@@ -462,15 +464,22 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   // Items are left: stay in the inbox, with the toast and the count.
   await expect(page).toHaveURL(/\/expenses\/inbox$/);
   await expect(page.getByTestId("flash-toast")).toContainText("נוספה הוצאה אחת");
-  await expect(rows.filter({ hasText: "מסעדה" }).first()).toBeVisible();
+  await expect(rows.filter({ hasText: foodName }).first()).toBeVisible();
   await shot(page, "work-069-approve-known");
   await expect(rows.filter({ hasText: shopName })).toHaveCount(0);
-  await expect(rows.filter({ hasText: "מסעדה" }).first()).toBeVisible();
+  await expect(rows.filter({ hasText: foodName }).first()).toBeVisible();
   await expect(known).toHaveCount(0);
 
-  // Leave the inbox empty for other tests.
+  // "אישור הכול" saves the row as it shows (#1639): the category and payer picked on it.
+  const food = rows.filter({ hasText: foodName }).first();
+  await food.getByLabel(/קטגוריה/).selectOption("בילויים");
+  await food.getByLabel(/מי שילם/).selectOption({ label: "Partner" });
   await page.getByRole("button", { name: /אישור הכול/ }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+  await page.goto(`/expenses?month=${year}-02`);
+  // An older row of the same restaurant may sit in the month too: look for the one with the picked category.
+  const saved = page.locator(".expense-row", { hasText: foodName }).filter({ hasText: "בילויים · Partner" });
+  await expect(saved).toHaveCount(1);
 });
 
 test("RiseUp settings: a card owner is the default payer in the inbox", async ({ page }, testInfo) => {
