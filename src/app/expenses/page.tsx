@@ -90,7 +90,7 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   return (
     <main className="month-screen">
       <RoomBand room="office" paint="ochre" title="משרד" />
-      <RoomTabs room="office" current="month" />
+      <RoomTabs room="office" current="month" resetTo={month === thisMonth ? undefined : "/expenses"} />
       <div className="month-head" data-testid="month-head">
       <div className="month-nav" data-testid="month-nav">
         <PendingLink href={href(prev)} className="month-step" aria-label={`חודש קודם, ${monthName(prev)}`}>→</PendingLink>

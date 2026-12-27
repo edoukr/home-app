@@ -116,3 +116,13 @@ test("editing an expense the other person deleted says so and can save it as new
   await expect(page.getByTestId("month-total")).toHaveText("₪27");
   await other.close();
 });
+
+test("on a past month, tapping החודש goes back to the current month", async ({ page }, testInfo) => {
+  await signIn(page);
+  const y = year(testInfo.retry, 9);
+  await page.goto(`/expenses?month=${y}-02`);
+  await expect(page.getByTestId("month-nav").getByRole("heading")).toContainText(String(y));
+  await page.getByRole("button", { name: "החודש", exact: true }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByTestId("month-nav").getByRole("heading")).not.toContainText(String(y));
+});

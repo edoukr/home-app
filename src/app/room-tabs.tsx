@@ -10,7 +10,7 @@ import { NAV_KEY } from "./back-link";
  * The room's tabs, under the band. Pressed buttons, 48px tall, the pressed one in the room's paint.
  * The tapped tab lights up at once, before the next page arrives.
  */
-export function RoomTabs<R extends RoomKey>({ room, current }: { room: R; current: RoomTabKey<R> }) {
+export function RoomTabs<R extends RoomKey>({ room, current, resetTo }: { room: R; current: RoomTabKey<R>; resetTo?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const [shown, setShown] = useOptimistic<string>(current);
@@ -29,12 +29,14 @@ export function RoomTabs<R extends RoomKey>({ room, current }: { room: R; curren
           className="room-tab"
           aria-pressed={t.key === shown}
           onClick={() => {
-            if (t.key === shown) return;
+            // A tap on the pressed tab does nothing, unless `resetTo` says where it goes (a past month back to this month).
+            const reset = t.key === shown ? resetTo : undefined;
+            if (t.key === shown && !reset) return;
             // Switching replaces the page: drop it from this tab's trail too, so back links see the page before the room.
             sessionStorage.setItem(NAV_KEY, JSON.stringify(popPath(pushPath(parseStack(sessionStorage.getItem(NAV_KEY)), pathname))));
             startTransition(() => {
               setShown(t.key);
-              router.replace(tabTarget(t));
+              router.replace(reset ?? tabTarget(t));
             });
           }}
         >
