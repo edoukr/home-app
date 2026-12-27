@@ -139,6 +139,22 @@ export function fillFromAverage(
   return next;
 }
 
+/**
+ * Grey placeholders for the budget boxes. With no budget saved, a box with a suggestion shows the
+ * average as a placeholder: a suggestion must not look like a saved value (rule 8). Boxes stay empty
+ * until the person types or taps "מלאו לפי הממוצע".
+ */
+export function suggestionPlaceholders(
+  hints: Record<string, BudgetHint>,
+  budgets: Record<string, unknown>,
+  empty = "ללא תקציב",
+): Record<string, string> {
+  const none = Object.keys(budgets).length === 0;
+  return Object.fromEntries(
+    Object.entries(hints).map(([c, h]) => [c, none && h.suggested !== undefined ? budgetInputText(h.suggested) : empty]),
+  );
+}
+
 export type BudgetStatus = {
   /** "₪X מתוך ₪Y", or "חריגה של ₪Z" when over. */
   text: string;

@@ -11,6 +11,7 @@ export function BudgetForm({
   initial,
   saved,
   hints,
+  placeholders,
   from,
 }: {
   categories: readonly string[];
@@ -18,6 +19,8 @@ export function BudgetForm({
   /** What is stored now (not the average prefill): the base the server compares against. */
   saved: Record<string, string>;
   hints: Record<string, BudgetHint>;
+  /** Grey text in an empty box: the average when nothing is saved yet. */
+  placeholders: Record<string, string>;
   from?: string | null;
 }) {
   const [state, action, pending] = useActionState<BudgetFormState, FormData>(saveBudgetsAction, {});
@@ -67,7 +70,7 @@ export function BudgetForm({
               name={c}
               inputMode="decimal"
               autoComplete="off"
-              placeholder="ללא תקציב"
+              placeholder={placeholders[c] ?? "ללא תקציב"}
               defaultValue={values[c] ?? ""}
               aria-invalid={!!errors[c]}
             />

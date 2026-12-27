@@ -2,7 +2,7 @@ import { safeFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 import { connection } from "next/server";
-import { budgetHints, budgetInputText, fillFromAverage, loadBudgets } from "@/lib/budgets";
+import { budgetHints, budgetInputText, loadBudgets, suggestionPlaceholders } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
 import { monthOf, shiftMonth } from "@/lib/expense-month";
 import { listRangeExpenses } from "@/lib/expense-trends";
@@ -18,13 +18,13 @@ export default async function BudgetsPage(props: PageProps<"/expenses/budgets">)
   const history = await listRangeExpenses(db, shiftMonth(thisMonth, -3), shiftMonth(thisMonth, -1));
   const hints = budgetHints(history, thisMonth);
   const saved = Object.fromEntries(CATEGORIES.map((c) => [c, budgetInputText(budgets[c])]));
-  // With no budget yet, start from the averages. Nothing is saved until שמירה.
-  const initial = Object.keys(budgets).length === 0 ? fillFromAverage(hints, saved) : saved;
+  // With no budget yet, the averages are only grey placeholders. Nothing is saved until a box is filled.
+  const placeholders = suggestionPlaceholders(hints, budgets);
   return (
     <main>
       <RoomBand room="office" paint="ochre" title="משרד" />
       <RoomTabs room="office" current="budgets" />
-      <BudgetForm from={from} categories={CATEGORIES} initial={initial} saved={saved} hints={hints} />
+      <BudgetForm from={from} categories={CATEGORIES} initial={saved} saved={saved} placeholders={placeholders} hints={hints} />
     </main>
   );
 }
