@@ -4,6 +4,7 @@ import type { Expense } from "@/lib/expenses";
 import {
   agorotText,
   approveAll,
+  approveIgnored,
   approveTransaction,
   defaultPayer,
   loadAccountPayers,
@@ -150,6 +151,16 @@ describe("approve / ignore", () => {
     expect(await ignoreTransaction(db, "a")).toBe("missing");
     expect((await repo.get("a"))?.status).toBe("ignored");
     expect(await db.repo<Expense>("expenses").list()).toHaveLength(0);
+  });
+  it("approveIgnored adds an ignored row as an expense, once", async () => {
+    const repo = db.repo<BankTransaction>("bank-transactions");
+    await repo.set("a", tx());
+    expect(await approveIgnored(db, "a", "x@y.z", "בית", NOW)).toBe("missing");
+    await ignoreTransaction(db, "a");
+    expect(await approveIgnored(db, "a", "x@y.z", "בית", NOW)).toBe("ok");
+    expect((await repo.get("a"))?.status).toBe("approved");
+    expect(await db.repo<Expense>("expenses").list()).toHaveLength(1);
+    expect(await approveIgnored(db, "a", "x@y.z", "בית", NOW)).toBe("missing");
   });
   it("unignore puts an ignored one back to pending, once", async () => {
     const repo = db.repo<BankTransaction>("bank-transactions");
