@@ -133,6 +133,9 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   with "להוסיף בכל זאת" (adds it with the category and payer picked). On an approved row: "<name> כבר נוסף (<category>)",
   linked to the expense. "התעלם" on a decided row says the same, with no button.
 
+- **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes
+  are empty and show the average in grey; only "מלאו לפי הממוצע" or typing puts a number in, and only filled boxes are saved.
+
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.

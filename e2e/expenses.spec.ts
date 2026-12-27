@@ -358,10 +358,11 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   await addExpense(page, { amount: "200", category: "בריאות", date: monthsAgo(2) });
   await addExpense(page, { amount: "100", category: "בריאות", date: monthsAgo(3) });
 
-  // With no budget the fields start from the average (140, rounded to 150). Nothing is saved yet.
+  // With no budget the average (140, rounded to 150) is only a grey placeholder. Nothing is saved yet.
   await page.goto("/expenses/budgets");
   const health = page.getByLabel("בריאות");
-  await expect(health).toHaveValue("150");
+  await expect(health).toHaveValue("");
+  await expect(health).toHaveAttribute("placeholder", "150");
   await expect(page.locator("label", { hasText: "בריאות" }).getByTestId("budget-hint")).toHaveText("ממוצע ₪140 בחודש (3 חודשים) · חודש שעבר ₪120");
   await shot(page, "budgets-from-history");
 
@@ -383,6 +384,15 @@ test("budgets: start from the average of past months, one tap, save", async ({ p
   for (const input of await page.locator("main .amount-box input").all()) await input.fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses(\?month=[\d-]+)?$/);
+
+  // Reopening after clearing shows empty boxes; saving right away brings back no budgets.
+  await page.goto("/expenses/budgets");
+  await expect(health).toHaveValue("");
+  await expect(health).toHaveAttribute("placeholder", "150");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses(\?month=[\d-]+)?$/);
+  await page.goto("/expenses/budgets");
+  await expect(health).toHaveValue("");
 });
 
 test("a picked category survives a save error and is what gets saved", async ({ page }) => {

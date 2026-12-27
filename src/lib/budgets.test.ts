@@ -7,6 +7,7 @@ import {
   budgetInputText,
   categoryStatus,
   fillFromAverage,
+  suggestionPlaceholders,
   loadBudgets,
   saveBudgets,
   totalBudget,
@@ -177,5 +178,15 @@ describe("fillFromAverage", () => {
       { מכולת: "", רכב: "30", בית: "5" },
     );
     expect(next).toEqual({ מכולת: "150", רכב: "30", בית: "5" });
+  });
+});
+
+describe("suggestionPlaceholders", () => {
+  const hints = { מכולת: { suggested: 15000, text: "x" }, רכב: { text: "" } };
+  it("shows the average as a placeholder when nothing is saved", () => {
+    expect(suggestionPlaceholders(hints, {})).toEqual({ מכולת: "150", רכב: "ללא תקציב" });
+  });
+  it("keeps the plain placeholder when budgets exist", () => {
+    expect(suggestionPlaceholders(hints, { רכב: 5 })).toEqual({ מכולת: "ללא תקציב", רכב: "ללא תקציב" });
   });
 });
