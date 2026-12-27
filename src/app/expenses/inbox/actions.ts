@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { approveAll, approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
-import { approveChosen, approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
+import { approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
+import { approveChosen, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { approvedFlash, approvedLanding, ignoredFlash, ignoredManyFlash } from "@/lib/expense-flash";
 import { formatShekel } from "@/lib/expense-month";
@@ -53,31 +53,7 @@ export async function undoIgnoreAction(id: string): Promise<void> {
   if ((await unignoreTransaction(getDb(), String(id))) === "ok") revalidatePath("/expenses", "layout");
 }
 
-/** Approve only the businesses approved before. */
-export async function approveKnownAction() {
-  const email = await me();
-  const db = getDb();
-  const known = [email, ...(await loadOtherUsers(db, email)).map((p) => p.email)];
-  const dates = (await listKnownPending(db, known)).map((tx) => tx.date);
-  const count = await approveKnown(db, known);
-  const flash = approvedFlash(count, dates, todayIso(new Date()));
-  await setFlash(flash);
-  done(approvedLanding(flash, (await listPending(db)).length));
-}
-
-/** Approve all. Show the month with a toast when the inbox is empty, else stay. */
-export async function approveAllAction() {
-  const email = await me();
-  const db = getDb();
-  const dates = (await listPending(db)).map((tx) => tx.date);
-  const known = [email, ...(await loadOtherUsers(db, email)).map((p) => p.email)];
-  const count = await approveAll(db, email, new Date(), known);
-  const flash = approvedFlash(count, dates, todayIso(new Date()));
-  await setFlash(flash);
-  done(approvedLanding(flash, (await listPending(db)).length));
-}
-
-/** "אישור" on the picked rows: each with the category and payer on its row. */
+/** "אישור" on the picked rows, "אישור הכול" and "אישור כל המוכרים": each row with the category and payer on it. */
 export async function approvePickedAction(picked: unknown) {
   const email = await me();
   const db = getDb();

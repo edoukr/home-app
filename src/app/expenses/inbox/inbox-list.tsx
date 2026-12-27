@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { pickedText, type InboxChoice, type InboxDay, type InboxRow } from "@/lib/bank-inbox";
 import { CATEGORIES } from "@/lib/expenses";
-import { approveAction, approveAllAction, approveKnownAction, approvePickedAction, ignoreAction, ignorePickedAction } from "./actions";
+import { approveAction, approvePickedAction, ignoreAction, ignorePickedAction } from "./actions";
 
 /** A row with what its chips start on. */
 export type InboxRowView = InboxRow & { startCategory: string; startPayer: string; known: boolean };
@@ -31,8 +31,10 @@ export function InboxList({ days, payers, knownCount }: { days: (Omit<InboxDay, 
     setPicked(new Set());
     startTransition(act);
   };
-  const choices = (): InboxChoice[] =>
-    chosen.map((id) => {
+  const knownIds = days.flatMap((d) => d.rows.filter((r) => r.known).map((r) => r.id));
+  // What each row's selects show now, so every approve button saves what is on screen.
+  const choices = (of: string[] = chosen): InboxChoice[] =>
+    of.map((id) => {
       const form = forms.current.get(id);
       const data = form ? new FormData(form) : undefined;
       return { id, category: String(data?.get("category") ?? ""), paidBy: String(data?.get("paidBy") ?? "") };
@@ -117,15 +119,19 @@ export function InboxList({ days, payers, knownCount }: { days: (Omit<InboxDay, 
       ) : (
         <div className="shop-finish" data-testid="inbox-actions">
           {knownCount > 0 && (
-            <form action={approveAllAction}>
-              <button type="submit" className="button button-quiet">אישור הכול ({ids.length})</button>
-            </form>
-          )}
-          <form action={knownCount > 0 ? approveKnownAction : approveAllAction}>
-            <button type="submit" className="button">
-              {knownCount > 0 ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${ids.length})`}
+            <button type="button" className="button button-quiet" disabled={pending} onClick={() => {
+              const list = choices(ids);
+              run(() => approvePickedAction(list));
+            }}>
+              אישור הכול ({ids.length})
             </button>
-          </form>
+          )}
+          <button type="button" className="button" disabled={pending} onClick={() => {
+            const list = choices(knownCount > 0 ? knownIds : ids);
+            run(() => approvePickedAction(list));
+          }}>
+            {knownCount > 0 ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${ids.length})`}
+          </button>
         </div>
       )}
     </>

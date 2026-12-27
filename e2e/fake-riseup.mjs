@@ -21,6 +21,7 @@ let generation = 0;
 let year = 2019;
 let shop = "סופר שכונתי";
 let twin = false;
+let food = "מסעדה <b>x</b>";
 let expired = false;
 let monitoring = true;
 let badGrant = false;
@@ -70,7 +71,7 @@ function transactions() {
   return [
     base("a", { businessName: shop, amount: 77.77, categoryLabel: "סופר" }),
     ...(twin ? [base("d", { businessName: shop, amount: 33.33, categoryLabel: "סופר" })] : []),
-    base("b", { businessName: "מסעדה <b>x</b>", amount: 88.88, categoryLabel: "מסעדות" }),
+    base("b", { businessName: food, amount: 88.88, categoryLabel: "מסעדות" }),
     base("c", { businessName: "קפה", amount: 50, categoryLabel: "אחר", isInstallment: true, installmentNumber: 2, totalNumberOfInstallments: 6 }),
     base("income", { businessName: "משכורת", amount: 9000, isIncome: true }),
     base("excluded", { businessName: "העברה", amount: 300, isExcluded: true }),
@@ -99,6 +100,7 @@ const server = http.createServer(async (req, res) => {
     year = Number(url.searchParams.get("year") ?? 2019);
     shop = url.searchParams.get("shop") ?? "סופר שכונתי";
     twin = url.searchParams.get("twin") === "1";
+    food = url.searchParams.get("food") ?? "מסעדה <b>x</b>";
     return send(200, { generation });
   }
   if (url.pathname === "/__expired") {
