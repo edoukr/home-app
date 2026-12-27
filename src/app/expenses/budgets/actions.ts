@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { CATEGORIES } from "@/lib/expenses";
-import { LOADED_PREFIX, saveBudgets } from "@/lib/budgets";
+import { LOADED_PREFIX, SHOWN_PREFIX, saveBudgets } from "@/lib/budgets";
 import { getDb } from "@/lib/db";
 import { budgetsSavedFlash } from "@/lib/expense-flash";
 import { afterSave } from "@/lib/nav";
@@ -26,7 +26,10 @@ export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormDa
   const loaded = formData.has(LOADED_PREFIX + CATEGORIES[0])
     ? Object.fromEntries(CATEGORIES.map((c) => [c, String(formData.get(LOADED_PREFIX + c) ?? "")]))
     : undefined;
-  const result = await saveBudgets(getDb(), values, email, new Date(), loaded);
+  const shown = formData.has(SHOWN_PREFIX + CATEGORIES[0])
+    ? Object.fromEntries(CATEGORIES.map((c) => [c, String(formData.get(SHOWN_PREFIX + c) ?? "")]))
+    : undefined;
+  const result = await saveBudgets(getDb(), values, email, new Date(), loaded, shown);
   if (result.ok) {
     revalidatePath("/", "layout");
     const to = afterSave(formData.get("from"), "/expenses");

@@ -10,6 +10,8 @@ export const BUDGET_DOC = "household";
 
 /** Hidden form field prefix: the value each category had when the form opened. */
 export const LOADED_PREFIX = "loaded:";
+/** Hidden form field prefix: what each box showed when the form opened (may be an average prefill). */
+export const SHOWN_PREFIX = "shown:";
 
 export const BUDGET_ERROR = "הסכום צריך להיות מספר גדול מאפס, עד שתי ספרות אחרי הנקודה, למשל 12.50";
 export const BUDGET_TOO_BIG = "הסכום גדול מדי, המקסימום הוא ₪1,000,000";
@@ -58,13 +60,21 @@ export async function saveBudgets(
   actor = "",
   now: Date = new Date(),
   loaded?: Record<string, string>,
+  shown?: Record<string, string>,
 ): Promise<SaveBudgetsResult> {
-  const changed = (c: string) => !loaded || (input[c] ?? "").trim() !== (loaded[c] ?? "").trim();
+  const before = loaded || actor ? await loadBudgets(db) : {};
+  const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim() === (b ?? "").trim();
+  const changed = (c: string) => {
+    if (!loaded) return true;
+    // The person edited the box (it differs from what it showed).
+    if (!same(input[c], shown?.[c] ?? loaded[c])) return true;
+    // An untouched prefill is written only while nobody saved this category since the form opened.
+    return !same(input[c], loaded[c]) && same(budgetInputText(before[c]), loaded[c]);
+  };
   const touched: Record<string, string> = {};
   for (const c of CATEGORIES) if (changed(c)) touched[c] = input[c] ?? "";
   const result = validateBudgets(touched);
   if (!result.ok) return result;
-  const before = loaded || actor ? await loadBudgets(db) : {};
   const value: Budgets = {};
   for (const c of CATEGORIES) {
     const v = c in touched ? result.value[c] : before[c];
