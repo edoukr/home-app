@@ -625,6 +625,7 @@ span.month-step { border-color: transparent; }
 .room-header { position: relative; }
 .budget-line { font-weight: 700; opacity: 1 !important; }
 .budget-line[data-over="true"] { border-inline-start: 4px solid var(--rose); padding-inline-start: 8px; }
+.month-head .budget-line { width: fit-content; max-width: 100%; margin-inline: auto; }
 .cat-bars li[data-over="true"] .cat-fill { background: var(--rose); }
 .cat-bars li[data-over="true"] .cat-amount { color: var(--ink); font-weight: 700; }
 .cat-track { background: color-mix(in srgb, var(--ink) 12%, var(--paper)); border-radius: var(--radius); }

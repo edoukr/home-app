@@ -279,6 +279,11 @@ test("monthly budgets: bars, texts and the remaining line", async ({ page }, tes
   const line = page.getByTestId("budget-line");
   await expect(line).toHaveCSS("border-inline-start-width", "4px");
   await expect(line).not.toHaveCSS("text-decoration-style", "wavy");
+  // The wall hugs the centered text, not the screen edge.
+  const box = await line.boundingBox();
+  const vw = page.viewportSize()!.width;
+  expect(box!.width).toBeLessThan(vw * 0.8);
+  expect(Math.abs(box!.x + box!.width / 2 - vw / 2)).toBeLessThan(4);
   await shot(page, "work-039-budget-saved-month");
 
   // The form shows what was saved.
