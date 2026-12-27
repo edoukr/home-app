@@ -67,6 +67,34 @@ describe("categoryForNote", () => {
   it("matches a prefix, newest first", () => {
     expect(categoryForNote("שופר", notes)).toBe("מכולת");
   });
+  describe("hyphenated and multi-word notes", () => {
+    const past = [
+      { note: "סופר-פארם", category: "בריאות" },
+      { note: "רמי לוי", category: "מכולת" },
+      { note: "Super-Pharm", category: "בריאות" },
+    ];
+    it.each([
+      ["סופר", undefined],
+      ["סופר ", undefined],
+      ["סופ", "בריאות"],
+      ["סופר-", "בריאות"],
+      ["סופר-פ", "בריאות"],
+      ["סופר-פארם", "בריאות"],
+      ["סופר - פארם", undefined],
+      ["רמי", "מכולת"],
+      ["רמי ", "מכולת"],
+      ["רמי ל", "מכולת"],
+      ["super", undefined],
+      ["Super-", "בריאות"],
+      ["SUPER-PHARM", "בריאות"],
+    ])("typed %j -> %s", (typed, want) => {
+      expect(categoryForNote(typed, past)).toBe(want);
+    });
+    it("skips the hyphenated note and finds an older plain match", () => {
+      expect(categoryForNote("סופר", [...past, { note: "סופר", category: "מכולת" }])).toBe("מכולת");
+      expect(categoryForNote("סופר", [...past, { note: "סופר חדש", category: "מכולת" }])).toBe("מכולת");
+    });
+  });
   it("ignores short or unknown text", () => {
     expect(categoryForNote("ש", notes)).toBeUndefined();
     expect(categoryForNote("", notes)).toBeUndefined();

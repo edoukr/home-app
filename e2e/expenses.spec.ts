@@ -413,3 +413,15 @@ test("a long English note shows its start in the row and keeps its direction in 
   await title.click();
   await expect(page.getByLabel("הערה (לא חובה)")).toHaveAttribute("dir", "auto");
 });
+
+test("a whole-word note does not guess the category of a hyphenated note", async ({ page }) => {
+  await signIn(page);
+  const word = `חנות${uid()}`;
+  await addExpense(page, { amount: "30", category: "בריאות", note: `${word}-פארם` });
+  await page.goto("/expenses/new");
+  const before = await page.locator('input[name="category"]:checked').getAttribute("value");
+  await page.getByLabel("הערה (לא חובה)").fill(word);
+  await expect(page.locator('input[name="category"]:checked')).toHaveAttribute("value", before ?? "");
+  await page.getByLabel("הערה (לא חובה)").fill(`${word}-`);
+  await expect(page.getByRole("radio", { name: "בריאות" })).toBeChecked();
+});

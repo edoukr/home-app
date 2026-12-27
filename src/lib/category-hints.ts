@@ -65,5 +65,10 @@ export function categoryForNote(typed: string, notes: CategoryHints["notes"]): s
   if (t.length < 2) return undefined;
   const exact = notes.find((n) => norm(n.note) === t);
   if (exact) return exact.category;
-  return notes.find((n) => norm(n.note).startsWith(t))?.category;
+  // A finished word does not match a note that glues more onto it with "-" ("סופר" vs "סופר-פארם").
+  // A space is fine ("רמי" -> "רמי לוי"), and so is stopping in the middle of a word.
+  return notes.find((n) => {
+    const note = norm(n.note);
+    return note.startsWith(t) && (t.endsWith("-") || note[t.length] !== "-");
+  })?.category;
 }
