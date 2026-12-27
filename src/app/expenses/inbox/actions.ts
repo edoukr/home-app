@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { approveAll, approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
+import { approveAll, countHeld, approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
 import { approveChosen, approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
 import { approvedFlash, approvedLanding, ignoredFlash, ignoredManyFlash } from "@/lib/expense-flash";
@@ -69,10 +69,10 @@ export async function approveKnownAction() {
 export async function approveAllAction() {
   const email = await me();
   const db = getDb();
-  const dates = (await listPending(db)).map((tx) => tx.date);
+  const dates = (await listPending(db)).filter((tx) => !tx.likelyDuplicate).map((tx) => tx.date);
   const known = [email, ...(await loadOtherUsers(db, email)).map((p) => p.email)];
   const count = await approveAll(db, email, new Date(), known);
-  const flash = approvedFlash(count, dates, todayIso(new Date()));
+  const flash = approvedFlash(count, dates, todayIso(new Date()), await countHeld(db));
   await setFlash(flash);
   done(approvedLanding(flash, (await listPending(db)).length));
 }

@@ -56,9 +56,10 @@ export function budgetsSavedFlash(): Flash {
 }
 
 /** "נוספו 3 הוצאות · פברואר 2026 ←". Linked only when they all fall in one month. */
-export function approvedFlash(count: number, dates: string[], today: string): Flash | undefined {
-  if (count <= 0) return undefined;
-  const text = count === 1 ? "נוספה הוצאה אחת" : `נוספו ${count} הוצאות`;
+export function approvedFlash(count: number, dates: string[], today: string, held = 0): Flash | undefined {
+  const heldText = held === 1 ? "אחת נשארה לבדיקה" : `${held} נשארו לבדיקה`;
+  if (count <= 0) return held > 0 ? { text: `לא נוספה הוצאה · ${heldText}` } : undefined;
+  const text = (count === 1 ? "נוספה הוצאה אחת" : `נוספו ${count} הוצאות`) + (held > 0 ? ` · ${heldText}` : "");
   const months = new Set(dates.map(monthOf));
   if (months.size !== 1) return { text };
   const [month] = [...months];

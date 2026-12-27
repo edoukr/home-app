@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn, uid } from "./helpers";
+import { clearInbox, shot, signIn, uid } from "./helpers";
 
 const FAKE = "http://localhost:3101";
 
@@ -8,12 +8,7 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   const shopName = `סופר שכונתי ${uid()}`;
   await signIn(page);
   // Other specs (and a retry) leave unapproved bank rows in the shared inbox: clear it first.
-  await page.goto("/expenses/inbox");
-  const approveAll = page.getByRole("button", { name: /אישור הכול/ });
-  if (await approveAll.isVisible()) {
-    await approveAll.click();
-    await expect(page).toHaveURL(/\/expenses$/);
-  }
+  await clearInbox(page);
   await page.request.post(`${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}`);
   await page.request.post(`${FAKE}/__expired?on=0`);
 
@@ -116,12 +111,11 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(rows).toHaveCount(1);
   await expect(toast).toContainText(/^התעלמנו מ/);
 
-  // Approve all.
-  await page.getByRole("button", { name: /אישור הכול/ }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
-  await expect(page.getByTestId("flash-toast")).toHaveText(new RegExp(`נוספה הוצאה אחת · פברואר ${year} ←`));
-  await page.getByTestId("flash-toast").getByRole("link").click();
-  await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${year}-02$`));
+  // Only "כנראה כבר נרשם" is left: no approve-all button; a person approves it on its row.
+  await expect(page.getByRole("button", { name: /אישור הכול/ })).toHaveCount(0);
+  await coffee.getByRole("button", { name: /^אישור/ }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByTestId("flash-toast")).toHaveText("נוספה הוצאה אחת");
   await page.goto("/expenses/inbox");
   await expect(page.getByText("אין מה לאשר")).toBeVisible();
 
@@ -325,9 +319,7 @@ test("Syncs page: a new run, a run without changes and an expired token", async 
   await expect(found.getByRole("link", { name: "לאישור ←" })).toBeVisible();
 
   // After everything is approved, the run says so: no link to an empty inbox.
-  await page.goto("/expenses/inbox");
-  await page.getByRole("button", { name: /אישור הכול/ }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  await clearInbox(page);
   await page.goto("/settings/syncs");
   const after = page.getByTestId("sync-list").getByRole("listitem").filter({ hasText: "3 חדשות" }).first();
   await expect(after.getByRole("link", { name: "לאישור ←" })).toHaveCount(0);
@@ -349,9 +341,7 @@ test("RiseUp: tick several rows, then approve or ignore them together", async ({
   await signIn(page);
   await page.request.post(`${FAKE}/__expired?on=0`);
   // Start with an empty inbox: other tests leave rows from their own years.
-  await page.goto("/expenses/inbox");
-  const all = page.getByRole("button", { name: /אישור הכול/ });
-  if (await all.count()) await all.click();
+  await clearInbox(page);
   await page.request.post(`${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}&twin=1`);
   expect((await page.request.post("/api/riseup/sync")).status()).toBe(200);
 
@@ -420,9 +410,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await signIn(page);
   await page.request.post(`${FAKE}/__expired?on=0`);
   // Start with an empty inbox: other tests leave rows from their own years.
-  await page.goto("/expenses/inbox");
-  const all = page.getByRole("button", { name: /אישור הכול/ });
-  if (await all.count()) await all.click();
+  await clearInbox(page);
   await page.request.post(`${reset}&twin=1`);
   await page.goto("/settings/riseup");
   await page.getByRole("button", { name: "עדכן עכשיו" }).click();
@@ -469,8 +457,7 @@ test("RiseUp: a business approved before is remembered and approved in one tap",
   await expect(known).toHaveCount(0);
 
   // Leave the inbox empty for other tests.
-  await page.getByRole("button", { name: /אישור הכול/ }).click();
-  await expect(page).toHaveURL(/\/expenses$/);
+  await clearInbox(page);
 });
 
 test("RiseUp settings: a card owner is the default payer in the inbox", async ({ page }, testInfo) => {
@@ -498,4 +485,35 @@ test("RiseUp settings: a card owner is the default payer in the inbox", async ({
   await visa.getByRole("button", { name: "לפי מי שמאשר" }).click();
   await expect(owners.getByRole("status")).toHaveText("נשמר");
   await expect(visa.getByRole("button", { name: "לפי מי שמאשר" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("RiseUp: approve-all leaves 'כנראה כבר נרשם' rows for a person to decide (#1640)", async ({ page }, testInfo) => {
+  const year = 2008 + testInfo.retry;
+  const shopName = `סופר שכונתי ${uid()}`;
+  await signIn(page);
+  await page.request.post(`${FAKE}/__expired?on=0`);
+  await clearInbox(page);
+  // A hand-written expense of the same amount near the bank one, so the coffee row is marked.
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("50");
+  await page.getByRole("radio", { name: "אחר" }).check();
+  await page.getByLabel("תאריך", { exact: true }).fill(`${year}-02-11`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.request.post(`${FAKE}/__reset?year=${year}&shop=${encodeURIComponent(shopName)}`);
+  expect((await page.request.post("/api/riseup/sync")).status()).toBe(200);
+
+  await page.goto("/expenses/inbox");
+  const rows = page.getByTestId("inbox").getByRole("listitem");
+  const coffee = rows.filter({ hasText: "קפה" });
+  await expect(rows).toHaveCount(3);
+  await expect(coffee).toContainText("כנראה כבר נרשם");
+  // The button counts only the rows it will add.
+  await page.getByRole("button", { name: "אישור הכול (2)" }).click();
+  await expect(page.getByTestId("flash-toast")).toHaveText(/^נוספו 2 הוצאות · אחת נשארה לבדיקה/);
+  await expect(rows).toHaveCount(1);
+  await expect(coffee).toBeVisible();
+  await expect(page.getByRole("button", { name: /אישור הכול/ })).toHaveCount(0);
+  await shot(page, "inbox-held");
+  await clearInbox(page);
 });

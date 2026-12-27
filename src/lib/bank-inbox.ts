@@ -239,7 +239,12 @@ export function defaultPayer(account: string, remembered: Record<string, string>
   return who !== undefined && known.includes(who) ? who : me;
 }
 
-/** Approve every pending one with its guessed category. Each goes to its account's last payer, else `paidBy`. */
+/** How many pending ones are marked "כנראה כבר נרשם". */
+export async function countHeld(db: Db): Promise<number> {
+  return (await listPending(db)).filter((tx) => tx.likelyDuplicate).length;
+}
+
+/** Approve every pending one (except "כנראה כבר נרשם") with its guessed category. Each goes to its account's last payer, else `paidBy`. */
 export async function approveAll(
   db: Db,
   paidBy: string,
@@ -249,6 +254,7 @@ export async function approveAll(
   let approved = 0;
   const remembered = await loadAccountPayers(db);
   for (const tx of await listPending(db)) {
+    if (tx.likelyDuplicate) continue; // "כנראה כבר נרשם": only a person adds it (rule 8)
     const who = defaultPayer(tx.accountNickname, remembered, known, paidBy);
     if ((await approveTransaction(db, tx.id, who, undefined, now)) === "ok") approved++;
   }

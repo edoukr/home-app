@@ -38,7 +38,7 @@ export function knownChoice(
 /** Pending transactions whose business was approved before. */
 export async function listKnownPending(db: Db, known: string[]): Promise<BankTransaction[]> {
   const choices = await loadBusinessChoices(db);
-  return (await listPending(db)).filter((tx) => knownChoice(businessKey(tx.businessName), choices, known));
+  return (await listPending(db)).filter((tx) => !tx.likelyDuplicate && knownChoice(businessKey(tx.businessName), choices, known));
 }
 
 /** Approve every pending one from a remembered business, with its remembered category and payer. */
@@ -46,6 +46,7 @@ export async function approveKnown(db: Db, known: string[], now: Date = new Date
   const choices = await loadBusinessChoices(db);
   let approved = 0;
   for (const tx of await listPending(db)) {
+    if (tx.likelyDuplicate) continue;
     const choice = knownChoice(businessKey(tx.businessName), choices, known);
     if (choice && (await approveTransaction(db, tx.id, choice.paidBy, choice.category, now)) === "ok") approved++;
   }

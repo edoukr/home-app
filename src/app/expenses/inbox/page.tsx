@@ -34,7 +34,8 @@ export default async function InboxPage() {
 
   const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;
   const flash = parseFlash(flashRaw);
-  const knownCount = rows.filter((r) => choiceOf(r.businessKey)).length;
+  const knownCount = rows.filter((r) => !r.duplicate && choiceOf(r.businessKey)).length;
+  const readyCount = rows.filter((r) => !r.duplicate).length;
 
   return (
     <main>
@@ -82,6 +83,7 @@ export default async function InboxPage() {
           }))}
           payers={payers.map((p) => ({ email: p.email, label: p.email === me ? "אני" : p.name }))}
           knownCount={knownCount}
+          readyCount={readyCount}
         />
       )}
       {flash && <FlashToast key={flashRaw} flash={flash} />}

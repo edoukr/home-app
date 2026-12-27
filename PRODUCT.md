@@ -124,6 +124,10 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   already has a toast with ביטול): "הוסף לרשימה" shows "נוסף לרשימה: X" and "לא צריך" shows "לא נציע את X השבוע", each with
   ביטול for 10 s. The toast lives above the rows, so it stays when the row leaves.
 
+- **Bulk approve never adds a "כנראה כבר נרשם" row** (bug #1640, 2026-12-27, rule 8): "אישור הכול" and "אישור כל המוכרים"
+  skip bank rows marked as probably already written by hand. They stay in the inbox, the button counts only the rows it
+  will add, and the toast says "נוספו 2 הוצאות · אחת נשארה לבדיקה". "אישור" on that row itself stays a deliberate choice.
+
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.

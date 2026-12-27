@@ -74,6 +74,16 @@ describe("business memory", () => {
     expect(await approveKnown(db, PEOPLE, NOW)).toBe(0);
   });
 
+  it("leaves 'כנראה כבר נרשם' rows out of the known ones (#1640)", async () => {
+    const repo = db.repo<BankTransaction>("bank-transactions");
+    await repo.set("old", tx({ status: "approved" }));
+    await rememberBusiness(db, "old", "בית", "dafna@x.com");
+    await repo.set("a", tx({ businessName: "שופרסל", likelyDuplicate: true }));
+    expect(await listKnownPending(db, PEOPLE)).toEqual([]);
+    expect(await approveKnown(db, PEOPLE, NOW)).toBe(0);
+    expect((await listPending(db)).map((t) => t.id)).toEqual(["a"]);
+  });
+
   it("skips one that cannot be approved", async () => {
     const repo = db.repo<BankTransaction>("bank-transactions");
     await repo.set("old", tx({ status: "approved", businessName: "x".repeat(300) }));
