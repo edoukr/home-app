@@ -1,5 +1,6 @@
 import { budgetedSpent, categoryStatus, totalBudget, totalStatus, type Budgets } from "@/lib/budgets";
 import { CATEGORIES, isCategory, type Expense } from "@/lib/expenses";
+import { dayHeading } from "@/lib/dates";
 import { firstName } from "@/lib/users";
 
 /** How many of the newest rows show right under the total. */
@@ -40,12 +41,6 @@ export function addExpenseHref(month: string, today: string): string {
 
 const monthFormat =new Intl.DateTimeFormat("he-IL", { month: "long", timeZone: "UTC" });
 const dayFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", timeZone: "UTC" });
-const dayYearFormat = new Intl.DateTimeFormat("he-IL", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 function utc(date: string): number {
   const [y, m, d] = date.split("-").map(Number);
@@ -72,12 +67,9 @@ export function formatShekel(agorot: number): string {
   return `₪${text}`;
 }
 
-/** "היום", "אתמול", else "10 במרץ" (with the year if it is not this year). */
+/** "היום", "אתמול", "יום ה׳" this week, else "יום ו׳ 25/12" (with the year if it is not this year). */
 export function dayLabel(date: string, today: string): string {
-  if (date === today) return "היום";
-  if (utc(date) === utc(today) - 86_400_000) return "אתמול";
-  const sameYear = date.slice(0, 4) === today.slice(0, 4);
-  return (sameYear ? dayFormat : dayYearFormat).format(utc(date));
+  return dayHeading(date, today);
 }
 
 export type MonthView = {

@@ -63,6 +63,17 @@ export function dayWhen(date: string, today: string): string {
   return `${shortWeekday(date)} ${d}/${m}${y === today.slice(0, 4) ? "" : `/${y}`}`;
 }
 
+/**
+ * A day heading: "היום", "אתמול", "יום ה׳" for another day of this week (Sunday to Saturday),
+ * else "יום ו׳ 25/12" (with the year when it is not this year). "today" is Asia/Jerusalem.
+ */
+export function dayHeading(date: string, today: string): string {
+  const diff = daysBetween(today, date);
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const sameWeek = diff >= -weekday && diff <= 6 - weekday;
+  return Math.abs(diff) >= 2 && sameWeek ? shortWeekday(date) : dayWhen(date, today);
+}
+
 /** "יום שישי" for text typed as 11/12/2026 (or 11.12.26, 11122026). "" when it is not a real date. */
 export function weekdayHint(text: string): string {
   const iso = parseTypedDate(text);
