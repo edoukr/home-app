@@ -31,7 +31,7 @@ export default async function BillsPage() {
               <>
                 <span className="expense-main">
                   <strong>{r.name}</strong>
-                  <small>{[r.last, r.change, r.usual].filter(Boolean).join(" · ")}</small>
+                  <small className="wrap">{[r.last, r.change, r.usual].filter(Boolean).join(" · ")}</small>
                 </span>
                 <strong className="expense-amount">{r.amount}</strong>
               </>
