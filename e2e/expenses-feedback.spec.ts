@@ -3,9 +3,9 @@ import { shot, signIn } from "./helpers";
 
 async function addExpense(page: Page, f: { amount: string; note: string; date: string }) {
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill(f.amount);
+  await page.getByLabel("סכום", { exact: true }).fill(f.amount);
   await page.getByRole("radio", { name: "בית" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill(f.note);
+  await page.getByLabel("הערה", { exact: true }).fill(f.note);
   await page.getByLabel("תאריך", { exact: true }).fill(f.date);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
@@ -22,9 +22,9 @@ test("add from a past month: the date is its last day and saving returns to that
   await expect(page).toHaveURL(new RegExp(`/expenses/new\\?month=${y}-11`));
   await expect(page.getByRole("button", { name: "30/11" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "היום" })).toHaveCount(0);
-  await page.getByLabel("סכום (₪)").fill("40");
+  await page.getByLabel("סכום", { exact: true }).fill("40");
   await page.getByRole("radio", { name: "בית" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill("השלמה מנובמבר");
+  await page.getByLabel("הערה", { exact: true }).fill("השלמה מנובמבר");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-11$`));
   await expect(page.getByText("השלמה מנובמבר")).toBeVisible();
@@ -54,7 +54,7 @@ test("saving says where it went, delete can be undone", async ({ page }, testInf
 
   // Edit within the month: says what was saved.
   await page.getByRole("link", { name: /פלאפל/ }).click();
-  await page.getByLabel("סכום (₪)").fill("27");
+  await page.getByLabel("סכום", { exact: true }).fill("27");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("flash-toast")).toHaveText("נשמר · ₪27 בית");
 
@@ -90,7 +90,7 @@ test("editing an expense the other person deleted says so and can save it as new
   await addExpense(page, { amount: "25", note: "קפה", date: `${y}-06-06` });
   await page.goto(`/expenses?month=${y}-06`);
   await page.getByRole("link", { name: /קפה/ }).click();
-  await page.getByLabel("סכום (₪)").fill("27");
+  await page.getByLabel("סכום", { exact: true }).fill("27");
 
   // The other phone deletes it meanwhile.
   const other = await context.newPage();
@@ -103,7 +103,7 @@ test("editing an expense the other person deleted says so and can save it as new
   await expect(page.getByTestId("gone")).toBeInViewport();
   await expect(page.getByTestId("gone")).toBeFocused();
   await shot(page, "expense-gone");
-  await expect(page.getByLabel("סכום (₪)")).toHaveValue("27");
+  await expect(page.getByLabel("סכום", { exact: true })).toHaveValue("27");
   await page.getByRole("button", { name: "לשמור כהוצאה חדשה" }).click();
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-06$`));
   await page.goto(`/expenses?month=${y}-06`);

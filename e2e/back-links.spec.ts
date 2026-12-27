@@ -102,7 +102,7 @@ test("trends: tapping a bar keeps the scroll and adds no history", async ({ page
   await signIn(page);
   // Trends shows the bars only when there is spending.
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("10");
+  await page.getByLabel("סכום", { exact: true }).fill("10");
   await page.getByRole("radio", { name: "אחר" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);

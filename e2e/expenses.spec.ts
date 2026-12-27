@@ -3,9 +3,9 @@ import { shot, signIn, uid } from "./helpers";
 
 async function addExpense(page: Page, f: { amount: string; category: string; note?: string; date?: string }) {
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill(f.amount);
+  await page.getByLabel("סכום", { exact: true }).fill(f.amount);
   await page.getByRole("radio", { name: f.category }).check();
-  if (f.note) await page.getByLabel("הערה (לא חובה)").fill(f.note);
+  if (f.note) await page.getByLabel("הערה", { exact: true }).fill(f.note);
   if (f.date) await page.getByLabel("תאריך", { exact: true }).fill(f.date);
   await page.getByRole("button", { name: "שמירה" }).click();
   // Back to the screen it was opened from: the month screen, maybe of another month.
@@ -17,10 +17,10 @@ test("add button opens the form, saving returns to the month screen", async ({ p
   await page.goto("/expenses");
   await page.getByRole("link", { name: "+ הוצאה" }).click();
   await expect(page).toHaveURL(/\/expenses\/new$/);
-  await page.getByLabel("סכום (₪)").fill("45.90");
+  await page.getByLabel("סכום", { exact: true }).fill("45.90");
   await page.getByRole("radio", { name: "מכולת" }).check();
   const note = `חלב ולחם ${uid()}`;
-  await page.getByLabel("הערה (לא חובה)").fill(note);
+  await page.getByLabel("הערה", { exact: true }).fill(note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.getByText(note)).toBeVisible();
@@ -30,17 +30,17 @@ test("add button opens the form, saving returns to the month screen", async ({ p
 test("shows an error for a bad amount and keeps the input", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("1.234");
+  await page.getByLabel("סכום", { exact: true }).fill("1.234");
   await page.getByRole("radio", { name: "בית" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("עד שתי ספרות");
-  await expect(page.getByLabel("סכום (₪)")).toHaveValue("1.234");
+  await expect(page.getByLabel("סכום", { exact: true })).toHaveValue("1.234");
 });
 
 test("an amount typed with ₪ is accepted", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("₪50");
+  await page.getByLabel("סכום", { exact: true }).fill("₪50");
   await page.getByRole("radio", { name: "בית" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses(\?.*)?$/);
@@ -49,7 +49,7 @@ test("an amount typed with ₪ is accepted", async ({ page }) => {
 test("an amount that starts with a dot is accepted", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill(".5");
+  await page.getByLabel("סכום", { exact: true }).fill(".5");
   await page.getByRole("radio", { name: "בית" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses(\?.*)?$/);
@@ -58,7 +58,7 @@ test("an amount that starts with a dot is accepted", async ({ page }) => {
 test("shows a too-big message for a huge amount", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("99999999999");
+  await page.getByLabel("סכום", { exact: true }).fill("99999999999");
   await page.getByRole("radio", { name: "בית" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("גדול מדי");
@@ -68,7 +68,7 @@ test("add form: a category is pre-selected, so an amount and one tap save", asyn
   await signIn(page);
   await page.goto("/expenses/new");
   await expect(page.locator('input[name="category"]:checked')).toHaveCount(1);
-  await page.getByLabel("סכום (₪)").fill("12");
+  await page.getByLabel("סכום", { exact: true }).fill("12");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 });
@@ -86,11 +86,11 @@ test("add form: today is shown once, the date chip has a readable label", async 
 test("a future date is refused with a clear message and the form is kept", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("300");
+  await page.getByLabel("סכום", { exact: true }).fill("300");
   await page.getByLabel("תאריך", { exact: true }).fill("2099-03-05");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toHaveText("התאריך בעתיד");
-  await expect(page.getByLabel("סכום (₪)")).toHaveValue("300");
+  await expect(page.getByLabel("סכום", { exact: true })).toHaveValue("300");
   await expect(page).toHaveURL(/\/expenses\/new$/);
 });
 
@@ -152,7 +152,7 @@ test("edit an expense", async ({ page }, testInfo) => {
   await addExpense(page, { amount: "20", category: "בית", note: "נורה", date: `${y}-05-05` });
   await page.goto(`/expenses?month=${y}-05`);
   await page.getByRole("link", { name: /נורה/ }).click();
-  await page.getByLabel("סכום (₪)").fill("25");
+  await page.getByLabel("סכום", { exact: true }).fill("25");
   await page.getByRole("button", { name: "שמירה" }).click();
   // Back to the month it was opened from.
   await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${y}-05$`));
@@ -167,7 +167,7 @@ test("edit shows agorot with two digits, like the row", async ({ page }, testInf
   await addExpense(page, { amount: "212.4", category: "בית", note, date: `${y}-08-05` });
   await page.goto(`/expenses?month=${y}-08`);
   await page.getByRole("link", { name: new RegExp(note) }).click();
-  await expect(page.getByLabel("סכום (₪)")).toHaveValue("212.40");
+  await expect(page.getByLabel("סכום", { exact: true })).toHaveValue("212.40");
 });
 
 test("edit: a change the other person saved meanwhile is kept", async ({ page, context }, testInfo) => {
@@ -177,16 +177,16 @@ test("edit: a change the other person saved meanwhile is kept", async ({ page, c
   await addExpense(page, { amount: "100", category: "בית", note, date: `${y}-06-05` });
   await page.goto(`/expenses?month=${y}-06`);
   await page.getByRole("link", { name: new RegExp(note) }).click();
-  await expect(page.getByLabel("סכום (₪)")).toHaveValue("100");
+  await expect(page.getByLabel("סכום", { exact: true })).toHaveValue("100");
   const editUrl = page.url();
   // The other phone opened the same expense earlier and fixes the amount.
   const other = await context.newPage();
   await other.goto(editUrl);
-  await other.getByLabel("סכום (₪)").fill("180");
+  await other.getByLabel("סכום", { exact: true }).fill("180");
   await other.getByRole("button", { name: "שמירה" }).click();
   await expect(other).toHaveURL(/\/expenses(\?[^/]*)?$/);
   // This phone still shows ₪100 and changes only the note.
-  await page.getByLabel("הערה (לא חובה)").fill(`${note} בישול`);
+  await page.getByLabel("הערה", { exact: true }).fill(`${note} בישול`);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses(\?[^/]*)?$/);
   await page.goto(`/expenses?month=${y}-06`);
@@ -199,11 +199,11 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await signIn(page, "partner@example.com"); // makes the partner show up in `users`
   await signIn(page);
   await page.goto("/expenses/new");
-  await expect(page.getByLabel("סכום (₪)")).toBeFocused();
+  await expect(page.getByLabel("סכום", { exact: true })).toBeFocused();
   await expect(page.getByRole("radio", { name: "אני" })).toBeChecked();
   await expect(page.getByRole("button", { name: "היום" })).toHaveAttribute("aria-pressed", "true");
 
-  await page.getByLabel("סכום (₪)").fill("33");
+  await page.getByLabel("סכום", { exact: true }).fill("33");
   await page.getByRole("radio", { name: "אוכל בחוץ" }).check();
   await page.getByRole("radio", { name: "Partner" }).check();
   await page.getByRole("button", { name: "אתמול" }).click();
@@ -216,7 +216,7 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
 
   // Unique note: a retry, or other specs' rows that became "yesterday" at midnight, can share the list.
   const note = `פיצה ${uid()}`;
-  await page.getByLabel("הערה (לא חובה)").fill(note);
+  await page.getByLabel("הערה", { exact: true }).fill(note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   const row = page.getByRole("link", { name: new RegExp(note) });
@@ -321,22 +321,22 @@ test("repeat expense: common category first and pre-selected, note picks the cat
   await expect(page.getByRole("radio", { name: "בילויים" })).toBeChecked();
 
   // A note seen before picks its category (until the user picks by hand).
-  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו");
+  await page.getByLabel("הערה", { exact: true }).fill("חניון פנגו");
   await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
   await shot(page, "expense-category-auto");
   // When the note stops matching, the guess goes back to the preselected category.
-  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו 2");
+  await page.getByLabel("הערה", { exact: true }).fill("חניון פנגו 2");
   await expect(page.getByRole("radio", { name: "בילויים" })).toBeChecked();
-  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו");
+  await page.getByLabel("הערה", { exact: true }).fill("חניון פנגו");
   await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
   await page.getByRole("radio", { name: "בית" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill("חניון פנגו 2");
+  await page.getByLabel("הערה", { exact: true }).fill("חניון פנגו 2");
   await expect(page.getByRole("radio", { name: "בית" })).toBeChecked();
 
   // The common flow: only the amount, then save.
   await page.goto("/expenses/new");
-  await expect(page.getByLabel("סכום (₪)")).toBeFocused();
-  await page.getByLabel("סכום (₪)").fill("55");
+  await expect(page.getByLabel("סכום", { exact: true })).toBeFocused();
+  await page.getByLabel("סכום", { exact: true }).fill("55");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.locator(".expense-row").first()).toContainText("בילויים");
@@ -412,7 +412,7 @@ test("a picked category survives a save error and is what gets saved", async ({ 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toBeVisible();
   await expect(page.getByRole("radio", { name: "רכב" })).toBeChecked();
-  await page.getByLabel("סכום (₪)").fill("15");
+  await page.getByLabel("סכום", { exact: true }).fill("15");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
   await expect(page.getByText("רכב").first()).toBeVisible();
@@ -436,7 +436,7 @@ test("a long English note shows its start in the row and keeps its direction in 
   });
   expect(startInside).toBe(true);
   await title.click();
-  await expect(page.getByLabel("הערה (לא חובה)")).toHaveAttribute("dir", "auto");
+  await expect(page.getByLabel("הערה", { exact: true })).toHaveAttribute("dir", "auto");
 });
 
 test("a whole-word note does not guess the category of a hyphenated note", async ({ page }) => {
@@ -445,8 +445,8 @@ test("a whole-word note does not guess the category of a hyphenated note", async
   await addExpense(page, { amount: "30", category: "בריאות", note: `${word}-פארם` });
   await page.goto("/expenses/new");
   const before = await page.locator('input[name="category"]:checked').getAttribute("value");
-  await page.getByLabel("הערה (לא חובה)").fill(word);
+  await page.getByLabel("הערה", { exact: true }).fill(word);
   await expect(page.locator('input[name="category"]:checked')).toHaveAttribute("value", before ?? "");
-  await page.getByLabel("הערה (לא חובה)").fill(`${word}-`);
+  await page.getByLabel("הערה", { exact: true }).fill(`${word}-`);
   await expect(page.getByRole("radio", { name: "בריאות" })).toBeChecked();
 });

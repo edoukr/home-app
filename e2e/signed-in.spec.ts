@@ -107,7 +107,7 @@ for (const width of [320, 375, 430]) {
 test("home: the last expense without a note shows category and day, no payer name (#957)", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("84.5");
+  await page.getByLabel("סכום", { exact: true }).fill("84.5");
   await page.getByRole("radio", { name: "מכולת" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
@@ -121,9 +121,9 @@ test("home: the last expense without a note shows category and day, no payer nam
 test("home shows the date, live room lines and the last expense", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("12");
+  await page.getByLabel("סכום", { exact: true }).fill("12");
   await page.getByRole("radio", { name: "רכב" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill("חניה בבית");
+  await page.getByLabel("הערה", { exact: true }).fill("חניה בבית");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 
@@ -145,9 +145,9 @@ test("home shows the date, live room lines and the last expense", async ({ page 
 test("home: a very long last expense note does not scroll the page sideways", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("1234.5");
+  await page.getByLabel("סכום", { exact: true }).fill("1234.5");
   await page.getByRole("radio", { name: "בילויים" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill(`מסעדה ${"א".repeat(300)}`);
+  await page.getByLabel("הערה", { exact: true }).fill(`מסעדה ${"א".repeat(300)}`);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 

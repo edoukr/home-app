@@ -14,7 +14,7 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
 
   // A hand-written expense of the same amount near the bank one: "already written" hint.
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("50");
+  await page.getByLabel("סכום", { exact: true }).fill("50");
   await page.getByRole("radio", { name: "אחר" }).check();
   await page.getByLabel("תאריך", { exact: true }).fill(`${year}-02-11`);
   await page.getByRole("button", { name: "שמירה" }).click();
@@ -495,7 +495,7 @@ test("RiseUp: approve-all leaves 'כנראה כבר נרשם' rows for a person 
   await clearInbox(page);
   // A hand-written expense of the same amount near the bank one, so the coffee row is marked.
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("50");
+  await page.getByLabel("סכום", { exact: true }).fill("50");
   await page.getByRole("radio", { name: "אחר" }).check();
   await page.getByLabel("תאריך", { exact: true }).fill(`${year}-02-11`);
   await page.getByRole("button", { name: "שמירה" }).click();

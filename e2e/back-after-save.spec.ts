@@ -117,7 +117,7 @@ test("expense: back after saving goes to home, not the month screen again", asyn
   await page.getByRole("link", { name: "משרד" }).last().click();
   await expect(page).toHaveURL(/\/expenses$/);
   await page.getByRole("link", { name: "+ הוצאה" }).click();
-  await page.getByLabel("סכום (₪)").fill("21");
+  await page.getByLabel("סכום", { exact: true }).fill("21");
   await page.getByRole("group", { name: "קטגוריה" }).getByRole("radio").first().check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);

@@ -10,8 +10,8 @@ function monthStart(back: number): string {
 
 async function addBill(page: Page, f: { amount: string; note: string; date: string }) {
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill(f.amount);
-  await page.getByLabel("הערה (לא חובה)").fill(f.note);
+  await page.getByLabel("סכום", { exact: true }).fill(f.amount);
+  await page.getByLabel("הערה", { exact: true }).fill(f.note);
   await page.getByRole("radio", { name: "חשבונות" }).check();
   await page.getByLabel("תאריך", { exact: true }).fill(f.date);
   await page.getByRole("button", { name: "שמירה" }).click();

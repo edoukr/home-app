@@ -10,7 +10,7 @@ function monthsAgo(back: number): string {
 
 async function addExpense(page: Page, f: { amount: string; category: string; date: string }) {
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill(f.amount);
+  await page.getByLabel("סכום", { exact: true }).fill(f.amount);
   await page.getByRole("radio", { name: f.category }).check();
   await page.getByLabel("תאריך", { exact: true }).fill(f.date);
   await page.getByRole("button", { name: "שמירה" }).click();
