@@ -91,10 +91,14 @@ describe("dayLabel", () => {
     expect(dayLabel("2026-03-09", today)).toBe("אתמול");
     expect(dayLabel("2026-03-01", "2026-03-02")).toBe("אתמול");
   });
-  it("date, with year only when it differs", () => {
-    expect(dayLabel("2026-03-05", today)).toBe("5 במרץ");
-    expect(dayLabel("2025-12-31", today)).toBe("31 בדצמבר 2025");
-  });
+  it.each([
+    ["2026-03-08", "יום א׳"], // this week (Tue 10/03): Sunday
+    ["2026-03-07", "יום ש׳ 07/03"], // last week
+    ["2026-03-14", "יום ש׳"], // later this week
+    ["2026-03-15", "יום א׳ 15/03"], // next week
+    ["2026-03-05", "יום ה׳ 05/03"],
+    ["2025-12-31", "יום ד׳ 31/12/2025"],
+  ])("%s -> %s", (date, text) => expect(dayLabel(date, today)).toBe(text));
 });
 
 describe("buildMonthView", () => {
@@ -131,7 +135,7 @@ describe("buildMonthView", () => {
     expect(v.recent.map((d) => [d.label, d.items.length])).toEqual([
       ["היום", 2],
       ["אתמול", 1],
-      ["2 במרץ", 1],
+      ["יום ב׳ 02/03", 1],
     ]);
     // newest first inside a day
     expect(v.recent[0].items.map((i) => [i.note, i.who])).toEqual([

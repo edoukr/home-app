@@ -49,6 +49,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   shows its date too (#1532, 2026-12-24). (2026-12-12)
 - **Short dates show the year when it is not this year** (#1448, 2026-12-21, a bug against the DD/MM/YYYY rule in
   CLAUDE.md): "יום ש׳ 11/09" this year, "יום ש׳ 11/09/2027" any other year, so a next-year meal never reads as past.
+- **One day label everywhere** (bug #1646, 2026-12-27): the month screen's day headings and the home "אחרונה" line use
+  the shared `dayHeading` in `src/lib/dates.ts`: "היום", "אתמול", "יום ה׳" this week, "יום ו׳ 25/12" outside it. No long month names.
 - **Home screen top** (Edo, 2026-12-16, #1009, option A): "היי <שם>" is the page title; there is no date line
   under it (the phone shows the date). The floor plan and the three quick buttons sit higher.
   My round photo sits at the inline-end of that title row and opens "שלי" (Edo, 2026-12-17).

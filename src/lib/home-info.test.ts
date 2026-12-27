@@ -165,7 +165,7 @@ describe("loadHomeInfo", () => {
     await db.repo<Expense>("expenses").create(old);
     const info = await loadHomeInfo(db, now);
     expect(info.rooms.work).toBe("₪0 החודש");
-    expect(info.lastExpense).toContain("20 בנובמבר");
+    expect(info.lastExpense).toContain("יום ו׳ 20/11");
   });
 });
 
