@@ -126,6 +126,12 @@ export async function ignoreTransaction(db: Db, id: string): Promise<DecisionRes
   return (await claim(db, id, "ignored")) ? "ok" : "missing";
 }
 
+/** "להוסיף בכל זאת": an ignored row becomes an expense now. "missing" when it is not ignored (any more). */
+export async function approveIgnored(db: Db, id: string, paidBy: string, category?: string, now: Date = new Date()): Promise<DecisionResult> {
+  if ((await unignoreTransaction(db, id)) !== "ok") return "missing";
+  return approveTransaction(db, id, paidBy, category, now);
+}
+
 /** Undo "התעלם": an ignored transaction goes back to pending. "missing" when it is not ignored (any more). */
 export async function unignoreTransaction(db: Db, id: string): Promise<DecisionResult> {
   let restored = false;

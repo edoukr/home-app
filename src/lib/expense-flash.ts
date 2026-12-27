@@ -16,6 +16,8 @@ export type Flash = {
   unignore?: string;
   /** The ids of several ignored bank transactions, for one "ביטול" that puts them all back. */
   unignoreAll?: string[];
+  /** "להוסיף בכל זאת": approve a row the other phone ignored, with what this phone picked. */
+  addAnyway?: { id: string; category: string; paidBy: string };
 };
 
 /** The month a `from` path shows (`/expenses?month=2026-11`), else the current one. */
@@ -70,9 +72,40 @@ const MAX_BUSINESS_SHOWN = 40;
 
 /** "התעלמנו מקפה · ₪50" with "ביטול" that brings the transaction back. */
 export function ignoredFlash(id: string, business: string, amount: string): Flash {
+  return { text: `התעלמנו מ${shortName(business)} · ${amount}`, unignore: id };
+}
+
+function shortName(business: string): string {
   const name = business.trim() || "ללא שם";
-  const shown = name.length > MAX_BUSINESS_SHOWN ? `${name.slice(0, MAX_BUSINESS_SHOWN)}…` : name;
-  return { text: `התעלמנו מ${shown} · ${amount}`, unignore: id };
+  return name.length > MAX_BUSINESS_SHOWN ? `${name.slice(0, MAX_BUSINESS_SHOWN)}…` : name;
+}
+
+/**
+ * A tap on a bank row that was no longer pending (the other phone decided first): say what happened.
+ * `tx` is the row as it is now (undefined when it is gone). `expense` is the expense an approved row made, if it still exists.
+ */
+export function staleFlash(
+  action: "approve" | "ignore",
+  tx: { id: string; businessName: string; status: string } | undefined,
+  expense: { id: string; category: string } | undefined,
+  pick: { category: string; paidBy: string },
+): Flash {
+  if (!tx) return { text: "התנועה כבר לא בתיבה" };
+  const name = shortName(tx.businessName);
+  if (tx.status === "ignored") {
+    if (action === "ignore") return { text: `${name} כבר סומן ׳התעלם׳` };
+    return { text: `${name} כבר סומן ׳התעלם׳ בטלפון השני`, addAnyway: { id: tx.id, ...pick } };
+  }
+  if (tx.status === "approved") {
+    if (!expense) return { text: `${name} כבר נוסף` };
+    return { text: `${name} כבר נוסף (${expense.category})`, href: `/expenses/${encodeURIComponent(expense.id)}` };
+  }
+  return { text: `${name} השתנה בינתיים` };
+}
+
+/** The toast when a row cannot become an expense (bad amount or category). */
+export function invalidApproveFlash(business: string): Flash {
+  return { text: `${shortName(business)} לא נוספה: הסכום או הקטגוריה לא תקינים` };
 }
 
 /** The most ids one "ביטול" carries in the cookie. More than that: the toast has no undo. */
@@ -109,7 +142,7 @@ export function parseFlash(raw: string | null | undefined): Flash | undefined {
   try {
     const data: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
     if (typeof data !== "object" || data === null) return undefined;
-    const { text, href, undo, unignore, unignoreAll } = data as Record<string, unknown>;
+    const { text, href, undo, unignore, unignoreAll, addAnyway } = data as Record<string, unknown>;
     if (typeof text !== "string" || !text || text.length > 200) return undefined;
     const flash: Flash = { text };
     if (href !== undefined) {
@@ -130,6 +163,13 @@ export function parseFlash(raw: string | null | undefined): Flash | undefined {
       if (!Array.isArray(unignoreAll) || unignoreAll.length === 0 || unignoreAll.length > MAX_UNDO_IDS) return undefined;
       if (!unignoreAll.every(okUndoId) || undoChars(unignoreAll) > MAX_UNDO_CHARS) return undefined;
       flash.unignoreAll = unignoreAll;
+    }
+    if (addAnyway !== undefined) {
+      if (typeof addAnyway !== "object" || addAnyway === null) return undefined;
+      const { id, category, paidBy } = addAnyway as Record<string, unknown>;
+      if (!okUndoId(id) || typeof category !== "string" || category.length > 50) return undefined;
+      if (typeof paidBy !== "string" || paidBy.length > 200) return undefined;
+      flash.addAnyway = { id, category, paidBy };
     }
     return flash;
   } catch {

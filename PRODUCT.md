@@ -128,6 +128,11 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   skip bank rows marked as probably already written by hand. They stay in the inbox, the button counts only the rows it
   will add, and the toast says "נוספו 2 הוצאות · אחת נשארה לבדיקה". "אישור" on that row itself stays a deliberate choice.
 
+- **A bank-inbox tap on a row the other phone already decided says so** (bug #1655, 2026-12-27, built without a deck because
+  #1449 already promises a tap is never lost silently): "אישור" on an ignored row shows "<name> כבר סומן ׳התעלם׳ בטלפון השני"
+  with "להוסיף בכל זאת" (adds it with the category and payer picked). On an approved row: "<name> כבר נוסף (<category>)",
+  linked to the expense. "התעלם" on a decided row says the same, with no button.
+
 ## The house (rooms)
 The home screen is a floor plan. Everything lives in a room.
 The house has 4 rooms (Edo, 2026-12-12). There is no סדנה.

@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { approveAll, countHeld, approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
+import { approveAll, approveIgnored, countHeld, approveTransaction, rememberPayer, getTransaction, ignoreMany, ignoreTransaction, listPending, parseChoices, parsePickedIds, unignoreMany, unignoreTransaction } from "@/lib/bank-inbox";
 import { approveChosen, approveKnown, listKnownPending, rememberBusiness } from "@/lib/bank-business";
 import { getDb } from "@/lib/db";
-import { approvedFlash, approvedLanding, ignoredFlash, ignoredManyFlash } from "@/lib/expense-flash";
+import { approvedFlash, approvedLanding, ignoredFlash, ignoredManyFlash, invalidApproveFlash, staleFlash } from "@/lib/expense-flash";
 import { formatShekel } from "@/lib/expense-month";
-import { todayIso } from "@/lib/expenses";
+import { getExpense, todayIso } from "@/lib/expenses";
 import { loadOtherUsers, resolvePayer } from "@/lib/users";
 import { setFlash } from "../flash-cookie";
 
@@ -28,12 +28,34 @@ export async function approveAction(formData: FormData) {
   const db = getDb();
   const paidBy = resolvePayer(email, String(formData.get("paidBy") ?? ""), await loadOtherUsers(db, email));
   const id = String(formData.get("id") ?? "");
-  if ((await approveTransaction(db, id, paidBy, String(formData.get("category") ?? ""))) === "ok") {
+  const category = String(formData.get("category") ?? "");
+  const result = await approveTransaction(db, id, paidBy, category);
+  if (result === "ok") {
     await rememberPayer(db, id, paidBy);
-    await rememberBusiness(db, id, String(formData.get("category") ?? ""), paidBy);
+    await rememberBusiness(db, id, category, paidBy);
     await setFlash(approvedFlash(1, [], todayIso(new Date())));
+  } else if (result === "invalid") {
+    await setFlash(invalidApproveFlash((await getTransaction(db, id))?.businessName ?? ""));
+  } else {
+    await setFlash(await staleToast(db, "approve", id, { category, paidBy }));
   }
   done();
+}
+
+/** The toast for a tap on a row the other phone already decided. */
+async function staleToast(db: ReturnType<typeof getDb>, action: "approve" | "ignore", id: string, pick: { category: string; paidBy: string }) {
+  const tx = await getTransaction(db, id);
+  const expense = tx?.expenseId ? await getExpense(db, tx.expenseId) : undefined;
+  return staleFlash(action, tx, expense, pick);
+}
+
+/** "להוסיף בכל זאת" on the toast for a row the other phone ignored. */
+export async function addAnywayAction(pick: unknown): Promise<void> {
+  const email = await me();
+  const db = getDb();
+  const { id, category, paidBy } = (pick && typeof pick === "object" ? pick : {}) as Record<string, unknown>;
+  const payer = resolvePayer(email, String(paidBy ?? ""), await loadOtherUsers(db, email));
+  if ((await approveIgnored(db, String(id ?? ""), payer, String(category ?? ""))) === "ok") revalidatePath("/expenses", "layout");
 }
 
 export async function ignoreAction(formData: FormData) {
@@ -43,6 +65,8 @@ export async function ignoreAction(formData: FormData) {
   const tx = await getTransaction(db, id);
   if (tx && (await ignoreTransaction(db, id)) === "ok") {
     await setFlash(ignoredFlash(id, tx.businessName, formatShekel(tx.amount)));
+  } else {
+    await setFlash(await staleToast(db, "ignore", id, { category: "", paidBy: "" }));
   }
   done();
 }

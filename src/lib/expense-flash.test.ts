@@ -5,6 +5,8 @@ import {
   budgetsSavedFlash,
   deletedFlash,
   ignoredFlash,
+  invalidApproveFlash,
+  staleFlash,
   ignoredManyFlash,
   MAX_UNDO_IDS,
   MAX_UNDO_CHARS,
@@ -189,5 +191,52 @@ describe("flashShownOn", () => {
     ["/expenses/abc", false],
   ])("%s -> %s", (from, shown) => {
     expect(flashShownOn(from)).toBe(shown);
+  });
+});
+
+describe("staleFlash", () => {
+  const pick = { category: "מכולת", paidBy: "a@b.c" };
+  const tx = (status: string, businessName = "קפה") => ({ id: "t1", businessName, status });
+  it("gone", () => {
+    expect(staleFlash("approve", undefined, undefined, pick)).toEqual({ text: "התנועה כבר לא בתיבה" });
+  });
+  it("approve on an ignored row offers to add it anyway", () => {
+    expect(staleFlash("approve", tx("ignored"), undefined, pick)).toEqual({
+      text: "קפה כבר סומן ׳התעלם׳ בטלפון השני",
+      addAnyway: { id: "t1", ...pick },
+    });
+  });
+  it("ignore on an ignored row only says so", () => {
+    expect(staleFlash("ignore", tx("ignored"), undefined, pick)).toEqual({ text: "קפה כבר סומן ׳התעלם׳" });
+  });
+  it("an approved row names the category and links to the expense", () => {
+    expect(staleFlash("approve", tx("approved", "שופרסל דיל"), { id: "e 1", category: "בית" }, pick)).toEqual({
+      text: "שופרסל דיל כבר נוסף (בית)",
+      href: "/expenses/e%201",
+    });
+    expect(staleFlash("ignore", tx("approved"), undefined, pick)).toEqual({ text: "קפה כבר נוסף" });
+  });
+  it("a row that is pending again, and a long or empty name", () => {
+    expect(staleFlash("approve", tx("pending"), undefined, pick)).toEqual({ text: "קפה השתנה בינתיים" });
+    expect(staleFlash("approve", tx("approved", " "), undefined, pick).text).toBe("ללא שם כבר נוסף");
+    expect(staleFlash("approve", tx("approved", "x".repeat(60)), undefined, pick).text).toBe("x".repeat(40) + "… כבר נוסף");
+  });
+  it("invalid approve", () => {
+    expect(invalidApproveFlash("קפה").text).toBe("קפה לא נוספה: הסכום או הקטגוריה לא תקינים");
+  });
+  it("round-trips through the cookie and rejects a bad addAnyway", () => {
+    const f = staleFlash("approve", tx("ignored"), undefined, pick);
+    expect(parseFlash(encodeFlash(f))).toEqual(f);
+    const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+    const bad: unknown[] = [
+      5,
+      null,
+      { id: "a/b", category: "x", paidBy: "y" },
+      { id: "a", category: 1, paidBy: "y" },
+      { id: "a", category: "x".repeat(51), paidBy: "y" },
+      { id: "a", category: "x", paidBy: 2 },
+      { id: "a", category: "x", paidBy: "y".repeat(201) },
+    ];
+    for (const addAnyway of bad) expect(parseFlash(enc({ text: "x", addAnyway }))).toBeUndefined();
   });
 });
