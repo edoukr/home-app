@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
+import { budgetInputText } from "@/lib/budgets";
 import { CATEGORIES, getExpense, todayIso } from "@/lib/expenses";
 import { auth } from "@/auth";
 import { firstName, loadOtherUsers } from "@/lib/users";
@@ -32,7 +33,7 @@ export default async function EditExpensePage(props: PageProps<"/expenses/[id]">
         me={email ? { email, name: firstName(session?.user?.name, email) } : undefined}
         others={others}
         initial={{
-          amount: String(expense.amount / 100),
+          amount: budgetInputText(expense.amount),
           category: expense.category,
           note: expense.note,
           date: expense.date,
