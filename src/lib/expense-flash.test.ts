@@ -75,6 +75,15 @@ describe("deletedFlash / approvedFlash", () => {
     });
     expect(approvedFlash(2, ["2026-02-01", "2026-03-01"], TODAY)).toEqual({ text: "נוספו 2 הוצאות" });
   });
+  it("says how many were left for a check (#1640)", () => {
+    expect(approvedFlash(2, ["2026-02-01", "2026-02-02"], TODAY, 1)).toEqual({
+      text: "נוספו 2 הוצאות · אחת נשארה לבדיקה · פברואר 2026 ←",
+      href: "/expenses?month=2026-02",
+    });
+    expect(approvedFlash(1, ["2026-02-01", "2026-03-01"], TODAY, 3)).toEqual({ text: "נוספה הוצאה אחת · 3 נשארו לבדיקה" });
+    expect(approvedFlash(0, [], TODAY, 2)).toEqual({ text: "לא נוספה הוצאה · 2 נשארו לבדיקה" });
+    expect(approvedFlash(0, [], TODAY, 1)).toEqual({ text: "לא נוספה הוצאה · אחת נשארה לבדיקה" });
+  });
 });
 
 describe("ignoredFlash", () => {

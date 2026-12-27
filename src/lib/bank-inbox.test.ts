@@ -10,6 +10,7 @@ import {
   listAccountRows,
   saveAccountPayers,
   rememberPayer,
+  countHeld,
   countPending,
   ignoreTransaction,
   ignoreMany,
@@ -170,6 +171,20 @@ describe("approve / ignore", () => {
     expect(await approveAll(db, "me", NOW)).toBe(2);
     expect(await countPending(db)).toBe(1);
     expect(await approveAll(createMemoryDb(), "me")).toBe(0);
+  });
+
+  it("approve all leaves 'כנראה כבר נרשם' rows pending (#1640)", async () => {
+    const repo = db.repo<BankTransaction>("bank-transactions");
+    await repo.set("a", tx());
+    await repo.set("dup", tx({ likelyDuplicate: true }));
+    expect(await countHeld(db)).toBe(1);
+    expect(await approveAll(db, "me", NOW)).toBe(1);
+    expect((await listPending(db)).map((t) => t.id)).toEqual(["dup"]);
+    expect(await countHeld(db)).toBe(1);
+    expect(await approveAll(db, "me", NOW)).toBe(0);
+    // A person approving that row on its own is still allowed.
+    expect(await approveTransaction(db, "dup", "me", undefined, NOW)).toBe("ok");
+    expect(await countHeld(db)).toBe(0);
   });
 
   it("remembers the last payer per account and approve-all uses it", async () => {

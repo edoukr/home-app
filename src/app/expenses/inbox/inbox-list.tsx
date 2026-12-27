@@ -13,7 +13,7 @@ export type PayerOption = { email: string; label: string };
  * The bank inbox list. Each row: a checkbox, then "אישור" and "התעלם" in plain sight (Edo, 2026-12-17, #1148).
  * With rows ticked, the bottom bar acts on the ticked ones; with none, it approves all (or the known ones).
  */
-export function InboxList({ days, payers, knownCount }: { days: (Omit<InboxDay, "rows"> & { rows: InboxRowView[] })[]; payers: PayerOption[]; knownCount: number }) {
+export function InboxList({ days, payers, knownCount, readyCount }: { days: (Omit<InboxDay, "rows"> & { rows: InboxRowView[] })[]; payers: PayerOption[]; knownCount: number; readyCount: number }) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [pending, startTransition] = useTransition();
   const forms = useRef(new Map<string, HTMLFormElement>());
@@ -114,20 +114,20 @@ export function InboxList({ days, payers, knownCount }: { days: (Omit<InboxDay, 
             </button>
           </div>
         </div>
-      ) : (
+      ) : readyCount > 0 ? (
         <div className="shop-finish" data-testid="inbox-actions">
           {knownCount > 0 && (
             <form action={approveAllAction}>
-              <button type="submit" className="button button-quiet">אישור הכול ({ids.length})</button>
+              <button type="submit" className="button button-quiet">אישור הכול ({readyCount})</button>
             </form>
           )}
           <form action={knownCount > 0 ? approveKnownAction : approveAllAction}>
             <button type="submit" className="button">
-              {knownCount > 0 ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${ids.length})`}
+              {knownCount > 0 ? `אישור כל המוכרים (${knownCount})` : `אישור הכול (${readyCount})`}
             </button>
           </form>
         </div>
-      )}
+      ) : null}
     </>
   );
 }

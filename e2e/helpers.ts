@@ -120,3 +120,25 @@ export async function needTick(page: Page, name: string) {
   if (!(await menu.isVisible())) await page.getByRole("button", { name: `פעולות: ${name}`, exact: true }).click();
   return menu.getByRole("checkbox", { name: "צריך לקנות" });
 }
+
+/**
+ * Empty the shared bank inbox. "אישור הכול" leaves rows marked "כנראה כבר נרשם" (#1640),
+ * so what stays is picked and ignored.
+ */
+export async function clearInbox(page: Page) {
+  await page.goto("/expenses/inbox");
+  const all = page.getByRole("button", { name: /אישור הכול/ });
+  if (await all.count()) {
+    await all.click();
+    await page.waitForLoadState("networkidle");
+    await page.goto("/expenses/inbox");
+  }
+  const box = page.getByTestId("inbox").getByRole("checkbox");
+  if (await box.count()) {
+    await box.first().check();
+    const pickAll = page.getByRole("button", { name: "בחירת הכול" });
+    if (await pickAll.count()) await pickAll.click();
+    await page.getByRole("button", { name: /^התעלם \(/ }).click();
+    await page.getByTestId("flash-toast").waitFor();
+  }
+}
