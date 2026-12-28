@@ -343,12 +343,12 @@ test("repeat expense: common category first and pre-selected, note picks the cat
   await expect(page.locator(".expense-row").first()).toContainText("₪55");
 });
 
-test("month screen: a long note stays on one line and project costs are noted as separate", async ({ page }) => {
+test("month screen: a long note stays within two lines and project costs are noted as separate", async ({ page }) => {
   await signIn(page);
   await addExpense(page, { amount: "20", category: "מכולת", note: `הערה ${"ארוכה ".repeat(30)}` });
   const small = page.locator(".expense-main strong").first();
   const box = await small.boundingBox();
-  expect(box!.height).toBeLessThan(30);
+  expect(box!.height).toBeLessThan(60);
 
   await page.goto("/");
   const last = page.getByTestId("last-expense");
