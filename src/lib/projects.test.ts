@@ -309,9 +309,9 @@ describe("storage", () => {
     expect((await loadProjectSummaries(db)).active.find((x) => x.project.name === "א")?.counts.toBuy).toBe(2);
     await db.repo("project-items").delete(legacy.id);
 
-    await setItemDone(db, b.project.id, t.item.id, true); // wrong project: ignored
+    expect(await setItemDone(db, b.project.id, t.item.id, true)).toBe(false); // wrong project: ignored
     expect((await listProjectItems(db, a.project.id)).find((i) => i.id === t.item.id)?.done).toBe(false);
-    await setItemDone(db, a.project.id, t.item.id, true);
+    expect(await setItemDone(db, a.project.id, t.item.id, true)).toBe(true);
     const list = await listProjectItems(db, a.project.id);
     expect(list.map((i) => i.id)).toEqual([g.item.id, t.item.id]);
 
@@ -319,7 +319,7 @@ describe("storage", () => {
     expect(await listProjectItems(db, a.project.id)).toHaveLength(2);
     await deleteProjectItem(db, a.project.id, g.item.id);
     expect(await listProjectItems(db, a.project.id)).toHaveLength(1);
-    await setItemDone(db, a.project.id, "nope", true);
+    expect(await setItemDone(db, a.project.id, "nope", true)).toBe(false);
   });
 
   it("builds summaries and deletes a project with its items", async () => {

@@ -190,10 +190,13 @@ export async function advanceStageAction(formData: FormData) {
   redirect(to, RedirectType.replace);
 }
 
-export async function toggleItemAction(formData: FormData) {
+/** Ticks or unticks. Returns `{ gone: true }` when the other phone deleted the line (#1676): the row stays for the toast. */
+export async function toggleItemAction(formData: FormData): Promise<{ gone?: true }> {
   if (!(await signedIn())) redirect("/login");
-  await setItemDone(getDb(), text(formData, "projectId"), text(formData, "id"), formData.get("done") === "true", await email());
+  const found = await setItemDone(getDb(), text(formData, "projectId"), text(formData, "id"), formData.get("done") === "true", await email());
+  if (!found) return { gone: true };
   revalidateProject();
+  return {};
 }
 
 /** Ticks a priced to-buy item as bought and logs what was paid as an office expense (#912). Returns an error text, or undefined. */

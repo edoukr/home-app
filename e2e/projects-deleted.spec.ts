@@ -65,3 +65,23 @@ test("partner deletes the project while it is being edited: the form keeps what 
   await expect(page.getByRole("alert").filter({ hasText: "הפרויקט נמחק" })).toBeVisible();
   await expect(page.getByLabel("שם הפרויקט")).toHaveValue(typed);
 });
+
+test("partner deleted the task: ticking it says so, the row goes after the toast (#1676)", async ({ page, context }) => {
+  await signIn(page);
+  await newProject(page, `פרויקט ${uid()}`);
+  await page.getByLabel("משימה חדשה").fill("לצבוע תקרה");
+  await page.getByTestId("list-task").getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByRole("button", { name: "עריכה: לצבוע תקרה" })).toBeEnabled();
+  await page.reload();
+
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.getByRole("button", { name: "מחיקה: לצבוע תקרה" }).click();
+  await expect(other.getByRole("button", { name: "עריכה: לצבוע תקרה" })).toHaveCount(0);
+  await other.waitForTimeout(500);
+
+  await page.getByRole("checkbox", { name: "לצבוע תקרה" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "לצבוע תקרה נמחק בינתיים" })).toBeVisible();
+  await shot(page, "project-tick-deleted-task");
+  await expect(page.getByRole("button", { name: "עריכה: לצבוע תקרה" })).toHaveCount(0, { timeout: 10000 });
+});

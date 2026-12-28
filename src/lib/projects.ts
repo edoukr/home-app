@@ -1006,10 +1006,10 @@ export function itemFormValues(item: Pick<ProjectItem, "text" | "price" | "store
   return { text: item.text, price: item.price === null ? "" : String(item.price / 100), storeId: item.storeId };
 }
 
-/** Only touches an item that belongs to the given project. */
-export async function setItemDone(db: Db, projectId: string, id: string, done: boolean, actor = "", now: Date = new Date()): Promise<void> {
+/** Only touches an item that belongs to the given project. Returns false when the item is gone (#1676). */
+export async function setItemDone(db: Db, projectId: string, id: string, done: boolean, actor = "", now: Date = new Date()): Promise<boolean> {
   const item = await items(db).get(id);
-  if (item?.projectId !== projectId) return;
+  if (item?.projectId !== projectId) return false;
   await items(db).update(id, done || !item.expenseId ? { done } : { done, expenseId: "" });
   await touchProject(db, projectId, now);
   // Unticking (the undo too) takes back the expense that the tick logged.
@@ -1019,6 +1019,7 @@ export async function setItemDone(db: Db, projectId: string, id: string, done: b
     const action = item.kind === "task" ? (done ? "done" : "undone") : done ? "tick" : "untick";
     await logProject(db, actor, action, project, itemLabel(project, item.kind, item.text));
   }
+  return true;
 }
 
 /** The note of the expense a bought project item logs (#912). */
