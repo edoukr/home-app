@@ -34,8 +34,11 @@ async function addProject(page: Page, name: string, buy: string, store: string) 
   const list = page.getByTestId("list-buy");
   await list.getByLabel("פריט לקנייה").fill(buy);
   await list.getByLabel("איפה קונים (לא חובה)").selectOption({ label: store });
+  // Wait for the save, not just the optimistic row: the next goto would abort it.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/projects/"));
   await list.getByRole("button", { name: "הוספה" }).click();
   await expect(list.getByText(buy)).toBeVisible();
+  await saved;
 }
 
 async function cleanup(page: Page, f: { items: string[]; project?: string; store: string }) {
