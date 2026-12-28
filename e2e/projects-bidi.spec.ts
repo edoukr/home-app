@@ -16,7 +16,7 @@ test("to-buy and cost rows keep the name and the price apart when the name ends 
   ];
   for (const [text, price] of rows) {
     await buy.getByLabel("פריט לקנייה").fill(text);
-    await buy.getByLabel("מחיר (₪, לא חובה)").fill(price);
+    await buy.getByLabel("מחיר", { exact: true }).fill(price);
     await buy.getByRole("button", { name: "הוספה" }).click();
     const row = buy.locator("button.todo-text", { hasText: text });
     await expect(row).toBeVisible();

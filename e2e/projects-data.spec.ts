@@ -45,7 +45,7 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
   await a.getByRole("button", { name: "שמירה" }).click();
   await expect(a.getByTestId("status-line")).toContainText("הושלם");
 
-  await b.getByLabel("הערה (לא חובה)").fill("הערה מהטלפון השני");
+  await b.getByLabel("הערה").fill("הערה מהטלפון השני");
   await b.getByRole("button", { name: "שמירה" }).click();
   // What I typed stays, and the message at the top says what is different on their side.
   await expect(b.getByTestId("stale-note")).toContainText("מישהו שמר לפניכם");
@@ -53,7 +53,7 @@ test("a stale edit form is refused and shows the new values", async ({ page: a }
   // The note is on screen and focused, not left above the save button.
   await expect(b.getByTestId("stale-note")).toBeInViewport();
   await expect(b.getByTestId("stale-note")).toBeFocused();
-  await expect(b.getByLabel("הערה (לא חובה)")).toHaveValue("הערה מהטלפון השני");
+  await expect(b.getByLabel("הערה")).toHaveValue("הערה מהטלפון השני");
   await shot(b, "project-stale-form");
   // Their stage is already merged into my form and the note does not blame them for my own edit.
   await expect(b.getByRole("radio", { name: "הושלם" })).toBeChecked();
@@ -69,17 +69,17 @@ test("note with line breaks, too big amounts and wrong stage dates are explained
   await signIn(page);
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(`שורות ${Date.now()}`);
-  await page.getByLabel("הערה (לא חובה)").fill(Array.from({ length: 20 }, (_, i) => `שורה ${i}`).join("\n").padEnd(500, "א"));
-  await page.getByLabel("תקציב (₪, לא חובה)").fill("99999999");
+  await page.getByLabel("הערה").fill(Array.from({ length: 20 }, (_, i) => `שורה ${i}`).join("\n").padEnd(500, "א"));
+  await page.getByLabel("תקציב").fill("99999999");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toHaveText("הסכום גדול מדי, המקסימום הוא ₪1,000,000");
-  await page.getByLabel("תקציב (₪, לא חובה)").fill("");
+  await page.getByLabel("תקציב").fill("");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill("שמן");
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("99999999");
+  await buy.getByLabel("מחיר").fill("99999999");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await expect(buy.locator(".field-error")).toContainText("גדול מדי");
   const costs = page.getByTestId("costs");

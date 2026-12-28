@@ -33,7 +33,7 @@ async function addProject(page: Page, name: string, buy: string, store: string) 
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
   const list = page.getByTestId("list-buy");
   await list.getByLabel("פריט לקנייה").fill(buy);
-  await list.getByLabel("איפה קונים (לא חובה)").selectOption({ label: store });
+  await list.getByLabel("איפה קונים", { exact: true }).selectOption({ label: store });
   await list.getByRole("button", { name: "הוספה" }).click();
   await expect(list.getByText(buy)).toBeVisible();
 }

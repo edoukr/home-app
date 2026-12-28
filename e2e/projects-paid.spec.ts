@@ -13,7 +13,7 @@ test("ticking a priced to-buy item asks what was paid and logs an office expense
 
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill(item);
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("1890");
+  await buy.getByLabel("מחיר").fill("1890");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await expect(buy.getByText(item)).toBeVisible();
 
@@ -52,7 +52,7 @@ test("a bad amount shows an error and ticks nothing", async ({ page }) => {
   await page.getByRole("button", { name: "שמירה" }).click();
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill("צינור");
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("40");
+  await buy.getByLabel("מחיר").fill("40");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await buy.getByRole("checkbox", { name: /צינור/ }).click();
   await page.getByTestId("paid-form").getByLabel("כמה שילמנו?").fill("abc");
@@ -68,7 +68,7 @@ test("the paid form opens under the item and the name stays on one line (#1240)"
   await page.getByRole("button", { name: "שמירה" }).click();
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill("קרשי דק");
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("2400");
+  await buy.getByLabel("מחיר").fill("2400");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await buy.getByRole("checkbox", { name: /קרשי דק/ }).click();
   const form = page.getByTestId("paid-form");
@@ -95,7 +95,7 @@ test("editing or deleting a bought item keeps the office expense in step (#1267)
 
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill(item);
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("180");
+  await buy.getByLabel("מחיר").fill("180");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await buy.getByRole("checkbox", { name: new RegExp(item) }).click();
   await page.getByTestId("paid-form").getByLabel("כמה שילמנו?").fill("200");
@@ -103,7 +103,7 @@ test("editing or deleting a bought item keeps the office expense in step (#1267)
   await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).toBeChecked();
 
   await buy.getByRole("button", { name: new RegExp(`עריכה: ${item}`) }).click();
-  await buy.getByLabel("מחיר (₪, לא חובה)").last().fill("250");
+  await buy.getByLabel("מחיר").last().fill("250");
   await buy.getByRole("button", { name: "שמירה" }).click();
   await expect(buy.getByRole("checkbox", { name: new RegExp(item) })).toHaveAccessibleName(`${item} · ₪250`);
 

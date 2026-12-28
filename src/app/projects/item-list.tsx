@@ -83,7 +83,7 @@ export function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRo
             defaultValue={item.price}
             inputMode="decimal"
             placeholder="₪"
-            aria-label="מחיר (₪, לא חובה)"
+            aria-label="מחיר"
             aria-invalid={!!errors.price}
             autoComplete="off"
             className="proj-price"

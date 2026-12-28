@@ -20,7 +20,7 @@ export function StoreSelect({
       name="storeId"
       defaultValue={defaultValue}
       onChange={onChange && ((ev) => onChange(ev.currentTarget.value))}
-      aria-label="איפה קונים (לא חובה)"
+      aria-label="איפה קונים"
       className="proj-store"
     >
       <option value="">{defaultStore ? `${defaultStore} (רגיל)` : "בלי חנות"}</option>

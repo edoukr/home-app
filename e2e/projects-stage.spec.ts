@@ -10,7 +10,7 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await page.goto("/projects/new");
   await expect(page.getByRole("radio", { name: "בעבודה" })).toBeChecked();
   await page.getByLabel("שם הפרויקט").fill(name);
-  await page.getByLabel("תקציב (₪, לא חובה)").fill("2500");
+  await page.getByLabel("תקציב", { exact: true }).fill("2500");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByTestId("project-toast")).toContainText("הפרויקט נוסף");
 

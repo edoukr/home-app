@@ -70,8 +70,8 @@ export function ProjectForm({
       </fieldset>
 
       <label className="field">
-        <span>תקציב (₪, לא חובה)</span>
-        <input name="budget" defaultValue={v.budget} inputMode="decimal" autoComplete="off" aria-invalid={!!e.budget} />
+        <span>תקציב</span>
+        <input name="budget" defaultValue={v.budget} inputMode="decimal" placeholder="₪" autoComplete="off" aria-invalid={!!e.budget} />
         {e.budget && <small className="field-error" role="alert">{e.budget}</small>}
       </label>
 
@@ -97,7 +97,7 @@ export function ProjectForm({
       )}
 
       <label className="field">
-        <span>הערה (לא חובה)</span>
+        <span>הערה</span>
         <textarea name="note" defaultValue={v.note} rows={3} maxLength={500} aria-invalid={!!e.note} />
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>

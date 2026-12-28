@@ -6,7 +6,7 @@ test("tap a cost to edit it in place; a bought line edits the item", async ({ pa
   const name = `עלות ${Date.now() % 100000}`;
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
-  await page.getByLabel("תקציב (₪, לא חובה)").fill("5000");
+  await page.getByLabel("תקציב", { exact: true }).fill("5000");
   await page.getByRole("radio", { name: "בעבודה" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -40,14 +40,14 @@ test("tap a cost to edit it in place; a bought line edits the item", async ({ pa
   // A bought line from the list opens the item's own edit.
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill("מדף");
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("180");
+  await buy.getByLabel("מחיר", { exact: true }).fill("180");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await buy.getByRole("checkbox", { name: /מדף/ }).click();
   await buy.getByRole("button", { name: "רק לסמן" }).click();
   const bought = page.getByTestId("bought-cost");
   await expect(bought).toContainText("מדף · ₪180");
   await bought.getByRole("button", { name: /עריכה: מדף/ }).click();
-  await bought.getByLabel("מחיר (₪, לא חובה)").fill("200");
+  await bought.getByLabel("מחיר", { exact: true }).fill("200");
   await bought.getByRole("button", { name: "שמירה" }).click();
   await expect(bought).toContainText("מדף · ₪200");
   await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪3,700.50 מתוך ₪5,000");

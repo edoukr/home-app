@@ -155,7 +155,7 @@ test("stores: item gets the category default, can override it, falls back when t
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/projects\/[^/]+$/);
     const buy = page.getByTestId("list-buy");
-    await expect(buy.getByLabel("איפה קונים (לא חובה)")).toContainText(`${b} (רגיל)`);
+    await expect(buy.getByLabel("איפה קונים", { exact: true })).toContainText(`${b} (רגיל)`);
     await buy.getByLabel("פריט לקנייה").fill("ברגים");
     await buy.getByRole("button", { name: "הוספה" }).click();
     await expect(buy.getByText("ברגים")).toBeVisible();
