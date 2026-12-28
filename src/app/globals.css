@@ -1403,6 +1403,10 @@ details.sync-details > summary { flex-wrap: wrap; }
   gap: 16px;
 }
 /* Looks like .button (ink wall, key edge, sinks when pressed); only the width differs. */
+/* The error goes on its own full-width line under the title row; the button never moves. */
+.section-head:has(.photo-add) { flex-wrap: wrap; }
+.photo-add { display: contents; }
+.photo-add .field-error { order: 1; flex-basis: 100%; margin: 0; }
 .photo-add-button { position: relative; width: auto; }
 .photo-add-button input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 .photo-add-button:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }

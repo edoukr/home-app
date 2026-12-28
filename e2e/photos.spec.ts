@@ -104,8 +104,17 @@ test("add photos to a stage: resized to JPEG, shown in a strip, deleted after as
   await expect(page.getByTestId("photos-הושלם")).toHaveCount(0);
 
   // A file that is not an image says so (retrying can never work).
+  const addBefore = (await addButton.boundingBox())!;
   await page.getByLabel("הוספת תמונה: בעבודה").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 not a photo") });
   await expect(page.getByTestId("photos").getByRole("alert")).toHaveText("זה לא קובץ תמונה");
+  // The button stays put; the message sits on its own line under the title row, full width.
+  const addAfter = (await addButton.boundingBox())!;
+  // Same place across the row (a button's small press-sink up or down is not layout).
+  expect({ x: addAfter.x, width: addAfter.width, height: addAfter.height }).toEqual({ x: addBefore.x, width: addBefore.width, height: addBefore.height });
+  const alertBox = (await page.getByTestId("photos").getByRole("alert").boundingBox())!;
+  expect(alertBox.y).toBeGreaterThanOrEqual(addBefore.y + addBefore.height - 6);
+  expect(alertBox.width).toBeGreaterThan(200);
+  await shot(page, "project-photo-error");
   await expect(work).toHaveCount(0);
 
   await page.getByLabel("הוספת תמונה: בעבודה").setInputFiles([
