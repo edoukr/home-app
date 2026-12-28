@@ -90,10 +90,10 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await page.goto("/projects");
   const card = page.getByRole("link", { name }).first();
   await expect(card.getByTestId("card-line")).toContainText("₪120 · עוד ₪15.50");
-  // Money parts never break inside: each is one non-wrapping span.
+  // Money parts stay whole while they fit; the line can still break between parts.
   for (const part of await card.getByTestId("line-part").all()) {
     if (!(await part.textContent())?.includes("₪")) continue;
-    await expect(part).toHaveCSS("white-space", "nowrap");
+    await expect(part).toHaveCSS("display", "inline-block");
   }
   await expect(card).not.toContainText("צפוי");
   await expect(card).toContainText("2 לקנות");
@@ -280,4 +280,35 @@ test("timeline with stage dates, budget and costs", async ({ page }) => {
   await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪5,200.50 מתוך ₪5,000");
   await costs.getByRole("button", { name: "מחיקה: שיש · ₪2,000.50" }).click();
   await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪3,200 מתוך ₪5,000");
+});
+
+test("a long money line wraps between parts: no sideways scroll at 412px and 320px", async ({ page }) => {
+  await signIn(page);
+  const name = `רוחב ${Date.now().toString(36)}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByLabel("תקציב (₪, לא חובה)").fill("6000");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const url = page.url();
+  const buy = page.getByTestId("list-buy");
+  await buy.getByLabel("פריט לקנייה").fill("אריחים");
+  await buy.getByLabel("מחיר (₪, לא חובה)").fill("1106.5");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await expect(buy.getByText("אריחים")).toBeVisible();
+  await page.getByLabel("תיאור העלות").fill("שרברב");
+  await page.getByLabel("סכום (₪)").fill("1928.5");
+  await page.getByRole("button", { name: "הוספה" }).last().click();
+  await expect(page.getByTestId("budget-text")).toContainText("שולם ₪1,928.50 מתוך ₪6,000");
+
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const width of [412, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(url);
+    await expect(page.getByTestId("budget-text")).toContainText("עוד ₪1,106.50 לקנות");
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await page.goto("/projects");
+    await expect(page.getByRole("link", { name }).first().getByTestId("card-line")).toContainText("₪1,106.50");
+    expect(await overflow()).toBeLessThanOrEqual(0);
+  }
 });
