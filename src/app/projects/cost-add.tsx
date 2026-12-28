@@ -13,12 +13,11 @@ export function CostAdd({ projectId, resetKey = "" }: { projectId: string; /** C
   const e = stale ? {} : (state.errors ?? {});
   const dismiss = () => { if (!seen.dismissed) setSeen({ ...seen, dismissed: true }); };
   return (
-    <form action={action} className="proj-add proj-add-cost" onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
+    <form action={action} noValidate className="proj-add proj-add-cost" onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
       <input type="hidden" name="projectId" value={projectId} />
       <input
         name="text"
         defaultValue={state.values?.text}
-        required
         maxLength={MAX_ITEM_LENGTH}
         placeholder="על מה שילמנו?"
         aria-label="תיאור העלות"
@@ -29,7 +28,6 @@ export function CostAdd({ projectId, resetKey = "" }: { projectId: string; /** C
       <input
         name="amount"
         defaultValue={state.values?.amount}
-        required
         inputMode="decimal"
         placeholder="₪"
         aria-label="סכום (₪)"

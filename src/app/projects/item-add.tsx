@@ -35,13 +35,13 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
           action(data);
         });
       }}
+      noValidate
       className={buy ? "proj-add proj-add-buy" : "proj-add"} onChange={dismiss} key={JSON.stringify(state.values ?? {})}>
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="kind" value={kind} />
       <input
         name="text"
         defaultValue={state.values?.text}
-        required
         maxLength={MAX_ITEM_LENGTH}
         onInput={(ev) => setFull(ev.currentTarget.value.length >= MAX_ITEM_LENGTH)}
         placeholder={buy ? "מה לקנות?" : "מה צריך לעשות?"}
