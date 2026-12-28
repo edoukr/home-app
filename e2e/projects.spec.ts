@@ -10,7 +10,7 @@ test("a finished project shows no expected spend and says when it finished", asy
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill("צבע");
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("450.5");
+  await buy.getByLabel("מחיר").fill("450.5");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await expect(page.getByTestId("budget-text")).toHaveText("עוד ₪450.50 לקנות");
 
@@ -35,7 +35,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(page.getByRole("radio", { name: "הושלם" })).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "בעבודה" })).toBeChecked();
   await page.getByRole("radio", { name: "בעבודה" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill("בחדר השינה");
+  await page.getByLabel("הערה").fill("בחדר השינה");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -58,7 +58,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
   await expect(page.getByTestId("buy-total")).toHaveCount(0);
   for (const [text, price] of [["לוח עץ", "120"], ["ברגים", "15.5"], ["שמן", ""]]) {
     await buy.getByLabel("פריט לקנייה").fill(text);
-    await buy.getByLabel("מחיר (₪, לא חובה)").fill(price);
+    await buy.getByLabel("מחיר").fill(price);
     await buy.getByRole("button", { name: "הוספה" }).click();
     await expect(buy.getByText(text)).toBeVisible();
   }
@@ -67,7 +67,7 @@ test("create a project, add tasks and to-buy items, tick, check counts, total an
 
   // A bad price shows an error and adds nothing.
   await buy.getByLabel("פריט לקנייה").fill("מסמרים");
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("abc");
+  await buy.getByLabel("מחיר").fill("abc");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await expect(buy.locator(".field-error")).toContainText("המחיר");
   await expect(buy.getByText("מסמרים · ")).toHaveCount(0);
@@ -164,14 +164,14 @@ test("a bought item with a price counts as spent without typing it again", async
   const name = `מדפים ${Date.now()}`;
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
-  await page.getByLabel("תקציב (₪, לא חובה)").fill("1000");
+  await page.getByLabel("תקציב").fill("1000");
   await page.getByRole("radio", { name: "בעבודה" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
   const buy = page.getByTestId("list-buy");
   await buy.getByLabel("פריט לקנייה").fill("מדף אלון");
-  await buy.getByLabel("מחיר (₪, לא חובה)").fill("180");
+  await buy.getByLabel("מחיר").fill("180");
   await buy.getByRole("button", { name: "הוספה" }).click();
   await expect(buy.getByText("מדף אלון")).toBeVisible();
   await expect(page.getByTestId("bought-cost")).toHaveCount(0);
@@ -218,10 +218,10 @@ test("shows an error for a missing name and keeps the input", async ({ page }) =
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill("   ");
   await page.getByRole("radio", { name: "רעיון" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill("הערה");
+  await page.getByLabel("הערה").fill("הערה");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.locator(".field-error")).toContainText("צריך שם");
-  await expect(page.getByLabel("הערה (לא חובה)")).toHaveValue("הערה");
+  await expect(page.getByLabel("הערה")).toHaveValue("הערה");
 });
 
 test("timeline with stage dates, budget and costs", async ({ page }) => {
@@ -230,7 +230,7 @@ test("timeline with stage dates, budget and costs", async ({ page }) => {
   await page.goto("/projects/new");
   await page.getByLabel("שם הפרויקט").fill(name);
   await page.getByRole("radio", { name: "רעיון" }).check();
-  await page.getByLabel("תקציב (₪, לא חובה)").fill("5000");
+  await page.getByLabel("תקציב").fill("5000");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
@@ -280,4 +280,17 @@ test("timeline with stage dates, budget and costs", async ({ page }) => {
   await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪5,200.50 מתוך ₪5,000");
   await costs.getByRole("button", { name: "מחיקה: שיש · ₪2,000.50" }).click();
   await expect(page.getByTestId("budget-text")).toHaveText("שולם ₪3,200 מתוך ₪5,000");
+});
+
+test("project forms and to-buy rows have no (לא חובה) in their labels", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/new");
+  await expect(page.getByLabel("תקציב")).toBeVisible();
+  await expect(page.getByLabel("הערה")).toBeVisible();
+  await expect(page.getByText("(לא חובה)")).toHaveCount(0);
+  await page.getByLabel("שם הפרויקט").fill(`בלי הערות ${Date.now()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  await expect(page.getByTestId("list-buy").getByLabel("מחיר")).toBeVisible();
+  await expect(page.getByLabel(/לא חובה/)).toHaveCount(0);
 });

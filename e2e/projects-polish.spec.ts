@@ -12,7 +12,7 @@ test("project page: first-task focus, banner gone after a task, saved toast on e
   await expect(page.getByText("הגעתם למקסימום: 80 תווים")).toBeVisible();
   await page.getByLabel("שם הפרויקט").fill(name);
   await expect(page.getByText("הגעתם למקסימום: 80 תווים")).toHaveCount(0);
-  await page.getByLabel("תקציב (₪, לא חובה)").fill("5000");
+  await page.getByLabel("תקציב", { exact: true }).fill("5000");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\?added=1$/);
 

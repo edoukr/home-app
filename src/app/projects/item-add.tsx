@@ -56,7 +56,7 @@ export function ItemAdd({ projectId, kind, stores = [], defaultStore = "", reset
           defaultValue={state.values?.price}
           inputMode="decimal"
           placeholder="₪"
-          aria-label="מחיר (₪, לא חובה)"
+          aria-label="מחיר"
           aria-invalid={!!e.price}
           autoComplete="off"
           className="proj-price"

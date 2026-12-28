@@ -79,14 +79,14 @@ test("edit a task and a to-buy line in place; the store stays for the next item"
 
     // To buy: the store picked for the first item is still picked for the second.
     const buy = page.getByTestId("list-buy");
-    await expect(buy.getByLabel("איפה קונים (לא חובה)")).toContainText(`${b} (רגיל)`);
-    await buy.getByLabel("איפה קונים (לא חובה)").selectOption({ label: a });
+    await expect(buy.getByLabel("איפה קונים", { exact: true })).toContainText(`${b} (רגיל)`);
+    await buy.getByLabel("איפה קונים", { exact: true }).selectOption({ label: a });
     await buy.getByLabel("פריט לקנייה").fill("ברגים 4 מ״מ");
-    await buy.getByLabel("מחיר (₪, לא חובה)").fill("180");
+    await buy.getByLabel("מחיר", { exact: true }).fill("180");
     await buy.getByRole("button", { name: "הוספה" }).click();
     await expect(buy.getByText("ברגים 4 מ״מ · ₪180")).toBeVisible();
-    await expect(buy.getByLabel("איפה קונים (לא חובה)").first()).toHaveValue(/.+/);
-    await expect(buy.getByLabel("איפה קונים (לא חובה)").first().locator("option:checked")).toHaveText(a);
+    await expect(buy.getByLabel("איפה קונים", { exact: true }).first()).toHaveValue(/.+/);
+    await expect(buy.getByLabel("איפה קונים", { exact: true }).first().locator("option:checked")).toHaveText(a);
     await buy.getByLabel("פריט לקנייה").fill("דיבלים");
     await buy.getByRole("button", { name: "הוספה" }).click();
     await expect(buy.getByText("דיבלים")).toBeVisible();
@@ -96,7 +96,7 @@ test("edit a task and a to-buy line in place; the store stays for the next item"
     await buy.getByRole("button", { name: "עריכה: ברגים 4 מ״מ · ₪180" }).click();
     const editing = buy.locator("li[data-editing]");
     await editing.getByLabel("פריט לקנייה").fill("ברגים 5 מ״מ");
-    await editing.getByLabel("מחיר (₪, לא חובה)").fill("210");
+    await editing.getByLabel("מחיר", { exact: true }).fill("210");
     await editing.locator("select").selectOption({ label: b });
     await shot(page, "project-edit-buy-line");
     await editing.getByRole("button", { name: "שמירה" }).click();

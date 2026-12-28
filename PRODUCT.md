@@ -52,6 +52,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - **Home screen top** (Edo, 2026-12-16, #1009, option A): "היי <שם>" is the page title; there is no date line
   under it (the phone shows the date). The floor plan and the three quick buttons sit higher.
   My round photo sits at the inline-end of that title row and opens "שלי" (Edo, 2026-12-17).
+- **No "(לא חובה)" in project labels** (bug #1678, 2026-12-28, "less text"): the project form (תקציב, הערה) and the
+  to-buy rows (מחיר, איפה קונים) are named plainly; an optional field has no star and no error.
 - **Less text applies to ניהול pages too** (#1003, 2026-12-18): title only in the band, no second line, no hint lines
   under fields, no "(לא חובה)" on the store form. Only text needed to act stays (e.g. Google's "unverified app" note).
 - **One layout for every room page**, top to bottom (2026-12-12):
