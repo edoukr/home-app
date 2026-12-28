@@ -133,6 +133,14 @@ describe("advanceStage", () => {
     if (r.ok) expect(decodeStageState(r.undo)?.status).toBe("רעיון");
   });
 
+  it("a repeated tap for the same stage (from) does nothing", async () => {
+    const { db, id } = await setup("רעיון");
+    expect(await advanceStage(db, id, false, T0, "", "רעיון")).toMatchObject({ ok: true, label: "התחלנו" });
+    expect(await advanceStage(db, id, false, T0, "", "רעיון")).toEqual({ ok: false });
+    expect((await getProject(db, id))?.status).toBe("בעבודה");
+    expect(await advanceStage(db, id, false, T0, "", "בעבודה")).toMatchObject({ ok: true, label: "סיימנו" });
+  });
+
   it("finishing keeps open items unless asked", async () => {
     const { db, id } = await setup("בעבודה");
     expect(await advanceStage(db, id, false, T0)).toMatchObject({ ok: true, label: "סיימנו" });

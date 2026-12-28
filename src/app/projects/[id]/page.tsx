@@ -275,7 +275,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       <header className="room-header" data-paint="rose">
         <h1>{project.name}</h1>
       </header>
-      {step && <StageButton projectId={id} label={step.label} finishing={step.stage === DONE_STATUS} openText={openItemsText(countItems(items))} hasTasks={countItems(items).openTasks > 0} hasBuys={countItems(items).toBuy > 0} />}
+      {step && <StageButton projectId={id} from={project.status} label={step.label} finishing={step.stage === DONE_STATUS} openText={openItemsText(countItems(items))} hasTasks={countItems(items).openTasks > 0} hasBuys={countItems(items).toBuy > 0} />}
       <p className="proj-line" data-testid="status-line">
         <bdi>{statusLine(project, todayIso(new Date()))}</bdi>
       </p>

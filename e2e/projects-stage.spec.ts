@@ -105,3 +105,17 @@ test("stage toast shows once: a tick and a reload never bring it or its undo bac
   await expect(page.getByTestId("status-line")).toContainText("בעבודה");
   await expect(toast).toHaveCount(0);
 });
+
+test("a double tap on התחלנו moves an idea one stage only (#1675)", async ({ page }) => {
+  await signIn(page);
+  const name = `ארון ${Date.now()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("radio", { name: "רעיון" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("project-toast")).toContainText("הפרויקט נוסף");
+  await page.getByTestId("stage-button").dblclick();
+  await expect(page.getByTestId("status-line")).toContainText("בעבודה מאז");
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("status-line")).not.toContainText("הושלם");
+});

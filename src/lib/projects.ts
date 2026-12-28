@@ -795,10 +795,13 @@ export type AdvanceResult = { ok: true; undo: string; label: string } | { ok: fa
  * ticks every open task. To-buy items not bought stay unticked: they leave the shopping list (the
  * project is done) but are never counted as spent. `undo` restores the stage.
  */
-export async function advanceStage(db: Db, id: string, markAll = false, now: Date = new Date(), actor = ""): Promise<AdvanceResult> {
+export async function advanceStage(db: Db, id: string, markAll = false, now: Date = new Date(), actor = "", from = ""): Promise<AdvanceResult> {
   const previous = await projects(db).get(id);
   const next = previous && nextStage(previous.status);
   if (!previous || !next) return { ok: false };
+  // `from` is the stage the tapped button was drawn for. A double tap, or the other phone, already
+  // moved it: one tap is one stage.
+  if (from !== "" && previous.status !== from) return { ok: false };
   const stageDates = mergeStageDates(previous, { status: next.stage, stageDates: previous.stageDates }, todayIso(now));
   await projects(db).mutate(id, () => ({ status: next.stage, stageDates, updatedAt: now.toISOString() }));
   await logProjectSave(db, actor, previous, { name: previous.name, status: next.stage }, now);

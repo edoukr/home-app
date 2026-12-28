@@ -184,7 +184,7 @@ export async function undoStageAction(formData: FormData) {
 export async function advanceStageAction(formData: FormData) {
   if (!(await signedIn())) redirect("/login");
   const id = text(formData, "id");
-  const result = await advanceStage(getDb(), id, formData.get("markAll") === "true", undefined, await email());
+  const result = await advanceStage(getDb(), id, formData.get("markAll") === "true", undefined, await email(), text(formData, "from"));
   revalidatePath("/", "layout");
   const to = result.ok ? `/projects/${id}?moved=${Date.now()}&undo=${encodeURIComponent(result.undo)}` : `/projects/${id}`;
   redirect(to, RedirectType.replace);
