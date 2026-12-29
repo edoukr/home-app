@@ -31,7 +31,8 @@ export function useDone(cardsKey = "") {
     const el = document.querySelector(".toast");
     if (!el) return;
     const toastTop = el.getBoundingClientRect().top;
-    const undone = document.querySelectorAll('.chore-cards > .chore-card[data-done="false"]');
+    const undone = document.querySelectorAll('.chore-cards > .chore-card[data-done="false"], .chore-rows > .chore-row[data-done="false"]',
+    );
     const dy = scrollAboveToast([...undone].map((c) => c.getBoundingClientRect()), toastTop);
     if (dy > 0) window.scrollBy({ top: dy });
   }, [toast, cardsKey]);
