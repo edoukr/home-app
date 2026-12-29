@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { amountLabel, type OrderStore } from "@/lib/order-day";
+import { amountLabel, emptyOrderErrors, type OrderStore } from "@/lib/order-day";
 import { orderAction } from "./actions";
 
 /** After the order: one amount per store, saved as one expense each. A store with mail receipts can stay empty. */
@@ -31,7 +31,10 @@ export function OrderSheet({
     // Not a form action: React 19 would reset the inputs and lose the typed amount on an error.
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    send(Object.fromEntries(stores.map((s) => [s.storeId, String(form.get(`amount-${s.storeId}`) ?? "")])));
+    const amounts = Object.fromEntries(stores.map((s) => [s.storeId, String(form.get(`amount-${s.storeId}`) ?? "")]));
+    const empty = emptyOrderErrors(stores, amounts);
+    if (Object.keys(empty).length > 0) return setErrors(empty);
+    send(amounts);
   }
 
   return (

@@ -3,7 +3,7 @@ import { getChore, loadChores, ORDER_ID, undoToday } from "@/lib/chores";
 import { getDb, resetDb } from "@/lib/db";
 import { ERRORS as EXPENSE_ERRORS, listMonthExpenses } from "@/lib/expenses";
 import { addItem } from "@/lib/inventory";
-import { amountLabel, loadOrder, orderText, saveOrder } from "@/lib/order-day";
+import { amountLabel, emptyOrderErrors, loadOrder, orderText, saveOrder } from "@/lib/order-day";
 import { addProject, addProjectItem } from "@/lib/projects";
 import { addToShopping, ERRORS } from "@/lib/shopping";
 import { addStore } from "@/lib/stores";
@@ -151,5 +151,24 @@ describe("undo and order again", () => {
     await saveOrder(db, ORDER_ID, "dana@x.com", { [market.storeId]: "10" }, MONDAY);
     expect(await saveOrder(db, ORDER_ID, "edo@x.com", { [market.storeId]: "10" }, MONDAY)).toEqual({ ok: true, expenses: 0 });
     expect(await month()).toHaveLength(1);
+  });
+});
+
+describe("emptyOrderErrors", () => {
+  const plain = { storeId: "a", title: "א", count: 1, mail: false };
+  const mail = { storeId: "b", title: "ב", count: 1, mail: true };
+  const other = { ...plain, storeId: "c" };
+  it.each([
+    ["nothing typed", [plain], { a: "" }, true],
+    ["spaces only", [plain], { a: "  " }, true],
+    ["missing key", [plain, other], {}, true],
+    ["an amount typed", [plain], { a: "12" }, false],
+    ["one of two typed", [plain, other], { c: "5" }, false],
+    ["a mail store may stay empty", [plain, mail], {}, false],
+    ["no stores", [], {}, false],
+  ])("%s", (_n, stores, amounts, bad) => {
+    const r = emptyOrderErrors(stores, amounts);
+    expect(Object.keys(r).length > 0).toBe(bad);
+    if (bad) expect(r[stores[0].storeId]).toBe(ERRORS.amount);
   });
 });
