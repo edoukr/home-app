@@ -2,7 +2,7 @@
 
 import { BackLink } from "@/app/back-link";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { ERRORS, MAX_NAME_LENGTH, STATUSES } from "@/lib/projects";
+import { ERRORS, MAX_NAME_LENGTH, MAX_NOTE_LENGTH, STATUSES } from "@/lib/projects";
 import { saveProject, type ProjectFormState } from "./actions";
 
 /** `budget` in shekels as text; `date0`.. are the stage dates (DD/MM/YYYY), in stage order. */
@@ -28,6 +28,7 @@ export function ProjectForm({
   const [picked, setPicked] = useState(v.status);
   const reached = statuses.indexOf(picked);
   const [nameFull, setNameFull] = useState(v.name.length >= MAX_NAME_LENGTH);
+  const [noteFull, setNoteFull] = useState(v.note.length >= MAX_NOTE_LENGTH);
 
   // After a refused save the button is far below the message: bring it into view.
   const noteRef = useRef<HTMLParagraphElement>(null);
@@ -98,7 +99,8 @@ export function ProjectForm({
 
       <label className="field">
         <span>הערה</span>
-        <textarea name="note" defaultValue={v.note} rows={3} maxLength={500} aria-invalid={!!e.note} />
+        <textarea name="note" defaultValue={v.note} rows={3} maxLength={MAX_NOTE_LENGTH} onInput={(ev) => setNoteFull(ev.currentTarget.value.length >= MAX_NOTE_LENGTH)} aria-invalid={!!e.note} />
+        {noteFull && !e.note && <small className="field-hint" role="status">הגעתם למקסימום: {MAX_NOTE_LENGTH} תווים</small>}
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 
