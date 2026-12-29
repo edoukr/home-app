@@ -801,10 +801,19 @@ test("chores: the away pause stops the cards, shows its end date, and ends", asy
 
     // A pause that has not started is cancelled, not "ended", and the two buttons do not touch.
     await page.goto("/chores/pause");
-    await page.getByLabel("מתי יוצאים").fill("01/01/2099");
-    await page.getByLabel("מתי חוזרים").fill("05/01/2099");
+    const plus = (n: number) => new Date(Date.now() + n * 86_400_000);
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const typed = (d: Date) => iso(d).split("-").reverse().join("/");
+    await page.getByLabel("מתי יוצאים").fill(typed(plus(10)));
+    await page.getByLabel("מתי חוזרים").fill(typed(plus(14)));
     await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
     await expect(page).toHaveURL(/\/chores$/);
+    // Other days (#1699): inside the pause only the banner speaks; outside it there is no banner.
+    await page.goto(`/chores?day=${iso(plus(12))}`);
+    await expect(page.getByTestId("pause-banner")).toBeVisible();
+    await expect(page.getByText("אין משהו צפוי ליום הזה.")).toHaveCount(0);
+    await page.goto(`/chores?day=${iso(plus(15))}`);
+    await expect(page.getByTestId("pause-banner")).toHaveCount(0);
     await page.goto("/chores/pause");
     await expect(page.getByTestId("pause-end")).toHaveText("ביטול ההפסקה");
     const save = await page.getByRole("button", { name: "שמירה" }).boundingBox();
