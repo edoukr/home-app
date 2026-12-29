@@ -34,6 +34,17 @@ export function amountLabel(store: Pick<OrderStore, "storeId" | "title">, stores
   return `${store.storeId === "" ? "שאר הדברים" : store.title} (₪)`;
 }
 
+/**
+ * "שמירה" with nothing typed: the same message as a bad amount, on the first store, so it never
+ * looks saved. Not when a store sends its receipt by mail (empty is how it is left to the mail);
+ * "דילוג" does not call this.
+ */
+export function emptyOrderErrors(stores: OrderStore[], amounts: Record<string, string>): Record<string, string> {
+  if (stores.length === 0 || stores.some((s) => s.mail)) return {};
+  if (stores.some((s) => (amounts[s.storeId] ?? "").trim() !== "")) return {};
+  return { [stores[0].storeId]: amountError("") };
+}
+
 /** The shopping list as the order card and the sheet need it: all stores, nothing ticked off. */
 export async function loadOrder(db: Db): Promise<OrderInfo> {
   const [sections, stores] = await Promise.all([loadSections(db), listStores(db)]);
