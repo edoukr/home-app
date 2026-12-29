@@ -72,6 +72,20 @@ describe("saveBudgets / loadBudgets", () => {
     expect(await loadBudgets(db)).toEqual({ רכב: 60000 });
     expect(await saveBudgets(db, { בית: "x" }, "", new Date(), {})).toEqual({ ok: false, errors: { בית: BUDGET_ERROR } });
   });
+  it("a stale prefilled form does not revert what the other person saved", async () => {
+    const db = getDb();
+    // Both opened with no budget; the boxes showed the average prefill.
+    const shown = { מכולת: "550", חשבונות: "250" };
+    await saveBudgets(db, { מכולת: "2000", חשבונות: "250" }, "", new Date(), {}, shown);
+    // Edo changes only חשבונות.
+    await saveBudgets(db, { מכולת: "550", חשבונות: "600" }, "", new Date(), {}, shown);
+    expect(await loadBudgets(db)).toEqual({ מכולת: 200000, חשבונות: 60000 });
+  });
+  it("an untouched prefill is still saved when nobody saved that category", async () => {
+    const db = getDb();
+    await saveBudgets(db, { מכולת: "550", חשבונות: "250" }, "", new Date(), {}, { מכולת: "550", חשבונות: "250" });
+    expect(await loadBudgets(db)).toEqual({ מכולת: 55000, חשבונות: 25000 });
+  });
   it("does not save invalid input", async () => {
     const db = getDb();
     expect(await saveBudgets(db, { מכולת: "x" })).toEqual({ ok: false, errors: { מכולת: BUDGET_ERROR } });

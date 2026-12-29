@@ -3,7 +3,7 @@
 import { BackLink } from "@/app/back-link";
 import { useSaveExit } from "@/app/use-save-exit";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { LOADED_PREFIX, fillFromAverage, type BudgetHint } from "@/lib/budgets";
+import { LOADED_PREFIX, SHOWN_PREFIX, fillFromAverage, type BudgetHint } from "@/lib/budgets";
 import { saveBudgetsAction, type BudgetFormState } from "./actions";
 
 export function BudgetForm({
@@ -46,6 +46,9 @@ export function BudgetForm({
       {from && <input type="hidden" name="from" value={from} />}
       {categories.map((c) => (
         <input key={c} type="hidden" name={LOADED_PREFIX + c} value={saved[c] ?? ""} readOnly />
+      ))}
+      {categories.map((c) => (
+        <input key={"s" + c} type="hidden" name={SHOWN_PREFIX + c} value={initial[c] ?? ""} readOnly />
       ))}
       {canFill && (
         <button
