@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { DayLogRow } from "@/lib/chores";
+import { markRoomChanged } from "@/lib/stale-room";
 import { doneOnAction, undoLogAction } from "./actions";
 
 /** "נעשה": one line per log, with "ביטול". */
@@ -25,6 +26,7 @@ export function DayLogList({
     onUndo?.(log);
     startTransition(async () => {
       await undoLogAction(log.id);
+      markRoomChanged("service");
     });
   }
 
@@ -59,6 +61,7 @@ export function PastView({ day, logs, choices }: { day: string; logs: DayLogRow[
     setOpen(false);
     startTransition(async () => {
       await doneOnAction(id, day);
+      markRoomChanged("service");
     });
   }
 

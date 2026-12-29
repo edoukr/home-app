@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { markRoomChanged } from "@/lib/stale-room";
 import { scrollAboveToast } from "@/lib/toast-clear";
 import { doneAction, skipAction, undoAction, undoTodayAction, unskipAction, type DoneState } from "./actions";
 
@@ -47,6 +48,7 @@ export function useDone(cardsKey = "") {
     startTransition(async () => {
       try {
         const state = await doneAction(id, card);
+        markRoomChanged("service");
         if (state) show({ id, name, state });
       } finally {
         saving.current.delete(id);
@@ -57,7 +59,9 @@ export function useDone(cardsKey = "") {
   function skip(id: string, name: string) {
     setHidden((h) => ({ ...h, [id]: true }));
     startTransition(async () => {
-      if (await skipAction(id)) show({ id, name, state: "skip" });
+      const skipped = await skipAction(id);
+      markRoomChanged("service");
+      if (skipped) show({ id, name, state: "skip" });
       else setHidden((h) => ({ ...h, [id]: false }));
     });
   }
@@ -70,12 +74,14 @@ export function useDone(cardsKey = "") {
       setHidden((h) => ({ ...h, [id]: false }));
       startTransition(async () => {
         await unskipAction(id);
+        markRoomChanged("service");
       });
       return;
     }
     setOverrides((o) => ({ ...o, [id]: false }));
     startTransition(async () => {
       await undoAction(id, state.logId, state.previous);
+      markRoomChanged("service");
     });
   }
 
@@ -93,6 +99,7 @@ export function useDone(cardsKey = "") {
     setOverrides((o) => ({ ...o, [id]: false }));
     startTransition(async () => {
       await undoTodayAction(id);
+      markRoomChanged("service");
     });
   }
 

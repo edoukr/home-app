@@ -121,6 +121,9 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   editing, deleting and buying pantry items refresh the kitchen pages (מלאי, קניות, ארוחות) and the home screen,
   not every page, like the "צריך לקנות" tick already does.
 
+- **Tabs of a room agree after a tick** (bug #1714, 2026-12-29): after a tick, undo or skip in שירות, the other tab (היום / כל המטלות)
+  shows the same state at once, not up to a minute later. Only that room is fetched fresh; other rooms keep their prefetch (#1547).
+
 - **A pantry tap on an item the other phone deleted is never lost silently** (bug #1449, 2026-12-21, built without a
   deck because the app already promises the tap): a toast "<name> נמחק בינתיים" with "להוסיף לרשימה" (adds a one-off
   shopping line). The row stays until the toast closes, then the list refreshes.
