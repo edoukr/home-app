@@ -117,6 +117,18 @@ test("editing an expense the other person deleted says so and can save it as new
   await other.close();
 });
 
+test("a long mixed Hebrew/English note wraps instead of cutting the start of 60x60 (#1679)", async ({ page }, testInfo) => {
+  await signIn(page);
+  const y = year(testInfo.retry, 4);
+  const note = `פרויקט: שיפוץ חדר אמבטיה · אריחים 60x60 ${y}`;
+  await addExpense(page, { amount: "1150", note, date: `${y}-05-05` });
+  await page.goto(`/expenses?month=${y}-05`);
+  const title = page.getByText(note, { exact: true });
+  await expect(title).toBeVisible();
+  expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(false);
+  expect(await title.evaluate((el) => getComputedStyle(el).whiteSpace)).not.toBe("nowrap");
+});
+
 test("on a past month, tapping החודש goes back to the current month", async ({ page }, testInfo) => {
   await signIn(page);
   const y = year(testInfo.retry, 9);

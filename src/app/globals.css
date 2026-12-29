@@ -562,8 +562,9 @@ span.month-step { border-color: transparent; }
   text-decoration: none;
 }
 .expense-main { display: flex; flex-direction: column; min-width: 0; }
-.expense-main strong { unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.expense-main small { color: var(--ink-soft); font-size: 0.9rem; unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Wrap to 2 lines instead of a one-line ellipsis: in a mixed RTL/LTR title the ellipsis ate the start of "60x60" (#1679). */
+.expense-main strong, .expense-main small { unicode-bidi: plaintext; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.expense-main small { color: var(--ink-soft); font-size: 0.9rem; }
 .expense-amount { white-space: nowrap; }
 
 .add-fab {
