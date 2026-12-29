@@ -23,7 +23,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
   const today = dayOf(now);
   const raw = (await props.searchParams).day;
   const day = parseDay(typeof raw === "string" ? raw : undefined, today);
-  const saved = await loadSaved(db, (await props.searchParams).saved);
+  const saved = await loadSaved(db, (await props.searchParams).saved, (await props.searchParams).restored);
   const { data, live, pause } = await loadServiceDay(db, day, now);
   const order = live?.today.cards.some((c) => c.chore.kind === "order") ? await loadOrder(db) : undefined;
 

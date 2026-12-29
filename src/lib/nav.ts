@@ -36,6 +36,11 @@ export function savedText(name: string): string {
   return `${name} נשמרה`;
 }
 
+/** The toast after the order day is brought back. */
+export function restoredText(name: string): string {
+  return `${name} חזר`;
+}
+
 /** `href` with a `from` query so the target screen knows where to return. */
 export function withFrom(href: string, from: string): string {
   const safe = safeFrom(from);
