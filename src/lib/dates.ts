@@ -63,6 +63,13 @@ export function dayWhen(date: string, today: string): string {
   return `${shortWeekday(date)} ${d}/${m}${y === today.slice(0, 4) ? "" : `/${y}`}`;
 }
 
+/** Like `dayWhen`, but a day later this week (Sunday to Saturday) is the weekday alone: "יום ה׳". */
+export function dayWhenInWeek(date: string, today: string): string {
+  const diff = daysBetween(today, date);
+  const weekday = new Date(utc(today)).getUTCDay();
+  return diff >= 2 && diff <= 6 - weekday ? shortWeekday(date) : dayWhen(date, today);
+}
+
 /** "יום שישי" for text typed as 11/12/2026 (or 11.12.26, 11122026). "" when it is not a real date. */
 export function weekdayHint(text: string): string {
   const iso = parseTypedDate(text);

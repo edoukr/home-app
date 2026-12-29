@@ -1,4 +1,4 @@
-import { formatDate, parseTypedDate, shiftDay } from "@/lib/dates";
+import { dayWhenInWeek, parseTypedDate, shiftDay } from "@/lib/dates";
 import type { Db, Doc } from "@/lib/db";
 import { clock, dayOf, META, pauseShift, type Chore, type Pause } from "@/lib/chores";
 
@@ -42,9 +42,10 @@ export function isPaused(pause: Pause | undefined, today: string): boolean {
   return !!pause && pause.from <= today && today <= pause.to;
 }
 
-/** "הפסקה עד 18/12/2026", or when it has not started yet "הפסקה מ-11/12/2026 עד 18/12/2026". */
+/** "הפסקה עד יום ה׳", or when it has not started yet "הפסקה מ־יום א׳ 03/01/2027 עד יום ד׳ 06/01/2027". */
 export function pauseText(pause: Pause, today: string): string {
-  return pause.from <= today ? `הפסקה עד ${formatDate(pause.to)}` : `הפסקה מ־${formatDate(pause.from)} עד ${formatDate(pause.to)}`;
+  const to = dayWhenInWeek(pause.to, today);
+  return pause.from <= today ? `הפסקה עד ${to}` : `הפסקה מ־${dayWhenInWeek(pause.from, today)} עד ${to}`;
 }
 
 /** The end button: cancelling a trip that has not started is not "we're back". */
