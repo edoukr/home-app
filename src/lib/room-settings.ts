@@ -23,7 +23,7 @@ const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly Settings
         rows: [
           { name: "קבלות", line: "מה כל קבלה עדכנה", href: "/inventory/receipts" },
           { name: "מה האפליקציה למדה", line: "כמה מהר נגמרים הפריטים", href: "/settings/learned" },
-          { name: "רשימת התחלה", href: "/inventory/starter" },
+          { name: "מוצרי בסיס", href: "/inventory/starter" },
         ],
       },
     ],

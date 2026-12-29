@@ -67,7 +67,7 @@ export function starterPlace(item: StarterItem): Place {
   return suggestPlace(item.category, null);
 }
 
-export const STARTER_TITLE = "התחילו עם מוצרי בסיס";
+export const STARTER_TITLE = "מוצרי בסיס";
 
 export type StarterResult = { added: number; skipped: number };
 
