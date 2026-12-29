@@ -185,8 +185,10 @@ describe("pause", () => {
     expect(isPaused(pause, "2026-12-10")).toBe(true);
     expect(isPaused(pause, "2026-12-16")).toBe(true);
     expect(isPaused(pause, "2026-12-17")).toBe(false);
-    expect(pauseText(pause, "2026-12-12")).toBe("הפסקה עד 16/12/2026");
-    expect(pauseText(pause, "2026-12-02")).toBe("הפסקה מ־10/12/2026 עד 16/12/2026");
+    expect(pauseText(pause, "2026-12-12")).toBe("הפסקה עד יום ד׳ 16/12");
+    expect(pauseText(pause, "2026-12-14")).toBe("הפסקה עד יום ד׳");
+    expect(pauseText(pause, "2026-12-02")).toBe("הפסקה מ־יום ה׳ 10/12 עד יום ד׳ 16/12");
+    expect(pauseText({ from: "2027-01-03", to: "2027-01-06" }, "2026-12-28")).toBe("הפסקה מ־יום א׳ 03/01/2027 עד יום ד׳ 06/01/2027");
     expect(pauseEndLabel(pause, "2026-12-02")).toBe("ביטול ההפסקה");
     expect(pauseEndLabel(pause, "2026-12-10")).toBe("חזרנו, מסיימים את ההפסקה");
     expect(pauseEndLabel(pause, "2026-12-12")).toBe("חזרנו, מסיימים את ההפסקה");

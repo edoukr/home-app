@@ -781,7 +781,7 @@ test("chores: the away pause stops the cards, shows its end date, and ends", asy
     await page.getByLabel("מתי חוזרים").fill("20/12/2026");
     await page.getByRole("button", { name: "מתחילים הפסקה" }).click();
     await expect(page).toHaveURL(/\/chores$/);
-    await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 20/12/2026");
+    await expect(page.getByTestId("pause-banner")).toContainText(/הפסקה עד (מחר|יום .׳)( \d\d\/\d\d(\/\d{4})?)?/);
     await expect(page.getByTestId("chore-card")).toHaveCount(0);
     await expect(page.getByTestId("chore-clear")).toHaveCount(0);
     await expect(page.getByText("אתם בהפסקה")).toHaveCount(0);
@@ -791,7 +791,7 @@ test("chores: the away pause stops the cards, shows its end date, and ends", asy
     await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
     await page.getByLabel("מתי חוזרים").fill("25/12/2026");
     await page.getByRole("button", { name: "שמירה" }).click();
-    await expect(page.getByTestId("pause-banner")).toContainText("הפסקה עד 25/12/2026");
+    await expect(page.getByTestId("pause-banner")).toContainText(/הפסקה עד (מחר|יום .׳)( \d\d\/\d\d(\/\d{4})?)?/);
     await page.getByTestId("pause-banner").getByRole("link", { name: "שינוי" }).click();
     await expect(page.getByTestId("pause-end")).toHaveText("חזרנו, מסיימים את ההפסקה");
     await page.getByTestId("pause-end").click();

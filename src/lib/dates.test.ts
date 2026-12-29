@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateText, dayWhen, daysBetween, formatDate, parseTypedDate, shiftDay, shortWeekday, typedDateParts, weekdayHint, weekdayName } from "./dates";
+import { dateText, dayWhen, dayWhenInWeek, daysBetween, formatDate, parseTypedDate, shiftDay, shortWeekday, typedDateParts, weekdayHint, weekdayName } from "./dates";
 
 describe("parseTypedDate", () => {
   it.each([
@@ -49,6 +49,23 @@ describe("weekdayName and daysBetween", () => {
   it("counts days both ways", () => {
     expect(daysBetween("2026-12-04", "2026-12-11")).toBe(7);
     expect(daysBetween("2026-12-04", "2026-12-01")).toBe(-3);
+  });
+});
+
+describe("dayWhenInWeek", () => {
+  // Monday 28/12/2026: the week runs Sunday 27/12 to Saturday 02/01/2027.
+  const today = "2026-12-28";
+  it.each([
+    ["2026-12-28", "היום"],
+    ["2026-12-29", "מחר"],
+    ["2026-12-27", "אתמול"],
+    ["2026-12-31", "יום ה׳"],
+    ["2027-01-02", "יום ש׳"],
+    ["2027-01-03", "יום א׳ 03/01/2027"],
+    ["2027-01-06", "יום ד׳ 06/01/2027"],
+    ["2026-12-26", "יום ש׳ 26/12"],
+  ])("%s -> %s", (date, text) => {
+    expect(dayWhenInWeek(date, today)).toBe(text);
   });
 });
 
