@@ -42,10 +42,13 @@ export function isPaused(pause: Pause | undefined, today: string): boolean {
   return !!pause && pause.from <= today && today <= pause.to;
 }
 
-/** "הפסקה עד יום ה׳", or when it has not started yet "הפסקה מ־יום א׳ 03/01/2027 עד יום ד׳ 06/01/2027". */
+/** A day, its date and the word before it are one unit: a line never breaks inside it. */
+const unit = (text: string) => text.replaceAll(" ", " ");
+
+/** "הפסקה עד יום ה׳", or when it has not started yet "הפסקה מ־יום א׳ 03/01/2027 עד יום ד׳ 06/01/2027" (no-break spaces inside each part). */
 export function pauseText(pause: Pause, today: string): string {
-  const to = dayWhenInWeek(pause.to, today);
-  return pause.from <= today ? `הפסקה עד ${to}` : `הפסקה מ־${dayWhenInWeek(pause.from, today)} עד ${to}`;
+  const to = unit(`עד ${dayWhenInWeek(pause.to, today)}`);
+  return pause.from <= today ? `הפסקה ${to}` : `הפסקה ${unit(`מ־${dayWhenInWeek(pause.from, today)}`)} ${to}`;
 }
 
 /** The end button: cancelling a trip that has not started is not "we're back". */
