@@ -59,7 +59,7 @@ describe("several fixed weekdays", () => {
     expect(daysText([0])).toBe("ראשון");
     expect(daysText([0, 3])).toBe("ראשון ורביעי");
     expect(daysText([0, 2, 3])).toBe("ראשון, שלישי ורביעי");
-    expect(choreSub({ intervalDays: 7, minutes: null, weekdays: [0, 3] })).toBe("כל יום ראשון ורביעי");
+    expect(choreSub({ intervalDays: 7, weekdays: [0, 3] })).toBe("כל יום ראשון ורביעי");
   });
 
   it("validates a list of days: sorted, no repeats, never Shabbat", () => {
