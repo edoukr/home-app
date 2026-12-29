@@ -319,6 +319,8 @@ Nothing changes on screen; ticking and "בטל" are faster and read less. Old lo
 - No done counts anywhere in שירות, project cards included (#1247, 2026-12-19; the bar alone): no "נעשו 1 מתוך 3", no week line, no "0 מתוך 1 היום" on the home
   tile (the tile shows a line only when there are no cards). A screen says a thing once: during a pause
   only the banner speaks; no hint paragraphs on the pause page or the empty list. (2026-12-14, #960)
+  The banner shows on היום and on days inside the pause only; a day outside the pause has none, and a paused
+  day has no empty line. (bug #1699, 2026-12-29)
 - Deleting "הזמנת סופר" is never final: the שירות "⋯" sheet then shows a row "יום הזמנת סופר" with
   "להחזיר" (back on Mondays). The row shows only while the chore is missing. (2026-12-14, #961, a bug fix)
 - Starter chores claim no past: no made-up "done N days ago". They show "עוד לא נעשה" until someone
