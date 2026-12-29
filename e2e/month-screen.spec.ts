@@ -3,9 +3,9 @@ import { shot, signIn, uid } from "./helpers";
 
 async function add(page: Page, f: { amount: string; category: string; note: string; date: string }) {
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill(f.amount);
+  await page.getByLabel("סכום", { exact: true }).fill(f.amount);
   await page.getByRole("radio", { name: f.category }).check();
-  await page.getByLabel("הערה (לא חובה)").fill(f.note);
+  await page.getByLabel("הערה", { exact: true }).fill(f.note);
   await page.getByLabel("תאריך", { exact: true }).fill(f.date);
   await page.getByRole("button", { name: "שמירה" }).click();
   // Not /expenses/new: wait for the save to land, or the next goto cancels it.

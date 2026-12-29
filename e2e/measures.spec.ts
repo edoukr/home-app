@@ -13,7 +13,7 @@ test("ניטור shows the 4 measures per week, fed by real use", async ({ page 
 
   // 2 + 3: a typed expense, with the time from opening the screen to saving.
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("32");
+  await page.getByLabel("סכום", { exact: true }).fill("32");
   await page.getByRole("radio", { name: "מכולת" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);

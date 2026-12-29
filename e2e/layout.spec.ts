@@ -19,9 +19,9 @@ async function seed(page: Page, tag: string) {
   await expect(page).toHaveURL(/\/settings\/stores$/);
 
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("1234.5");
+  await page.getByLabel("סכום", { exact: true }).fill("1234.5");
   await page.getByRole("radio", { name: "מכולת" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill(LONG_NOTE);
+  await page.getByLabel("הערה", { exact: true }).fill(LONG_NOTE);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
 
@@ -106,9 +106,9 @@ const BIG_AMOUNT = "1234567.5";
 async function seedHeavy(page: Page, tag: string) {
   for (let i = 0; i < 12; i++) {
     await page.goto("/expenses/new");
-    await page.getByLabel("סכום (₪)").fill(i % 3 === 0 ? BIG_AMOUNT : String(100 + i * 37.25));
+    await page.getByLabel("סכום", { exact: true }).fill(i % 3 === 0 ? BIG_AMOUNT : String(100 + i * 37.25));
     await page.getByRole("radio", { name: "מכולת" }).check();
-    await page.getByLabel("הערה (לא חובה)").fill(`${LONG_NOTE} ${LONG_NOTE} ${tag}-${i}`);
+    await page.getByLabel("הערה", { exact: true }).fill(`${LONG_NOTE} ${LONG_NOTE} ${tag}-${i}`);
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/expenses$/);
   }

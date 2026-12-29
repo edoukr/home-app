@@ -41,7 +41,7 @@ test("project item delete shows an undo toast above the bottom nav", async ({ pa
 test("amount fields are left-to-right so a minus stays in front", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
-  const amount = page.getByLabel("סכום (₪)");
+  const amount = page.getByLabel("סכום", { exact: true });
   await amount.fill("-5");
   await expect(amount).toHaveCSS("direction", "ltr");
   await expect(amount).toHaveValue("-5");

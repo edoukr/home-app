@@ -51,7 +51,7 @@ test("monitoring shows usage: expenses, syncs, last opened", async ({ page, brow
   // The admin adds an expense by hand.
   await signIn(page);
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("42");
+  await page.getByLabel("סכום", { exact: true }).fill("42");
   await page.getByRole("radio", { name: "אחר" }).check();
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);

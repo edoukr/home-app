@@ -21,9 +21,9 @@ async function seed(page: Page) {
     ["89.5", "מכולת", "ירקות"],
   ]) {
     await page.goto("/expenses/new");
-    await page.getByLabel("סכום (₪)").fill(amount);
+    await page.getByLabel("סכום", { exact: true }).fill(amount);
     await page.getByRole("radio", { name: category }).check();
-    await page.getByLabel("הערה (לא חובה)").fill(note);
+    await page.getByLabel("הערה", { exact: true }).fill(note);
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page).toHaveURL(/\/expenses$/);
   }

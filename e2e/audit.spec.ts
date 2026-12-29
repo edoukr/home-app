@@ -6,9 +6,9 @@ test("add, edit and delete an expense: three events and the full list", async ({
   const note = `חשמל-${testInfo.retry}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
   await page.goto("/expenses/new");
-  await page.getByLabel("סכום (₪)").fill("240");
+  await page.getByLabel("סכום", { exact: true }).fill("240");
   await page.getByRole("radio", { name: "חשבונות" }).check();
-  await page.getByLabel("הערה (לא חובה)").fill(note);
+  await page.getByLabel("הערה", { exact: true }).fill(note);
   await page.getByLabel("תאריך", { exact: true }).fill("2019-04-02");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
@@ -28,7 +28,7 @@ test("add, edit and delete an expense: three events and the full list", async ({
   await expect(page.getByTestId("all-row")).toContainText("02/04/2019");
   await expect(page.getByTestId("all-total")).toContainText("₪240");
   await page.getByTestId("all-row").click();
-  await page.getByLabel("סכום (₪)").fill("204");
+  await page.getByLabel("סכום", { exact: true }).fill("204");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/settings\/audit\?tab=all/);
   await expect(page.getByTestId("all-total")).toContainText("₪204");

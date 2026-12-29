@@ -83,7 +83,7 @@ export function ExpenseForm({
       {from && <input type="hidden" name="from" value={from} />}
 
       <label className="field">
-        <span>סכום (₪)</span>
+        <span>סכום</span>
         <span className="amount-box">
           <span aria-hidden="true">₪</span>
           <input
@@ -185,7 +185,7 @@ export function ExpenseForm({
       </fieldset>
 
       <label className="field">
-        <span>הערה (לא חובה)</span>
+        <span>הערה</span>
         <input
           name="note"
           dir="auto"
