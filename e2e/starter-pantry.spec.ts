@@ -79,5 +79,5 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await expect(page.getByText("נייר טואלט")).toHaveCount(0);
   await expect(page.getByText("חלב", { exact: true })).toHaveCount(0);
   await page.goto("/");
-  await expect(page.getByText(/חסר:.*ביצים/).first()).toBeVisible();
+  await expect(page.getByText(/לקנות:.*ביצים/).first()).toBeVisible();
 });

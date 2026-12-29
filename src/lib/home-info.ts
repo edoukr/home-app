@@ -19,13 +19,13 @@ export function monthTotalText(expenses: Expense[], budgets: Budgets = {}): stri
 
 const MAX_NAMES = 2;
 
-/** "חסר: חלב, יוגורט ועוד 6", "הכול במלאי" when nothing is missing, or a prompt to start when nothing is tracked. */
+/** "לקנות: חלב, יוגורט ועוד 6", "הכול במלאי" when nothing is missing, or a prompt to start when nothing is tracked. */
 export function missingItemsText(items: readonly Pick<Item, "name">[], pantryCount = 1): string {
   if (pantryCount === 0 && items.length === 0) return EMPTY_PANTRY_TEXT;
   if (items.length === 0) return lowCountText(0);
   const names = items.slice(0, MAX_NAMES).map((i) => i.name).join(", ");
   const more = items.length - MAX_NAMES;
-  return `חסר: ${names}${more > 0 ? ` ועוד ${more}` : ""}`;
+  return `לקנות: ${names}${more > 0 ? ` ועוד ${more}` : ""}`;
 }
 
 /** "אחרונה: מכולת ₪45.90 · היום", or undefined when there are no expenses. */
