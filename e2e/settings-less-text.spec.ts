@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { shot, signIn, uid } from "./helpers";
 
 // PRODUCT.md, Less text: a ניהול page has its title in the band and no second line under it.
 const PAGES = [
@@ -32,6 +32,20 @@ test("ניהול list rows are at least 56px tall", async ({ page }) => {
   const heights = await rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   expect(heights.length).toBeGreaterThan(0);
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(56);
+});
+
+test("ניהול drops repeated hint and empty-state lines", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/stores/new");
+  await expect(page.getByRole("heading", { name: "מייל ואתר", exact: true })).toBeVisible();
+  await expect(page.getByText("כל קטגוריה שייכת למקום אחד")).toHaveCount(0);
+  await page.goto("/settings/gmail");
+  await expect(page.getByText("האפליקציה קוראת רק מיילים")).toHaveCount(0);
+  await page.goto("/settings/syncs");
+  await expect(page.getByText("העדכונים יופיעו כאן")).toHaveCount(0);
+  await page.goto(`/settings/audit?tab=projects&q=${uid()}-none`);
+  await expect(page.getByText("אין פרויקטים שמתאימים לסינון")).toBeVisible();
+  await expect(page.getByTestId("projects-total")).toHaveCount(0);
 });
 
 test("store form has no (לא חובה) on its section and fields", async ({ page }) => {

@@ -68,7 +68,6 @@ export default async function GmailPage({ searchParams }: Props) {
           </>
         )}
       </section>
-      <p><small>האפליקציה קוראת רק מיילים מהשולחים שהוגדרו בחנויות, ולא שומרת שום דבר אחר.</small></p>
       {oauthConfigured() && view.state !== "none" && (
         <ConfirmAction action={disconnectGmailAction} label="נתק את המייל" question="לנתק את המייל? קבלות חדשות לא ייקלטו" confirmLabel="כן, לנתק" />
       )}

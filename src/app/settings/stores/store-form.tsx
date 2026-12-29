@@ -114,7 +114,6 @@ export function StoreForm({
             );
           })}
         </div>
-        <small className="field-hint">כל קטגוריה שייכת למקום אחד</small>
         {e.categories && <small className="field-error" role="alert">{e.categories}</small>}
       </fieldset>
 
