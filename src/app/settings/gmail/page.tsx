@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
+import { connectNote, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
 import Link from "next/link";
 import { withFrom } from "@/lib/nav";
@@ -21,7 +21,7 @@ export default async function GmailPage({ searchParams }: Props) {
   if (!email) redirect("/login");
   const view = await loadGmailView(getDb(), email);
   const watched = watchedStores(await listStores(getDb()));
-  const message = CONNECT_MESSAGES[(await searchParams).msg ?? ""];
+  const message = connectNote((await searchParams).msg);
   return (
     <main>
       {/* After the Google round trip history has an extra copy of this page, so link instead of going back. */}
@@ -30,7 +30,7 @@ export default async function GmailPage({ searchParams }: Props) {
         <h1>מייל</h1>
       </header>
 
-      {message && <OneTimeNote text={message} cleanPath="/settings/gmail" className="copy-status" />}
+      {message && <OneTimeNote text={message.text} cleanPath="/settings/gmail" className="copy-status" />}
 
       <p className="sync-status" data-testid="gmail-status" data-state={view.state}>{view.text}</p>
 
@@ -55,7 +55,7 @@ export default async function GmailPage({ searchParams }: Props) {
           </p>
         ) : (
           <>
-            <p>קורא מיילים מ:</p>
+            <p>{view.state === "connected" ? "קורא מיילים מ:" : "שולחים שהוגדרו:"}</p>
             <ul className="manage-list">
               {watched.map((s) => (
                 <ManageRow

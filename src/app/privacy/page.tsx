@@ -3,7 +3,7 @@ import { ConfirmAction } from "@/app/confirm-action";
 import { OneTimeNote } from "@/app/one-time-note";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
+import { connectNote, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
 import { disconnectFromPrivacyAction } from "./actions";
 
@@ -17,7 +17,7 @@ type Props = { searchParams: Promise<{ gmail?: string }> };
 export default async function PrivacyPage({ searchParams }: Props) {
   const email = (await auth())?.user?.email;
   const view = email && oauthConfigured() ? await loadGmailView(getDb(), email) : undefined;
-  const message = CONNECT_MESSAGES[(await searchParams).gmail ?? ""];
+  const message = connectNote((await searchParams).gmail);
   return (
     <main>
       <BackLink href="/" />
@@ -36,7 +36,7 @@ export default async function PrivacyPage({ searchParams }: Props) {
         אם מחברים Gmail, האפליקציה קוראת רק מיילים מכתובות של חנויות שהגדרנו, כדי להוציא מהן פירוט של
         הזמנה. היא לא שולחת מיילים, לא מוחקת ולא משנה דבר. אפשר לנתק בכל רגע, כאן בדף הזה.
       </p>
-      {message && <OneTimeNote text={message} cleanPath="/privacy" className="copy-status" />}
+      {message && <OneTimeNote text={message.text} cleanPath="/privacy" className="copy-status" />}
       {view && (
         <section data-testid="privacy-gmail">
           <p className="sync-status" data-testid="privacy-gmail-status" data-state={view.state}>{view.text}</p>
