@@ -21,7 +21,7 @@ test("home redirects to login when signed out", async ({ page }) => {
 
 test("sections are private", async ({ page }) => {
   await page.goto("/expenses");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fexpenses$/);
 });
 
 test("login shows error for blocked account", async ({ page }) => {
