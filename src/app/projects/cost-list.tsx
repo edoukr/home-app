@@ -26,6 +26,7 @@ function CostEditForm({ cost, onClose }: { cost: CostRowData; onClose: () => voi
   const message = errors.text ?? errors.amount;
   return (
     <form
+      noValidate
       className="proj-add proj-add-cost proj-edit-item"
       data-testid="cost-edit"
       onKeyDown={(ev) => { if (ev.key === "Escape") onClose(); }}
@@ -45,7 +46,6 @@ function CostEditForm({ cost, onClose }: { cost: CostRowData; onClose: () => voi
         name="text"
         defaultValue={cost.text}
         autoFocus
-        required
         maxLength={MAX_ITEM_LENGTH}
         aria-label="תיאור העלות"
         aria-invalid={!!errors.text}
@@ -55,7 +55,6 @@ function CostEditForm({ cost, onClose }: { cost: CostRowData; onClose: () => voi
       <input
         name="amount"
         defaultValue={cost.amount}
-        required
         inputMode="decimal"
         placeholder="₪"
         aria-label="סכום (₪)"

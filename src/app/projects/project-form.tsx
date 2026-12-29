@@ -43,7 +43,7 @@ export function ProjectForm({
 
   return (
     // A new `version` (someone else saved first) remounts the form with their values.
-    <form ref={formRef} action={action} className="expense-form proj-form" key={v.version}>
+    <form ref={formRef} action={action} noValidate className="expense-form proj-form" key={v.version}>
       {e.version && <p ref={noteRef} tabIndex={-1} className="field-error" role="alert" data-testid="stale-note">{e.version}</p>}
       {id && <input type="hidden" name="id" value={id} />}
       {id && FIELDS.map((k) => <input key={k} type="hidden" name={`base_${k}`} defaultValue={v[`base_${k}`] ?? initial[k] ?? ""} />)}
@@ -51,7 +51,7 @@ export function ProjectForm({
 
       <label className="field">
         <span>שם הפרויקט</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} required maxLength={MAX_NAME_LENGTH} onInput={(ev) => setNameFull(ev.currentTarget.value.length >= MAX_NAME_LENGTH)} aria-invalid={!!e.name} />
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} maxLength={MAX_NAME_LENGTH} onInput={(ev) => setNameFull(ev.currentTarget.value.length >= MAX_NAME_LENGTH)} aria-invalid={!!e.name} />
         {nameFull && !e.name && <small className="field-hint" role="status">הגעתם למקסימום: {MAX_NAME_LENGTH} תווים</small>}
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
@@ -61,7 +61,7 @@ export function ProjectForm({
         <div className="chips">
           {statuses.map((s) => (
             <label key={s} className="chip">
-              <input type="radio" name="status" value={s} defaultChecked={v.status === s} onChange={() => setPicked(s)} required />
+              <input type="radio" name="status" value={s} defaultChecked={v.status === s} onChange={() => setPicked(s)} />
               <span>{s}</span>
             </label>
           ))}

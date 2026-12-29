@@ -51,6 +51,7 @@ export function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRo
   const message = errors.text ?? errors.price;
   return (
     <form
+      noValidate
       className="proj-add proj-edit-item"
       onKeyDown={(ev) => { if (ev.key === "Escape") onClose(); }}
       onSubmit={(ev) => {
@@ -69,7 +70,6 @@ export function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRo
         name="text"
         defaultValue={item.text}
         autoFocus
-        required
         maxLength={MAX_ITEM_LENGTH}
         aria-label={buy ? "פריט לקנייה" : "המשימה"}
         aria-invalid={!!errors.text}
