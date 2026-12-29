@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { MAX_ITEM_LENGTH, sortItemsStable, typedItemLine, typedPriceLabel, type ItemField } from "@/lib/projects";
 import { NameAndPrice } from "./name-and-price";
@@ -136,6 +137,8 @@ function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: It
   const [editing, setEditing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [gone, setGone] = useState(false);
+  const router = useRouter();
   const tickForm = useRef<HTMLFormElement>(null);
   // Ticking a priced to-buy item asks what was paid first; unticking and tasks go straight through.
   const asksPrice = item.kind === "buy" && !done && item.price !== "";
@@ -144,7 +147,9 @@ function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: It
     setDone(!done);
     setFailed(false);
     try {
-      await toggleItemAction(formData);
+      const result = await toggleItemAction(formData);
+      // The row stays until the toast closes, then the list loads fresh and it is gone.
+      if (result.gone) setGone(true);
     } catch {
       // The tick goes back on its own; say why.
       setFailed(true);
@@ -195,6 +200,7 @@ function Row({ item, stores, defaultStore, onDelete, onDeleteError }: { item: It
         />
       )}
       {asking && <PaidForm item={item} onDone={() => setAsking(false)} onJustMark={() => tickForm.current?.requestSubmit()} />}
+      {gone && <ErrorToast message={`${item.text} נמחק בינתיים`} onDone={() => { setGone(false); router.refresh(); }} />}
       {failed && <ErrorToast message="לא הצלחנו לשמור את הסימון. נסו שוב" onDone={() => setFailed(false)} />}
     </li>
   );
