@@ -58,6 +58,7 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   "הפסקה מ־יום א׳ 03/01/2027 עד יום ד׳ 06/01/2027" for days outside it (the year shows when it is not this year).
 - **The pause banner never breaks a day from its date** (bug #1716, 2026-12-29): "יום ד׳ 06/01/2027" and the "עד" / "מ־" before it are joined with no-break spaces, so a line never ends on "עד יום ד׳".
 - **A chore row shows how often, not minutes** (bug #1701, 2026-12-29, "less text"): no form sets minutes, so the row never shows "20 דק׳".
+- **Future-day "צפוי" rows are list rows** (bug #1703, 2026-12-29): same row as the day log (56px+, bold name, the small line under it).
 - **Less text applies to ניהול pages too** (#1003, 2026-12-18): title only in the band, no second line, no hint lines
   under fields, no "(לא חובה)" on the store form. Only text needed to act stays (e.g. Google's "unverified app" note).
 - **One layout for every room page**, top to bottom (2026-12-12):

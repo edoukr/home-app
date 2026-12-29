@@ -91,11 +91,13 @@ export function FutureView({ expected, shabbat }: { expected: { id: string; name
     <section aria-label="צפוי" data-testid="day-expected">
       {expected.length > 0 && <h2 className="section-title">צפוי</h2>}
       {expected.length > 0 && (
-        <ul className="day-expected">
+        <ul className="day-log-list">
           {expected.map((e) => (
-            <li key={e.id} data-testid="expected-row">
-              <span>{e.name}</span>
-              {e.sub && <small className="chore-sub">{e.sub}</small>}
+            <li key={e.id} className="day-log" data-testid="expected-row">
+              <span className="chore-info">
+                <span className="chore-name">{e.name}</span>
+                {e.sub && <small className="chore-sub">{e.sub}</small>}
+              </span>
             </li>
           ))}
         </ul>
