@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { connectHrefFrom, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
+import { connectHrefFrom, loadReconnectLine } from "@/lib/gmail-accounts";
 import { withFrom } from "@/lib/nav";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -80,7 +80,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
     loadReconnectLine(db, myEmail),
     loadFirstNames(db, expenses.map((e) => e.paidBy)),
   ]);
-  const connect = reconnect ? undefined : await loadConnectLine(db, myEmail);
   const connectHref = connectHrefFrom("/expenses");
   const view = buildMonthView(month, expenses, previous, names, today, budgets, [...parseAllowlist(process.env.ALLOWED_EMAILS)]);
   const catRaw = (await props.searchParams).cat;
@@ -112,11 +111,6 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
       {reconnect && (
         <p className="home-last" data-testid="expenses-gmail-reconnect">
           {reconnect.text} · <a href={connectHref} className="text-button">{reconnect.linkText} ←</a>
-        </p>
-      )}
-      {connect && (
-        <p className="home-last" data-testid="expenses-gmail-connect">
-          <a href={connectHref} className="text-button">{connect.text} ←</a>
         </p>
       )}
 

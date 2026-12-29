@@ -138,6 +138,10 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   with "להוסיף בכל זאת" (adds it with the category and payer picked). On an approved row: "<name> כבר נוסף (<category>)",
   linked to the expense. "התעלם" on a decided row says the same, with no button.
 
+- **No "connect your Gmail" invitation on the month screen** (bug #1662, 2026-12-27, the rule "Gmail and bank lines show
+  only when someone must act"): the invitation, which has "לא עכשיו", lives on the home screen only. The reconnect line
+  (a broken connection) stays on משרד.
+
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes
   are empty and show the average in grey; only "מלאו לפי הממוצע" or typing puts a number in, and only filled boxes are saved.
 
