@@ -40,6 +40,8 @@ export type ChoreLog = {
   previous?: number | null;
   /** Expenses this tap created (the supermarket order). They are removed when the tap is undone. */
   expenseIds?: string[];
+  /** Written by the new-chore form for "היום": setting up a chore is not doing one, so it never uses the bonus. */
+  setup?: boolean;
 };
 
 export const DAY_MS = 86_400_000;
@@ -354,7 +356,7 @@ export function pickToday(
   }
 
   const allClear = cards.every((c) => c.done);
-  const bonusTaken = todayLogs.some((l) => !l.card);
+  const bonusTaken = todayLogs.some((l) => !l.card && !l.setup);
   const bonus =
     allClear && cards.length > 0 && !bonusTaken
       ? byWear(chores.filter((c) => !isFixed(c) && !doneIds.has(c.id) && c.effort !== "heavy"), now)[0]
@@ -866,7 +868,7 @@ export async function addChore(db: Db, input: ChoreInput, now: number = clock(),
   const lastDoneAt = last === "today" ? now : last === "week" ? now - 7 * DAY_MS : null;
   const chore = await choreRepo(db).create({ ...result.value, weekday: result.value.weekday ?? null, weekdays: result.value.weekdays ?? [], skippedOn: "", lastDoneAt, createdAt: now });
   await logEvent(db, actor, "add", choreEntity(chore));
-  if (last === "today") await logRepo(db).insert(logIdOf(chore.id, dayOf(now)), { choreId: chore.id, doneAt: now, by: actor, card: false, previous: null });
+  if (last === "today") await logRepo(db).insert(logIdOf(chore.id, dayOf(now)), { choreId: chore.id, doneAt: now, by: actor, card: false, previous: null, setup: true });
   return { ok: true, chore };
 }
 

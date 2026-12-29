@@ -342,6 +342,12 @@ describe("pickToday", () => {
     expect(pickToday([a, w], [log("a", NOW), log("warm", NOW, { card: false })], NOW).bonus).toBeUndefined();
     expect(pickToday([a], [log("a", NOW)], NOW).bonus).toBeUndefined();
   });
+  it("does not count a log written by the new-chore form as the bonus taken", () => {
+    const a = due("a", 0, { lastDoneAt: NOW });
+    const w = chore("warm", { lastDoneAt: ago(3) });
+    const setup = log("new", NOW, { card: false, setup: true });
+    expect(pickToday([a, w], [log("a", NOW), setup], NOW).bonus?.id).toBe("warm");
+  });
   it("ignores yesterday's logs and chores that no longer exist", () => {
     const t = pickToday([due("a", 8)], [log("a", ago(1)), log("gone", NOW)], NOW);
     expect(t.cards.map((c) => [c.chore.id, c.done])).toEqual([["a", false]]);
@@ -677,7 +683,7 @@ describe("last done on a new chore", () => {
   it("היום: done now, with a log line", async () => {
     const r = (await addChore(getDb(), input, NOW, "a", "today")) as { ok: true; chore: Chore };
     expect(r.chore.lastDoneAt).toBe(NOW);
-    expect((await logs()).filter((l) => l.choreId === r.chore.id)).toHaveLength(1);
+    expect((await logs()).filter((l) => l.choreId === r.chore.id)).toMatchObject([{ card: false, setup: true }]);
   });
 
   it("לפני שבוע: seven days ago, no log", async () => {
