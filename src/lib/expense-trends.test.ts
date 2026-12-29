@@ -180,6 +180,19 @@ describe("buildTrendsView", () => {
     expect(v.insight).toBe("בית ירדה ב-₪500 בחודש לעומת התקופה הקודמת");
   });
 
+  it("insight uses finished months only, like the average (#1653)", () => {
+    const months = ["2026-10", "2026-11", "2026-12"];
+    const now = [exp("2026-10-05", 61000), exp("2026-11-05", 59700), exp("2026-12-05", 195000)];
+    const before = [exp("2026-08-05", 70000), exp("2026-09-05", 48000)];
+    const v = buildTrendsView("3", months, now, before, "2026-12-27", undefined);
+    // finished: (610 + 597) / 2 = 603.5 against (700 + 480) / 2 = 590
+    expect(v.insight).toBe("מכולת עלתה ב-₪14 בחודש לעומת התקופה הקודמת");
+    // 2nd of the month: the running month has almost nothing, the line must not say "ירדה"
+    const early = [exp("2026-10-05", 61000), exp("2026-11-05", 59700), exp("2026-12-01", 100)];
+    const e = buildTrendsView("3", months, early, before, "2026-12-02", undefined);
+    expect(e.insight).toBe("מכולת עלתה ב-₪14 בחודש לעומת התקופה הקודמת");
+  });
+
   it("says less, and says the same", () => {
     const two = ["2026-01", "2026-02"];
     const less = buildTrendsView("3", two, [exp("2026-01-05", 5000)], [exp("2025-11-05", 20000)], "2026-04-03", undefined);

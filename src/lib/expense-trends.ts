@@ -194,13 +194,17 @@ export function buildTrendsView(
   const dates = [...expenses, ...previous].map((e) => monthOf(e.date));
   const start = dates.length > 0 ? dates.reduce((a, b) => (a < b ? a : b)) : months[0];
   const counted = months.map((m) => m >= start);
-  const countedCount = counted.filter(Boolean).length;
   const prevCount = previousMonths(period, months).filter((m) => m >= start).length;
   // Average over finished months. If they have no spending, use the running month,
   // so the average never shows 0 next to a non-zero total.
   const finished = totals.filter((_, i) => full[i] && counted[i]);
   const runningTotals = totals.filter((_, i) => !full[i]);
-  const basis = add(finished) > 0 ? finished : runningTotals.length > 0 ? runningTotals : totals;
+  const useFinished = add(finished) > 0;
+  const basis = useFinished ? finished : runningTotals.length > 0 ? runningTotals : totals;
+  // The insight line uses the same months as the average and the % stat.
+  const basisIdx = months
+    .map((_, i) => i)
+    .filter((i) => (useFinished ? full[i] && counted[i] : runningTotals.length > 0 ? !full[i] : true));
   const average = add(basis) / basis.length;
   const max = Math.max(...totals, 1);
   const pick = selected !== undefined && months.includes(selected) ? selected : months.at(-1);
@@ -247,7 +251,7 @@ export function buildTrendsView(
     total: formatShekel(sum(expenses)),
     average: formatShekel(wholeShekel(average)),
     versus,
-    insight: hasPrev ? insightLine(current, byCategory(previous), countedCount, prevCount) : undefined,
+    insight: hasPrev ? insightLine(byCategory(basisIdx.flatMap((i) => perMonth[i])), byCategory(previous), basis.length, prevCount) : undefined,
     categories,
   };
 }
