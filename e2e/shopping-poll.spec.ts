@@ -84,13 +84,15 @@ test("shopping: finishing a trip the other phone already saved says so", async (
   await edo.getByRole("textbox").first().fill(name);
   await edo.keyboard.press("Enter");
   await edo.getByRole("checkbox", { name: new RegExp(name) }).click();
-  await edo.getByRole("button", { name: /סיימנו קניות/ }).click();
+  // Other specs leave items in the shared store: scope to the section with our own row.
+  const own = (p: typeof edo) => p.locator("section.shop-store").filter({ hasText: name });
+  await own(edo).getByRole("button", { name: /סיימנו קניות/ }).click();
   await expect(edo.getByRole("group", { name: /סיום קניות/ })).toBeVisible();
 
   // Dafna finishes the same trip first.
   await dafna.goto("/inventory/shopping");
   await expect(dafna.getByRole("checkbox", { name: new RegExp(name) })).toBeChecked();
-  await dafna.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await own(dafna).getByRole("button", { name: /סיימנו קניות/ }).click();
   await dafna.getByLabel(/כמה שילמנו/).fill("40");
   await dafna.getByRole("button", { name: "שמירה" }).click();
   await expect(dafna.getByText("הקנייה נשמרה")).toBeVisible();
