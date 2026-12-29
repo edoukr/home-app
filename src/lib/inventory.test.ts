@@ -152,6 +152,13 @@ describe("validateItem", () => {
     expect(validateItem({ ...good, want: "4", min: "x" })).toMatchObject({ ok: false, errors: { min: expect.any(String) } });
     expect(validateItem({ ...good, counted: "no", min: "x" })).toMatchObject({ ok: true, value: { min: 1, want: 1 } });
   });
+  it.each(["12.345", "x", "-1", "1/0"])("flags a bad צריך %s even when משלימים עד is also bad (#1625)", (min) => {
+    for (const want of ["99999999", "-1", "q"]) {
+      const r = validateItem({ ...good, want, min });
+      expect((r as { errors: Record<string, string> }).errors.min).toEqual(expect.any(String));
+      expect((r as { errors: Record<string, string> }).errors.want).toEqual(expect.any(String));
+    }
+  });
   it("rejects an unknown unit", () => {
     expect(validateItem({ ...good, unit: "מטר" })).toMatchObject({ ok: false, errors: { unit: expect.any(String) } });
   });
