@@ -105,22 +105,22 @@ export function runsOutSoon(item: Counted, rate: number | undefined, soonDays: n
   return rate !== undefined && daysLeft(item, rate) <= soonDays;
 }
 
-/** "נגמר היום", "ייגמר מחר", "ייגמר בעוד ~3 ימים". */
+/** "נגמר היום", "ייגמר מחר", "ייגמר בעוד כ־3 ימים". */
 export function daysLeftText(days: number): string {
   const n = Math.round(days);
   if (n <= 0) return "נגמר היום";
   if (n === 1) return "ייגמר מחר";
-  return `ייגמר בעוד ~${n} ימים`;
+  return `ייגמר בעוד כ־${n} ימים`;
 }
 
-/** Edit page line: "קצב: ~0.43 ביום / ~3 בשבוע", or a note while we still learn. */
+/** Edit page line: "קצב: כ־0.43 ביום / כ־3 בשבוע", or a note while we still learn. */
 export function rateText(rate: number | undefined, unit: Unit = DEFAULT_UNIT): string {
   if (rate === undefined) return "עוד לומדים כמה מהר זה נגמר";
   const perDay = unitsPerDay(unit, rate);
-  return `קצב: ~${withUnit(number.format(perDay), unit)} ביום / ~${withUnit(number.format(perDay * 7), unit)} בשבוע`;
+  return `קצב: כ־${withUnit(number.format(perDay), unit)} ביום / כ־${withUnit(number.format(perDay * 7), unit)} בשבוע`;
 }
 
-/** Settings table: "~1 ליטר בשבוע". */
+/** Settings table: "כ־1 ליטר בשבוע". */
 export function weeklyRateText(rate: number, unit: Unit = DEFAULT_UNIT): string {
-  return `~${withUnit(number.format(unitsPerDay(unit, rate) * 7), unit)} בשבוע`;
+  return `כ־${withUnit(number.format(unitsPerDay(unit, rate) * 7), unit)} בשבוע`;
 }

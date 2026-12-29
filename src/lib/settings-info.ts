@@ -16,7 +16,7 @@ import { loadSettings, type Settings } from "@/lib/settings";
 export type LearnedRow = {
   id: string;
   name: string;
-  /** "~1 ליטר בשבוע". Empty while we still learn: the group title says so. */
+  /** "כ־1 ליטר בשבוע". Empty while we still learn: the group title says so. */
   rate: string;
   /** The small line: last use and one count, in the right plural. */
   usage: string;

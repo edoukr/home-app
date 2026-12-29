@@ -85,7 +85,7 @@ describe("learnedTable", () => {
     ];
     const { known, learning } = learnedTable(items, uses, settings, now);
     expect(known.map((r) => r.id)).toEqual(["fast", "slow"]);
-    expect(known[0]).toMatchObject({ uses: 4, rate: "~3.5 בשבוע", lastUse: "04/12/2026".replace("04", "02") });
+    expect(known[0]).toMatchObject({ uses: 4, rate: "כ־3.5 בשבוע", lastUse: "04/12/2026".replace("04", "02") });
     expect(known[0].daysLeft).toMatch(/^ייגמר בעוד/);
     expect(learning.map((r) => r.id)).toEqual(["one", "none", "old", "future"]);
     expect(learning[0]).toMatchObject({ rate: "", usage: "שימוש אחרון: אתמול · שימוש אחד", daysLeft: "", lastUse: "אתמול", uses: 1 });
