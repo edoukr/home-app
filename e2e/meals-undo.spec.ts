@@ -47,7 +47,7 @@ test("a dish opens for editing in place and saves", async ({ page }) => {
   await dishes.getByRole("button", { name: "שקשוקה חריפה", exact: true }).click();
   await form.getByLabel("שם המנה").fill("  ");
   await form.getByRole("button", { name: "שמירה" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(form.getByRole("alert")).toBeVisible();
 
   await form.getByRole("button", { name: "ביטול" }).click();
   await page.getByRole("button", { name: "מחיקת הארוחה" }).click();

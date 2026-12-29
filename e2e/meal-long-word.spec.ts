@@ -19,7 +19,10 @@ test("a long unbroken ingredient does not make the meal page scroll sideways", a
 
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
-  await expect(page.getByRole("button", { name: /הסרת המנה/ })).toBeInViewport();
+  // In view sideways: the long name wraps (it may sit below the fold on a short screen).
+  const remove = page.getByRole("button", { name: /הסרת המנה/ });
+  await remove.scrollIntoViewIfNeeded();
+  await expect(remove).toBeInViewport();
 
   await page.goto("/inventory/shopping");
   expect(await overflow()).toBeLessThanOrEqual(0);
