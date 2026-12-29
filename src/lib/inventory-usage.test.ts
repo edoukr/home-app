@@ -36,9 +36,13 @@ describe("ratesFor", () => {
     const uses = [10, 6, 2, 0].map((d) => ({ itemId: "a", at: ago(d) }));
     expect(ratesFor(uses, now)).toEqual({ a: 0.4 });
   });
-  it("counts at least one day", () => {
-    const uses = [0.1, 0.05].map((d) => ({ itemId: "a", at: ago(d) }));
-    expect(ratesFor(uses, now)).toEqual({ a: 2 });
+  it("has no rate while the first and last use are less than a day apart", () => {
+    expect(ratesFor([0.1, 0.05].map((d) => ({ itemId: "a", at: ago(d) })), now)).toEqual({});
+    expect(ratesFor([0.9, 0].map((d) => ({ itemId: "a", at: ago(d) })), now)).toEqual({});
+  });
+  it("has a rate once the uses are a day apart", () => {
+    expect(ratesFor([1.5, 0.1].map((d) => ({ itemId: "a", at: ago(d) })), now).a).toBeCloseTo(2 / 1.5);
+    expect(ratesFor([1, 0].map((d) => ({ itemId: "a", at: ago(d) })), now)).toEqual({ a: 2 });
   });
   it("ignores uses older than 60 days and from the future", () => {
     const uses = [
@@ -143,9 +147,12 @@ describe("settings helpers", () => {
     expect(await loadItemRate(db, "a", now, 30)).toBe(0.1);
     expect(await loadItemRate(db, "a", now, 14)).toBeUndefined();
     expect(await loadItemRate(db, "b", now, 30)).toBeUndefined();
-    await logUse(db, "c");
+    await logUse(db, "c", new Date(Date.now() - 3 * 86_400_000));
     await logUse(db, "c");
     expect(await loadItemRate(db, "c")).toBeGreaterThan(0);
+    await logUse(db, "d");
+    await logUse(db, "d");
+    expect(await loadItemRate(db, "d")).toBeUndefined();
   });
   it("listUses is newest first and per item", async () => {
     const db = getDb();

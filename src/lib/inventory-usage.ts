@@ -9,6 +9,8 @@ export const DEFAULT_SOON_DAYS = 3;
 export const WINDOW_DAYS = 60;
 /** Fewer uses than this and we do not know the rate yet. */
 export const MIN_USES = 2;
+/** The first and last use must be at least this many days apart, or two taps in one hour read as a daily rate. */
+export const MIN_SPAN_DAYS = 1;
 
 export const USES_COLLECTION = "inventory-uses";
 const COLLECTION = USES_COLLECTION;
@@ -60,7 +62,8 @@ export function ratesFor(
   const rates: Rates = {};
   for (const [id, times] of byItem) {
     if (times.length < MIN_USES) continue;
-    const days = Math.max(1, (now.getTime() - Math.min(...times)) / DAY_MS);
+    if ((Math.max(...times) - Math.min(...times)) / DAY_MS < MIN_SPAN_DAYS) continue;
+    const days = Math.max(1,(now.getTime() - Math.min(...times)) / DAY_MS);
     rates[id] = times.length / days;
   }
   return rates;

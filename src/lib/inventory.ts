@@ -490,11 +490,12 @@ export async function setAmount(db: Db, id: string, amount: number, now: Date = 
 }
 
 /** יש / נגמר בקרוב / נגמר of an item we do not count. Going back to "יש" is a restock; "נגמר" teaches the rate. */
-export async function setState(db: Db, id: string, state: StockState, actor = "", now: Date = new Date()): Promise<void> {
+export async function setState(db: Db, id: string, state: StockState, actor = "", now: Date = new Date(), learn = true): Promise<void> {
   const result = await mutateItem(db, id, (item) => (item.counted || item.state === state ? undefined : { state, offList: false, ...(state === "have" ? { needNow: false } : {}) }));
   if (!result || result.after.state === result.before.state) return;
   const change = { field: "state", from: STATE_LABELS[result.before.state], to: STATE_LABELS[result.after.state] };
   await log(db, actor, state === "have" ? "restock" : "low", itemEntity(result.after), [change], now);
+  if (state === "out" && !learn) return; // setting up the pantry is not a use
   if (state === "out") {
     await logOutUse(db, id, now, !needsBuying(result.before));
     await setLastUse(db, id, now.toISOString());
