@@ -25,10 +25,15 @@ export async function saveSettingsAction(_prev: SettingsFormState, formData: For
     soonDays: String(formData.get("soonDays") ?? ""),
     windowDays: String(formData.get("windowDays") ?? ""),
   };
-  const result = await saveSettings(getDb(), values, email);
+  const base = {
+    baseSoonDays: formData.has("baseSoonDays") ? String(formData.get("baseSoonDays")) : undefined,
+    baseWindowDays: formData.has("baseWindowDays") ? String(formData.get("baseWindowDays")) : undefined,
+  };
+  const result = await saveSettings(getDb(), { ...values, ...base }, email);
   if (!result.ok) return { errors: result.errors, values };
   revalidatePath("/", "layout");
-  return { saved: true, values };
+  // Show what is stored: a field this form did not change may hold the other person's value.
+  return { saved: true, values: { soonDays: String(result.value.soonDays), windowDays: String(result.value.windowDays) } };
 }
 
 export async function resetSettingsAction(): Promise<SettingsFormState> {

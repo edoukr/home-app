@@ -18,7 +18,13 @@ export const SETTINGS_ERRORS = {
   windowDays: `מספר שלם בין ${WINDOW_RANGE.min} ל-${WINDOW_RANGE.max}`,
 } as const;
 
-export type SettingsInput = { soonDays?: string; windowDays?: string };
+export type SettingsInput = {
+  soonDays?: string;
+  windowDays?: string;
+  /** What the form showed when it was opened. A field still equal to it was not touched, so it is not written. */
+  baseSoonDays?: string;
+  baseWindowDays?: string;
+};
 export type SettingsErrors = Partial<Record<keyof Settings, string>>;
 export type SettingsResult = { ok: true; value: Settings } | { ok: false; errors: SettingsErrors };
 
@@ -55,10 +61,15 @@ export async function loadSettings(db: Db): Promise<Settings> {
 export async function saveSettings(db: Db, input: SettingsInput, actor = "", now: Date = new Date()): Promise<SettingsResult> {
   const result = validateSettings(input);
   if (!result.ok) return result;
-  const before = actor ? await loadSettings(db) : DEFAULT_SETTINGS;
-  await db.repo<SettingsDoc>("settings").set(SETTINGS_DOC, result.value);
-  if (actor) await logDays(db, actor, before, result.value, now);
-  return result;
+  const before = await loadSettings(db);
+  const untouched = (value: number, base: string | undefined) => base !== undefined && base.trim() === String(value);
+  const value: Settings = {
+    soonDays: untouched(result.value.soonDays, input.baseSoonDays) ? before.soonDays : result.value.soonDays,
+    windowDays: untouched(result.value.windowDays, input.baseWindowDays) ? before.windowDays : result.value.windowDays,
+  };
+  await db.repo<SettingsDoc>("settings").set(SETTINGS_DOC, value);
+  if (actor) await logDays(db, actor, before, value, now);
+  return { ok: true, value };
 }
 
 /** Back to the defaults. */
