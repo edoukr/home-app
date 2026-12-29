@@ -52,6 +52,9 @@ Ship small, working slices. Value first.
 - One issue -> one branch -> one PR. Branch: `agent/<issue>-<short-name>`.
 - PR must pass `ci` (app, infra) and `claude-review`. Then it auto-merges (squash).
 - Merge to main deploys to Cloud Run automatically.
+- A dev PR whose checks fail gets one more dev run from the build queue (label `retried`)
+  before the next issue starts. Red PRs older than 3 days are closed and their issue goes back
+  to the queue (Edo, 2026-12-26).
 - Own a change to the end (Edo, 2026-12-12). A PR is not "done": done = CI green, merged,
   deployed, and checked on the live app. A check that blocks your PR is yours to fix, even if it
   is flaky or not caused by your change. Never report "done" or "ready" before that.

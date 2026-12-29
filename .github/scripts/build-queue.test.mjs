@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchRetry, tg, answers, canDecide, decisionComment, decisionSteps, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, webhookUpdate } from "./build-queue.mjs";
+import { fetchRetry, tg, answers, canDecide, decisionComment, decisionSteps, deckDecision, nextToBuild, question, severity, stuck, STUCK_MS, toAsk, toRetry, RETRY_WINDOW_MS, webhookUpdate } from "./build-queue.mjs";
 
 const issue = (number, labels, body = "", extra = {}) => ({
   number,
@@ -341,5 +341,53 @@ describe("tg", () => {
     expect(await tg("m", {}, opts(reset))).toBeNull();
     expect(await tg("m", {}, opts(plain))).toBeNull();
     delete process.env.TELEGRAM_BOT_TOKEN;
+  });
+});
+
+describe("toRetry", () => {
+  const now = Date.parse("2026-12-26T10:00:00Z");
+  const check = (name, conclusion, status = "COMPLETED") => ({ __typename: "CheckRun", name, status, conclusion });
+  const red = [check("app", "FAILURE"), check("infra", "SUCCESS"), check("review", "SUCCESS"), check("deploy", "SKIPPED")];
+  const pr = (number, extra = {}) => ({
+    number,
+    author: { login: "app/claude" },
+    labels: [],
+    isDraft: false,
+    createdAt: "2026-12-25T10:00:00Z",
+    statusCheckRollup: red,
+    ...extra,
+  });
+
+  it("picks the newest red dev PR", () => {
+    expect(toRetry([pr(10), pr(12), pr(11)], now)?.number).toBe(12);
+  });
+
+  it("counts a failed review or a cancelled run as red", () => {
+    const review = [check("app", "SUCCESS"), check("infra", "SUCCESS"), check("review", "FAILURE")];
+    expect(toRetry([pr(1, { statusCheckRollup: review })], now)?.number).toBe(1);
+    expect(toRetry([pr(2, { statusCheckRollup: [check("app", "CANCELLED")] })], now)?.number).toBe(2);
+  });
+
+  it("waits for every check to finish", () => {
+    const running = [check("app", "FAILURE"), check("review", "", "IN_PROGRESS")];
+    expect(toRetry([pr(1, { statusCheckRollup: running })], now)).toBeNull();
+  });
+
+  it("skips green PRs and PRs with no checks", () => {
+    const green = [check("app", "SUCCESS"), check("infra", "SUCCESS"), check("review", "SUCCESS"), check("deploy", "FAILURE")];
+    expect(toRetry([pr(1, { statusCheckRollup: green }), pr(2, { statusCheckRollup: [] }), pr(3, { statusCheckRollup: undefined })], now)).toBeNull();
+  });
+
+  it("gives each PR one retry, and skips drafts and PRs that wait for a person", () => {
+    expect(toRetry([pr(1, { labels: [{ name: "retried" }] })], now)).toBeNull();
+    expect(toRetry([pr(2, { labels: [{ name: "needs-human" }] })], now)).toBeNull();
+    expect(toRetry([pr(3, { isDraft: true })], now)).toBeNull();
+  });
+
+  it("leaves PRs older than 3 days and PRs from people or strangers", () => {
+    const old = new Date(now - RETRY_WINDOW_MS - 1000).toISOString();
+    expect(toRetry([pr(1, { createdAt: old })], now)).toBeNull();
+    expect(toRetry([pr(2, { author: { login: "edoukr" } }), pr(3, { author: { login: "stranger" } }), pr(4, { author: undefined })], now)).toBeNull();
+    expect(toRetry([pr(5, { createdAt: new Date(now - RETRY_WINDOW_MS).toISOString() })], now)?.number).toBe(5);
   });
 });
