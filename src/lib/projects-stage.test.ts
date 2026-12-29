@@ -10,6 +10,9 @@ import {
   decodeStageState,
   DEFAULT_STATUS,
   droppedDatesText,
+  encodeStageState,
+  restoreStage,
+  setItemDone,
   stageMovedText,
   getProject,
   homeProjectsText,
@@ -169,5 +172,45 @@ describe("advanceStage", () => {
     await advanceStage(db, id, false, T0);
     expect(await advanceStage(db, id, false, T0)).toEqual({ ok: false });
     expect(await advanceStage(db, "nope", false, T0)).toEqual({ ok: false });
+  });
+});
+
+describe("undo of finishing with markAll (#1518)", () => {
+  async function setup(status: string) {
+    const db = createMemoryDb();
+    const added = await addProject(db, { name: "חדר", status }, T0);
+    if (!added.ok) throw new Error("project");
+    await addProjectItem(db, added.project.id, "task", { text: "ללטש" }, T0);
+    await addProjectItem(db, added.project.id, "buy", { text: "צבע", price: "100" }, T0);
+    return { db, id: added.project.id };
+  }
+
+  it("unticks the tasks the tap ticked and keeps the ones done before", async () => {
+    const { db, id } = await setup("בעבודה");
+    const openTasks = (await listProjectItems(db, id)).filter((i) => i.kind === "task" && !i.done);
+    expect(openTasks.length).toBeGreaterThan(0);
+    await addProjectItem(db, id, "task", { text: "כבר נעשה" }, T0);
+    const doneBefore = (await listProjectItems(db, id)).find((i) => i.text === "כבר נעשה");
+    if (!doneBefore) throw new Error("item");
+    await setItemDone(db, id, doneBefore.id, true);
+
+    const r = await advanceStage(db, id, true, T0);
+    if (!r.ok) throw new Error("advance");
+    const state = decodeStageState(r.undo);
+    expect(state?.ticked).toEqual(openTasks.map((i) => i.id));
+    if (!state) throw new Error("state");
+    expect(await restoreStage(db, id, state, T0)).toBe(true);
+
+    const after = await listProjectItems(db, id);
+    for (const t of openTasks) expect(after.find((i) => i.id === t.id)?.done).toBe(false);
+    expect(after.find((i) => i.id === doneBefore.id)?.done).toBe(true);
+    expect((await getProject(db, id))?.status).toBe("בעבודה");
+  });
+
+  it("round-trips the ticked ids and rejects extra segments", () => {
+    const base = { status: "בעבודה" as const, stageDates: {} };
+    expect(decodeStageState(encodeStageState(base, ["a", "b"]))).toEqual({ ...base, ticked: ["a", "b"] });
+    expect(decodeStageState(encodeStageState(base))).toEqual(base);
+    expect(decodeStageState(`${encodeStageState(base, ["a"])}|x`)).toBeUndefined();
   });
 });

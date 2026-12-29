@@ -56,6 +56,8 @@ test("one-tap stage with undo; finishing ticks open items and clears the shoppin
   await expect(page.getByTestId("project-toast")).toContainText("הפרויקט הושלם");
   await page.getByTestId("project-toast").getByRole("button", { name: "ביטול" }).click();
   await expect(page.getByTestId("status-line")).toContainText("בעבודה");
+  // The task the finishing tap ticked is open again.
+  await expect(page.getByTestId("list-task").getByText("ללטש")).toBeVisible();
 
   // Back in progress: the unbought paint is on the shopping list again.
   await page.goto("/inventory/shopping");
