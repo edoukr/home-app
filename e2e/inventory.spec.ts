@@ -399,6 +399,31 @@ test("quick add: name and Save, place follows the category, then a fresh form", 
   await removeItem(page, rice);
 });
 
+test("the 'added' line goes away once the next save is tried", async ({ page }) => {
+  await signIn(page);
+  const id = uid();
+  const first = `תפוחים ${id}`;
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(first);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("added")).toContainText(first);
+
+  // Same name again: the duplicate error shows, "added" does not.
+  await page.getByLabel("שם").fill(first);
+  await expect(page.getByTestId("added")).toBeHidden();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("duplicate")).toBeVisible();
+  await expect(page.getByTestId("added")).toBeHidden();
+
+  // Empty name after another add: the error shows alone.
+  await page.getByLabel("שם").fill(`שזיפים ${id}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByTestId("added")).toContainText(`שזיפים ${id}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "צריך שם" })).toBeVisible();
+  await expect(page.getByTestId("added")).toBeHidden();
+});
+
 test("shows an error for a bad amount and keeps the input", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory/new");

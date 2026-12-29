@@ -30,12 +30,12 @@ export default async function NewItemPage(props: PageProps<"/inventory/new">) {
       <header className="room-header" data-paint="sage">
         <h1>פריט חדש</h1>
       </header>
-      {added && <p className="field-hint" role="status" data-testid="added">נוסף: {added}</p>}
       <ItemForm
         key={`${added}-${typeof query.t === "string" ? query.t : ""}`}
         lastPlace={lastPlace}
         from={from}
         oneOff={oneOff}
+        added={added}
         places={PLACES}
         categories={CATEGORIES}
         units={UNITS}
