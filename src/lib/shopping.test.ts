@@ -6,6 +6,7 @@ import { addProject, addProjectItem, deleteProject, listProjectItems } from "@/l
 import { addStore } from "@/lib/stores";
 import {
   backToStockText,
+  finishToastText,
   buildSections,
   checkedCount,
   countText,
@@ -105,6 +106,15 @@ describe("texts", () => {
     expect(countText(3)).toBe("3 פריטים");
     expect(backToStockText(1)).toBe("פריט אחד חוזר למלאי");
     expect(backToStockText(2)).toBe("2 פריטים חוזרים למלאי");
+  });
+
+  it.each([
+    [["חלב", "ביצים"], ["ביצים", "חלב"], "הקנייה נשמרה"],
+    [["חלב", "ביצים"], ["ביצים"], "הקנייה נשמרה: ביצים · חלב נשאר ברשימה"],
+    [["חלב"], ["חלב", "לחם"], "הקנייה נשמרה: חלב, לחם · לחם נוסף לקנייה"],
+    [["חלב", "ביצים"], ["ביצים", "לחם"], "הקנייה נשמרה: ביצים, לחם · חלב נשאר ברשימה · לחם נוסף לקנייה"],
+  ])("finishToastText %j -> %j", (shown, saved, text) => {
+    expect(finishToastText(shown, saved)).toBe(text);
   });
 
   it.each([

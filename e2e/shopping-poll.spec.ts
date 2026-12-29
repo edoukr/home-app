@@ -100,3 +100,37 @@ test("shopping: finishing a trip the other phone already saved says so", async (
   await expect(edo.getByTestId("gone-toast")).toContainText("הקנייה כבר נשמרה");
   await shot(edo, "shopping-finish-race");
 });
+
+test("shopping: the toast says what really went back when the other phone unticked one", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const kept = `ביצים ${uid()}`;
+  const left = `חלב ${uid()}`;
+  const edo = await (await browser.newContext()).newPage();
+  const dafna = await (await browser.newContext()).newPage();
+  await hydrateOnGoto(edo);
+  await hydrateOnGoto(dafna);
+  await signIn(edo);
+  await signIn(dafna);
+
+  await dafna.goto("/inventory/shopping");
+  for (const n of [kept, left]) {
+    await dafna.getByRole("textbox").first().fill(n);
+    await dafna.keyboard.press("Enter");
+    await dafna.getByRole("checkbox", { name: new RegExp(n) }).click();
+    await expect(dafna.getByRole("checkbox", { name: new RegExp(n) })).toBeChecked();
+  }
+  await dafna.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await expect(dafna.getByRole("group", { name: /סיום קניות/ })).toBeVisible();
+
+  // Edo unticks one while Dafna's sheet is open.
+  await edo.goto("/inventory/shopping");
+  await expect(edo.getByRole("checkbox", { name: new RegExp(left) })).toBeChecked();
+  await edo.getByRole("checkbox", { name: new RegExp(left) }).click();
+  await expect(edo.getByRole("checkbox", { name: new RegExp(left) })).not.toBeChecked();
+
+  await dafna.getByLabel(/כמה שילמנו/).fill("84.5");
+  await dafna.getByRole("button", { name: "שמירה" }).click();
+  const toast = dafna.getByRole("status").filter({ hasText: "הקנייה נשמרה" });
+  await expect(toast).toContainText(`${left} נשאר ברשימה`);
+  await shot(dafna, "shopping-finish-differs");
+});
