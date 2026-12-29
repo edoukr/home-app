@@ -47,6 +47,10 @@ test("bills: what came this month, what is missing, compared to last month", asy
   await expect(rows.nth(1)).toContainText("₪420");
   await expect(rows.nth(1)).toContainText("חודש שעבר ₪380");
   await expect(rows.nth(1)).toContainText("+₪40 (+11%)");
+  // The small line is information: it wraps, it is never cut with an ellipsis.
+  const small = rows.nth(1).locator("small");
+  await expect(small).toHaveCSS("white-space", "normal");
+  await expect(small).toHaveCSS("text-overflow", "clip");
   await shot(page, "bills");
 
   // A bill that came opens its expense.
