@@ -2,6 +2,7 @@
 
 import { useEffect, useOptimistic, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { takeRoomChanged } from "@/lib/stale-room";
 import { parseStack, popPath, pushPath } from "@/lib/nav";
 import { ROOMS, tabTarget, type RoomKey, type RoomTab, type RoomTabKey } from "@/lib/room-tabs";
 import { NAV_KEY } from "./back-link";
@@ -37,6 +38,8 @@ export function RoomTabs<R extends RoomKey>({ room, current, resetTo }: { room: 
             startTransition(() => {
               setShown(t.key);
               router.replace(reset ?? tabTarget(t));
+              // A tick or undo on the other tab left this prefetched copy old: fetch it fresh (#1714).
+              if (takeRoomChanged(room)) router.refresh();
             });
           }}
         >
