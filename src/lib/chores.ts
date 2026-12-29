@@ -130,16 +130,11 @@ export function daysText(days: readonly number[]): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ו${names[names.length - 1]}`;
 }
 
-/** "10 דק׳" or empty. */
-export function minutesText(minutes: number | null): string {
-  return minutes ? `${minutes} דק׳` : "";
-}
-
-/** The small line on a card: how often, and minutes when set. */
-export function choreSub(chore: Pick<Chore, "intervalDays" | "minutes"> & { weekday?: number | null; weekdays?: number[]; mealName?: string }): string {
+/** The small line on a card: how often. Minutes are not shown: no form can change them (#1701). */
+export function choreSub(chore: Pick<Chore, "intervalDays"> & { weekday?: number | null; weekdays?: number[]; mealName?: string }): string {
   if (chore.mealName) return chore.mealName;
   const often = isFixed(chore) ? `כל יום ${daysText(daysOf(chore))}` : intervalText(chore.intervalDays);
-  return [often, minutesText(chore.minutes)].filter(Boolean).join(" · ");
+  return often;
 }
 
 /** What a card or a row needs to draw: plain data the client can take as props. */

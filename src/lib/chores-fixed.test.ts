@@ -54,7 +54,7 @@ describe("fixed-day chores", () => {
     expect(isFixed(chore("b"))).toBe(false);
     expect(wear(fixed("a", 1), NOW)).toBe(0);
     expect(isDue(fixed("a", 1), NOW)).toBe(false);
-    expect(choreSub(fixed("a", 1, { minutes: 5 }))).toBe("כל יום שני · 5 דק׳");
+    expect(choreSub(fixed("a", 1, { minutes: 5 }))).toBe("כל יום שני");
     expect(rowOf(fixed("a", 1), NOW)).toMatchObject({ tone: "fresh", fixed: true });
   });
 

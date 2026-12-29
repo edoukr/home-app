@@ -24,7 +24,6 @@ import {
   isShabbat,
   loadChores,
   markDone,
-  minutesText,
   choresText,
   idleText,
   pickToday,
@@ -114,11 +113,10 @@ describe("words", () => {
     expect(intervalText(10)).toBe("כל 10 ימים");
     expect(intervalText(42)).toBe("כל 42 ימים");
   });
-  it("minutes and the small line", () => {
-    expect(minutesText(null)).toBe("");
-    expect(minutesText(10)).toBe("10 דק׳");
-    expect(choreSub({ intervalDays: 21, minutes: 20 })).toBe("כל 3 שבועות · 20 דק׳");
-    expect(choreSub({ intervalDays: 1, minutes: null })).toBe("כל יום");
+  it("the small line never shows minutes (#1701)", () => {
+    expect(choreSub({ intervalDays: 21, minutes: 20 } as never)).toBe("כל 3 שבועות");
+    expect(choreSub({ intervalDays: 1 })).toBe("כל יום");
+    expect(choreSub({ intervalDays: 1 })).not.toContain("דק׳");
   });
 });
 
@@ -152,7 +150,7 @@ describe("rowOf", () => {
     expect(rowOf(chore("a", { name: "כלים", intervalDays: 1, lastDoneAt: ago(1.5), minutes: 10 }), NOW)).toEqual({
       id: "a",
       name: "כלים",
-      sub: "הגיע הזמן · כל יום · 10 דק׳",
+      sub: "הגיע הזמן · כל יום",
       tone: "time",
       fill: 8,
       fixed: false,
