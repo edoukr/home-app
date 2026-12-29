@@ -541,8 +541,10 @@ test("chores: day view with the week strip, past days and future days", async ({
   await expect(page.getByRole("heading", { name: "צפוי" })).toBeVisible();
   expect(await page.getByTestId("expected-row").count()).toBeGreaterThan(0);
   expect(await page.getByTestId("expected-row").count()).toBeLessThanOrEqual(3);
-  // Expected chores are a quiet list: no border, so they do not look tappable.
-  await expect(page.getByTestId("expected-row").first()).toHaveCSS("border-top-width", "0px");
+  // Expected rows are list rows like the day log: 56px+, bold name, small line under it.
+  const row = page.getByTestId("expected-row").first();
+  expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(56);
+  await expect(row.locator(".chore-name")).toHaveCSS("font-weight", "700");
   await page.goto("/chores?day=2026-12-08");
   await expect(page.getByTestId("day-title")).toHaveText("יום ג׳ 08/12");
   await page.goto("/chores?day=2026-12-03");
