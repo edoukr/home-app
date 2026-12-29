@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { hydrateOnGoto, pickCategory, shot, signIn, fillNeed, stockChip } from "./helpers";
+import { hydrateOnGoto, pickCategory, shot, signIn, fillNeed, stockChip, uid } from "./helpers";
 
 test.beforeEach(({ page }) => hydrateOnGoto(page));
 
@@ -410,4 +410,26 @@ test("shopping: ticking for the next store closes the last trip's undo toast (#1
     await cleanup(page, { items: [a, b], store: storeA });
     await cleanup(page, { items: [], store: storeB });
   }
+});
+
+test("shopping: the finish sheet starts with the priced project items' sum (#1498)", async ({ page }) => {
+  await signIn(page);
+  const project = `ארון ${uid()}`;
+  const screws = `ברגים ${uid()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(project);
+  await page.getByRole("radio", { name: "בעבודה" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  const buy = page.getByTestId("list-buy");
+  await buy.getByLabel("פריט לקנייה").fill(screws);
+  await buy.getByLabel("מחיר (₪, לא חובה)").fill("30");
+  await buy.getByRole("button", { name: "הוספה" }).click();
+  await expect(buy.getByText(screws)).toBeVisible();
+
+  await page.goto("/inventory/shopping");
+  await page.getByRole("checkbox", { name: new RegExp(screws) }).click();
+  await page.getByRole("button", { name: /סיימנו קניות/ }).click();
+  await expect(page.getByLabel("כמה שילמנו? (₪, לא חובה)")).toHaveValue("30");
+  await shot(page, "shopping-finish-prefilled");
 });
