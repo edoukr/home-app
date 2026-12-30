@@ -27,6 +27,11 @@ for (const room of ROOMS) {
     if (room.path === "/expenses") await expect(band.getByTestId("month-summary")).toHaveCount(0);
     else await expect(band.locator("p")).toHaveCount(0);
 
+    // Band is 72px and sits at the top of the page (PRODUCT.md, one layout for every room page).
+    const bandBox = (await band.boundingBox())!;
+    expect(bandBox.y).toBeLessThanOrEqual(1);
+    if (room.path !== "/expenses") expect(Math.round(bandBox.height)).toBe(72);
+
     const more = page.getByTestId("room-more");
     const box = await more.boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(44);
