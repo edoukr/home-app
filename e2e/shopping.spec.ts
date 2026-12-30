@@ -228,9 +228,14 @@ test("shopping: a pantry name bumps the pantry item, 'save to pantry' brings the
     // The pantry item has no "save to pantry" link (other one-offs may be on the list at the same time).
     await expect(page.locator("li", { has: page.getByRole("checkbox", { name: rice }) }).getByRole("link", { name: "שמירה במלאי" })).toHaveCount(0);
 
-    await box.fill("א".repeat(81));
+    await box.fill("  ");
     await box.press("Enter");
-    await expect(page.locator(".field-error")).toContainText("צריך שם");
+    await expect(page.locator(".field-error")).toHaveText("צריך שם");
+    await box.fill("a");
+    await expect(page.locator(".field-error")).toHaveCount(0);
+    await box.fill("א".repeat(81));
+    await expect(box).toHaveValue("א".repeat(80));
+    await box.fill("");
 
     await box.fill(gift);
     await box.press("Enter");
