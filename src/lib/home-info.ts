@@ -28,11 +28,11 @@ export function missingItemsText(items: readonly Pick<Item, "name">[], pantryCou
   return `חסר: ${names}${more > 0 ? ` ועוד ${more}` : ""}`;
 }
 
-/** "אחרונה: מכולת ₪45.90 · היום", or undefined when there are no expenses. */
-export function lastExpenseText(
-  expenses: Expense[],
-  today: string,
-): string | undefined {
+/** The parts of the last-expense line, so the page isolates each one (a note ending in English or digits must not swallow the amount). */
+export type LastExpenseParts = { name: string; amount: string; category?: string; day: string };
+
+/** The newest expense as parts, or undefined when there are no expenses. */
+export function lastExpenseParts(expenses: Expense[], today: string): LastExpenseParts | undefined {
   const last = [...expenses].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
   )[0];
@@ -41,14 +41,22 @@ export function lastExpenseText(
   const amount = formatShekel(last.amount);
   const day = dayLabel(last.date, today);
   return last.note
-    ? `אחרונה: ${last.note} ${amount} · ${last.category} · ${day}`
-    : `אחרונה: ${last.category} ${amount} · ${day}`;
+    ? { name: last.note, amount, category: last.category, day }
+    : { name: last.category, amount, day };
+}
+
+/** "אחרונה: מכולת ₪45.90 · היום" as plain text, or undefined when there are no expenses. */
+export function lastExpenseText(expenses: Expense[], today: string): string | undefined {
+  const p = lastExpenseParts(expenses, today);
+  if (!p) return undefined;
+  return `אחרונה: ${p.name} ${p.amount} · ${p.category ? `${p.category} · ` : ""}${p.day}`;
 }
 
 export type HomeInfo = {
   /** Section slug -> the bold live line under the room title. */
   rooms: Record<string, string>;
   lastExpense?: string;
+  lastExpenseParts?: LastExpenseParts;
   /** The next meal within a week, shown on the kitchen tile. */
   meal?: { text: string; href: string };
 };
@@ -108,6 +116,7 @@ export async function loadHomeInfo(
       ...(house.ok ? { "smart-home": devicesOnText(house.view) } : {}),
     },
     lastExpense: lastExpenseText(recent, today),
+    lastExpenseParts: lastExpenseParts(recent, today),
     meal,
   };
 }

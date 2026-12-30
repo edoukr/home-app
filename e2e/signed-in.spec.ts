@@ -118,6 +118,25 @@ test("home: the last expense without a note shows category and day, no payer nam
   await shot(page, "home-last-expense");
 });
 
+test("home: a note ending in English or digits still comes before the amount (#1479)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/expenses/new");
+  await page.getByLabel("סכום (₪)").fill("13");
+  await page.getByLabel("הערה (לא חובה)").fill("edge comma");
+  await page.getByRole("radio", { name: "מכולת" }).check();
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+
+  await page.goto("/");
+  const last = page.getByTestId("last-expense");
+  await expect(last).toContainText("edge comma");
+  const note = await last.locator("bdi", { hasText: "edge comma" }).boundingBox();
+  const amount = await last.locator("bdi", { hasText: "₪13" }).boundingBox();
+  // Right to left: the note is further right than the amount.
+  expect(note!.x).toBeGreaterThan(amount!.x);
+  await shot(page, "home-last-english-note");
+});
+
 test("home shows the date, live room lines and the last expense", async ({ page }) => {
   await signIn(page);
   await page.goto("/expenses/new");
