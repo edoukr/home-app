@@ -34,6 +34,14 @@ describe("badge text", () => {
     expect(mine("expired")).toEqual({ text: "חיבור המייל פג", href: "/settings/gmail" });
     expect(mine("rate-limited")).toEqual({ text: "עדכון המייל נכשל", href: "/settings/syncs" });
   });
+  it("an expired RiseUp of someone else is named and has no page to open", () => {
+    const expired = line({ result: "expired", account: "עדו" });
+    expect(failingBadge(expired, "דפנה")).toEqual({ text: "הרייזאפ של עדו פג", href: "/settings" });
+    expect(failingBadge(expired, "עדו").href).toBe("/settings/riseup");
+    expect(failingBadge(line({ result: "expired", account: "" }), "דפנה").href).toBe("/settings/riseup");
+    expect(failingBadge(expired).href).toBe("/settings/riseup");
+    expect(failingBadge(line({ result: "error", account: "עדו" }), "דפנה").href).toBe("/settings/riseup");
+  });
   it("another person's mail is named and never opens my Gmail page", () => {
     const theirs = (result: SyncRun["result"]) => failingBadge(line({ source: "gmail", account: "דפנה", result }), "עדו");
     expect(theirs("expired")).toEqual({ text: "המייל של דפנה מנותק", href: "/settings" });
@@ -59,7 +67,7 @@ describe("loadAdminBadge", () => {
     const runs = db.repo<SyncRun>("sync-runs");
     await runs.set("a", run({ id: "a", account: "עדו", result: "expired" }));
     await runs.set("b", run({ id: "b", account: "דפנה", result: "expired" }));
-    expect(await loadAdminBadge(db, "עדו", NOW)).toHaveLength(1);
+    expect(await loadAdminBadge(db, "", NOW)).toHaveLength(1);
   });
   it("connection first, then pending, at most two", async () => {
     const db = createMemoryDb();

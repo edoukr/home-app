@@ -27,6 +27,12 @@ describe("attentionLine", () => {
     const [c] = lines([run({ result: "expired" })]);
     expect(attentionLine(c, "עדו", NOW)).toMatchObject({ title: "רייזאפ", text: "צריך טוקן חדש", href: "/settings/riseup", failed: true });
   });
+  it("RiseUp token of the other person is named, with no link", () => {
+    const [c] = lines([run({ result: "expired", account: "עדו" })]);
+    expect(attentionLine(c, "דפנה", NOW)).toMatchObject({ title: "רייזאפ של עדו", text: "צריך טוקן חדש · רק עדו יכול לחדש", href: "" });
+    const [none] = lines([run({ result: "expired", account: "" })]);
+    expect(attentionLine(none, "דפנה", NOW)).toMatchObject({ title: "רייזאפ", href: "/settings/riseup" });
+  });
   it("my Gmail links to the connect page, someone else's does not", () => {
     const [c] = lines([run({ source: "gmail", account: "דפנה", result: "expired", finishedAt: "2026-12-04T11:34:00Z" })]);
     expect(attentionLine(c, "דפנה", NOW)).toMatchObject({ title: "המייל שלך", text: "מנותק מאז 13:34", href: "/settings/gmail" });

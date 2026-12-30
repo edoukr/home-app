@@ -16,6 +16,8 @@ export type BadgePart = { text: string; href: string };
 export function failingBadge(c: ConnectionLine, me = ""): BadgePart {
   const expired = c.streak?.result === "expired";
   if (c.source === "riseup") {
+    // Only the token's owner can renew it: the other person is told whose it is, with no link.
+    if (expired && me && c.account && c.account !== me) return { text: `הרייזאפ של ${accountLabel(c.account)} פג`, href: "/settings" };
     return { text: expired ? "חיבור רייזאפ פג" : "עדכון רייזאפ נכשל", href: "/settings/riseup" };
   }
   if (c.account !== me) {
