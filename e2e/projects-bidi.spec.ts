@@ -32,3 +32,14 @@ test("to-buy and cost rows keep the name and the price apart when the name ends 
   await expect(cost.locator("bdi")).toHaveText(["טכנאי מזגן AC", "₪350"]);
   await shot(page, "project-bidi-rows");
 });
+
+test("a project name with a long unbroken number wraps in the title and does not scroll the page sideways", async ({ page }) => {
+  await signIn(page);
+  const name = "בידי 1234567890123456789012345";
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+});
