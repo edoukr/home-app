@@ -24,7 +24,7 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
     <main>
       <BackLink href="/settings/stores" from={from} />
       <header className="room-header" data-paint="sky">
-        <h1>עריכת מקום קנייה</h1>
+        <h1 data-long>עריכת מקום קנייה</h1>
       </header>
       <StoreForm
         from={from}

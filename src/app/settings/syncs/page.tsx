@@ -28,7 +28,7 @@ export default async function SyncsPage({ searchParams }: Props) {
     <main>
       <BackLink href="/settings" />
       <header className="room-header" data-paint="sky">
-        <h1>היסטוריית עדכונים</h1>
+        <h1 data-long>היסטוריית עדכונים</h1>
       </header>
 
       {view.connections.length > 0 && (
