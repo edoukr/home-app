@@ -24,7 +24,7 @@ export function AllList({ groups, done: doneIds }: { groups: ListGroup[]; done: 
       {nextOrder.map((g) => (
         <section key={g.title} aria-label={g.title}>
           <h2 className="section-title">{g.title}</h2>
-          <ul className="chore-rows">
+          <ul className="chore-rows chore-list">
             {g.ids.flatMap((id) => {
               const r = rows.get(id);
               if (!r) return [];
