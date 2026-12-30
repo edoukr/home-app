@@ -18,7 +18,7 @@ export function FloorPlan({
   meal?: { text: string; href: string };
 }) {
   return (
-    <nav className="plan" data-painted={painted} aria-label="Rooms" aria-hidden={!painted || undefined}>
+    <nav className="plan" data-painted={painted} aria-label="תוכנית הבית" aria-hidden={!painted || undefined}>
       {SECTIONS.map((s) => {
         const inside = (
           <>

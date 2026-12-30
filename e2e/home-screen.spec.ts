@@ -13,6 +13,13 @@ async function setShown(page: Page, label: string, shown: boolean) {
   await expect(page.getByTestId("home-actions-status")).toHaveText("נשמר");
 }
 
+test("home: the floor plan landmark is Hebrew", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "תוכנית הבית" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Rooms" })).toHaveCount(0);
+});
+
 test("home: date, then the floor plan, then the quick buttons two per row; only ניהול at the bottom", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
