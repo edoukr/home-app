@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { clock, dayOf, idleText, parseDay, rowOf } from "@/lib/chores";
+import { clock, dayOf, idleText, missedText, parseDay, rowOf } from "@/lib/chores";
 import { pauseText } from "@/lib/chore-pause";
 import { getDb } from "@/lib/db";
 import { loadServiceDay } from "@/lib/meal-tasks";
@@ -15,6 +15,11 @@ import { SavedNotice } from "./saved-notice";
 import { loadSaved } from "./saved";
 import { TodayView } from "./today-view";
 import { WeekStrip } from "./week-strip";
+
+/** "היה ביום שני" first, then the rest of the small line. */
+function missedSub(weekday: number, rest: string): string {
+  return [missedText(weekday), rest].filter(Boolean).join(" · ");
+}
 
 export default async function ChoresTodayPage(props: PageProps<"/chores">) {
   await connection();
@@ -52,6 +57,8 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
         <TodayView
           cards={live.today.cards.map((c) => ({
             ...rowOf(c.chore, live.now),
+            sub: c.missed === undefined ? rowOf(c.chore, live.now).sub : missedSub(c.missed, c.chore.kind !== "order" ? rowOf(c.chore, live.now).sub : ""),
+            missed: c.missed !== undefined,
             done: c.done,
             order: c.chore.kind === "order" ? order : undefined,
             skippable: c.chore.kind !== "meal" && c.chore.kind !== "order",
