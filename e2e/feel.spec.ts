@@ -44,6 +44,10 @@ test("kitchen tabs: the tapped tab is pressed and its page shows at once", async
   await page.goto("/inventory");
   await expect(page.getByRole("button", { name: "מלאי" })).toHaveAttribute("aria-pressed", "true");
   await page.waitForLoadState("networkidle");
+  // The tab loads in full when a finger touches it (#1132), not in the background before.
+  await page.getByRole("button", { name: "קניות" }).dispatchEvent("pointerdown");
+  await page.waitForTimeout(1500);
+  await page.waitForLoadState("networkidle");
   await hold(page, /\/inventory\/shopping/);
 
   await page.getByRole("button", { name: "קניות" }).click();

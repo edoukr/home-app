@@ -54,9 +54,12 @@ export type RoomKey = keyof typeof ROOMS;
 /** The tab keys of one room, e.g. RoomTabKey<"kitchen"> is "inventory" | "shopping" | "meals". */
 export type RoomTabKey<R extends RoomKey> = (typeof ROOMS)[R]["tabs"][number]["key"];
 
-/** Where tapping `tab` goes. */
+/**
+ * Where tapping `tab` goes. Home is the default back, so it is not put in the URL:
+ * a tab has one cache key (#1132).
+ */
 export function tabTarget(tab: RoomTab): string {
-  return tab.from ? withFrom(tab.href, tab.from) : tab.href;
+  return tab.from && tab.from !== "/" ? withFrom(tab.href, tab.from) : tab.href;
 }
 
 /** The room and tab whose page is `path`, or null when `path` is not a tab page. */

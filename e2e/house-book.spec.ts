@@ -5,7 +5,7 @@ test("house book: warranty and technician in one view, upkeep becomes a chore", 
   await signIn(page);
   await page.goto("/chores");
   await page.getByRole("button", { name: "ספר הבית", exact: true }).click();
-  await expect(page).toHaveURL(/\/house-book\?from=%2F$/);
+  await expect(page).toHaveURL(/\/house-book$/);
   await expect(page.getByText("הספר ריק")).toBeVisible();
 
   await page.getByRole("link", { name: "+ פריט" }).click();

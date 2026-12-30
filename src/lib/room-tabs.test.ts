@@ -37,11 +37,11 @@ describe("room tabs", () => {
     expect(Object.values(ROOMS).map((r) => r.paint)).toEqual(["sage", "ochre", "rose"]);
   });
 
-  it("first tab goes plain; siblings carry from=/ ; the budget form comes back to the office", () => {
+  it("first tab goes plain; home as back is not in the URL; the budget form comes back to the office", () => {
     expect(tabTarget(ROOMS.office.tabs[0])).toBe("/expenses");
-    expect(tabTarget(ROOMS.office.tabs[1])).toBe("/expenses/trends?from=%2F");
+    expect(tabTarget(ROOMS.office.tabs[1])).toBe("/expenses/trends");
     expect(tabTarget(ROOMS.office.tabs[3])).toBe("/expenses/budgets?from=%2Fexpenses");
-    expect(tabTarget(ROOMS.kitchen.tabs[1])).toBe("/inventory/shopping?from=%2F");
+    expect(tabTarget(ROOMS.kitchen.tabs[1])).toBe("/inventory/shopping");
   });
 
   it("finds the room and tab of a page, ignoring the query and a trailing slash", () => {
