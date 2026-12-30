@@ -219,12 +219,11 @@ export function expenseChanges(before: Fields, after: Fields): Change[] {
 
 // ---- Reading ----
 
-export type HistoryFilter = { section?: string; person?: string; q?: string };
+export type HistoryFilter = { section?: string; q?: string };
 
 export type HistoryRow = {
   id: string;
   time: string;
-  who: string;
   what: string;
   label: string;
   /** "סכום: ₪240 ← ₪204", one per changed field. */
@@ -239,15 +238,13 @@ export type HistoryView = {
   days: HistoryDay[];
   /** Pass back as `cursor` for the next page; "" when this is the last one. */
   next: string;
-  /** Person chips: the users and the systems that wrote events. */
-  people: string[];
-  filter: { section: Section | ""; person: string; q: string };
+  filter: { section: Section | ""; q: string };
 };
 
 /** The empty-log text: "nothing found" when a filter is on, else "nothing logged yet". */
 export function emptyHistory(filter: HistoryView["filter"]): { title: string; hint: string; filtered: boolean } {
   const q = filter.q.trim();
-  if (q || filter.section || filter.person) {
+  if (q || filter.section) {
     return { title: q ? `לא נמצאו פעולות ל״${q}״` : "לא נמצאו פעולות", hint: "אין פעולות שמתאימות לסינון.", filtered: true };
   }
   return { title: "אין פעולות", hint: "כל הוספה, שינוי ומחיקה יירשמו כאן.", filtered: false };
@@ -262,8 +259,6 @@ export function changeText(c: Change, name: (actor: string) => string = (a) => a
   const show = (v: string) => (c.field === "payer" ? name(v) : v);
   return `${FIELD_NAMES[c.field] ?? c.field}: ${show(c.from)} ← ${show(c.to)}`;
 }
-
-const isEmail = (actor: string) => actor.includes("@");
 
 /** Old events were written "RiseUp". Show the Hebrew spelling. */
 const spell = (s: string) => (s === "RiseUp" ? "רייזאפ" : s);
@@ -280,14 +275,11 @@ export async function loadHistory(
 
   const users = await db.repo<User>("users").list();
   const names = new Map(users.map((u) => [u.id, userName(u)]));
-  const who = (actor: string) => (isEmail(actor) ? (names.get(actor) ?? firstName("", actor)) : spell(actor));
-  const people = new Set(names.values());
-  const person = filter.person ?? "";
+  const who = (email: string) => names.get(email) ?? firstName("", email);
 
   const matches = (e: AuditEvent) =>
     (!section || e.section === section) &&
-    (!person || who(e.actor) === person) &&
-    (!q || `${e.label} ${who(e.actor)} ${spell(e.source)} ${e.changes.map((c) => changeText(c, who)).join(" ")}`.toLowerCase().includes(q));
+    (!q || `${e.label} ${spell(e.source)} ${e.changes.map((c) => changeText(c, who)).join(" ")}`.toLowerCase().includes(q));
 
   // Read in batches until the page is full (plus one, to know if there is a next page) or the log ends.
   const picked: AuditEvent[] = [];
@@ -299,7 +291,6 @@ export async function loadHistory(
       limit: BATCH,
     });
     for (const e of batch) {
-      if (!isEmail(e.actor)) people.add(spell(e.actor));
       if (picked.length <= PAGE_SIZE && matches(e)) picked.push(e);
     }
     if (batch.length < BATCH || picked.length > PAGE_SIZE) break;
@@ -320,7 +311,6 @@ export async function loadHistory(
     day.rows.push({
       id: e.id,
       time: clockText(e.at),
-      who: who(e.actor),
       what: ACTION_TEXT[e.action],
       label: e.label,
       changes: e.changes.map((c) => changeText(c, who)),
@@ -331,7 +321,6 @@ export async function loadHistory(
   return {
     days: [...days.values()],
     next: hasMore ? page[page.length - 1].at : "",
-    people: [...people].sort((a, b) => a.localeCompare(b, "he")),
-    filter: { section, person, q: filter.q ?? "" },
+    filter: { section, q: filter.q ?? "" },
   };
 }

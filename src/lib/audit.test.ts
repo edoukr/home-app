@@ -107,12 +107,11 @@ describe("expense actions write events", () => {
 
 describe("emptyHistory", () => {
   it("says nothing was found when a filter is on", () => {
-    expect(emptyHistory({ section: "", person: "", q: " zzz " })).toMatchObject({ title: "לא נמצאו פעולות ל״zzz״", filtered: true });
-    expect(emptyHistory({ section: "expenses", person: "", q: "" })).toMatchObject({ title: "לא נמצאו פעולות", filtered: true });
-    expect(emptyHistory({ section: "", person: "Edo", q: "" })).toMatchObject({ filtered: true });
+    expect(emptyHistory({ section: "", q: " zzz " })).toMatchObject({ title: "לא נמצאו פעולות ל״zzz״", filtered: true });
+    expect(emptyHistory({ section: "expenses", q: "" })).toMatchObject({ title: "לא נמצאו פעולות", filtered: true });
   });
   it("says nothing was logged yet when there is no filter", () => {
-    expect(emptyHistory({ section: "", person: "", q: "  " })).toEqual({ title: "אין פעולות", hint: "כל הוספה, שינוי ומחיקה יירשמו כאן.", filtered: false });
+    expect(emptyHistory({ section: "", q: "  " })).toEqual({ title: "אין פעולות", hint: "כל הוספה, שינוי ומחיקה יירשמו כאן.", filtered: false });
   });
 });
 
@@ -144,10 +143,9 @@ describe("loadHistory", () => {
     await repo.create({ ...at("2026-12-01T08:30:00Z"), action: "delete", label: "ישן", actor: "zed@x.com" });
     const view = await loadHistory(db, {}, "", NOW);
     expect(view.days.map((d) => d.label)).toEqual(["היום", "אתמול", "יום שלישי, 1 בדצמבר"]);
-    expect(view.days[0].rows[0]).toMatchObject({ who: "עדו", what: "שינוי", time: "10:30", section: "הוצאות", changes: ["סכום: ₪240 ← ₪204"] });
-    expect(view.days[1].rows[0].who).toBe("רייזאפ"); // old events were written "RiseUp"
-    expect(view.days[2].rows[0].who).toBe("zed");
-    expect(view.people).toEqual(["רייזאפ", "עדו"].sort((a, b) => a.localeCompare(b, "he")));
+    expect(view.days[0].rows[0]).toMatchObject({ what: "שינוי", time: "10:30", section: "הוצאות", changes: ["סכום: ₪240 ← ₪204"] });
+    expect(view.days[1].rows[0].source).toBe("רייזאפ"); // old events were written "RiseUp"
+    for (const row of view.days.flatMap((d) => d.rows)) expect(row).not.toHaveProperty("who");
     expect(view.next).toBe("");
   });
 
@@ -158,8 +156,7 @@ describe("loadHistory", () => {
     await seed(db, 1, { actor: "RiseUp", source: "RiseUp", label: "בנק", at: "2026-12-05T09:00:00Z" });
     expect((await loadHistory(db, { section: "expenses" }, "", NOW)).days[0].rows).toHaveLength(3);
     expect((await loadHistory(db, { section: "nope" }, "", NOW)).filter.section).toBe("");
-    expect((await loadHistory(db, { person: "רייזאפ" }, "", NOW)).days[0].rows).toHaveLength(1);
-    expect((await loadHistory(db, { person: "עדו" }, "", NOW)).days[0].rows).toHaveLength(2);
+    expect((await loadHistory(db, { q: "עדו" }, "", NOW)).days).toEqual([]); // names are not searchable
     expect((await loadHistory(db, { q: " בנק " }, "", NOW)).days[0].rows).toHaveLength(1);
     expect((await loadHistory(db, { q: "אין כזה" }, "", NOW)).days).toEqual([]);
     await db.repo<AuditEvent>(COLLECTION).create({
@@ -167,6 +164,14 @@ describe("loadHistory", () => {
       at: "2026-12-05T09:30:00Z", changes: [{ field: "amount", from: "₪240", to: "₪204" }],
     });
     expect((await loadHistory(db, { q: "₪204" }, "", NOW)).days[0].rows).toHaveLength(1);
+  });
+
+  it("shows a payer change with first names (the one name PRODUCT.md allows)", async () => {
+    const db = createMemoryDb();
+    await db.repo("users").set("a@x.com", { name: "עדו כהן" });
+    await seed(db, 1, { action: "edit", changes: [{ field: "payer", from: "a@x.com", to: "zed@x.com" }] });
+    const view = await loadHistory(db, {}, "", NOW);
+    expect(view.days[0].rows[0].changes).toEqual(["משלם: עדו ← zed"]);
   });
 
   it("pages by cursor, 50 per page, across database batches", async () => {
@@ -188,8 +193,8 @@ describe("loadHistory", () => {
   it("keeps reading batches to fill a filtered page", async () => {
     const db = createMemoryDb();
     await seed(db, BATCH + 5, { actor: "RiseUp" });
-    await seed(db, 3, { actor: "b@x.com", at: "2026-01-01T00:00:00Z" });
-    const view = await loadHistory(db, { person: "b" }, "", NOW);
+    await seed(db, 3, { actor: "b@x.com", at: "2026-01-01T00:00:00Z", label: "נדיר" });
+    const view = await loadHistory(db, { q: "נדיר" }, "", NOW);
     expect(view.days.flatMap((d) => d.rows)).toHaveLength(3);
   });
 });

@@ -32,10 +32,6 @@ async function History({ query }: { query: Query }) {
           <option value="">כל החלקים</option>
           {SECTIONS.map((s) => <option key={s} value={s}>{SECTION_NAMES[s]}</option>)}
         </select>
-        <select name="person" defaultValue={view.filter.person} aria-label="מי">
-          <option value="">כולם</option>
-          {view.people.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
         <input type="search" name="q" defaultValue={view.filter.q} placeholder="חיפוש" aria-label="חיפוש" />
         <button type="submit" className="button">סינון</button>
       </form>
@@ -58,7 +54,7 @@ async function History({ query }: { query: Query }) {
               <ul className="sync-list">
                 {day.rows.map((r) => (
                   <li key={r.id} className="sync-row" data-testid="audit-row">
-                    <span dir="ltr">{r.time}</span> <strong>{r.who}</strong> <span>{r.what}</span> <span>{r.label}</span>
+                    <span dir="ltr">{r.time}</span> <span>{r.what}</span> <span>{r.label}</span>
                     <small>{r.source}</small>
                     {r.changes.map((c) => <small key={c}>{c}</small>)}
                   </li>

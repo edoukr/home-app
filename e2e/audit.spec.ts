@@ -53,7 +53,8 @@ test("add, edit and delete an expense: three events and the full list", async ({
   await expect(rows.nth(0)).toContainText("מחיקה");
   await expect(rows.nth(1)).toContainText("סכום: ₪240 ← ₪204");
   await expect(rows.nth(2)).toContainText("הוספה");
-  await expect(rows.nth(2)).toContainText("Test");
+  await expect(rows.nth(2)).not.toContainText("Test");
+  await expect(page.getByLabel("מי", { exact: true })).toHaveCount(0);
   await shot(page, "audit-history");
 });
 
