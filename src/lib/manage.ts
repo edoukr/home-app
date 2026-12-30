@@ -55,6 +55,10 @@ export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | 
   if (!c.streak) return undefined;
   const since = fromText(c.streak.startIso, now);
   const base = { key: c.key, failed: true };
+  if (c.source === "riseup" && c.streak.result === "expired" && me && c.account && c.account !== me) {
+    const who = accountLabel(c.account);
+    return { ...base, title: `רייזאפ של ${who}`, text: `צריך טוקן חדש · רק ${who} יכול לחדש`, href: "" };
+  }
   if (c.source === "riseup" && c.streak.result === "expired") {
     return { ...base, title: "רייזאפ", text: "צריך טוקן חדש", href: CONNECTION_HREF.riseup };
   }

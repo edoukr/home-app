@@ -139,6 +139,10 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   with "להוסיף בכל זאת" (adds it with the category and payer picked). On an approved row: "<name> כבר נוסף (<category>)",
   linked to the expense. "התעלם" on a decided row says the same, with no button.
 
+- **An expired RiseUp token is named for the person who is not its owner** (bug #1727, 2026-12-30, rule 4, same as a broken Gmail):
+  the other person sees "רייזאפ של עידו · צריך טוקן חדש · רק עידו יכול לחדש" in ניהול (no link) and "הרייזאפ של עידו פג" on home
+  (opens ניהול). The owner keeps "צריך טוקן חדש ←" to the RiseUp page. With no owner set, nothing changes.
+
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes
   are empty and show the average in grey; only "מלאו לפי הממוצע" or typing puts a number in, and only filled boxes are saved.
 
