@@ -45,8 +45,7 @@ export function ChoreForm({
 
       <label className="field">
         <span>שם המטלה</span>
-        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} aria-invalid={!!e.name} />
-        <small className="field-hint">עד {MAX_NAME_LENGTH} תווים</small>
+        <input name="name" defaultValue={v.name} autoComplete="off" autoFocus={!id} maxLength={MAX_NAME_LENGTH} aria-invalid={!!e.name} />
         {e.name && <small className="field-error" role="alert">{e.name}</small>}
       </label>
 
@@ -99,7 +98,7 @@ export function ChoreForm({
         </div>
         {fixed && (
           <div className="field">
-            <span>ימים בשבוע (אפשר כמה)</span>
+            <span>ימים בשבוע</span>
             {/* Sent even when no day is ticked, so the server can say "pick a day". */}
             <input type="hidden" name="weekday" value="" />
             <div className="chips" role="group" aria-label="ימים בשבוע">
@@ -152,7 +151,6 @@ export function ChoreForm({
             <input type="checkbox" name="heavy" defaultChecked={heavy} />
             <span>משימה גדולה</span>
           </label>
-          <small className="chore-sub chore-sub-block">לא יותר ממשימה גדולה אחת ביום</small>
         </div>
       )}
 
