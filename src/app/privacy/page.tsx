@@ -28,7 +28,8 @@ export default async function PrivacyPage({ searchParams }: Props) {
       <h2 className="section-title">מה נשמר</h2>
       <p>הוצאות, מלאי, פרויקטים והגדרות שאנחנו מכניסים, ותנועות מהבנק דרך רייזאפ.</p>
       <p>
-        צילומי פרויקטים שמעלים נשמרים ב<bdi>Google Cloud</bdi>. מי שמאשר התראות בטלפון שומר באפליקציה
+        צילומי פרויקטים וצילומי קבלות שמעלים נשמרים ב<bdi>Google Cloud</bdi>, צילום קבלה יחד עם רשומת
+        הקבלה, עד שמוחקים אותה. מי שמאשר התראות בטלפון שומר באפליקציה
         כתובת למכשיר שלו, כדי לשלוח לו התראה.
       </p>
       <h2 className="section-title">Gmail</h2>
@@ -53,10 +54,14 @@ export default async function PrivacyPage({ searchParams }: Props) {
       )}
       <h2 className="section-title">שיתוף</h2>
       <p>
-        המידע לא נמכר ולא משותף. הוא נשמר בשירות <bdi>Google Cloud</bdi>. טקסט של הזמנות וצילומי קבלות נשלחים לשירות <bdi>Gemini</bdi> (<bdi>Vertex AI</bdi>) כדי
+        המידע לא נמכר ולא משותף עם אף אחד, חוץ ממה שמפורט כאן. הוא נשמר בשירות <bdi>Google Cloud</bdi>. טקסט של הזמנות וצילומי קבלות נשלחים לשירות <bdi>Gemini</bdi> (<bdi>Vertex AI</bdi>) כדי
         לקרוא אותם, ולא משמשים לאימון.
       </p>
-      <p>צילום קבלה לא נשמר אחרי שנקרא. נשמרים רק הפרטים שאישרנו.</p>
+      <p>
+        מי שמחבר את <bdi>Claude</bdi> (<bdi>Anthropic</bdi>) לאפליקציה מאשר זאת במסך &quot;חיבור Claude&quot;. רק אז
+        מה שהוא מבקש לקרוא (רשימת קניות, מלאי, ארוחות, מטלות וחנויות) נשלח אל <bdi>Claude</bdi>. אפשר לנתק בכל רגע
+        ב&quot;נתק את Claude&quot; בדף &quot;שלי&quot;.
+      </p>
       <h2 className="section-title">מחיקה</h2>
       <p>אפשר למחוק כל פריט באפליקציה, ולנתק Gmail ורייזאפ בכל רגע.</p>
     </main>
