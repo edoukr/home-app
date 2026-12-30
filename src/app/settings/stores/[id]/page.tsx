@@ -6,8 +6,7 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { CATEGORIES } from "@/lib/inventory";
 import { categoryDefaults, KINDS, listStores, projectDefaultStore, sendersText, storeVersion } from "@/lib/stores";
-import { ConfirmDelete } from "../../../projects/confirm-delete";
-import { deleteStoreAction } from "../actions";
+import { DeleteStore } from "./delete-store";
 import { StoreForm } from "../store-form";
 
 export default async function EditStorePage(props: PageProps<"/settings/stores/[id]">) {
@@ -37,12 +36,7 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
         initial={{ name: store.name, kind: store.kind, website: store.website, note: store.note, categories: store.categories, isProjectDefault: store.isProjectDefault, senders: sendersText(store.senders) }}
       />
       <div className="danger-zone">
-        <ConfirmDelete
-          action={deleteStoreAction}
-          fields={{ id: store.id, ...(from ? { from } : {}) }}
-          label="מחיקת מקום קנייה"
-          question="למחוק? פריטים שהיו שלו יחזרו לברירת המחדל של הקטגוריה."
-        />
+        <DeleteStore id={store.id} from={from} />
       </div>
     </main>
   );

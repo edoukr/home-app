@@ -62,6 +62,8 @@ async function cleanup(page: Page, f: { items: string[]; project?: string; store
     await store.click();
     await page.getByRole("button", { name: "מחיקת מקום קנייה" }).click();
     await page.getByRole("button", { name: "כן, למחוק" }).click();
+    // Leaving the deleted page takes a moment: don't navigate away in the middle of it.
+    await page.waitForURL((u) => !/^\/settings\/stores\/[^/]+$/.test(u.pathname));
   }
 }
 
