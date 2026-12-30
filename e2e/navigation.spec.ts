@@ -82,3 +82,21 @@ test("round trip: מלאי → רשימת קניות → מלאי → back lands
   await page.goto("/inventory/shopping?from=%2Finventory");
   await expect(page.locator("a.back")).toHaveCount(0);
 });
+
+test("kitchen ⋯ sheet links come back to the tab that opened it", async ({ page }) => {
+  await signIn(page);
+  for (const [path, tab] of [
+    ["/inventory/shopping", "%2Finventory%2Fshopping"],
+    ["/meals", "%2Fmeals"],
+    ["/inventory", "%2Finventory"],
+  ]) {
+    await page.goto(path);
+    await page.getByTestId("room-more").click();
+    await expect(page.getByRole("link", { name: /^קבלות/ })).toHaveAttribute("href", new RegExp(`from=${tab}$`));
+  }
+  await page.goto("/inventory/shopping");
+  await page.getByTestId("room-more").click();
+  await page.getByRole("link", { name: /^מקומות קנייה/ }).click();
+  await page.getByRole("link", { name: /^→/ }).click();
+  await expect(page).toHaveURL(/\/inventory\/shopping/);
+});

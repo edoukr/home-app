@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { roomSettings, type SettingsRoomKey } from "@/lib/room-settings";
 import type { Paint } from "@/lib/route-look";
@@ -30,7 +31,7 @@ export function RoomBand({
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const sheet = roomSettings(room);
+  const sheet = roomSettings(room, usePathname());
   return (
     <header className="room-header" data-paint={paint}>
       <h1>{title}</h1>

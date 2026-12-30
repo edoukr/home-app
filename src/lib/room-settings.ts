@@ -1,4 +1,4 @@
-import { withFrom } from "./nav";
+import { safeFrom, withFrom } from "./nav";
 
 /** One row of a room's settings sheet: a name, an optional small line, and a ← to where it is set. */
 export type SettingsRow = { name: string; line?: string; href: string };
@@ -62,9 +62,13 @@ const GROUPS: Record<SettingsRoomKey, { title: string; groups: readonly Settings
   },
 };
 
-/** The sheet behind a room's "⋯": its title and framed groups. Each link comes back to the room. */
-export function roomSettings(room: SettingsRoomKey): { title: string; groups: SettingsGroup[] } {
-  const { title, groups, back } = GROUPS[room];
+/**
+ * The sheet behind a room's "⋯": its title and framed groups. Each link comes back to the page
+ * that opened the sheet (`from`, a safe path), else to the room's main tab.
+ */
+export function roomSettings(room: SettingsRoomKey, from?: string | null): { title: string; groups: SettingsGroup[] } {
+  const { title, groups } = GROUPS[room];
+  const back = safeFrom(from) ?? GROUPS[room].back;
   return {
     title,
     groups: groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, href: withFrom(r.href, back) })) })),
