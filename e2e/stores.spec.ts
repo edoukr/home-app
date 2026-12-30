@@ -306,3 +306,13 @@ test("stores: a failed save keeps the ticked categories", async ({ page }) => {
     await deleteStore(page, name);
   }
 });
+
+test("stores: an empty name shows the Hebrew error, not the browser bubble", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/stores/new");
+  await expect(page.locator("form.expense-form")).toHaveAttribute("novalidate", "");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByText("צריך שם (עד 60 תווים)")).toBeVisible();
+  await expect(page.locator('input[name="name"]')).toBeFocused();
+  await expect(page).toHaveURL(/\/settings\/stores\/new/);
+});
