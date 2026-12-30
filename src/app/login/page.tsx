@@ -3,6 +3,8 @@ import { signIn } from "@/auth";
 import { safeNext } from "@/lib/mcp-oauth";
 import { FloorPlan } from "../floor-plan";
 
+export const metadata = { title: "כניסה" };
+
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error, next } = await searchParams;
   const redirectTo = safeNext(next);

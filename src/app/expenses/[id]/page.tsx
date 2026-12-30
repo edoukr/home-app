@@ -10,6 +10,8 @@ import { firstName, loadOtherUsers } from "@/lib/users";
 import { DeleteButton } from "../delete-button";
 import { ExpenseForm } from "../expense-form";
 
+export const metadata = { title: "עריכת הוצאה" };
+
 export default async function EditExpensePage(props: PageProps<"/expenses/[id]">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();

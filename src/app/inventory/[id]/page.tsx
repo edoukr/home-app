@@ -11,6 +11,8 @@ import { UNITS } from "@/lib/units";
 import { DeleteButton } from "../delete-button";
 import { ItemForm } from "../item-form";
 
+export const metadata = { title: "עריכת פריט" };
+
 export default async function EditItemPage(props: PageProps<"/inventory/[id]">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();

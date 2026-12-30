@@ -7,6 +7,8 @@ import { safeFrom, withFrom } from "@/lib/nav";
 import { loadReceiptDetail, receiptHref } from "@/lib/receipt-history";
 import { OrphanButtons } from "../orphan-buttons";
 
+export const metadata = { title: "קבלה" };
+
 /** One receipt: the photo, the expense it made and what each line did to the pantry. */
 export default async function ReceiptPage(props: PageProps<"/inventory/receipts/[key]">) {
   await connection();

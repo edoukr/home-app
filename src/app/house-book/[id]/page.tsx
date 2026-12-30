@@ -8,6 +8,8 @@ import { getAppliance } from "@/lib/house-book";
 import { deleteApplianceAction } from "../actions";
 import { ApplianceForm } from "../appliance-form";
 
+export const metadata = { title: "ספר הבית" };
+
 export default async function EditAppliancePage({ params }: PageProps<"/house-book/[id]">) {
   await connection();
   const { id } = await params;

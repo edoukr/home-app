@@ -13,6 +13,8 @@ import { ConfirmAction } from "@/app/confirm-action";
 import { OneTimeNote } from "@/app/one-time-note";
 import { disconnectGmailAction } from "./actions";
 
+export const metadata = { title: "מייל · ניהול" };
+
 type Props = { searchParams: Promise<{ msg?: string }> };
 
 export default async function GmailPage({ searchParams }: Props) {

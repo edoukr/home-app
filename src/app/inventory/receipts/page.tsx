@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { loadReceiptHistory } from "@/lib/receipt-history";
 
+export const metadata = { title: "קבלות" };
+
 /** Every receipt, photo or email, and what it did. Newest first. */
 export default async function ReceiptsPage(props: PageProps<"/inventory/receipts">) {
   await connection();

@@ -11,6 +11,13 @@ import { ConfirmDelete } from "../../../projects/confirm-delete";
 import { deleteStoreAction } from "../actions";
 import { StoreForm } from "../store-form";
 
+export async function generateMetadata(props: PageProps<"/settings/stores/[id]">) {
+  await connection();
+  const id = (await props.params).id;
+  const store = (await listStores(getDb())).find((s) => s.id === id);
+  return { title: store?.name ?? "עריכת מקום קנייה" };
+}
+
 export default async function EditStorePage(props: PageProps<"/settings/stores/[id]">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();

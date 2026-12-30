@@ -7,6 +7,8 @@ import { listRangeExpenses, lookbackStart, toTrendExpenses } from "@/lib/expense
 import { todayIso } from "@/lib/expenses";
 import { TrendsView } from "./trends-view";
 
+export const metadata = { title: "משרד · מגמות" };
+
 export default async function TrendsPage() {
   await connection();
   const today = todayIso(new Date());

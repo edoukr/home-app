@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import { SettingsForm } from "../settings-form";
 
+export const metadata = { title: "רשימת קניות" };
+
 export default async function ShoppingSettingsPage() {
   await connection();
   await requireAdmin();

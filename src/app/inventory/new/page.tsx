@@ -10,6 +10,8 @@ import { CATEGORIES, COUNTED_UNITS, DEFAULT_WANT, getItem, MAX_NAME_LENGTH, PLAC
 import { DEFAULT_UNIT, UNITS } from "@/lib/units";
 import { ItemForm } from "../item-form";
 
+export const metadata = { title: "פריט חדש" };
+
 export default async function NewItemPage(props: PageProps<"/inventory/new">) {
   const query = await props.searchParams;
   const from = safeFrom(query.from);

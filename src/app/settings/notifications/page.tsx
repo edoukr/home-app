@@ -6,6 +6,8 @@ import { getDb } from "@/lib/db";
 import { PUSH_LABELS, PUSH_TYPES, loadPrefs } from "@/lib/push";
 import { NotificationSettings } from "./notification-settings";
 
+export const metadata = { title: "התראות" };
+
 export default async function NotificationsPage() {
   await connection();
   const email = (await auth())?.user?.email;

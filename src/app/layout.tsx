@@ -19,7 +19,7 @@ import { THEME_COOKIE, cleanTheme, themeAttr, themeColor } from "@/lib/theme";
 const miriam = Miriam_Libre({ subsets: ["hebrew", "latin"], variable: "--font-miriam" });
 
 export const metadata: Metadata = {
-  title: "בית",
+  title: { template: "%s · בית", default: "בית" },
   description: "הבית שלנו, במקום אחד",
 };
 

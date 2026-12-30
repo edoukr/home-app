@@ -33,6 +33,8 @@ import { ItemGroups } from "./item-groups";
 import { DeleteToast } from "./delete-toast";
 import { SuggestionToastProvider } from "./suggestion-toast";
 
+export const metadata = { title: "מטבח · מלאי" };
+
 /** A "מה יש" row: the name, the amount chip and "⋯". No small line under the name (less text, 2026-12-12). */
 function rowData(item: Item): RowData {
   return {

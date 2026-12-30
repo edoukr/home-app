@@ -8,6 +8,8 @@ import { HISTORY_FAILURE_TEXT, loadHistory, parseSpan, PRESET_LABELS, PRESETS } 
 import { Graphs } from "./graphs";
 import { RangePicker } from "./range-picker";
 
+export const metadata = { title: "גרפים" };
+
 /** Readings, lights and ACs over time, from Home Assistant's own recorder: a preset, or any days. */
 export default async function GraphsPage(props: PageProps<"/smart-home/graphs">) {
   await connection();

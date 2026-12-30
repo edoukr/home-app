@@ -7,6 +7,8 @@ import { CATEGORIES } from "@/lib/inventory";
 import { categoryDefaults, DEFAULT_KIND, KINDS, listStores, projectDefaultStore } from "@/lib/stores";
 import { StoreForm } from "../store-form";
 
+export const metadata = { title: "מקום קנייה חדש" };
+
 export default async function NewStorePage(props: PageProps<"/settings/stores/new">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();

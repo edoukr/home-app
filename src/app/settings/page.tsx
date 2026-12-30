@@ -7,6 +7,8 @@ import { buildManageView, fetchManageData, peopleFrom } from "@/lib/manage";
 import type { User } from "@/lib/users";
 import { ManageRow } from "./manage-row";
 
+export const metadata = { title: "ניהול" };
+
 export default async function SettingsPage() {
   await connection();
   const email = await requireAdmin();

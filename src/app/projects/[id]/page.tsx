@@ -54,6 +54,8 @@ import { ToastKeeper } from "../toast-keeper";
 import { CostList } from "../cost-list";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
+export const metadata = { title: "פרויקט" };
+
 function List({
   projectId,
   kind,

@@ -8,6 +8,8 @@ import { RoomBand } from "@/app/room-band";
 import { CopyButton } from "../copy-button";
 import { ShoppingList } from "./shopping-list";
 
+export const metadata = { title: "מטבח · קניות" };
+
 export default async function ShoppingPage() {
   await connection();
   const db = getDb();

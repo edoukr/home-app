@@ -20,6 +20,8 @@ import { listMonthExpenses, todayIso } from "@/lib/expenses";
 import { riseupConfigured } from "@/lib/riseup";
 import { loadFirstNames } from "@/lib/users";
 
+export const metadata = { title: "משרד · הוצאות" };
+
 type Item = MonthView["recent"][number]["items"][number];
 
 function ExpenseRow({ item, back }: { item: Item; back: string }) {

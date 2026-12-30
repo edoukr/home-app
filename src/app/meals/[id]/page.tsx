@@ -19,6 +19,8 @@ import { DishForm } from "../dish-form";
 import { DishList } from "../dish-list";
 import { DeleteMeal } from "../delete-meal";
 
+export const metadata = { title: "ארוחה" };
+
 /** Prep or house tasks: ticks, a small add form, and what the section needs on top. */
 function TaskSection({
   id,

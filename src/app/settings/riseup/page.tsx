@@ -8,6 +8,8 @@ import { CardOwnersForm } from "../card-owners-form";
 import { RiseupAccountForm } from "../riseup-account-form";
 import { SyncButton } from "../sync-button";
 
+export const metadata = { title: "רייזאפ" };
+
 export default async function RiseupPage() {
   await connection();
   await requireAdmin();

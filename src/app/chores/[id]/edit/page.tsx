@@ -8,6 +8,8 @@ import { safeFrom } from "@/lib/nav";
 import { deleteChoreAction } from "../../actions";
 import { ChoreForm } from "../../chore-form";
 
+export const metadata = { title: "עריכת מטלה" };
+
 export default async function EditChorePage({ params, searchParams }: PageProps<"/chores/[id]/edit">) {
   await connection();
   const { id } = await params;

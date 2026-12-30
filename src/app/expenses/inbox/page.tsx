@@ -16,6 +16,8 @@ import { OrphanButtons } from "@/app/inventory/receipts/orphan-buttons";
 import Link from "next/link";
 import { InboxList } from "./inbox-list";
 
+export const metadata = { title: "לאישור מהבנק" };
+
 export default async function InboxPage() {
   await connection();
   if (!riseupConfigured()) notFound();

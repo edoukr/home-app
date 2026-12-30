@@ -8,6 +8,8 @@ import { loadLastScene } from "@/lib/smart-home-scenes";
 import { RoomBand } from "../room-band";
 import { SmartHome } from "./smart-home";
 
+export const metadata = { title: "בית חכם" };
+
 export default async function SmartHomePage(props: PageProps<"/smart-home">) {
   await connection();
   const from = safeFrom((await props.searchParams).from);
