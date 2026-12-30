@@ -7,6 +7,8 @@ import { formatDate } from "@/lib/dates";
 import { endPauseAction } from "../actions";
 import { PauseForm } from "./pause-form";
 
+export const metadata = { title: "הפסקה במטלות" };
+
 export default async function PausePage() {
   await connection();
   const now = clock();

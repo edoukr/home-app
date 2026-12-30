@@ -6,6 +6,8 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { listStores, storeLine, storeTags } from "@/lib/stores";
 
+export const metadata = { title: "מקומות קנייה" };
+
 export default async function StoresPage() {
   await connection();
   await requireAdmin();

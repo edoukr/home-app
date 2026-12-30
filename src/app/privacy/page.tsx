@@ -7,7 +7,7 @@ import { CONNECT_MESSAGES, loadGmailView } from "@/lib/gmail-accounts";
 import { oauthConfigured } from "@/lib/gmail-oauth";
 import { disconnectFromPrivacyAction } from "./actions";
 
-export const metadata = { title: "פרטיות · בית" };
+export const metadata = { title: "פרטיות" };
 // The layout reads the session (for the feedback button), so this page can't be prerendered.
 export const dynamic = "force-dynamic";
 

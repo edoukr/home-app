@@ -6,6 +6,8 @@ import { getDb } from "@/lib/db";
 import { loadHistoryView } from "@/lib/sync-history";
 import { SOURCE_NAMES, SOURCES, type Source } from "@/lib/sync-log";
 
+export const metadata = { title: "היסטוריית עדכונים" };
+
 type Props = { searchParams: Promise<{ source?: string; person?: string }> };
 
 export default async function SyncsPage({ searchParams }: Props) {

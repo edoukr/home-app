@@ -10,6 +10,8 @@ import { ToastKeeper } from "./toast-keeper";
 import { LineParts } from "./line-parts";
 import { cardParts, deletedProjectName, loadProjectSummaries, type ProjectSummary } from "@/lib/projects";
 
+export const metadata = { title: "שירות · פרויקטים" };
+
 function Card({ s }: { s: ProjectSummary }) {
   const { project, progress } = s;
   const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);

@@ -7,6 +7,8 @@ import { posterUrl } from "@/lib/tmdb";
 import { requestAction } from "./actions";
 import { Refresh } from "./refresh";
 
+export const metadata = { title: "סרטים וסדרות" };
+
 type Poster = { path: string | null; base: string | null };
 
 function Cover({ path, base }: Poster) {

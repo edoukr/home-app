@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { parseAuthorizeRequest } from "@/lib/mcp-oauth";
 import { decideAction } from "./actions";
 
-export const metadata = { title: "חיבור Claude · בית" };
+export const metadata = { title: "חיבור Claude" };
 export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };

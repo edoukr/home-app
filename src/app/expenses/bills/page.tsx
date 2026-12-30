@@ -10,6 +10,8 @@ import { withFrom } from "@/lib/nav";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
 
+export const metadata = { title: "משרד · חשבונות" };
+
 export default async function BillsPage() {
   await connection();
   const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;

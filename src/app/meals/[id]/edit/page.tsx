@@ -7,6 +7,8 @@ import { getMeal } from "@/lib/meals";
 import { safeFrom } from "@/lib/nav";
 import { MealForm } from "../../meal-form";
 
+export const metadata = { title: "עריכת ארוחה" };
+
 export default async function EditMealPage(props: PageProps<"/meals/[id]/edit">) {
   await connection();
   const { id } = await props.params;

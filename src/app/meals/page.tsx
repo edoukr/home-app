@@ -8,6 +8,8 @@ import { loadMealList, UNDO_SECONDS, type MealRow } from "@/lib/meals";
 import { DeletedMealToast } from "./undo-toast";
 import { withFrom } from "@/lib/nav";
 
+export const metadata = { title: "מטבח · ארוחות" };
+
 function Row({ meal }: { meal: MealRow }) {
   return (
     <li>

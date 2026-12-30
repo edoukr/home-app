@@ -7,6 +7,8 @@ import { todayIso } from "@/lib/expenses";
 import { dayHeading } from "@/lib/sync-history";
 import { DeckList } from "./deck-list";
 
+export const metadata = { title: "החלטות" };
+
 export default async function DecisionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
   await requireAdmin();

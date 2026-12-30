@@ -7,6 +7,8 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { loadItemHistory } from "@/lib/settings-info";
 
+export const metadata = { title: "פריט" };
+
 export default async function ItemHistoryPage(props: PageProps<"/settings/items/[id]">) {
   const from = safeFrom((await props.searchParams).from);
   await connection();

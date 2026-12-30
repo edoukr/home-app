@@ -1,6 +1,8 @@
 import { BackLink } from "@/app/back-link";
 import { ApplianceForm, EMPTY_VALUES } from "../appliance-form";
 
+export const metadata = { title: "פריט חדש" };
+
 export default function NewAppliancePage() {
   return (
     <main>

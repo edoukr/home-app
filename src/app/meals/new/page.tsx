@@ -6,6 +6,8 @@ import { DEFAULT_GUESTS } from "@/lib/meals";
 import { safeFrom } from "@/lib/nav";
 import { MealForm } from "../meal-form";
 
+export const metadata = { title: "ארוחה חדשה" };
+
 export default async function NewMealPage(props: PageProps<"/meals/new">) {
   await connection();
   const from = safeFrom((await props.searchParams).from);

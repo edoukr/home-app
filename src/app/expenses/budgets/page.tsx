@@ -9,6 +9,8 @@ import { listRangeExpenses } from "@/lib/expense-trends";
 import { CATEGORIES, todayIso } from "@/lib/expenses";
 import { BudgetForm } from "./budget-form";
 
+export const metadata = { title: "משרד · תקציבים" };
+
 export default async function BudgetsPage(props: PageProps<"/expenses/budgets">) {
   await connection();
   const from = safeFrom((await props.searchParams).from);

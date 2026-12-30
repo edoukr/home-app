@@ -8,6 +8,8 @@ import { getDb } from "@/lib/db";
 import { todayIso } from "@/lib/expenses";
 import { listAppliances, rowOf, telHref } from "@/lib/house-book";
 
+export const metadata = { title: "שירות · ספר הבית" };
+
 export default async function HouseBookPage() {
   await connection();
   const today = todayIso(new Date());

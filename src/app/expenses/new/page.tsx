@@ -9,6 +9,8 @@ import { pastMonthDate } from "@/lib/expense-month";
 import { loadMyName, loadOtherUsers } from "@/lib/users";
 import { ExpenseForm } from "../expense-form";
 
+export const metadata = { title: "הוספת הוצאה" };
+
 export default async function NewExpensePage(props: PageProps<"/expenses/new">) {
   const query = await props.searchParams;
   const from = safeFrom(query.from);

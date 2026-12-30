@@ -16,6 +16,8 @@ import { loadSaved } from "./saved";
 import { TodayView } from "./today-view";
 import { WeekStrip } from "./week-strip";
 
+export const metadata = { title: "שירות · מטלות" };
+
 export default async function ChoresTodayPage(props: PageProps<"/chores">) {
   await connection();
   const db = getDb();

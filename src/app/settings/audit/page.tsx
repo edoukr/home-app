@@ -9,6 +9,8 @@ import { emptyHistory, loadHistory, SECTIONS, SECTION_NAMES } from "@/lib/audit"
 import { getDb } from "@/lib/db";
 import { withFrom } from "@/lib/nav";
 
+export const metadata = { title: "פעולות" };
+
 type Query = { tab?: string; section?: string; person?: string; source?: string; category?: string; store?: string; stage?: string; status?: string; q?: string; cursor?: string };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 

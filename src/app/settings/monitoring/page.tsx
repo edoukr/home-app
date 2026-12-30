@@ -22,6 +22,8 @@ import { failuresText, loadUsageView, runsText } from "@/lib/usage";
 import { SHEET_NAME } from "@/lib/usage-sheet";
 import { SheetButton } from "./sheet-button";
 
+export const metadata = { title: "ניטור · ניהול" };
+
 type Props = { searchParams: Promise<{ period?: string }> };
 
 export default async function MonitoringPage({ searchParams }: Props) {

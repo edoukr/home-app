@@ -16,6 +16,8 @@ import { riseupConfigured } from "@/lib/riseup";
 import { disconnectClaudeAction } from "./actions";
 import { ThemeForm } from "./theme-form";
 
+export const metadata = { title: "שלי" };
+
 /** "שלי": the signed-in person's own photo, name, connections and home buttons. */
 export default async function MePage() {
   await connection();

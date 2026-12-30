@@ -2,6 +2,8 @@ import { BackLink } from "@/app/back-link";
 import { safeFrom } from "@/lib/nav";
 import { ChoreForm } from "../chore-form";
 
+export const metadata = { title: "מטלה חדשה" };
+
 export default async function NewChorePage({ searchParams }: PageProps<"/chores/new">) {
   const from = safeFrom((await searchParams).from);
   return (

@@ -6,6 +6,8 @@ import { getDb } from "@/lib/db";
 import { withFrom } from "@/lib/nav";
 import { loadSettingsPage, type LearnedRow } from "@/lib/settings-info";
 
+export const metadata = { title: "מה האפליקציה למדה" };
+
 function Row({ row }: { row: LearnedRow }) {
   return (
     <li>

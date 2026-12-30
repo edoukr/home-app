@@ -10,6 +10,8 @@ import { loadSaved } from "../saved";
 import { AllList } from "./all-list";
 import { OrderDayRow } from "../order-day-row";
 
+export const metadata = { title: "שירות · כל המטלות" };
+
 export default async function AllChoresPage(props: PageProps<"/chores/all">) {
   await connection();
   const { chores, now } = await loadChores(getDb());
