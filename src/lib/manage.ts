@@ -63,7 +63,7 @@ export function attentionLine(c: ConnectionLine, me: string, now: Date): Line | 
     return {
       ...base,
       title: mine ? "המייל שלך" : `המייל של ${accountLabel(c.account)}`,
-      text: mine ? `מנותק ${since}` : `מנותק ${since} · רק ${accountLabel(c.account)} יכול לחבר`,
+      text: mine ? `מנותק ${since}` : `מנותק ${since} · החיבור מחדש אצל ${accountLabel(c.account)}`,
       href: mine ? CONNECTION_HREF.gmail : "",
     };
   }
