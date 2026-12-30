@@ -261,6 +261,12 @@ test("shopping: typing shows suggestions from the pantry, one tap adds", async (
     await addItem(page, { name: milk, store, want: "0" });
     await page.goto("/inventory/shopping");
     const box = page.getByRole("textbox", { name: "הוספה לרשימה" });
+    const before = await box.boundingBox();
+    await box.fill("חלבו");
+    const chipsBox = await page.getByRole("group", { name: "הצעות" }).boundingBox();
+    expect(chipsBox!.y).toBeGreaterThan(before!.y);
+    await box.fill("חל");
+    expect(Math.abs((await box.boundingBox())!.y - before!.y)).toBeLessThan(2);
     await box.fill("חלבו");
     await shot(page, "shopping-suggestions");
     await page.getByRole("button", { name: `להוסיף לרשימה: ${milk}` }).click();
