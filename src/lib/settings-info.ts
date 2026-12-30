@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/db";
-import { dateText, formatDate } from "@/lib/dates";
+import { dateText, daysBetween } from "@/lib/dates";
 import { todayIso } from "@/lib/expenses";
 import { listItems, listItemsWithLastUse, setLastUse, type Item } from "@/lib/inventory";
 import {
@@ -84,9 +84,18 @@ const timeFormat = new Intl.DateTimeFormat("he-IL", {
   timeZone: "Asia/Jerusalem",
 });
 
-/** "03/12/2026 · 08:05" in Asia/Jerusalem, 24h. */
-export function useTimeText(at: string): string {
-  return `${formatDate(todayIso(new Date(at)))} · ${timeFormat.format(new Date(at))}`;
+const SHORT_WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+
+/** "היום · 08:05", "אתמול · 09:10", "יום ד׳ · 18:30" (within the last week), else "03/12/2026 · 08:05". Asia/Jerusalem, 24h. */
+export function useTimeText(at: string, now: Date = new Date()): string {
+  const day = todayIso(new Date(at));
+  const today = todayIso(now);
+  const diff = daysBetween(day, today);
+  const when =
+    diff >= 2 && diff <= 6
+      ? `יום ${SHORT_WEEKDAYS[new Date(`${day}T12:00:00Z`).getUTCDay()]}`
+      : dateText(day, today);
+  return `${when} · ${timeFormat.format(new Date(at))}`;
 }
 
 export type ItemHistory = { name: string; uses: { id: string; text: string }[] };

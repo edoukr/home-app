@@ -56,8 +56,21 @@ describe("texts", () => {
     expect(usageLine("", 2)).toBe("2 שימושים");
   });
   it("useTimeText is Jerusalem time, 24h", () => {
-    expect(useTimeText("2026-12-04T08:05:00Z")).toBe("04/12/2026 · 10:05");
-    expect(useTimeText("2026-12-04T22:30:00Z")).toBe("05/12/2026 · 00:30");
+    expect(useTimeText("2026-12-04T08:05:00Z", new Date("2026-12-20T08:00:00Z"))).toBe("04/12/2026 · 10:05");
+    expect(useTimeText("2026-12-04T22:30:00Z", new Date("2026-12-20T08:00:00Z"))).toBe("05/12/2026 · 00:30");
+    expect(typeof useTimeText("2026-12-04T22:30:00Z")).toBe("string");
+  });
+  it.each([
+    ["2026-12-20T10:50:00Z", "היום · 12:50"],
+    ["2026-12-19T07:10:00Z", "אתמול · 09:10"],
+    ["2026-12-18T16:30:00Z", "יום ו׳ · 18:30"],
+    ["2026-12-16T16:30:00Z", "יום ד׳ · 18:30"],
+    ["2026-12-15T08:00:00Z", "יום ג׳ · 10:00"],
+    ["2026-12-14T08:00:00Z", "יום ב׳ · 10:00"],
+    ["2026-12-13T08:00:00Z", "13/12/2026 · 10:00"],
+    ["2026-12-19T22:30:00Z", "היום · 00:30"],
+  ])("useTimeText words %s", (at, text) => {
+    expect(useTimeText(at, new Date("2026-12-20T11:00:00Z"))).toBe(text);
   });
   it("versionText", () => {
     expect(versionText({ K_REVISION: "home-app-00042-abc" })).toBe("home-app-00042-abc");
