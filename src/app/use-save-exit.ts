@@ -32,6 +32,8 @@ export function useSaveExit(done: string | undefined, stale = false) {
         );
       }
     } else {
+      // This page is replaced, so it leaves the trail too: back must not return to a form that is gone.
+      sessionStorage.setItem(NAV_KEY, JSON.stringify(popPath(stack)));
       router.replace(done);
     }
   }, [done, stale, pathname, router]);

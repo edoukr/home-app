@@ -59,13 +59,18 @@ test("משרד: a tab lights up and its page shows at once; back leaves the room
 
 test("משרד: the budget tab leads back to the month", async ({ page }) => {
   await signIn(page);
-  await page.goto("/expenses");
+  await page.goto("/");
+  await page.getByRole("link", { name: /משרד/ }).first().click();
+  await expect(page).toHaveURL(/\/expenses$/);
   await page.getByRole("button", { name: "תקציב", exact: true }).click();
   await expect(page).toHaveURL(/\/expenses\/budgets\?from=%2Fexpenses$/);
   await expect(page.getByRole("heading", { name: "משרד", level: 1 })).toBeVisible();
   // Not saved here: budgets are shared by every spec. ביטול goes where save goes.
   await page.getByRole("link", { name: "ביטול" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+  // ביטול replaced the form: phone back leaves the room, it does not reopen the form.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("שירות: tabs switch pages in place and back goes home", async ({ page }) => {

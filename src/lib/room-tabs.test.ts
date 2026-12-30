@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ROOMS, tabAt, tabTarget } from "./room-tabs";
+import { ROOMS, leavesTabByReplace, tabAt, tabTarget } from "./room-tabs";
+
+describe("leavesTabByReplace", () => {
+  it("is true only between tab pages of the same room", () => {
+    expect(leavesTabByReplace("/expenses/budgets", "/expenses")).toBe(true);
+    expect(leavesTabByReplace("/expenses/budgets", "/")).toBe(false);
+    expect(leavesTabByReplace("/expenses/budgets", "/inventory")).toBe(false);
+    expect(leavesTabByReplace("/expenses/new", "/expenses")).toBe(false);
+  });
+});
 
 const rows = (room: keyof typeof ROOMS) => ROOMS[room].tabs.map((t) => [t.label, t.href]);
 

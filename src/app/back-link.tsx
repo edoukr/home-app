@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { markBack } from "@/app/usage-tracker";
+import { leavesTabByReplace } from "@/lib/room-tabs";
 import { backLabel, backTarget, parseStack, popPath, previousPath, pushPath } from "@/lib/nav";
 
 export const NAV_KEY = "nav-stack";
@@ -53,6 +54,14 @@ export function BackLink({
       className={className}
       onClick={(e) => {
         markBack();
+        const plain = !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0;
+        if (plain && !target.useHistory && !noHistory && leavesTabByReplace(pathname, target.href)) {
+          // Tabs replace each other: leaving a tab for its room must not add a history step.
+          e.preventDefault();
+          sessionStorage.setItem(NAV_KEY, JSON.stringify(popPath(pushPath(parseStack(sessionStorage.getItem(NAV_KEY)), pathname))));
+          router.replace(target.href);
+          return;
+        }
         if (!target.useHistory || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         // We are leaving this page: drop it from the stack now, so the next screen's label is right.
