@@ -26,6 +26,7 @@ async function deleteProject(page: Page, name: string) {
   await p.click();
   await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
   await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("deleted-toast")).toBeVisible();
 }
 
 async function newProject(page: Page, name: string) {

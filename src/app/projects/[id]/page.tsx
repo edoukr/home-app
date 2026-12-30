@@ -42,7 +42,8 @@ import { todayIso } from "@/lib/expenses";
 import { listProjectPhotos, photosForStage, photoStages, type ProjectPhoto } from "@/lib/project-photos";
 import { PhotoAdd } from "../photo-add";
 import { PhotoStrip } from "../photo-strip";
-import { deletePhotoAction, deleteProjectAction } from "../actions";
+import { deletePhotoAction } from "../actions";
+import { DeleteProject } from "../delete-project";
 import { ItemSection } from "../item-list";
 import { ConfirmDelete } from "../confirm-delete";
 import { CostAdd } from "../cost-add";
@@ -306,12 +307,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         />
       </details>
       <div className="danger-zone">
-        <ConfirmDelete
-          action={deleteProjectAction}
-          fields={{ id }}
-          label="מחיקת פרויקט"
-          question={`למחוק את הפרויקט ${project.name}, עם כל המשימות והרשימה?`}
-        />
+        <DeleteProject id={id} question={`למחוק את הפרויקט ${project.name}, עם כל המשימות והרשימה?`} />
       </div>
     </main>
     </UndoHost>

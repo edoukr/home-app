@@ -38,3 +38,20 @@ test("kitchen: back after deleting a meal skips the list shown twice", async ({ 
   await page.goBack();
   await expect(page).not.toHaveURL(/\/meals(\?|$)/);
 });
+
+test("projects: back after deleting a project skips the list shown twice", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "שירות", exact: true }).click();
+  await page.evaluate(() => (window as unknown as { next: { router: { push(p: string): void } } }).next.router.push("/projects"));
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.evaluate(() => (window as unknown as { next: { router: { push(p: string): void } } }).next.router.push("/projects/new"));
+  await page.getByLabel("שם הפרויקט").fill(`פרויקט ${uid()}`);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/projects\/(?!new)[^/?]+/);
+  await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page.getByTestId("deleted-toast")).toBeVisible();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/projects(\?|$)/);
+});

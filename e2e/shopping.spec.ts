@@ -54,6 +54,7 @@ async function cleanup(page: Page, f: { items: string[]; project?: string; store
       await p.click();
       await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
       await page.getByRole("button", { name: "כן, למחוק" }).click();
+      await expect(page.getByTestId("deleted-toast")).toBeVisible();
     }
   }
   await page.goto("/settings/stores");

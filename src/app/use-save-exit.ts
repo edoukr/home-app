@@ -22,14 +22,18 @@ export function useSaveExit(done: string | undefined, stale = false) {
       sessionStorage.setItem(NAV_KEY, JSON.stringify(popPath(stack)));
       router.back();
       if (stale) {
-        window.addEventListener(
-          "popstate",
-          () => {
-            router.replace(done);
-            router.refresh();
-          },
-          { once: true },
-        );
+        // No earlier entry (e.g. an undo replaced it): back does nothing, so go there ourselves.
+        // Back may land on an entry with this same URL (the page did not change) or do nothing:
+        // if we are not at `done` after a moment, replace.
+        window.setTimeout(() => {
+          window.removeEventListener("popstate", onPop);
+          if (window.location.pathname !== done.split("?")[0]) router.replace(done);
+        }, 600);
+        const onPop = () => {
+          router.replace(done);
+          router.refresh();
+        };
+        window.addEventListener("popstate", onPop, { once: true });
       }
     } else {
       router.replace(done);
