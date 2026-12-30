@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
-import { notFound } from "next/navigation";
 import Link from "next/link";
+import { RefreshOnMount } from "../../refresh-on-mount";
 import { safeFrom, withFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -13,7 +13,17 @@ export default async function ItemHistoryPage(props: PageProps<"/settings/items/
   await requireAdmin();
   const { id } = await props.params;
   const history = await loadItemHistory(getDb(), id);
-  if (!history) notFound();
+  if (!history) {
+    // Deleted from the pantry meanwhile: say so and keep the person in ניהול.
+    return (
+      <main>
+        <BackLink href="/settings/learned" from={from} />
+        <header className="room-header" data-paint="sky"><h1>הפריט נמחק</h1></header>
+        <RefreshOnMount />
+        <p className="todo-empty" data-testid="item-gone"><Link href="/settings/learned">למה שהאפליקציה למדה</Link></p>
+      </main>
+    );
+  }
   return (
     <main>
       <BackLink href="/settings/learned" from={from} />

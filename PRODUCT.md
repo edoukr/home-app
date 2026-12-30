@@ -139,6 +139,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   with "להוסיף בכל זאת" (adds it with the category and payer picked). On an approved row: "<name> כבר נוסף (<category>)",
   linked to the expense. "התעלם" on a decided row says the same, with no button.
 
+- **A tap on a store or item the other phone deleted stays in ניהול** (bug #1739, 2026-12-30, like #941 and #1449): `/settings/stores/<id>` and `/settings/items/<id>` of a deleted row show the ניהול band "מקום הקנייה נמחק" / "הפריט נמחק" with the back link and a link to the list, never the bare "הדף לא נמצא".
+
 - **No gendered verb about a named person** (bug #1728, 2026-12-30, like #1000): the disconnected-Gmail line in ניהול reads "מנותק מאז 07:15 · החיבור מחדש אצל דפנה", never "רק דפנה יכול לחבר".
 
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes

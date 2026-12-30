@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/app/settings/require-admin";
 import { BackLink } from "@/app/back-link";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { RefreshOnMount } from "../../refresh-on-mount";
 import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -17,7 +18,17 @@ export default async function EditStorePage(props: PageProps<"/settings/stores/[
   const id = (await props.params).id;
   const stores = await listStores(getDb());
   const store = stores.find((s) => s.id === id);
-  if (!store) notFound();
+  if (!store) {
+    // Deleted on the other phone: say so and keep the person in ניהול.
+    return (
+      <main>
+        <BackLink href="/settings/stores" from={from} />
+        <header className="room-header" data-paint="sky"><h1>מקום הקנייה נמחק</h1></header>
+        <RefreshOnMount />
+        <p className="todo-empty" data-testid="store-gone"><Link href="/settings/stores">למקומות קנייה</Link></p>
+      </main>
+    );
+  }
   // Owners of the categories, except this store itself.
   const owners = categoryDefaults(stores.filter((s) => s.id !== store.id));
   return (
