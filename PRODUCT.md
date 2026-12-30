@@ -139,6 +139,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
   with "להוסיף בכל זאת" (adds it with the category and payer picked). On an approved row: "<name> כבר נוסף (<category>)",
   linked to the expense. "התעלם" on a decided row says the same, with no button.
 
+- **A room tile line never starts with "·"** (bug #1730, 2026-12-30): the dot ends the previous word ("הוצאות ·"), so a wrapped line at 320px starts with a word.
+
 - **No gendered verb about a named person** (bug #1728, 2026-12-30, like #1000): the disconnected-Gmail line in ניהול reads "מנותק מאז 07:15 · החיבור מחדש אצל דפנה", never "רק דפנה יכול לחבר".
 
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes

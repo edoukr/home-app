@@ -24,11 +24,11 @@ export function FloorPlan({
           <>
             <span className="room-title">{s.title}</span>
             <span className="room-holds">
-              {/* The "·" leads the next word, so a wrapped line never ends with it. */}
-              {s.holds.split(" · ").map((part, i) => (
+              {/* The "·" ends the previous word, so a wrapped line never starts with it (#1730). */}
+              {s.holds.split(" · ").map((part, i, all) => (
                 // The space sits outside the nowrap span: it is the only place a line can break.
                 <Fragment key={part}>
-                  <span className="room-hold">{i > 0 ? `· ${part}` : part}</span>{" "}
+                  <span className="room-hold">{i < all.length - 1 ? `${part} ·` : part}</span>{" "}
                 </Fragment>
               ))}
             </span>

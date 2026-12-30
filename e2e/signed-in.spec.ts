@@ -8,24 +8,24 @@ test("signed-in user sees the floor plan", async ({ page }) => {
   await expect(page.locator(".plan").getByRole("link", { name: /משרד/ })).toBeVisible();
 });
 
-test("floor plan at 320px: no line of a room card ends with the dot", async ({ page }) => {
+test("floor plan at 320px: no line of a room card starts with the dot", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
-  const ends = await page.locator(".room-holds").evaluateAll((els) =>
+  const starts = await page.locator(".room-holds").evaluateAll((els) =>
     els.flatMap((el) => {
       const words = [...el.querySelectorAll(".room-hold")] as HTMLElement[];
-      // A word whose next word starts on a lower line ends a line: it must not end with a dot.
+      // A word that starts a lower line than the word before it starts a line: it must not start with a dot.
       return words.flatMap((w, i) => {
-        const next = words[i + 1];
-        const wrapped = next && next.getBoundingClientRect().top > w.getBoundingClientRect().top + 2;
-        return wrapped && (w.textContent ?? "").trim().endsWith("·") ? [w.textContent] : [];
+        const prev = words[i - 1];
+        const wrapped = prev && w.getBoundingClientRect().top > prev.getBoundingClientRect().top + 2;
+        return wrapped && (w.textContent ?? "").trim().startsWith("·") ? [w.textContent] : [];
       });
     }),
   );
-  expect(ends).toEqual([]);
-  // The dot leads the next word, so a wrapped line starts with it instead.
-  await expect(page.locator(".room-holds .room-hold").nth(1)).toHaveText(/^· /);
+  expect(starts).toEqual([]);
+  // The dot ends the previous word instead (#1730).
+  await expect(page.locator(".room-holds .room-hold").first()).toHaveText(/ ·$/);
 });
 
 test("floor plan: 4 rooms named like rooms, each with its door", async ({ page }) => {
