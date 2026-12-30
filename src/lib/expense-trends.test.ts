@@ -152,6 +152,23 @@ describe("buildTrendsView", () => {
     expect(v.versus).toEqual({ text: "50% יותר מהתקופה הקודמת", up: true });
   });
 
+  it("ignores one old expense: no comparison, average from steady months", () => {
+    const six = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
+    const now = [exp("2026-11-05", 158000), exp("2026-12-05", 680000)];
+    const old = [exp("2026-02-10", 12777)];
+    const v = buildTrendsView("6", six, now, old, "2026-12-19", undefined);
+    expect(v.versus).toBeUndefined();
+    expect(v.insight).toBeUndefined();
+    expect(v.average).toBe("₪1,580");
+  });
+
+  it("hides the comparison when the previous period has spending in under half its months", () => {
+    const now = [exp("2026-01-05", 10000), exp("2026-02-05", 10000), exp("2026-03-05", 10000), exp("2026-04-05", 10000)];
+    const before = [exp("2025-09-05", 500)];
+    const v = buildTrendsView("6", ["2026-01", "2026-02", "2026-03", "2026-04"], now, before, "2026-04-20", undefined);
+    expect(v.versus).toBeUndefined();
+  });
+
   it("handles a period with no running month and no spending", () => {
     const v = buildTrendsView("3", months, [], [], "2026-09-03", undefined);
     expect(v.average).toBe("₪0");
