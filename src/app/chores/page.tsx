@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { clock, dayOf, idleText, parseDay, rowOf } from "@/lib/chores";
-import { pauseText } from "@/lib/chore-pause";
+import { isPaused, pauseText } from "@/lib/chore-pause";
 import { getDb } from "@/lib/db";
 import { loadServiceDay } from "@/lib/meal-tasks";
 import { loadOrder } from "@/lib/order-day";
@@ -40,7 +40,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
         )}
       </div>
       <WeekStrip data={data} today={today} />
-      {pause && (
+      {pause && (day === today || isPaused(pause, day)) && (
         <p className="pause-banner" data-testid="pause-banner">
           <span>{pauseText(pause, today)}</span>
           <Link href="/chores/pause" prefetch={false} className="text-button">
@@ -65,7 +65,7 @@ export default async function ChoresTodayPage(props: PageProps<"/chores">) {
       )}
       {live?.today.empty && <BottomAction href={withFrom("/chores/new", "/chores")}>+ מטלה</BottomAction>}
       {data.kind === "past" &&<PastView key={day} day={day} logs={data.logs} choices={data.choices} />}
-      {data.kind === "future" && <FutureView expected={data.expected} shabbat={data.shabbat} />}
+      {data.kind === "future" && <FutureView expected={data.expected} shabbat={data.shabbat} paused={isPaused(pause, day)} />}
       <SavedNotice saved={saved} />
     </main>
   );

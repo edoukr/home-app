@@ -86,7 +86,7 @@ export function PastView({ day, logs, choices }: { day: string; logs: DayLogRow[
 }
 
 /** Future day: what is expected if nothing else is done. No done buttons. */
-export function FutureView({ expected, shabbat }: { expected: { id: string; name: string; sub: string }[]; shabbat: boolean }) {
+export function FutureView({ expected, shabbat, paused = false }: { expected: { id: string; name: string; sub: string }[]; shabbat: boolean; paused?: boolean }) {
   return (
     <section aria-label="צפוי" data-testid="day-expected">
       {expected.length > 0 && <h2 className="section-title">צפוי</h2>}
@@ -100,7 +100,7 @@ export function FutureView({ expected, shabbat }: { expected: { id: string; name
           ))}
         </ul>
       )}
-      {expected.length === 0 && <p className="day-empty">{shabbat ? "שבת." : "אין משהו צפוי ליום הזה."}</p>}
+      {expected.length === 0 && !paused && <p className="day-empty">{shabbat ? "שבת." : "אין משהו צפוי ליום הזה."}</p>}
     </section>
   );
 }
