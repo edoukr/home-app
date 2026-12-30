@@ -81,10 +81,6 @@ async function AllExpenses({ query }: { query: Query }) {
       <form method="get" className="audit-filters" data-testid="all-filters">
         <input type="hidden" name="tab" value="all" />
         <input type="search" name="q" defaultValue={view.filter.q} placeholder="חיפוש: הערה, קטגוריה, סכום" aria-label="חיפוש" />
-        <select name="person" defaultValue={view.filter.person} aria-label="מי שילם">
-          <option value="">כולם</option>
-          {view.people.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
         <select name="source" defaultValue={view.filter.source} aria-label="מקור">
           <option value="">כל המקורות</option>
           {view.sources.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -106,7 +102,7 @@ async function AllExpenses({ query }: { query: Query }) {
             <li key={r.id}>
               <Link href={withFrom(`/expenses/${r.id}`, back)} className="sync-row" data-testid="all-row">
                 <span>{r.date}</span> <strong>{r.title}</strong> <span>{r.amount}</span>
-                <small>{r.category} · {r.who} · {r.source}</small>
+                <small>{r.category} · {r.source}</small>
               </Link>
             </li>
           ))}
