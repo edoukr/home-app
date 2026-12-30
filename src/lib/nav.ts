@@ -60,6 +60,7 @@ const LABELS: Record<string, string> = {
   "/settings/monitoring": "ניטור",
   "/settings/riseup": "רייזאפ",
   "/expenses/trends": "מגמות",
+  "/expenses/bills": "חשבונות",
   "/settings/gmail": "מייל",
   "/settings/notifications": "התראות",
   "/inventory": "מטבח",
