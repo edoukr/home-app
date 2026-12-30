@@ -946,3 +946,19 @@ test("a tick on an item the other phone just deleted says so and can add it to t
   await page.goto("/inventory/shopping");
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 });
+
+test("a long item name stops at 2 lines and keeps the chip and ⋯ at 320px (#1725)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  const name = `${uid()} שמן זית כתית מעולה מהדורה מיוחדת בבקבוק זכוכית כהה`;
+  await addItem(page, { name, place: "מזווה", amount: "5" });
+  const r = row(page, name);
+  await expect(r).toBeVisible();
+  const link = await r.getByRole("link", { name, exact: true }).boundingBox();
+  const more = await r.getByRole("button", { name: `פעולות: ${name}` }).boundingBox();
+  const c = await chip(page, name).boundingBox();
+  expect(link!.height).toBeLessThanOrEqual(2 * 26 + 2);
+  expect(more!.width).toBeGreaterThanOrEqual(44);
+  expect(c!.width).toBeGreaterThanOrEqual(44);
+  expect((await r.boundingBox())!.height).toBeLessThan(100);
+});

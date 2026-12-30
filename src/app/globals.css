@@ -644,8 +644,10 @@ span.month-step { border-color: transparent; }
   border-bottom: 1.5px solid var(--ink-soft);
 }
 .inv-name { flex: 1; min-inline-size: 40%; display: flex; align-items: center; min-height: 44px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
-.inv-info { flex: 1; min-inline-size: 40%; display: flex; flex-direction: column; justify-content: center; }
-.inv-info .inv-name { flex: none; min-height: 28px; }
+.inv-info { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; justify-content: center; }
+.inv-info .inv-name { flex: none; min-height: 28px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; align-content: center; }
+/* The amount chip keeps its size; the name takes the rest and stops at 2 lines (#1725). */
+.inv-row > .inv-chip { flex: none; }
 .inv-sub { color: var(--ink-soft); font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inv-rate { color: var(--ink-soft); margin: 16px 0 0; }
 .inv-amount { display: flex; align-items: center; gap: 8px; }
