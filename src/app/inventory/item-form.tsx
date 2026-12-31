@@ -34,6 +34,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
   const { e, onChange: clearOnChange, edited } = useFieldErrors(state, state.errors);
   const [category, setCategory] = useState(v.category || "אחר");
   const [catOpen, setCatOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   // Adding: follow the name until the user picks a category by hand.
   const [picked, setPicked] = useState(!!id);
   const [storeId, setStoreId] = useState(v.storeId);
@@ -60,6 +61,9 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
     startTransition(() => action(data));
   };
   const moreErrors = (["unit", "counted", "amount", "want", "min", "storeId", "price", "note"] as const).some((k) => e[k]);
+  // An error opens a section; fixing the field must not fold it again (#1750).
+  if (moreErrors && !moreOpen) setMoreOpen(true);
+  if (e.category && !catOpen) setCatOpen(true);
 
   return (
     <form onSubmit={submit} onChange={clearOnChange} noValidate className="expense-form">
@@ -90,7 +94,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
 
       {/* One row, not a wall of chips: "קטגוריה: X" opens the list. The radios stay in the form when it is closed. */}
       <div className="field" role="group" aria-label="קטגוריה">
-        <details className="more cat-row" open={catOpen || !!e.category} onToggle={(ev) => setCatOpen(ev.currentTarget.open)}>
+        <details className="more cat-row" open={catOpen} onToggle={(ev) => setCatOpen(ev.currentTarget.open)}>
           <summary>קטגוריה: {category}</summary>
           <div className="chips">
             {categories.map((c) => (
@@ -128,7 +132,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
         {e.place && <small className="field-error" role="alert">{e.place}</small>}
       </fieldset>
 
-      <details className="more" open={!!id || moreErrors}>
+      <details className="more" open={!!id || moreOpen} onToggle={(ev) => setMoreOpen(ev.currentTarget.open)}>
         <summary>עוד פרטים</summary>
 
       <fieldset className="field">
