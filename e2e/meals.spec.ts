@@ -111,7 +111,7 @@ test("meals say 'tomorrow', the form shows the weekday, and home shows the next 
 
   await page.getByLabel("שם הארוחה").fill("ארוחת ערב");
   await page.getByLabel("תאריך", { exact: true }).fill(`${d}/${m}/${y}`);
-  await expect(page.getByTestId("date-weekday")).toHaveText(/^יום /);
+  await expect(page.getByTestId("date-weekday")).toHaveText("מחר");
   await page.getByLabel("שעה").fill("20:00");
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page.getByRole("heading", { name: "ארוחת ערב" })).toBeVisible();

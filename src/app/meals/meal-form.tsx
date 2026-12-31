@@ -19,12 +19,15 @@ export function MealForm({
   id,
   from,
   cancelHref,
+  today,
   dishes = [],
 }: {
   initial: MealValues;
   id?: string;
   from?: string | null;
   cancelHref: string;
+  /** Today (YYYY-MM-DD, Asia/Jerusalem), for the day hint under the date. */
+  today: string;
   /** The dishes of the meal (edit only): lines with an amount can be scaled to the new guests. */
   dishes?: { name: string; ingredients: string[] }[];
 }) {
@@ -78,7 +81,7 @@ export function MealForm({
             }}
           />
         </div>
-        {weekdayHint(date) && <small className="field-hint" data-testid="date-weekday">{weekdayHint(date)}</small>}
+        {weekdayHint(date, today) && <small className="field-hint" data-testid="date-weekday">{weekdayHint(date, today)}</small>}
         {e.date && <small className="field-error" role="alert">{e.date}</small>}
       </div>
 

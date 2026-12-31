@@ -57,6 +57,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - **The chore pause banner follows the same day rule** (bug #1700, 2026-12-29): "הפסקה עד יום ה׳" for a day later this week,
   "הפסקה מ־יום א׳ 03/01/2027 עד יום ד׳ 06/01/2027" for days outside it (the year shows when it is not this year).
 - **The pause banner never breaks a day from its date** (bug #1716, 2026-12-29): "יום ד׳ 06/01/2027" and the "עד" / "מ־" before it are joined with no-break spaces, so a line never ends on "עד יום ד׳".
+- **Meal days follow the same day rule** (bug #1771, 2026-12-31): the meals list, the meal band, the home line and the day hint under
+  the date field all say "היום" / "מחר" / "יום ש׳" (later this week) / "יום א׳ 03/01/2027" (next week), never the long "יום חמישי".
 - **A chore row shows how often, not minutes** (bug #1701, 2026-12-29, "less text"): no form sets minutes, so the row never shows "20 דק׳".
 - **Less text applies to ניהול pages too** (#1003, 2026-12-18): title only in the band, no second line, no hint lines
   under fields, no "(לא חובה)" on the store form. Only text needed to act stays (e.g. Google's "unverified app" note).

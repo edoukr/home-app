@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
 import { formatDate } from "@/lib/dates";
+import { todayIso } from "@/lib/expenses";
 import { getMeal } from "@/lib/meals";
 import { safeFrom } from "@/lib/nav";
 import { MealForm } from "../../meal-form";
@@ -26,6 +27,7 @@ export default async function EditMealPage(props: PageProps<"/meals/[id]/edit">)
         from={from}
         initial={{ name: meal.name, date: formatDate(meal.date), time: meal.time, guests: String(meal.guests) }}
         dishes={meal.dishes.map((d) => ({ name: d.name, ingredients: d.ingredients }))}
+        today={todayIso(new Date())}
         cancelHref={from ?? `/meals/${id}`}
       />
     </main>
