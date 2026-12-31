@@ -157,6 +157,8 @@ describe("texts", () => {
     expect(guestsText(8)).toBe("8 אנשים");
     expect(mealLine({ date: "2026-12-11", time: "20:00", guests: 8 }, "2026-12-04")).toBe("יום ו׳ 11/12 · 20:00 · 8 אנשים");
     expect(mealLine({ date: "2026-12-30", time: "20:00", guests: 8 }, "2026-12-21")).toBe("יום ד׳ 30/12 · 20:00 · 8 אנשים");
+    expect(mealLine({ date: "2027-01-02", time: "11:00", guests: 4 }, "2026-12-31")).toBe("יום ש׳ · 11:00 · 4 אנשים");
+    expect(mealLine({ date: "2027-01-03", time: "11:00", guests: 4 }, "2026-12-31")).toBe("יום א׳ 03/01/2027 · 11:00 · 4 אנשים");
     expect(mealLine({ date: "2026-12-04", time: "20:00", guests: 1 }, "2026-12-04")).toBe("היום · 20:00 · אדם אחד");
     expect(addToListText(3)).toBe("הוספה לרשימה (3)");
     expect(onListLinkText(3)).toBe("ברשימה (3)");

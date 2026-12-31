@@ -70,10 +70,10 @@ export function dayWhenInWeek(date: string, today: string): string {
   return diff >= 2 && diff <= 6 - weekday ? shortWeekday(date) : dayWhen(date, today);
 }
 
-/** "יום שישי" for text typed as 11/12/2026 (or 11.12.26, 11122026). "" when it is not a real date. */
-export function weekdayHint(text: string): string {
+/** The day of text typed as 11/12/2026 (or 11.12.26, 11122026), in the words of the lists ("היום", "יום ש׳"). "" when it is not a real date. */
+export function weekdayHint(text: string, today: string): string {
   const iso = parseTypedDate(text);
-  return iso ? `יום ${weekdayName(iso)}` : "";
+  return iso ? dayWhenInWeek(iso, today) : "";
 }
 
 /**

@@ -37,7 +37,7 @@ describe("typedDateParts", () => {
     expect(typedDateParts("hello")).toBeNull();
   });
   it("weekdayHint works for digits alone", () => {
-    expect(weekdayHint("11122026")).toBe("יום שישי");
+    expect(weekdayHint("11122026", "2026-12-04")).toBe("יום ו׳ 11/12");
   });
 });
 
@@ -98,14 +98,23 @@ describe("dayWhen", () => {
 });
 
 describe("weekdayHint", () => {
-  it("gives the weekday of typed dates", () => {
-    expect(weekdayHint("11/12/2026")).toBe("יום שישי");
-    expect(weekdayHint(" 12.12.26 ")).toBe("יום שבת");
+  // Thursday 31/12/2026: the week runs to Saturday 02/01/2027.
+  it.each([
+    ["31/12/2026", "היום"],
+    ["01/01/2027", "מחר"],
+    ["30.12.26", "אתמול"],
+    ["02/01/2027", "יום ש׳"],
+    [" 2.1.27 ", "יום ש׳"],
+    ["03/01/2027", "יום א׳ 03/01/2027"],
+    ["03012027", "יום א׳ 03/01/2027"],
+    ["06-01-2027", "יום ד׳ 06/01/2027"],
+  ])("says %s as %s, like the lists", (typed, text) => {
+    expect(weekdayHint(typed, "2026-12-31")).toBe(text);
   });
   it("is empty for text that is not a real date", () => {
-    expect(weekdayHint("")).toBe("");
-    expect(weekdayHint("11/12")).toBe("");
-    expect(weekdayHint("31/02/2026")).toBe("");
+    expect(weekdayHint("", "2026-12-04")).toBe("");
+    expect(weekdayHint("11/12", "2026-12-04")).toBe("");
+    expect(weekdayHint("31/02/2026", "2026-12-04")).toBe("");
   });
 });
 

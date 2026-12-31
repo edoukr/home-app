@@ -19,6 +19,7 @@ export default async function NewMealPage(props: PageProps<"/meals/new">) {
       </header>
       <MealForm
         initial={{ name: "", date: formatDate(todayIso(new Date())), time: "20:00", guests: String(DEFAULT_GUESTS) }}
+        today={todayIso(new Date())}
         cancelHref={from ?? "/meals"}
       />
     </main>

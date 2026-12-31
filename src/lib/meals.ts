@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/lib/db";
-import { dayWhen, formatDate, parseTypedDate, shiftDay, typedDateParts } from "@/lib/dates";
+import { dayWhenInWeek, formatDate, parseTypedDate, shiftDay, typedDateParts } from "@/lib/dates";
 import { formatShekel } from "@/lib/expense-month";
 import { todayIso } from "@/lib/expenses";
 import { chipLow, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, type Item } from "@/lib/inventory";
@@ -133,7 +133,7 @@ export function guestsText(n: number): string {
 
 /** The line of a meal (band and rows): "מחר · 20:00 · 8 אנשים", "יום ו׳ 11/12 · 20:00 · 8 אנשים". */
 export function mealLine(meal: Pick<Meal, "date" | "time" | "guests">, today: string): string {
-  return `${dayWhen(meal.date, today)} · ${meal.time} · ${guestsText(meal.guests)}`;
+  return `${dayWhenInWeek(meal.date, today)} · ${meal.time} · ${guestsText(meal.guests)}`;
 }
 
 /** How far ahead the home tile looks for a meal. */
@@ -145,7 +145,7 @@ export async function loadHomeMeal(db: Db, now: Date = new Date()): Promise<{ te
   const today = todayIso(now);
   const next = splitMeals(meals, now).upcoming.find((m) => m.date <= shiftDay(today, HOME_MEAL_DAYS));
   if (!next) return undefined;
-  return { text: `${next.name} · ${dayWhen(next.date, today)} · ${chipText(next, pantryFor(next, meals, items, now)).text}`, href: `/meals/${next.id}` };
+  return { text: `${next.name} · ${dayWhenInWeek(next.date, today)} · ${chipText(next, pantryFor(next, meals, items, now)).text}`, href: `/meals/${next.id}` };
 }
 
 /** Ingredients typed one per line or comma separated. Empty lines and repeats are dropped. */
