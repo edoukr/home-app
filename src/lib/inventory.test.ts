@@ -681,6 +681,12 @@ describe("new item fields", () => {
     expect(missingText(item("1", { needNow: true, unit: "גרם" }))).toBe("לקנות\u00a0100\u00a0גרם");
     expect(buyAmount({ amount: 1, want: 4, unit: "יח׳" })).toBe(3);
     expect(buyAmount({ amount: 9, want: 4, unit: "יח׳" })).toBe(1);
+    expect(buyAmount({ amount: 3.5, want: 4, unit: "יח׳" })).toBe(1);
+    // By weight or volume: exactly what is missing (#1769).
+    expect(buyAmount({ amount: 0.3, want: 1, unit: "ק״ג" })).toBe(0.7);
+    expect(buyAmount({ amount: 0.25, want: 1, unit: "ליטר" })).toBe(0.75);
+    expect(buyAmount({ amount: 450, want: 500, unit: "גרם" })).toBe(50);
+    expect(buyAmount({ amount: 1, want: 1, unit: "ק״ג" })).toBe(1);
     expect(chipText(item("1", { amount: 6, min: 1, want: 2 }))).toBe("6 יח׳ · צריך 1 יח׳");
     expect(chipText(item("1", { amount: 0, min: 1, want: 2 }))).toBe("0 יח׳ · צריך 1 יח׳");
     expect(chipText(item("1", { amount: 250, min: 100, want: 500, unit: "גרם" }))).toBe("250 גרם · צריך 100 גרם");

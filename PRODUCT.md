@@ -145,6 +145,9 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 
 - **No gendered verb about a named person** (bug #1728, 2026-12-30, like #1000): the disconnected-Gmail line in ניהול reads "מנותק מאז 07:15 · החיבור מחדש אצל דפנה", never "רק דפנה יכול לחבר".
 
+- **Buy amount is what is missing** (bug #1769, 2026-12-31, "משלימים עד" promises it): the list line and "קניתי" show want minus have
+  ("גבינה צהובה 0.7 ק״ג"), never rounded up to a whole ק״ג or ליטר. Only יח׳ rounds up to 1; one step stays when nothing is missing.
+
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes
   are empty and show the average in grey; only "מלאו לפי הממוצע" or typing puts a number in, and only filled boxes are saved.
 

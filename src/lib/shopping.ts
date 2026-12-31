@@ -3,13 +3,13 @@ import type { Db } from "@/lib/db";
 import { compareNames } from "@/lib/name-order";
 import type { Meal } from "@/lib/meals";
 import { addExpense, deleteExpense, ERRORS as EXPENSE_ERRORS, getExpense, isTooBigAmount, parseAmountToAgorot, type Expense } from "@/lib/expenses";
-import { addItem, addToList, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, toBuy, type Item, type StockState } from "@/lib/inventory";
+import { addItem, addToList, buyAmount, CATEGORIES, COLLECTION as INVENTORY, DEFAULT_CATEGORY, listItems, MAX_NAME_LENGTH, needsBuying, STATE_LABELS, type Item, type StockState } from "@/lib/inventory";
 import { suggestPlace } from "@/lib/inventory-add";
 import { guessCategory } from "@/lib/inventory-category";
 import { DONE_STATUS, ITEMS as PROJECT_ITEMS, listOpenBuyItems, listProjects, type ProjectItem } from "@/lib/projects";
 import { categoryStore, effectiveStore, listStores, projectItemStore, sortStores, type Store } from "@/lib/stores";
 import { buyLabel, convertQty, sumQty } from "@/lib/meal-amounts";
-import { DEFAULT_UNIT, formatAmount, formatQuantity, stepFor, type Unit } from "@/lib/units";
+import { DEFAULT_UNIT, formatAmount, formatQuantity, type Unit } from "@/lib/units";
 
 export const NO_STORE_TITLE = "בלי חנות";
 export const GROCERIES = "מכולת";
@@ -58,7 +58,7 @@ export type Section = { storeId: string; title: string; groups: Group[] };
 /** How many to buy: "×2", "2 ק״ג". Empty for a single counted item ("×1" is not shown) and for items we do not count. */
 export function qtyText(item: Item): string {
   if (!item.counted) return "";
-  const n = Math.max(stepFor(item.unit), toBuy(item));
+  const n = buyAmount(item);
   if (item.unit !== DEFAULT_UNIT) return formatAmount(n, item.unit);
   return n === 1 ? "" : `×${formatQuantity(n)}`;
 }
@@ -97,7 +97,7 @@ export function pantryLineQty(item: Item, need: { qty: number; unit: Unit } | un
   const own = qtyText(item);
   if (!need) return own;
   if (!item.counted) return buyLabel(need.qty, need.unit);
-  const have = convertQty(Math.max(stepFor(item.unit), toBuy(item)), item.unit, need.unit);
+  const have = convertQty(buyAmount(item),item.unit, need.unit);
   // Units that do not match: keep the pantry's own amount.
   return have !== null && need.qty > have ? buyLabel(need.qty, need.unit) : own;
 }
