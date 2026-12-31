@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { RefreshOnMount } from "@/app/settings/refresh-on-mount";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
@@ -86,7 +86,17 @@ export default async function MealPage(props: PageProps<"/meals/[id]">) {
   const { id } = await props.params;
   const from = safeFrom((await props.searchParams).from);
   const page = await loadMealPage(getDb(), id);
-  if (!page) notFound();
+  if (!page) {
+    // Deleted on the other phone: say so and keep the person in the kitchen.
+    return (
+      <main>
+        <BackLink href="/meals" from={from} />
+        <header className="room-header" data-paint="sage"><h1>הארוחה נמחקה</h1></header>
+        <RefreshOnMount />
+        <p className="todo-empty" data-testid="meal-gone"><Link href="/meals">לארוחות</Link></p>
+      </main>
+    );
+  }
   const { meal, rows, onList, pending, copyFrom } = page;
   const here = `/meals/${id}`;
   const over = isOver(meal, new Date());
