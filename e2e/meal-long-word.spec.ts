@@ -19,7 +19,11 @@ test("a long unbroken ingredient does not make the meal page scroll sideways", a
 
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
-  await expect(page.getByRole("button", { name: /הסרת המנה/ })).toBeInViewport();
+  // The page may be scrolled past the dish list (the add form stays open below it). Scroll to the
+  // button first, so this checks the sideways position: the long word must not push it off screen.
+  const remove = page.getByRole("button", { name: /הסרת המנה/ });
+  await remove.scrollIntoViewIfNeeded();
+  await expect(remove).toBeInViewport({ ratio: 1 });
 
   await page.goto("/inventory/shopping");
   expect(await overflow()).toBeLessThanOrEqual(0);
