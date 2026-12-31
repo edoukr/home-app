@@ -21,6 +21,7 @@ import {
 import { daysLeft, daysLeftText, loadRates } from "@/lib/inventory-usage";
 import { groupByStore, listStores } from "@/lib/stores";
 import { formatAmountWithUnit, formatQuantity, stepFor } from "@/lib/units";
+import { StarterNote } from "./starter-note";
 import { STARTER_TITLE } from "@/lib/starter-pantry";
 import { RoomTabs } from "@/app/room-tabs";
 import { RoomBand } from "@/app/room-band";
@@ -113,7 +114,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       {query.bought && query.done && <DeleteToast key={query.bought} kind="bought" undoId={query.bought} text={query.done.slice(0, 80)} />}
 
       {query.starter && (
-        <p className="field-hint" role="status" data-testid="starter-done">{query.starter.slice(0, 80)}</p>
+        <StarterNote text={query.starter.slice(0, 80)} />
       )}
 
       {items.length === 0 ? (
