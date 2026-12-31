@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { STATE_LABELS, STOCK_STATES, type StockState } from "@/lib/inventory";
 import { rowAction } from "./actions";
+import { attempt } from "@/lib/save-failed";
 import { useGone } from "./gone-toast";
+import { useSaveFailed } from "./save-failed-toast";
 
 export type CountRow = {
   id: string;
@@ -25,7 +27,9 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [error, setError] = useState("");
   const [goneToast, onResult] = useGone(row.name);
+  const [failToast, fail] = useSaveFailed();
   const [, startTransition] = useTransition();
+  const retry = useRef<() => void>(() => {});
   const save = useCallback(() => {
     clearTimeout(timer.current);
     const value = typed.current.trim();
@@ -33,12 +37,21 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
     const before = saved.current;
     saved.current = value;
     startTransition(async () => {
-      const result = await rowAction(row.id, { kind: "amount", value });
+      const sent = await attempt(() => rowAction(row.id, { kind: "amount", value }));
+      if (!sent.ok) {
+        if (saved.current === value) saved.current = before;
+        fail(row.name, () => retry.current());
+        return;
+      }
+      const result = sent.value;
       setError(result.error ?? "");
       onResult(result);
       if (result.error && saved.current === value) saved.current = before;
     });
-  }, [row.id, onResult]);
+  }, [row.id, row.name, onResult, fail]);
+  useEffect(() => {
+    retry.current = save;
+  }, [save]);
   // A phone back gesture, app switch or lock skips blur: save what was typed on those too.
   useEffect(() => {
     const run = save;
@@ -79,6 +92,7 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
       </label>
       {error && <small className="field-error" role="alert">{error}</small>}
       {goneToast}
+      {failToast}
     </span>
   );
 }
@@ -87,7 +101,20 @@ function AmountInput({ row, onNext }: { row: CountRow; onNext: (el: HTMLInputEle
 function StateButtons({ row }: { row: CountRow }) {
   const [state, setState] = useState(row.state);
   const [goneToast, onResult] = useGone(row.name);
+  const [failToast, fail] = useSaveFailed();
   const [, startTransition] = useTransition();
+  const pick = (s: StockState) => {
+    const before = state;
+    setState(s);
+    startTransition(async () => {
+      const sent = await attempt(() => rowAction(row.id, { kind: "state", state: s }));
+      if (sent.ok) onResult(sent.value);
+      else {
+        setState(before);
+        fail(row.name, () => pick(s));
+      }
+    });
+  };
   return (
     <div className="inv-states" role="group" aria-label={`מצב: ${row.name}`}>
       {STOCK_STATES.map((s) => (
@@ -96,15 +123,13 @@ function StateButtons({ row }: { row: CountRow }) {
           type="button"
           className={`inv-state inv-state-${s}`}
           aria-pressed={state === s}
-          onClick={() => {
-            setState(s);
-            startTransition(async () => onResult(await rowAction(row.id, { kind: "state", state: s })));
-          }}
+          onClick={() => pick(s)}
         >
           {STATE_LABELS[s]}
         </button>
       ))}
       {goneToast}
+      {failToast}
     </div>
   );
 }

@@ -20,6 +20,8 @@ import {
   type Line,
   type Section,
 } from "@/lib/shopping";
+import { attempt } from "@/lib/save-failed";
+import { useSaveFailed } from "../save-failed-toast";
 import { addLineAction, checkLineAction, finishAction, saveBoughtAction, undoAction } from "./actions";
 
 function Row({ line, onTick }: { line: Line; onTick: (line: Line) => void }) {
@@ -167,6 +169,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   const [status, setStatus] = useState("");
   const [adding, setAdding] = useState(false);
   const [gone, setGone] = useState("");
+  const [failToast, fail] = useSaveFailed();
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hideTimer.current), []);
   const headings = showStoreHeadings(shown);
@@ -214,13 +217,19 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
   }, [gone]);
   const added = (result: AddResult) => setStatus(result.ok ? addStatusText(result) : "");
 
-  const tick = (line: Line) =>
+  const tick = (line: Line): void =>
     startTransition(async () => {
       // Starting the next trip closes the last trip's undo toast: it would sit on the finish button (#1038).
       setUndo(null);
       lastTick.current = Date.now();
       tickNow(line.key);
-      if (!(await checkLineAction(line.key, !line.checked))) {
+      const sent = await attempt(() => checkLineAction(line.key, !line.checked));
+      if (!sent.ok) {
+        // No signal: the optimistic tick rolls back when this transition ends; say which tap was lost.
+        fail(lineLabel(line), () => tick(line));
+        return;
+      }
+      if (!sent.value) {
         setGone(goneLineText(line));
         router.refresh();
       }
@@ -320,6 +329,7 @@ export function ShoppingList({ sections, empty, recent = [], suggestions = [] }:
       </div>
       {/* The undo toast stays until acted on, so the save offer shows beside it. */}
       {offer.length > 0 && <SaveOffer key={offer.join("|")} names={offer} onClose={() => setOffer([])} />}
+      {failToast}
       {gone && (
         <div className="toast" role="status" data-testid="gone-toast">
           <span>{gone}</span>

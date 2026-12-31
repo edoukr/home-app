@@ -14,7 +14,7 @@ export default function ErrorBoundary({ error, reset }: { error: Error; reset: (
     <main>
       <div className="empty" data-testid="app-error">
         <strong>משהו השתבש</strong>
-        <button type="button" onClick={reset}>נסו שוב</button>
+        <button type="button" className="button" onClick={reset}>נסו שוב</button>
       </div>
     </main>
   );
