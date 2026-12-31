@@ -1460,15 +1460,15 @@ details.sync-details > summary { flex-wrap: wrap; }
 /* Flat text in the small line, not a button-looking box. */
 .meal-status { font-weight: 700; color: var(--rose-text); }
 .meal-status[data-ready="true"] { color: var(--ink-soft); font-weight: 400; }
-.meal-dish { padding-block: 12px; border-bottom: 1.5px solid var(--ink-soft); }
+.meal-dish { min-inline-size: 0; max-inline-size: 100%; padding-block: 12px;border-bottom: 1.5px solid var(--ink-soft); }
 .meal-dish-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .meal-dish h3 { margin: 0; font-size: 1.05rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .meal-ingredients { margin: 4px 0 0; color: var(--ink-soft); overflow-wrap: anywhere; }
 /* A dish's name and ingredients are one tap that opens it for editing. */
-.meal-dish .dish-tap { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: start; min-height: 44px; overflow-wrap: anywhere; cursor: pointer; }
+.meal-dish .dish-tap { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: start; min-height: 44px; overflow-wrap: anywhere; word-break: break-word; max-inline-size: 100%; box-sizing: border-box; cursor: pointer; }
 .meal-dish .meal-ingredients .dish-tap { min-height: 0; }
 /* An ingredient ("4 ביצים") moves to the next line whole; a very long one still wraps inside. */
-.ingredient-part { display: inline-block; max-width: 100%; }
+.ingredient-part { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .meal-ing-pick { display: flex; align-items: center; gap: 12px; flex: 1; min-block-size: 48px; cursor: pointer; }
 .meal-ing-pick input[type="checkbox"] { inline-size: 22px; block-size: 22px; margin: 0; accent-color: var(--ink); flex: none; }
 .meal-list-link { display: flex; justify-content: flex-end; align-items: center; min-block-size: 44px; font-weight: 700; color: var(--ink); }
