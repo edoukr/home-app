@@ -145,6 +145,10 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 
 - **No gendered verb about a named person** (bug #1728, 2026-12-30, like #1000): the disconnected-Gmail line in ניהול reads "מנותק מאז 07:15 · החיבור מחדש אצל דפנה", never "רק דפנה יכול לחבר".
 
+- **A meal task is never lost** (bug #1752, 2026-12-31, rule 5): an open task whose day already passed (added late, e.g. "יומיים לפני"
+  for tomorrow's meal, or the phone was not opened) shows on היום until the meal day is over, and its row says "היום", with no
+  "overdue" marker. A ticked task keeps its own day.
+
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes
   are empty and show the average in grey; only "מלאו לפי הממוצע" or typing puts a number in, and only filled boxes are saved.
 

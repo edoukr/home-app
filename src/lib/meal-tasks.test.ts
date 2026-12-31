@@ -7,6 +7,8 @@ import {
   addHouseDefaults,
   addTask,
   cardId,
+  cardsOf,
+  showDay,
   COST_ERRORS,
   costText,
   costValue,
@@ -177,7 +179,8 @@ describe("cards in שירות", () => {
     await addTask(db(), meal.id, "פרחים", "morning", "prep");
     expect(await mealCards(db(), TUESDAY)).toEqual([]);
     expect(await mealCards(db(), THURSDAY)).toMatchObject([{ name: "מגבות", mealName: "ארוחת שישי", done: false }]);
-    expect((await mealCards(db(), FRIDAY)).map((c) => c.name)).toEqual(["פרחים"]);
+    // The open task of the day before is carried, not lost.
+    expect((await mealCards(db(), FRIDAY)).map((c) => c.name)).toEqual(["מגבות", "פרחים"]);
   });
 
   it("orders by meal time, and skips meals with no tasks", async () => {
@@ -389,5 +392,40 @@ describe("hasHouseDefaults", () => {
     ["all defaults", HOUSE_DEFAULTS.map((d) => ({ name: d.name })), true],
   ])("%s", (_n, tasks, expected) => {
     expect(hasHouseDefaults(tasks)).toBe(expected);
+  });
+});
+
+describe("a task whose day already passed", () => {
+  const meal = { date: "2027-01-01" };
+  it.each([
+    ["2026-12-31", "twoDays", "2026-12-31"],
+    ["2027-01-01", "dayBefore", "2027-01-01"],
+    ["2027-01-01", "twoDays", "2027-01-01"],
+    ["2026-12-30", "twoDays", "2026-12-30"],
+    ["2026-12-31", "dayBefore", "2026-12-31"],
+    ["2026-12-29", "twoDays", "2026-12-30"],
+    ["2027-01-02", "morning", "2027-01-01"],
+  ] as const)("today %s, %s: shows on %s", (today, when, expected) => {
+    expect(showDay(meal, { when, doneAt: null }, today)).toBe(expected);
+  });
+  it("a ticked task keeps its own day", () => {
+    expect(showDay(meal, { when: "twoDays", doneAt: 5 }, "2026-12-31")).toBe("2026-12-30");
+  });
+  it("says היום in the row, never אתמול", () => {
+    expect(taskLine(meal, { when: "twoDays" }, "2026-12-31")).toBe("יומיים לפני · היום");
+    expect(taskLine(meal, { when: "twoDays", doneAt: 5 }, "2026-12-31")).toBe("יומיים לפני · אתמול");
+  });
+  it("stays on the cards until the meal day is over, then leaves", () => {
+    const m = {
+      id: "m",
+      name: "ארוחת שישי",
+      date: "2027-01-01",
+      time: "19:30",
+      tasks: [{ id: "t", name: "להפשיר עוף", when: "twoDays", group: "prep", doneAt: null, linked: null }],
+    } as unknown as Meal;
+    const at = (iso: string) => new Date(iso).getTime();
+    expect(cardsOf([m], at("2026-12-31T10:00:00+02:00")).map((c) => c.name)).toEqual(["להפשיר עוף"]);
+    expect(cardsOf([m], at("2027-01-01T10:00:00+02:00")).map((c) => c.name)).toEqual(["להפשיר עוף"]);
+    expect(cardsOf([m], at("2027-01-02T10:00:00+02:00"))).toEqual([]);
   });
 });

@@ -98,6 +98,15 @@ export function dueDate(meal: Pick<Meal, "date">, when: When): string {
   return shiftDay(meal.date, WHEN_SHIFT[when]);
 }
 
+/**
+ * The day a task shows up. An open task whose day already passed (added late, or the phone
+ * was not opened) is carried to today while the meal day is not over, so it is never lost.
+ */
+export function showDay(meal: Pick<Meal, "date">, task: Pick<MealTask, "when" | "doneAt">, today: string): string {
+  const day = dueDate(meal, task.when);
+  return day < today && task.doneAt === null && meal.date >= today ? today : day;
+}
+
 /** The id of the card in שירות: it carries the meal and the task. */
 export function cardId(mealId: string, taskId: string): string {
   return `meal:${mealId}:${taskId}`;
@@ -114,8 +123,12 @@ export function parseCardId(id: string): { mealId: string; taskId: string } | un
 export type TaskView = { id: string; name: string; line: string; done: boolean; group: Group };
 
 /** "יום לפני · מחר" / "בבוקר · יום שישי" / "יום לפני · 10/12", for the row. "today" is Asia/Jerusalem. */
-export function taskLine(meal: Pick<Meal, "date">, task: Pick<MealTask, "when">, today: string = dayOf(clock())): string {
-  const day = dueDate(meal, task.when);
+export function taskLine(
+  meal: Pick<Meal, "date">,
+  task: Pick<MealTask, "when"> & { doneAt?: number | null },
+  today: string = dayOf(clock()),
+): string {
+  const day = showDay(meal, { when: task.when, doneAt: task.doneAt ?? null }, today);
   const diff = daysBetween(today, day);
   // Same week (Sunday to Saturday): the weekday alone. Any other day shows its date too, like dayWhen.
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
@@ -128,7 +141,7 @@ export function taskLine(meal: Pick<Meal, "date">, task: Pick<MealTask, "when">,
 export function taskViews(meal: Pick<Meal, "date" | "tasks">, group: Group, today: string = dayOf(clock())): TaskView[] {
   return tasksOf(meal)
     .filter((t) => t.group === group)
-    .map((t) => ({ t, day: dueDate(meal, t.when) }))
+    .map((t) => ({ t, day: showDay(meal, t, today) }))
     .sort((a, b) => a.day.localeCompare(b.day))
     .map(({ t }) => ({ id: t.id, name: t.name, line: taskLine(meal, t, today), done: t.doneAt !== null, group: t.group }));
 }
@@ -206,7 +219,7 @@ export async function tickTask(db: Db, mealId: string, taskId: string, by: strin
   const meal = await getMeal(db, mealId);
   const task = meal && tasksOf(meal).find((t) => t.id === taskId);
   if (!meal || !task || task.doneAt !== null) return undefined;
-  const card = dueDate(meal, task.when) === dayOf(now);
+  const card = showDay(meal, task, dayOf(now)) === dayOf(now);
   const log = await logRepo(db).create({ choreId: cardId(mealId, taskId), doneAt: now, by, card, previous: null });
   const chore = await matchingChore(db, task.name);
   const done = chore && (await markDone(db, chore.id, by, now));
@@ -236,7 +249,7 @@ export function cardsOf(allMeals: readonly Meal[], now: number): MealCard[] {
   const meals = [...allMeals].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return meals.flatMap((m) =>
     tasksOf(m)
-      .filter((t) => dueDate(m, t.when) === today)
+      .filter((t) => showDay(m, t, today) === today)
       .map((t) => ({ id: cardId(m.id, t.id), name: t.name, mealName: m.name, done: t.doneAt !== null })),
   );
 }
