@@ -1,5 +1,6 @@
 import { BackLink } from "@/app/back-link";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { RefreshOnMount } from "@/app/settings/refresh-on-mount";
 import { safeFrom } from "@/lib/nav";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -18,7 +19,21 @@ export default async function EditItemPage(props: PageProps<"/inventory/[id]">) 
   await connection();
   const db = getDb();
   const item = await getItem(db, (await props.params).id);
-  if (!item) notFound();
+  if (!item) {
+    // Deleted on the other phone: say so and keep the person in the kitchen.
+    return (
+      <main>
+        <BackLink href="/inventory" from={from} />
+        <header className="room-header" data-paint="sage"><h1>הפריט נמחק</h1></header>
+        <RefreshOnMount />
+        <p className="todo-empty" data-testid="item-gone">
+          <Link href="/inventory">למלאי</Link>
+          {" · "}
+          <Link href="/inventory/new">פריט חדש</Link>
+        </p>
+      </main>
+    );
+  }
   const stores = await listStores(db);
   const set = explicitStore(item, stores);
   const rate = await loadItemRate(db, item.id, new Date(), (await loadSettings(db)).windowDays);

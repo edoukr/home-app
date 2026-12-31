@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { RefreshOnMount } from "@/app/settings/refresh-on-mount";
 import { connection } from "next/server";
 import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
@@ -14,7 +15,16 @@ export default async function EditMealPage(props: PageProps<"/meals/[id]/edit">)
   const { id } = await props.params;
   const from = safeFrom((await props.searchParams).from);
   const meal = await getMeal(getDb(), id);
-  if (!meal) notFound();
+  if (!meal) {
+    return (
+      <main>
+        <BackLink href="/meals" from={from} />
+        <header className="room-header" data-paint="sage"><h1>הארוחה נמחקה</h1></header>
+        <RefreshOnMount />
+        <p className="todo-empty" data-testid="meal-gone"><Link href="/meals">לארוחות</Link></p>
+      </main>
+    );
+  }
   return (
     <main>
       <BackLink href={`/meals/${id}`} from={from} />
