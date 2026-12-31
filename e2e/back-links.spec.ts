@@ -95,7 +95,8 @@ test("new project is named on the next screen's back link", async ({ page }) => 
   // Straight to the next screen in the app (a full load would count as coming from outside).
   await page.evaluate(() => (window as unknown as { next: { router: { push(p: string): void } } }).next.router.push("/chores/new"));
   await expect(page).toHaveURL(/\/chores\/new/);
-  await expect(page.locator("a.back")).toHaveText("→ פרויקט חדש");
+  // During the push the old page is still mounted, so `a.back` can match two links: ask for the new one by name.
+  await expect(page.getByRole("link", { name: "→ פרויקט חדש" })).toBeVisible();
 });
 
 test("trends: tapping a bar keeps the scroll and adds no history", async ({ page }) => {
