@@ -478,3 +478,32 @@ test("a pantry item already on the list shows the amount the meal needs (#1447)"
   await page.getByRole("button", { name: "מחיקת פריט" }).click();
   await expect(page.getByTestId("delete-toast")).toBeVisible();
 });
+
+test("empty cost and empty task show a Hebrew error, not the browser bubble (#1770)", async ({ page }) => {
+  await signIn(page);
+  const tag = uid();
+  await page.goto("/meals/new");
+  await page.getByLabel("שם הארוחה").fill(`ערב ריק ${tag}`);
+  await page.getByLabel("תאריך", { exact: true }).fill("11/12/2036");
+  await page.getByLabel("שעה").fill("20:00");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page).toHaveURL(/\/meals\/[^/?]+/);
+
+  await page.getByText("+ הכנה").click();
+  const form = page.getByRole("form", { name: "הכנות: משימה חדשה" });
+  await form.getByRole("button", { name: "הוספה" }).click();
+  await expect(form.getByRole("alert")).toContainText("צריך שם למשימה");
+  await form.getByLabel("משימה").fill(`לחתוך ${tag}`);
+  await form.getByRole("button", { name: "הוספה" }).click();
+  await expect(page.getByTestId("tasks-prep")).toContainText(`לחתוך ${tag}`);
+  await expect(form.getByLabel("משימה")).toHaveValue("");
+
+  await page.getByRole("link", { name: "עריכה ←" }).click();
+  await page.getByLabel("תאריך", { exact: true }).fill("28/11/2020");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  const cost = page.getByRole("form", { name: "עלות הארוחה" });
+  await cost.getByRole("button", { name: "שמירה" }).click();
+  await expect(cost.getByRole("alert")).toBeVisible();
+  await shot(page, "meal-cost-error");
+  await page.getByRole("button", { name: "מחיקת הארוחה" }).click();
+});

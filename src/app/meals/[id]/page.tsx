@@ -5,15 +5,15 @@ import { BackLink } from "@/app/back-link";
 import { getDb } from "@/lib/db";
 import { addToListText, loadMealPage, onListLinkText, UNDO_SECONDS } from "@/lib/meals";
 import { safeFrom, withFrom } from "@/lib/nav";
-import { costText, costValue, dishesWithoutPrep, hasAllHouseDefaults, hasHouseDefaults, isOver, taskViews, WHEN_LABELS, WHENS, type Group, type TaskView, type When } from "@/lib/meal-tasks";
+import { costText, costValue, dishesWithoutPrep, hasAllHouseDefaults, hasHouseDefaults, isOver, taskViews, type Group, type TaskView, type When } from "@/lib/meal-tasks";
 import {
   addDishPrepAction,
   addHouseDefaultsAction,
-  addTaskAction,
   removeTaskAction,
 } from "../actions";
 import { AddToListButton, IngredientTick, TaskTick } from "../toggles";
 import { CostForm } from "../cost-form";
+import { TaskForm } from "../task-form";
 import { CopyDishesForm } from "../copy-dishes-form";
 import { DishForm } from "../dish-form";
 import { DishList } from "../dish-list";
@@ -61,21 +61,7 @@ function TaskSection({
       {children}
       <details className="add-more">
         <summary>{`+ ${title === "הבית" ? "משימה בבית" : "הכנה"}`}</summary>
-        <form action={addTaskAction} className="expense-form" aria-label={`${title}: משימה חדשה`}>
-          <input type="hidden" name="mealId" value={id} />
-          <input type="hidden" name="group" value={group} />
-          <label className="field">
-            <span>משימה</span>
-            <input name="name" autoComplete="off" required maxLength={80} />
-          </label>
-          <label className="field">
-            <span>מתי</span>
-            <select name="when" defaultValue={whenDefault}>
-              {WHENS.map((w) => <option key={w} value={w}>{WHEN_LABELS[w]}</option>)}
-            </select>
-          </label>
-          <button type="submit" className="button button-quiet">הוספה</button>
-        </form>
+        <TaskForm mealId={id} group={group} title={title} whenDefault={whenDefault} />
       </details>
     </section>
   );
