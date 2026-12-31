@@ -42,7 +42,16 @@ test("meal and shopping list agree: bought stays bought, past meals stay off the
   await expect(page.getByRole("checkbox", { name: lemon })).toHaveCount(0);
   await page.goBack();
   await page.getByRole("button", { name: "הוספה לרשימה (2)" }).click();
-  await expect(page.getByRole("link", { name: "ברשימה (2) ←" })).toBeVisible();
+  const listLink = page.getByRole("link", { name: "ברשימה (2) ←" });
+  await expect(listLink).toBeVisible();
+  // The forward link spans its row and its text sits at the inline-end (left in RTL).
+  const row = await listLink.boundingBox();
+  const text = await listLink.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect().left;
+  });
+  expect(text - row!.x).toBeLessThan(8);
   await page.goto("/inventory/shopping");
   await page.getByText(lemon, { exact: true }).click();
   await expect(page.getByRole("checkbox", { name: lemon })).toBeChecked();

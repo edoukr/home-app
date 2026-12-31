@@ -1471,7 +1471,7 @@ details.sync-details > summary { flex-wrap: wrap; }
 .ingredient-part { display: inline-block; max-width: 100%; }
 .meal-ing-pick { display: flex; align-items: center; gap: 12px; flex: 1; min-block-size: 48px; cursor: pointer; }
 .meal-ing-pick input[type="checkbox"] { inline-size: 22px; block-size: 22px; margin: 0; accent-color: var(--ink); flex: none; }
-.meal-list-link { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 700; color: var(--ink); }
+.meal-list-link { display: flex; justify-content: flex-end; align-items: center; min-block-size: 44px; font-weight: 700; color: var(--ink); }
 .meal-stepper { display: flex; align-items: center; gap: 8px; }
 .meal-stepper output { min-inline-size: 40px; text-align: center; font-weight: 700; font-size: 1.15rem; }
 .meal-date { display: flex; gap: 8px; align-items: stretch; position: relative; }
