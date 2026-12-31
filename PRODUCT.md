@@ -145,6 +145,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 
 - **No gendered verb about a named person** (bug #1728, 2026-12-30, like #1000): the disconnected-Gmail line in ניהול reads "מנותק מאז 07:15 · החיבור מחדש אצל דפנה", never "רק דפנה יכול לחבר".
 
+- **A tap with no signal never replaces the page** (bug #1754, 2026-12-31, built without a deck because #1449 already promises a tap is never lost silently): a shopping tick, a pantry ספירה state tap or an amount box that cannot reach the server goes back to how it was, and a toast "לא נשמר: <name> · אין חיבור" with "שוב" stays above the list. The error screen's "נסו שוב" uses the app's button style. Not yet covered: the row "⋯" menu.
+
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes
   are empty and show the average in grey; only "מלאו לפי הממוצע" or typing puts a number in, and only filled boxes are saved.
 
