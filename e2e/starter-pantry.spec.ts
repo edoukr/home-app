@@ -48,8 +48,11 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await shot(page, "starter-pantry");
   await add.click();
 
-  await expect(page).toHaveURL(/\/inventory\?starter=/);
   await expect(page.getByTestId("starter-done")).toContainText("נוספו 3 פריטים");
+  // The note shows once: a reload drops it from the URL and the page.
+  await expect(page).toHaveURL(/\/inventory$/);
+  await page.reload();
+  await expect(page.getByTestId("starter-done")).toHaveCount(0);
   for (const name of ["חלב", "ביצים", "נייר טואלט"]) {
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   }
@@ -80,4 +83,13 @@ test("pick starter basics: nothing ticked, add the ticked, they show in the pant
   await expect(page.getByText("חלב", { exact: true })).toHaveCount(0);
   await page.goto("/");
   await expect(page.getByText(/חסר:.*ביצים/).first()).toBeVisible();
+});
+
+test("a double tap on the add button adds once and the note says so", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/starter");
+  await page.getByLabel("חלב", { exact: true }).check();
+  await page.getByLabel("קפה", { exact: true }).check();
+  await page.locator(".starter-bar .button").dblclick();
+  await expect(page.getByTestId("starter-done")).toContainText("נוספו 2 פריטים");
 });

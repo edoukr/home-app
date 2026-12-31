@@ -1,8 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
 import { STARTER_IN_PANTRY, starterButtonText, starterStateText, type StarterGroup } from "@/lib/starter-pantry";
 import { addStarterAction } from "../actions";
+
+/** Off while saving, so a double tap adds once. */
+function Submit({ off, label }: { off: boolean; label: string }) {
+  const { pending } = useFormStatus();
+  return <button type="submit" className="button" disabled={off || pending}>{pending ? "מוסיף…" : label}</button>;
+}
 
 /** The basics by aisle, nothing ticked. A ticked item is "יש לנו" until you switch it to "חסר". */
 export function StarterPicker({ groups, inPantry = [] }: { groups: StarterGroup[]; inPantry?: string[] }) {
@@ -51,7 +58,7 @@ export function StarterPicker({ groups, inPantry = [] }: { groups: StarterGroup[
         </fieldset>
       ))}
       <div className="starter-bar">
-        <button type="submit" className="button" disabled={allIn || picked.length === 0}>{starterButtonText(picked.length, allIn)}</button>
+        <Submit off={allIn || picked.length === 0} label={starterButtonText(picked.length, allIn)} />
       </div>
     </form>
   );
