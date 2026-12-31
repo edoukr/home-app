@@ -153,10 +153,14 @@ async function emailOrLogin(): Promise<string> {
   return email;
 }
 
-export async function addTaskAction(formData: FormData) {
+export type TaskFormState = { error?: string; saved?: number };
+
+export async function addTaskAction(_prev: TaskFormState, formData: FormData): Promise<TaskFormState> {
   await signedIn();
-  await addTask(getDb(), text(formData, "mealId"), text(formData, "name"), text(formData, "when"), text(formData, "group"));
+  const result = await addTask(getDb(), text(formData, "mealId"), text(formData, "name"), text(formData, "when"), text(formData, "group"));
+  if (!result.ok) return { error: result.error };
   revalidateMeal(text(formData, "mealId"), { chores: true });
+  return { saved: Date.now() };
 }
 
 export async function addDishPrepAction(formData: FormData) {
