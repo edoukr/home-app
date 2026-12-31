@@ -220,9 +220,11 @@ export function needsBuying(item: Item): boolean {
   return item.counted ? isLow(item) : item.state !== "have";
 }
 
-/** How much to buy on the list and in "קניתי": what is missing, at least one step. */
+/** How much to buy on the list and in "קניתי": what is missing (#1769). A whole unit at least for יח׳; one step when nothing is missing. */
 export function buyAmount(item: Pick<Item, "amount" | "want" | "unit">): number {
-  return Math.max(stepFor(item.unit), toBuy(item));
+  const missing = toBuy(item);
+  if (missing <= 0) return stepFor(item.unit);
+  return item.unit === DEFAULT_UNIT ? Math.max(1, missing) : missing;
 }
 
 /** No-break spaces keep "לקנות 1 ק״ג" on one line. */

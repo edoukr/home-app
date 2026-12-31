@@ -107,6 +107,19 @@ test("add items, count one to 0, see it on the lists and the home room, then buy
   for (const name of [rice, milk, soap]) await removeItem(page, name);
 });
 
+test("a weighed item is bought for what is missing, not a whole kg (#1769)", async ({ page }) => {
+  await signIn(page);
+  const cheese = `גבינה צהובה ${uid()}`;
+  await addItem(page, { name: cheese, place: "מקרר", unit: "ק״ג", counted: true, amount: "0.3", want: "1" });
+  await page.goto("/inventory?mode=bought");
+  const list = page.getByTestId("bought-list");
+  await expect(list.getByLabel(`כמה קניתי: ${cheese}`, { exact: true })).toHaveValue("0.7");
+  await shot(page, "kitchen-bought-weight");
+  await buy(page, { [cheese]: null });
+  await expect(chip(page, cheese)).toHaveText("1 ק״ג");
+  await removeItem(page, cheese);
+});
+
 test("new item: one category row opens the list, save stays on screen at 360px", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 360, height: 640 });
