@@ -412,6 +412,22 @@ test("shows an error for a bad amount and keeps the input", async ({ page }) => 
   await expect(page.getByLabel("שם")).toHaveValue("מלח");
 });
 
+test("fixing a wrong amount keeps 'עוד פרטים' open (#1750)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/inventory/new");
+  await page.getByLabel("שם").fill(`נוטלה ${uid()}`);
+  await page.getByRole("group", { name: "מקום" }).getByRole("radio", { name: "אחר" }).check();
+  await pickCategory(page, "אחר");
+  await page.getByText("עוד פרטים").click();
+  await page.getByLabel("יש עכשיו", { exact: true }).fill("-1");
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator(".field-error")).toContainText("מספר בין 0");
+  await page.getByRole("textbox", { name: /^יש עכשיו/ }).fill("1");
+  await expect(page.locator(".field-error")).toHaveCount(0);
+  await expect(page.getByLabel("יש עכשיו", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("משלימים עד")).toBeVisible();
+});
+
 test("a failed save keeps the picked place, unit and category, and saves them", async ({ page }) => {
   await signIn(page);
   await page.goto("/inventory/new");
