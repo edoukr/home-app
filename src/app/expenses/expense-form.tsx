@@ -5,7 +5,7 @@ import { useSaveExit } from "@/app/use-save-exit";
 import { OpenTimer } from "@/app/open-timer";
 import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
-import { dateText, formatDate, shiftDay } from "@/lib/dates";
+import { dateText, shiftDay, shortDate } from "@/lib/dates";
 import type { CategoryHints } from "@/lib/category-hints";
 import { categoryWhileTyping } from "@/lib/category-hints";
 import type { Payer } from "@/lib/users";
@@ -148,7 +148,7 @@ export function ExpenseForm({
         <div className="chips">
           {pastDate ? (
             <button type="button" className="chip-btn" aria-pressed={date === pastDate} onClick={() => setDate(pastDate)}>
-              {formatDate(pastDate).slice(0, 5)}
+              {shortDate(pastDate, today)}
             </button>
           ) : (
             <>

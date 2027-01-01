@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateText, dayWhen, dayWhenInWeek, daysBetween, formatDate, parseTypedDate, shiftDay, shortWeekday, typedDateParts, weekdayHint, weekdayName } from "./dates";
+import { dateText, dayWhen, dayWhenInWeek, daysBetween, formatDate, parseTypedDate, shortDate, shiftDay, shortWeekday, typedDateParts, weekdayHint, weekdayName } from "./dates";
 
 describe("parseTypedDate", () => {
   it.each([
@@ -130,6 +130,17 @@ describe("formatDate", () => {
   it("is DD/MM/YYYY", () => {
     expect(formatDate("2026-12-03")).toBe("03/12/2026");
     expect(formatDate("2026-01-09")).toBe("09/01/2026");
+  });
+});
+
+describe("shortDate", () => {
+  it.each([
+    ["2027-11-30", "2027-01-01", "30/11"],
+    ["2026-11-30", "2027-01-01", "30/11/2026"],
+    ["2028-02-05", "2027-12-31", "05/02/2028"],
+    ["2027-01-01", "2027-01-01", "01/01"],
+  ])("%s on %s is %s", (date, today, want) => {
+    expect(shortDate(date, today)).toBe(want);
   });
 });
 

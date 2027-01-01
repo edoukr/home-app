@@ -20,7 +20,7 @@ test("add from a past month: the date is its last day and saving returns to that
   await page.goto(`/expenses?month=${y}-11`);
   await page.getByRole("link", { name: "+ הוצאה" }).click();
   await expect(page).toHaveURL(new RegExp(`/expenses/new\\?month=${y}-11`));
-  await expect(page.getByRole("button", { name: "30/11" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: `30/11/${y}` })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "היום" })).toHaveCount(0);
   await page.getByLabel("סכום (₪)").fill("40");
   await page.getByRole("radio", { name: "בית" }).check();
