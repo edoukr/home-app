@@ -219,6 +219,11 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await page.getByLabel("הערה (לא חובה)").fill(note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+  // On the 1st, yesterday is in the previous month, so open that month's list.
+  const jerusalemDay = (offset: number) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(Date.now() + offset * 864e5));
+  const yesterdayMonth = jerusalemDay(-1).slice(0, 7);
+  if (yesterdayMonth !== jerusalemDay(0).slice(0, 7)) await page.goto(`/expenses?month=${yesterdayMonth}`);
   const row = page.getByRole("link", { name: new RegExp(note) });
   await expect(row).toContainText("אוכל בחוץ · Partner");
   // Its day heading is "אתמול" (a long day continues under "אתמול (המשך)").

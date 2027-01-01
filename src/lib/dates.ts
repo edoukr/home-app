@@ -23,6 +23,12 @@ export function formatDate(date: string): string {
   return `${part("day")}/${part("month")}/${part("year")}`;
 }
 
+/** "30/11" this year, "30/11/2026" any other year (so a past month never reads as the coming one). */
+export function shortDate(date: string, today: string): string {
+  const [y, m, d] = date.split("-");
+  return `${d}/${m}${y === today.slice(0, 4) ? "" : `/${y}`}`;
+}
+
 /** "היום", "אתמול", else "03/12/2026". */
 export function dateText(date: string, today: string): string {
   if (date === today) return "היום";
