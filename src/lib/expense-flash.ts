@@ -72,7 +72,18 @@ const MAX_BUSINESS_SHOWN = 40;
 
 /** "התעלמנו מקפה · ₪50" with "ביטול" that brings the transaction back. */
 export function ignoredFlash(id: string, business: string, amount: string): Flash {
-  return { text: `התעלמנו מ${shortName(business)} · ${amount}`, unignore: id };
+  const name = shortName(business);
+  return { text: `התעלמנו מ${startsLatin(name) ? "־" : ""}${isolate(name)} · ${amount}`, unignore: id };
+}
+
+/** Bidi isolate marks (FSI ... PDI): the name is its own run, so it never mixes with the text or amount next to it. */
+export function isolate(text: string): string {
+  return `⁨${text}⁩`;
+}
+
+/** A name that starts with a Latin letter or digit needs a maqaf after "מ" ("מ־PAYPAL"). */
+export function startsLatin(text: string): boolean {
+  return /^[A-Za-z0-9]/.test(text);
 }
 
 function shortName(business: string): string {
@@ -91,7 +102,7 @@ export function staleFlash(
   pick: { category: string; paidBy: string },
 ): Flash {
   if (!tx) return { text: "התנועה כבר לא בתיבה" };
-  const name = shortName(tx.businessName);
+  const name = isolate(shortName(tx.businessName));
   if (tx.status === "ignored") {
     if (action === "ignore") return { text: `${name} כבר סומן ׳התעלם׳` };
     return { text: `${name} כבר סומן ׳התעלם׳ בטלפון השני`, addAnyway: { id: tx.id, ...pick } };
@@ -105,7 +116,7 @@ export function staleFlash(
 
 /** The toast when a row cannot become an expense (bad amount or category). */
 export function invalidApproveFlash(business: string): Flash {
-  return { text: `${shortName(business)} לא נוספה: הסכום או הקטגוריה לא תקינים` };
+  return { text: `${isolate(shortName(business))} לא נוספה: הסכום או הקטגוריה לא תקינים` };
 }
 
 /** The most ids one "ביטול" carries in the cookie. More than that: the toast has no undo. */
