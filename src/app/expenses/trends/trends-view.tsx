@@ -119,7 +119,12 @@ export function TrendsView(props: {
         </div>
 
         <div className="trend-detail" data-testid="trend-detail">
-          <h3>{monthTitle(chosen.month)} · {chosen.amount}</h3>
+          <div className="trend-detail-head">
+            <h3>{monthTitle(chosen.month)} · {chosen.amount}</h3>
+            <Link href={chosen.month === thisMonth ? "/expenses" : `/expenses?month=${chosen.month}`}>
+              לכל ההוצאות של החודש ←
+            </Link>
+          </div>
           {chosen.top.length === 0 ? (
             <p>אין הוצאות בחודש הזה</p>
           ) : (
@@ -129,9 +134,6 @@ export function TrendsView(props: {
               ))}
             </ul>
           )}
-          <Link href={chosen.month === thisMonth ? "/expenses" : `/expenses?month=${chosen.month}`}>
-            לכל ההוצאות של החודש ←
-          </Link>
         </div>
       </section>
 
