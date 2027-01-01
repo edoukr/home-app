@@ -186,7 +186,7 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
           <div className="field-row">
             <label className="field">
               <span>צריך</span>
-              <input name="min" inputMode="decimal" autoComplete="off" defaultValue={v.min} aria-invalid={!!e.min} aria-describedby="min-hint" />
+              <input name="min" inputMode="decimal" autoComplete="off" defaultValue={v.min} aria-invalid={!!e.min} />
               {e.min && <small className="field-error" role="alert">{e.min}</small>}
             </label>
             <label className="field">
@@ -195,12 +195,11 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
               {e.want && <small className="field-error" role="alert">{e.want}</small>}
             </label>
           </div>
-          <small className="field-hint" id="min-hint">פחות מ״צריך״ נכנס לרשימת הקניות, וקונים עד ״משלימים עד״.</small>
         </>
       )}
 
       <fieldset className="field">
-        <legend>איפה קונים (לא חובה)</legend>
+        <legend>איפה קונים</legend>
         <div className="chips">
           <label className="chip">
             <input type="radio" name="storeId" value="" checked={storeId === ""} onChange={() => setStoreId("")} />
@@ -219,13 +218,13 @@ export function ItemForm({ places, categories, units, countedUnits, initial, id,
       </fieldset>
 
       <label className="field">
-        <span>הערה (מותג, אחוזים… לא חובה)</span>
+        <span>הערה</span>
         <input name="note" defaultValue={v.note} autoComplete="off" maxLength={60} aria-invalid={!!e.note} />
         {e.note && <small className="field-error" role="alert">{e.note}</small>}
       </label>
 
       <label className="field">
-        <span>מחיר (₪, לא חובה)</span>
+        <span>מחיר</span>
         <input name="price" inputMode="decimal" autoComplete="off" defaultValue={v.price} aria-invalid={!!e.price} />
         {e.price && <small className="field-error" role="alert">{e.price}</small>}
       </label>

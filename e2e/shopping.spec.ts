@@ -19,8 +19,8 @@ async function addItem(page: Page, f: { name: string; store: string; want: strin
   await page.getByText("עוד פרטים").click();
   await page.getByLabel("יש עכשיו", { exact: true }).fill("0");
   await fillNeed(page, f.want);
-  await page.getByRole("group", { name: "איפה קונים (לא חובה)" }).getByRole("radio", { name: f.store }).check();
-  if (f.note) await page.getByLabel("הערה (מותג, אחוזים… לא חובה)").fill(f.note);
+  await page.getByRole("group", { name: "איפה קונים" }).getByRole("radio", { name: f.store }).check();
+  if (f.note) await page.getByLabel("הערה").fill(f.note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/inventory\/new\?added=/);
 }
@@ -112,11 +112,11 @@ test("shopping: tick in the store, finish with a sum, stock and expense update, 
     // Only the pantry item "returns to stock"; the project item says which project it is for (#324).
     await expect(page.getByText("פריט אחד חוזר למלאי")).toBeVisible();
     await expect(page.getByText(`פריט אחד לפרויקט ${project}`)).toBeVisible();
-    await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("abc");
+    await page.getByLabel("כמה שילמנו?").fill("abc");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.locator(".field-error")).toContainText("הסכום");
-    await expect(page.getByLabel("כמה שילמנו? (₪, לא חובה)")).toHaveValue("abc");
-    await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("87.50");
+    await expect(page.getByLabel("כמה שילמנו?")).toHaveValue("abc");
+    await page.getByLabel("כמה שילמנו?").fill("87.50");
     await page.getByRole("button", { name: "שמירה" }).click();
 
     await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
@@ -153,7 +153,7 @@ test("shopping: finishing with only a project item logs one project expense for 
     await line(page, screws).click();
     await expect(line(page, screws)).toBeChecked();
     await section.getByRole("button", { name: /סיימנו קניות/ }).click();
-    await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("95");
+    await page.getByLabel("כמה שילמנו?").fill("95");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
 
@@ -313,7 +313,7 @@ test("shopping: undo brings stock back and removes the expense", async ({ page }
     await expect(line(page, `${rice} ×2`)).toBeChecked();
     await section.getByRole("button", { name: /סיימנו קניות/ }).click();
     await expect(page.getByText("פריט אחד חוזר למלאי")).toBeVisible();
-    await page.getByLabel("כמה שילמנו? (₪, לא חובה)").fill("12");
+    await page.getByLabel("כמה שילמנו?").fill("12");
     await page.getByRole("button", { name: "שמירה" }).click();
     await expect(section).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "הקנייה נשמרה" })).toBeVisible();
