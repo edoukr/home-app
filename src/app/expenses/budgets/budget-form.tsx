@@ -4,7 +4,15 @@ import { BackLink } from "@/app/back-link";
 import { useSaveExit } from "@/app/use-save-exit";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { LOADED_PREFIX, fillFromAverage, type BudgetHint } from "@/lib/budgets";
+import { guardAction } from "@/lib/action-failure";
+import { CATEGORIES } from "@/lib/expenses";
+import { SaveFailure } from "@/app/save-failure";
 import { saveBudgetsAction, type BudgetFormState } from "./actions";
+
+const guarded = guardAction<BudgetFormState>(saveBudgetsAction, (fd, failure) => ({
+  failure,
+  values: Object.fromEntries(CATEGORIES.map((c) => [c, String(fd.get(c) ?? "")])),
+}));
 
 export function BudgetForm({
   categories,
@@ -23,7 +31,7 @@ export function BudgetForm({
   placeholders: Record<string, string>;
   from?: string | null;
 }) {
-  const [state, action, pending] = useActionState<BudgetFormState, FormData>(saveBudgetsAction, {});
+  const [state, action, pending] = useActionState<BudgetFormState, FormData>(guarded, {});
   useSaveExit(state.done);
   // Refilling replaces the inputs, so the form is re-keyed to take the new default values.
   const [filled, setFilled] = useState<{ values: Record<string, string>; version: number }>();
@@ -80,6 +88,7 @@ export function BudgetForm({
         </label>
       ))}
       <button type="submit" className="button" disabled={pending}>{pending ? "שומר…" : "שמירה"}</button>
+      {state.failure && !pending && <SaveFailure kind={state.failure} />}
       <BackLink href="/expenses" from={from} label="ביטול" />
     </form>
   );

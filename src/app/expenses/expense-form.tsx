@@ -9,9 +9,16 @@ import { dateText, shiftDay, shortDate } from "@/lib/dates";
 import type { CategoryHints } from "@/lib/category-hints";
 import { categoryWhileTyping } from "@/lib/category-hints";
 import type { Payer } from "@/lib/users";
+import { guardAction } from "@/lib/action-failure";
+import { SaveFailure } from "@/app/save-failure";
 import { saveExpense, type FormState } from "./actions";
 
 export type ExpenseValues = { amount: string; category: string; note: string; date: string; paidBy: string };
+
+const guarded = guardAction<FormState>(saveExpense, (fd, failure) => ({
+  failure,
+  values: Object.fromEntries(["amount", "category", "note", "date", "paidBy"].map((k) => [k, String(fd.get(k) ?? "")])),
+}));
 
 export function ExpenseForm({
   categories,
@@ -41,7 +48,7 @@ export function ExpenseForm({
   /** New expense only: common categories first, pre-select, pick from the note. */
   hints?: CategoryHints;
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveExpense, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(guarded, {});
   useSaveExit(state.done);
   const v = state.values ?? initial;
   const e = state.errors ?? {};
@@ -203,6 +210,7 @@ export function ExpenseForm({
       <button className="button" type="submit" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </button>
+      {state.failure && !pending && <SaveFailure kind={state.failure} />}
       <BackLink href="/expenses" from={from} label="ביטול" className="text-button" />
     </form>
   );
