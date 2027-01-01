@@ -335,6 +335,19 @@ test("Privacy: signed out sees the text, no Gmail buttons, and login links to it
   await expect(page.getByTestId("privacy-gmail")).toHaveCount(0);
 });
 
+test("coming back to the office from Google shows the note once", async ({ page }) => {
+  await signIn(page);
+  for (const [key, text] of [["connected", "המייל חובר"], ["failed", "החיבור נכשל, נסו שוב"]] as const) {
+    await page.goto(`/expenses?gmail=${key}`);
+    await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
+    await expect(page).toHaveURL(/\/expenses$/);
+    await page.reload();
+    await expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(0);
+  }
+  await page.goto("/expenses?gmail=constructor");
+  await expect(page.getByRole("status").filter({ hasText: "המייל" })).toHaveCount(0);
+});
+
 test("Gmail: the old ingest routes are gone", async ({ request }) => {
   expect((await request.post("/api/mail/ingest", { data: {}, maxRedirects: 0 })).status()).not.toBe(200);
   expect((await request.get("/api/mail/senders", { maxRedirects: 0 })).status()).not.toBe(200);

@@ -1,11 +1,12 @@
 import { auth } from "@/auth";
-import { connectHrefFrom, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
+import { connectHrefFrom, HOME_MESSAGES, loadConnectLine, loadReconnectLine } from "@/lib/gmail-accounts";
 import { withFrom } from "@/lib/nav";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
 import { FLASH_COOKIE, parseFlash } from "@/lib/expense-flash";
 import { FlashToast } from "./flash-toast";
+import { OneTimeNote } from "../one-time-note";
 import { PendingLink } from "../pending-link";
 import { RoomTabs } from "../room-tabs";
 import { RoomBand } from "../room-band";
@@ -64,6 +65,9 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
   const prev = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
 
+  const gmailRaw = (await props.searchParams).gmail;
+  const gmailMessage = typeof gmailRaw === "string" && Object.hasOwn(HOME_MESSAGES, gmailRaw) ? HOME_MESSAGES[gmailRaw] : undefined;
+
   const flashRaw = (await cookies()).get(FLASH_COOKIE)?.value;
   const flash = parseFlash(flashRaw);
 
@@ -110,6 +114,8 @@ export default async function ExpensesPage(props: PageProps<"/expenses">) {
         </p>
       )}
       </div>
+
+      {gmailMessage && <OneTimeNote text={gmailMessage} cleanPath="/expenses" className="home-last" />}
 
       {reconnect && (
         <p className="home-last" data-testid="expenses-gmail-reconnect">
