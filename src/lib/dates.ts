@@ -76,6 +76,13 @@ export function dayWhenInWeek(date: string, today: string): string {
   return diff >= 2 && diff <= 6 - weekday ? shortWeekday(date) : dayWhen(date, today);
 }
 
+/** "אתמול", or the weekday alone ("יום ו׳") for an earlier day this week (Sunday to Saturday), else like `dayWhen`. */
+export function pastDayInWeek(date: string, today: string): string {
+  const diff = daysBetween(today, date);
+  const weekday = new Date(utc(today)).getUTCDay();
+  return diff <= -2 && diff >= -weekday ? shortWeekday(date) : dayWhen(date, today);
+}
+
 /** The day of text typed as 11/12/2026 (or 11.12.26, 11122026), in the words of the lists ("היום", "יום ש׳"). "" when it is not a real date. */
 export function weekdayHint(text: string, today: string): string {
   const iso = parseTypedDate(text);
