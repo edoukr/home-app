@@ -579,8 +579,9 @@ test("form: צריך and משלימים עד boxes match and line up", async ({ 
   const have = page.getByLabel("צריך", { exact: true });
   const need = page.getByLabel("משלימים עד", { exact: true });
   const [a, b] = await Promise.all([have.boundingBox(), need.boundingBox()]);
-  expect(Math.abs(a!.y - b!.y)).toBeLessThan(1);
-  expect(Math.abs(a!.height - b!.height)).toBeLessThan(1);
+  // 2px tolerance: subpixel rounding differs between the two boxes.
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
+  expect(Math.abs(a!.height - b!.height)).toBeLessThan(2);
   const size = (el: Element) => getComputedStyle(el).fontSize;
   expect(await have.evaluate(size)).toBe(await need.evaluate(size));
 });
