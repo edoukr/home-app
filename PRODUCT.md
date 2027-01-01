@@ -62,6 +62,9 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 - **The past-month chip in the expense form follows the same day rule** (bug #1797, 2027-01-01): a day of last month that is
   yesterday reads "אתמול", an earlier day this week "יום ה׳", else "יום ש׳ 26/12/2026" (year shown when it is not this year),
   never the bare "31/12/2026".
+- **Bank-inbox toasts keep a business name in its own run** (bug #1798, 2027-01-01): the name is bidi-isolated so an English
+  name ("PAYPAL *SPOTIFY P2E4") never mixes with the amount or the words around it, and "מ־" gets a maqaf before a name that
+  starts with a Latin letter or digit: "התעלמנו מ־PAYPAL *SPOTIFY P2E4 · ₪77.77".
 - **A chore row shows how often, not minutes** (bug #1701, 2026-12-29, "less text"): no form sets minutes, so the row never shows "20 דק׳".
 - **Less text applies to ניהול pages too** (#1003, 2026-12-18): title only in the band, no second line, no hint lines
   under fields, no "(לא חובה)" on the store form. Only text needed to act stays (e.g. Google's "unverified app" note).

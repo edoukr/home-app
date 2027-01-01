@@ -88,13 +88,26 @@ describe("deletedFlash / approvedFlash", () => {
   });
 });
 
+/** A business name as the toast shows it: its own bidi run. */
+const I = (s: string) => `⁨${s}⁩`;
+
 describe("ignoredFlash", () => {
   it("names the business and amount, with the id for undo", () => {
-    expect(ignoredFlash("t1", "מסעדה", "₪88.88")).toEqual({ text: "התעלמנו ממסעדה · ₪88.88", unignore: "t1" });
+    expect(ignoredFlash("t1", "מסעדה", "₪88.88")).toEqual({ text: `התעלמנו מ${I("מסעדה")} · ₪88.88`, unignore: "t1" });
   });
   it("handles an empty or long name", () => {
-    expect(ignoredFlash("t1", "  ", "₪5").text).toBe("התעלמנו מללא שם · ₪5");
-    expect(ignoredFlash("t1", "x".repeat(60), "₪5").text).toBe("התעלמנו מ" + "x".repeat(40) + "… · ₪5");
+    expect(ignoredFlash("t1", "  ", "₪5").text).toBe(`התעלמנו מ${I("ללא שם")} · ₪5`);
+    expect(ignoredFlash("t1", "x".repeat(60), "₪5").text).toBe(`התעלמנו מ־${I("x".repeat(40) + "…")} · ₪5`);
+  });
+  it.each([
+    ["PAYPAL *SPOTIFY P2E4", `התעלמנו מ־${I("PAYPAL *SPOTIFY P2E4")} · ₪77.77`],
+    ["amazon mktplace", `התעלמנו מ־${I("amazon mktplace")} · ₪77.77`],
+    ["7-Eleven", `התעלמנו מ־${I("7-Eleven")} · ₪77.77`],
+    ["קפה greg", `התעלמנו מ${I("קפה greg")} · ₪77.77`],
+    ["מסעדה <b>x</b>", `התעלמנו מ${I("מסעדה <b>x</b>")} · ₪77.77`],
+    ["*PAYPAL", `התעלמנו מ${I("*PAYPAL")} · ₪77.77`],
+  ])("isolates %s from the amount", (name, text) => {
+    expect(ignoredFlash("t1", name, "₪77.77").text).toBe(text);
   });
   it("round-trips through the cookie and rejects a bad id", () => {
     const f = ignoredFlash("t1", "קפה", "₪50");
@@ -110,7 +123,7 @@ describe("ignoredManyFlash (#1148)", () => {
   const t = (id: string, amount: number, businessName = "קפה") => ({ id, businessName, amount });
   it("nothing ignored: no toast; one: like a single ignore", () => {
     expect(ignoredManyFlash([])).toBeUndefined();
-    expect(ignoredManyFlash([t("t1", 5000)])).toEqual({ text: "התעלמנו מקפה · ₪50", unignore: "t1" });
+    expect(ignoredManyFlash([t("t1", 5000)])).toEqual({ text: `התעלמנו מ${I("קפה")} · ₪50`, unignore: "t1" });
   });
   it("several: the count and the sum, with one undo for all", () => {
     const f = ignoredManyFlash([t("a", 5000), t("b", 7050)])!;
@@ -202,27 +215,28 @@ describe("staleFlash", () => {
   });
   it("approve on an ignored row offers to add it anyway", () => {
     expect(staleFlash("approve", tx("ignored"), undefined, pick)).toEqual({
-      text: "קפה כבר סומן ׳התעלם׳ בטלפון השני",
+      text: `${I("קפה")} כבר סומן ׳התעלם׳ בטלפון השני`,
       addAnyway: { id: "t1", ...pick },
     });
   });
   it("ignore on an ignored row only says so", () => {
-    expect(staleFlash("ignore", tx("ignored"), undefined, pick)).toEqual({ text: "קפה כבר סומן ׳התעלם׳" });
+    expect(staleFlash("ignore", tx("ignored"), undefined, pick)).toEqual({ text: `${I("קפה")} כבר סומן ׳התעלם׳` });
   });
   it("an approved row names the category and links to the expense", () => {
     expect(staleFlash("approve", tx("approved", "שופרסל דיל"), { id: "e 1", category: "בית" }, pick)).toEqual({
-      text: "שופרסל דיל כבר נוסף (בית)",
+      text: `${I("שופרסל דיל")} כבר נוסף (בית)`,
       href: "/expenses/e%201",
     });
-    expect(staleFlash("ignore", tx("approved"), undefined, pick)).toEqual({ text: "קפה כבר נוסף" });
+    expect(staleFlash("ignore", tx("approved"), undefined, pick)).toEqual({ text: `${I("קפה")} כבר נוסף` });
   });
   it("a row that is pending again, and a long or empty name", () => {
-    expect(staleFlash("approve", tx("pending"), undefined, pick)).toEqual({ text: "קפה השתנה בינתיים" });
-    expect(staleFlash("approve", tx("approved", " "), undefined, pick).text).toBe("ללא שם כבר נוסף");
-    expect(staleFlash("approve", tx("approved", "x".repeat(60)), undefined, pick).text).toBe("x".repeat(40) + "… כבר נוסף");
+    expect(staleFlash("approve", tx("pending"), undefined, pick)).toEqual({ text: `${I("קפה")} השתנה בינתיים` });
+    expect(staleFlash("approve", tx("approved", " "), undefined, pick).text).toBe(`${I("ללא שם")} כבר נוסף`);
+    expect(staleFlash("approve", tx("approved", "x".repeat(60)), undefined, pick).text).toBe(`${I("x".repeat(40) + "…")} כבר נוסף`);
+    expect(staleFlash("approve", tx("approved", "PAYPAL *SPOTIFY"), undefined, pick).text).toBe(`${I("PAYPAL *SPOTIFY")} כבר נוסף`);
   });
   it("invalid approve", () => {
-    expect(invalidApproveFlash("קפה").text).toBe("קפה לא נוספה: הסכום או הקטגוריה לא תקינים");
+    expect(invalidApproveFlash("קפה").text).toBe(`${I("קפה")} לא נוספה: הסכום או הקטגוריה לא תקינים`);
   });
   it("round-trips through the cookie and rejects a bad addAnyway", () => {
     const f = staleFlash("approve", tx("ignored"), undefined, pick);

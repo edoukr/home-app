@@ -28,7 +28,7 @@ test("Bank inbox: a tap on a row the other phone already decided says so (#1655)
   await expect(theirs).toHaveCount(2);
   await mine.filter({ hasText: "קפה" }).getByRole("button", { name: /^אישור/ }).click();
   const toast = page.getByTestId("flash-toast");
-  await expect(toast).toContainText("קפה כבר סומן ׳התעלם׳ בטלפון השני");
+  await expect(toast).toContainText("⁨קפה⁩ כבר סומן ׳התעלם׳ בטלפון השני");
   await expect(mine).toHaveCount(2);
   await shot(page, "inbox-stale-ignored");
 
@@ -50,7 +50,7 @@ test("Bank inbox: a tap on a row the other phone already decided says so (#1655)
   const myShop = mine.filter({ hasText: shopName });
   await myShop.getByLabel(/קטגוריה/).selectOption("מכולת");
   await myShop.getByRole("button", { name: /^אישור/ }).click();
-  await expect(toast).toContainText(`${shopName} כבר נוסף (בית)`);
+  await expect(toast).toContainText(`⁨${shopName}⁩ כבר נוסף (בית)`);
   await expect(toast.getByRole("link")).toHaveAttribute("href", /^\/expenses\/.+/);
   await expect(toast.getByRole("button", { name: "להוסיף בכל זאת" })).toHaveCount(0);
   await shot(page, "inbox-stale-approved");
