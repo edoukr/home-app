@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateText, dayWhen, dayWhenInWeek, daysBetween, formatDate, parseTypedDate, shortDate, shiftDay, shortWeekday, typedDateParts, weekdayHint, weekdayName } from "./dates";
+import { dateText, dayWhen, dayWhenInWeek, daysBetween, pastDayInWeek, formatDate, parseTypedDate, shortDate, shiftDay, shortWeekday, typedDateParts, weekdayHint, weekdayName } from "./dates";
 
 describe("parseTypedDate", () => {
   it.each([
@@ -66,6 +66,26 @@ describe("dayWhenInWeek", () => {
     ["2026-12-26", "יום ש׳ 26/12"],
   ])("%s -> %s", (date, text) => {
     expect(dayWhenInWeek(date, today)).toBe(text);
+  });
+});
+
+describe("pastDayInWeek", () => {
+  // 01/01/2027 is a Friday: the week began Sunday 27/12.
+  it.each([
+    ["2026-12-31", "2027-01-01", "אתמול"],
+    ["2026-12-30", "2027-01-01", "יום ד׳"],
+    ["2026-12-27", "2027-01-01", "יום א׳"],
+    ["2026-12-26", "2027-01-01", "יום ש׳ 26/12/2026"],
+    ["2026-11-30", "2027-01-01", "יום ב׳ 30/11/2026"],
+    ["2026-12-27", "2026-12-27", "היום"],
+    ["2026-12-25", "2026-12-27", "יום ו׳ 25/12"],
+    ["2026-12-26", "2026-12-27", "אתמול"],
+    ["2026-12-28", "2026-12-27", "מחר"],
+    ["2025-12-31", "2027-01-01", "יום ד׳ 31/12/2025"],
+    ["2027-01-01", "2027-01-02", "אתמול"],
+    ["2026-12-31", "2027-01-02", "יום ה׳"],
+  ])("%s on %s -> %s", (date, today, text) => {
+    expect(pastDayInWeek(date, today)).toBe(text);
   });
 });
 
