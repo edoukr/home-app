@@ -93,6 +93,12 @@ test("trends screen: periods, bars, month detail and categories", async ({ page 
   await page.getByTestId("trend-bar").first().click();
   const monthLink = detail.getByRole("link", { name: /לכל ההוצאות/ });
   expect((await monthLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Forward link sits at the inline-end (left in RTL) of the card, above the list.
+  const linkBox = (await monthLink.boundingBox())!;
+  const cardBox = (await detail.boundingBox())!;
+  const titleBox = (await detail.getByRole("heading").boundingBox())!;
+  expect(linkBox.x - cardBox.x).toBeLessThan(20);
+  expect(linkBox.y).toBeLessThan(titleBox.y + titleBox.height + 50);
   await monthLink.click();
   await expect(page).toHaveURL(/\/expenses\?month=\d{4}-\d{2}$/);
 
