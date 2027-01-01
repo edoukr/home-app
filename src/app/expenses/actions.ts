@@ -20,6 +20,8 @@ export type FormState = {
   values?: Record<string, string>;
   /** Saved: where the form goes next (the client steps back in history when it can). */
   done?: string;
+  /** The call never reached the action (no signal, or the session ended). */
+  failure?: "offline" | "signedOut";
 };
 
 /** Add (no `id` field) or edit (with `id`). Goes back to the month screen when saved. */

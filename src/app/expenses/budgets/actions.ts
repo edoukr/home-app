@@ -16,6 +16,8 @@ export type BudgetFormState = {
   values?: Record<string, string>;
   /** Saved: where the form goes next. */
   done?: string;
+  /** The call never reached the action (no signal, or the session ended). */
+  failure?: "offline" | "signedOut";
 };
 
 export async function saveBudgetsAction(_prev: BudgetFormState, formData: FormData): Promise<BudgetFormState> {
