@@ -2034,6 +2034,8 @@ button.sheet-row { inline-size: 100%; padding: 0; background: transparent; borde
 /* Room for it under the page's end (the footer lives outside main), and the toasts sit above it. */
 body:has(.bottom-action) { padding-bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
 body:has(.bottom-action) .toast { bottom: calc(88px + var(--nav-h) + env(safe-area-inset-bottom)); }
+/* A sticky action bar (bank inbox, shopping list) is never covered by a toast: it sits above the bar (#1799). */
+body:has(.shop-finish) .toast { bottom: calc(160px + var(--nav-h) + env(safe-area-inset-bottom)); }
 main:not([aria-busy="true"]) > .bottom-action { animation: none; }
 
 /* ---------- Smart home graphs (/smart-home/graphs) ---------- */
