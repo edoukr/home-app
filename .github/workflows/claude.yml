@@ -46,7 +46,7 @@ jobs:
           # Those pushes need approval to run CI and claude-review skips them, so PRs sat
           # with no checks. Without it, git uses the action's claude[bot] app token.
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
