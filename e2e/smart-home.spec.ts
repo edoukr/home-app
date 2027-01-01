@@ -89,6 +89,16 @@ test("its own room from the plan; band, scenes, map and room list", async ({ pag
   await shot(page, "smart-home");
 });
 
+test("a room line never breaks inside a part or leaves a lone separator (320px)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/smart-home");
+  const parts = page.getByTestId("room-row").filter({ hasText: /^סלון/ }).getByTestId("line-part");
+  await expect(parts).toHaveCount(2);
+  await expect(parts.first()).toHaveCSS("white-space", "nowrap");
+  await expect(parts.first()).toContainText("·");
+  await expect(parts.last()).not.toContainText("·");
+});
+
 test("a room's sheet and the internet sheet show their readings", async ({ page }) => {
   await page.goto("/smart-home");
   await openRoom(page, "סלון");

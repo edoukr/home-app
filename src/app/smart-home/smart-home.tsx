@@ -18,7 +18,7 @@ import {
   type Tap,
 } from "@/lib/smart-home";
 import type { BoilerView } from "@/lib/smart-home-boiler";
-import { roomLine, roomPaint, roomTappable, roomToggleCommands, type PlanLayout } from "@/lib/smart-home-map";
+import { roomLineParts, roomPaint, roomTappable, roomToggleCommands, type PlanLayout } from "@/lib/smart-home-map";
 import {
   checkedText,
   climateText,
@@ -267,7 +267,14 @@ export function SmartHome({
               >
                 <span className="ha-room-text">
                   <strong>{r.name}</strong>
-                  <small>{roomLine(r, formatDegrees)}</small>
+                  <small>
+                    {roomLineParts(r, formatDegrees).map((part, i, all) => (
+                      <span key={i} data-testid="line-part" style={{ whiteSpace: "nowrap" }}>
+                        {part}
+                        {i < all.length - 1 ? " · " : ""}
+                      </span>
+                    ))}
+                  </small>
                 </span>
                 {climateText(r.measures) && (
                   <span className="ha-room-value" data-testid="room-climate" dir="ltr">
@@ -285,10 +292,10 @@ export function SmartHome({
           <span className="ha-room-text">
             <strong>אינטרנט</strong>
             <small>
-              {internetLineMeasures(view.internet).map((m, i) => (
-                <span key={m.kind}>
-                  {i > 0 && " · "}
+              {internetLineMeasures(view.internet).map((m, i, arr) => (
+                <span key={m.kind} data-testid="line-part" style={{ whiteSpace: "nowrap" }}>
                   {MEASURE_NAMES[m.kind]} <bdi dir="ltr">{measureText(m)}</bdi>
+                  {i < arr.length - 1 ? " · " : ""}
                 </span>
               ))}
             </small>

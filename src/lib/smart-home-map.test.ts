@@ -9,6 +9,7 @@ import {
   parsePlan,
   planLayout,
   roomLine,
+  roomLineParts,
   roomPaint,
   roomTappable,
   roomToggleCommands,
@@ -101,6 +102,7 @@ describe("room texts", () => {
     expect(roomLine({ lights: [], acs: [ac()] }, deg)).toBe("מזגן כבוי");
     expect(roomLine({ lights: [], acs: [ac({ on: true, target: null })] }, deg)).toBe("מזגן פועל");
     expect(roomLine({ lights: [], acs: [] }, deg)).toBe("");
+    expect(roomLineParts({ lights, acs: [ac({ on: true })] }, deg)).toEqual(["1 מתוך 2 אורות דולקים", "מזגן 24°"]);
   });
 });
 
