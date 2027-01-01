@@ -50,6 +50,11 @@ export function lightsLine(room: Pick<RoomView, "lights">): string {
 
 /** The small line of a room-list row: lights, then AC. "2 מתוך 3 אורות דולקים · מזגן 24°". */
 export function roomLine(room: Pick<RoomView, "lights" | "acs">, format: (v: number) => string): string {
+  return roomLineParts(room, format).join(" · ");
+}
+
+/** The parts of a room line, so the screen can keep each part whole when the line wraps. */
+export function roomLineParts(room: Pick<RoomView, "lights" | "acs">, format: (v: number) => string): string[] {
   const parts: string[] = [];
   const lights = lightsLine(room);
   if (lights) parts.push(lights);
@@ -57,7 +62,7 @@ export function roomLine(room: Pick<RoomView, "lights" | "acs">, format: (v: num
     if (!a.on) parts.push("מזגן כבוי");
     else parts.push(a.target === null ? "מזגן פועל" : `מזגן ${format(a.target)}`);
   }
-  return parts.join(" · ");
+  return parts;
 }
 
 // ---------- Floor plan ----------
