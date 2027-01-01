@@ -219,6 +219,11 @@ test("add form: other payer, yesterday, and Israeli date text", async ({ page })
   await page.getByLabel("הערה (לא חובה)").fill(note);
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(page).toHaveURL(/\/expenses$/);
+  // On the 1st, yesterday is in the previous month: open that month.
+  const fmt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(d);
+  const today = fmt(new Date());
+  const yesterday = fmt(new Date(Date.now() - 24 * 3600 * 1000));
+  if (yesterday.slice(0, 7) !== today.slice(0, 7)) await page.goto(`/expenses?month=${yesterday.slice(0, 7)}`);
   const row = page.getByRole("link", { name: new RegExp(note) });
   await expect(row).toContainText("אוכל בחוץ · Partner");
   // Its day heading is "אתמול" (a long day continues under "אתמול (המשך)").
@@ -449,4 +454,24 @@ test("a whole-word note does not guess the category of a hyphenated note", async
   await expect(page.locator('input[name="category"]:checked')).toHaveAttribute("value", before ?? "");
   await page.getByLabel("הערה (לא חובה)").fill(`${word}-`);
   await expect(page.getByRole("radio", { name: "בריאות" })).toBeChecked();
+});
+
+test("expense deleted on the other phone: the tap says so and stays in משרד", async ({ page, context }) => {
+  await signIn(page);
+  const note = `מחוקה ${uid()}`;
+  await addExpense(page, { amount: "12", category: "מכולת", note });
+  const other = await context.newPage();
+  await other.goto("/expenses");
+  await other.getByText(note).click();
+  await other.getByRole("button", { name: "מחיקת הוצאה" }).click();
+  await expect(other).toHaveURL(/\/expenses/);
+  await expect(other.getByText(note)).toHaveCount(0);
+
+  await page.getByText(note).click();
+  await expect(page.getByRole("heading", { name: "ההוצאה נמחקה", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle(/ההוצאה נמחקה/);
+  await shot(page, "expense-deleted-tap");
+  await page.getByTestId("expense-gone").getByRole("link").click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByText(note)).toHaveCount(0);
 });
