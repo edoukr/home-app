@@ -201,7 +201,11 @@ export async function buyItemAction(formData: FormData): Promise<string | undefi
   if (!(await signedIn())) return "צריך להתחבר מחדש";
   const result = await buyProjectItem(getDb(), text(formData, "projectId"), text(formData, "id"), text(formData, "amount"), await email());
   if ("notFound" in result) return GONE_ITEM;
-  if (!result.ok) return result.error;
+  if (!result.ok) {
+    // Already bought on the other phone: show the row as bought, and say so under the form (#1825).
+    if (result.alreadyBought) revalidateProject();
+    return result.error;
+  }
   revalidateProject();
   return undefined;
 }

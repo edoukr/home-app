@@ -1056,7 +1056,7 @@ async function removeTickExpense(db: Db, expenseId: string, actor: string): Prom
   if (isTickExpense(await getExpense(db, expenseId))) await deleteExpense(db, expenseId, actor);
 }
 
-export type BuyResult = { ok: true } | { ok: false; error: string } | { notFound: true };
+export type BuyResult = { ok: true } | { ok: false; error: string; alreadyBought?: true } | { notFound: true };
 
 /**
  * Ticks a to-buy item as bought and logs what was paid as an expense in משרד (#912): category בית, note
@@ -1066,7 +1066,8 @@ export async function buyProjectItem(db: Db, projectId: string, id: string, amou
   const item = await items(db).get(id);
   const project = await projects(db).get(projectId);
   if (item?.projectId !== projectId || item.kind !== "buy" || !project) return { notFound: true };
-  if (item.done) return { ok: true };
+  // The other phone bought it first: say so and keep its amount (#1825).
+  if (item.done) return { ok: false, alreadyBought: true, error: item.price === null ? "כבר סומן כנקנה בטלפון השני" : `כבר סומן כנקנה בטלפון השני (${priceLabel(item.price)})` };
   const agorot = parseAmountToAgorot(amountText.trim());
   if (agorot === undefined) return { ok: false, error: isTooBigAmount(amountText.trim()) ? ERRORS.priceTooBig : ERRORS.price };
   const added = await addExpense(db, actor, { amount: (agorot / 100).toFixed(2), category: "בית", note: projectExpenseNote(project.name, item.text) }, now);
