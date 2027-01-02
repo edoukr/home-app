@@ -31,11 +31,35 @@ test("project page: first-task focus, banner gone after a task, saved toast on e
   await tasks.getByRole("button", { name: "הוספה" }).click();
   await expect(tasks.getByText(long)).toBeVisible();
 
+  // The task edit row shows the same hint while full (#1824).
+  await tasks.getByRole("button", { name: /^עריכה: / }).click();
+  const taskEdit = tasks.getByLabel("המשימה");
+  await expect(tasks.getByText("הגעתם למקסימום: 200 תווים")).toBeVisible();
+  await taskEdit.fill("קצר");
+  await expect(tasks.getByText("הגעתם למקסימום: 200 תווים")).toHaveCount(0);
+  await taskEdit.fill("ב".repeat(250));
+  await expect(taskEdit).toHaveValue("ב".repeat(200));
+  await expect(tasks.getByText("הגעתם למקסימום: 200 תווים")).toBeVisible();
+  await tasks.getByRole("button", { name: "ביטול" }).click();
+
+  // Cost add row and cost edit row too.
+  const costs = page.getByTestId("costs");
+  await costs.getByLabel("תיאור העלות").fill("ג".repeat(250));
+  await expect(costs.getByText("הגעתם למקסימום: 200 תווים")).toBeVisible();
+  await costs.getByLabel("סכום (₪)").fill("50");
+  await costs.getByRole("button", { name: "הוספה" }).click();
+  await costs.getByRole("button", { name: /^עריכה: / }).click();
+  await expect(costs.getByTestId("cost-edit").getByLabel("תיאור העלות")).toHaveValue("ג".repeat(200));
+  await expect(costs.getByText("הגעתם למקסימום: 200 תווים")).toBeVisible();
+  await costs.getByTestId("cost-edit").getByLabel("תיאור העלות").fill("קצר");
+  await expect(costs.getByText("הגעתם למקסימום: 200 תווים")).toHaveCount(0);
+  await costs.getByRole("button", { name: "ביטול" }).click();
+
   // The "added" banner is gone once there is a task.
   await expect(page.getByText("הפרויקט נוסף")).toHaveCount(0);
 
   // The budget line keeps ₪ on the same side for both amounts.
-  await expect(page.getByTestId("budget-text").locator("bdi")).toHaveText(["₪0", "₪5,000"]);
+  await expect(page.getByTestId("budget-text").locator("bdi")).toHaveText(["₪50", "₪5,000"]);
 
   // Saving an edit: toast, section closes, page is at the top.
   await page.getByText("עריכת פרויקט").click();
