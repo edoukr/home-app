@@ -5,6 +5,7 @@ const PORT = 3100;
 
 const PHONE = { ...devices["Pixel 7"] };
 const CHORE_TICKS = /chores(-already|-no-names)?\.spec\.ts$/;
+const BANK = /(riseup|inbox-stale-tap|inbox-toast-bar)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
@@ -13,13 +14,21 @@ export default defineConfig({
   projects: [
     {
       name: "mobile",
-      testIgnore: CHORE_TICKS,
+      testIgnore: [CHORE_TICKS, BANK],
       use: PHONE,
     },
     // These specs tick the same seeded chores. Run them one at a time, or one sees the other's ticks.
     {
       name: "chores",
       testMatch: CHORE_TICKS,
+      workers: 1,
+      use: PHONE,
+    },
+    // These specs reset the one fake bank and clear the one inbox. Run them one at a time,
+    // or one spec's sync lands rows in the other's inbox.
+    {
+      name: "bank",
+      testMatch: BANK,
       workers: 1,
       use: PHONE,
     },
