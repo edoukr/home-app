@@ -1947,6 +1947,14 @@ main[aria-busy="true"] :is(.loading-rows, .loading-line) { animation: fade-in 20
 .ha-room-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .ha-room-value { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ha-net-row { margin-block-start: 6px; }
+/* Narrow phones: the small line gets its own full-width row under the name; the value stays on the name row. */
+@media (max-width: 359px) {
+  .ha-room-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; }
+  .ha-room-row .ha-room-text { display: contents; }
+  .ha-room-row .ha-room-text strong { grid-column: 1; grid-row: 1; }
+  .ha-room-row .ha-room-text small { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+  .ha-room-row .ha-room-value { grid-column: 2; grid-row: 1; }
+}
 /* The water heater (Switcher): its own row above the map; bolder while it heats. Timer chips in its sheet. */
 .ha-boiler-row { margin-block-end: 12px; }
 .ha-boiler-row[data-on="true"] { border-width: 3px; }
