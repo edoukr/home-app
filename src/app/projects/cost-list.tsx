@@ -23,6 +23,7 @@ export type CostRowData = {
 function CostEditForm({ cost, onClose }: { cost: CostRowData; onClose: () => void }) {
   const [errors, setErrors] = useState<NonNullable<CostFormState["errors"]>>({});
   const [pending, start] = useTransition();
+  const [full, setFull] = useState(cost.text.length >= MAX_ITEM_LENGTH);
   const message = errors.text ?? errors.amount;
   return (
     <form
@@ -47,6 +48,7 @@ function CostEditForm({ cost, onClose }: { cost: CostRowData; onClose: () => voi
         autoFocus
         required
         maxLength={MAX_ITEM_LENGTH}
+        onInput={(ev) => setFull(ev.currentTarget.value.length >= MAX_ITEM_LENGTH)}
         aria-label="תיאור העלות"
         aria-invalid={!!errors.text}
         autoComplete="off"
@@ -65,6 +67,7 @@ function CostEditForm({ cost, onClose }: { cost: CostRowData; onClose: () => voi
       />
       <button type="submit" disabled={pending}>שמירה</button>
       <button type="button" className="text-button" onClick={onClose}>ביטול</button>
+      {full && !errors.text && <small className="field-hint" role="status">הגעתם למקסימום: {MAX_ITEM_LENGTH} תווים</small>}
       {message && <small className="field-error" role="alert">{message}</small>}
     </form>
   );

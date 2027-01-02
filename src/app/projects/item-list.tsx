@@ -47,6 +47,7 @@ function ErrorToast({ message, onDone }: { message: string; onDone: () => void }
 export function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRowData; onClose: () => void } & Stores) {
   const [errors, setErrors] = useState<Partial<Record<ItemField, string>>>({});
   const [pending, start] = useTransition();
+  const [full, setFull] = useState(item.text.length >= MAX_ITEM_LENGTH);
   const buy = item.kind === "buy";
   const message = errors.text ?? errors.price;
   return (
@@ -71,6 +72,7 @@ export function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRo
         autoFocus
         required
         maxLength={MAX_ITEM_LENGTH}
+        onInput={(ev) => setFull(ev.currentTarget.value.length >= MAX_ITEM_LENGTH)}
         aria-label={buy ? "פריט לקנייה" : "המשימה"}
         aria-invalid={!!errors.text}
         autoComplete="off"
@@ -93,6 +95,7 @@ export function EditForm({ item, stores, defaultStore, onClose }: { item: ItemRo
       )}
       <button type="submit" disabled={pending}>שמירה</button>
       <button type="button" className="text-button" onClick={onClose}>ביטול</button>
+      {full && !errors.text && <small className="field-hint" role="status">הגעתם למקסימום: {MAX_ITEM_LENGTH} תווים</small>}
       {message && <small className="field-error" role="alert">{message}</small>}
     </form>
   );
