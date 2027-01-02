@@ -25,6 +25,8 @@ export const DEFAULT_STATUS: Status = "בעבודה";
 /** A new project starts as an idea or in progress. "הושלם" is set later, from the project page. */
 export const CREATE_STATUSES: readonly Status[] = ["רעיון", "בעבודה"];
 export const DONE_STATUS: Status = "הושלם";
+/** Shown when adding a to-buy item to a finished project (#1814). */
+export const FINISHED_BUY_ERROR = "הפרויקט הושלם. כדי לקנות, מחזירים אותו לעבודה";
 export const ACTIVE_STATUS: Status = "בעבודה";
 
 export const MAX_NAME_LENGTH = 80;
@@ -956,6 +958,8 @@ export async function addProjectItem(
 ): Promise<AddItemResult> {
   const project = await projects(db).get(projectId);
   if (!project) return { ok: false, notFound: true };
+  // A finished project's to-buy items never reach the shopping list, so don't accept one that goes nowhere.
+  if (kind === "buy" && project.status === DONE_STATUS) return { ok: false, errors: { text: FINISHED_BUY_ERROR } };
   const result = validateItem(kind, input);
   if (!result.ok) return result;
   const item = await items(db).create({
