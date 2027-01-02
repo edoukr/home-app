@@ -148,6 +148,8 @@ Each rule has the date Edo decided it. Don't remove a rule without his decision.
 
 - **Every page names itself in the tab title** (bug #1741, 2026-12-30, WCAG 2.4.2): "<page> · בית" ("ניהול · בית", "משרד · הוצאות · בית"); a store's page uses the store's name. The home screen is just "בית".
 
+- **A finished project takes no new to-buy item** (bug #1814, 2027-01-02, built without a deck because the page must not accept a purchase that goes nowhere): adding one shows "הפרויקט הושלם. כדי לקנות, מחזירים אותו לעבודה" and adds nothing. Tasks can still be added.
+
 - **No gendered verb about a named person** (bug #1728, 2026-12-30, like #1000): the disconnected-Gmail line in ניהול reads "מנותק מאז 07:15 · החיבור מחדש אצל דפנה", never "רק דפנה יכול לחבר".
 
 - **Budget averages are placeholders, never values** (bug #1657, 2026-12-27, rule 8): with no budget saved, the תקציב boxes
