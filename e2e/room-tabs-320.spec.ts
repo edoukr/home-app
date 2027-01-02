@@ -9,6 +9,7 @@ test("service tabs at 320px: one line each, equal width, 44px+ tall", async ({ p
   const boxes = [];
   for (const name of ["היום", "כל המטלות", "פרויקטים", "ספר הבית"]) {
     const tab = group.getByRole("button", { name });
+    await expect(tab).toBeVisible();
     const box = (await tab.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
