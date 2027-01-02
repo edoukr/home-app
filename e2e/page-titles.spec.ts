@@ -39,3 +39,22 @@ test("a store's page is titled with the store's name; a deleted store falls back
   await expect(page.getByTestId("store-gone")).toBeVisible();
   await expect(page).toHaveTitle("עריכת מקום קנייה · בית");
 });
+
+test("a project's page is titled with the project's name; a deleted project says so", async ({ page }) => {
+  await signIn(page);
+  const name = `פרויקט ${uid()}`;
+  await page.goto("/projects/new");
+  await page.getByLabel("שם הפרויקט").fill(name);
+  await page.getByRole("button", { name: "שמירה" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle(`${name} · בית`);
+  const url = page.url();
+
+  await page.getByRole("button", { name: "מחיקת פרויקט" }).click();
+  await page.getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(page).toHaveURL(/\/projects/);
+
+  await page.goto(url);
+  await expect(page.getByTestId("project-gone")).toBeVisible();
+  await expect(page).toHaveTitle("הפרויקט נמחק · בית");
+});
