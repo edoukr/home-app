@@ -32,7 +32,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await expect(added).toHaveAttribute("href", "/expenses/inbox?from=%2Fsettings%2Friseup");
   await added.click();
   await expect(page).toHaveURL(/\/expenses\/inbox\?from=/);
-  await expect(page.getByTestId("inbox").getByRole("listitem")).toHaveCount(3);
+  const mine = page.getByTestId("inbox").getByRole("listitem").filter({ hasText: new RegExp(`${shopName}|מסעדה|קפה`) });
+  await expect(mine).toHaveCount(3);
   await page.goBack();
   await expect(page).toHaveURL(/\/settings\/riseup$/);
   await expect(page.getByTestId("riseup-status")).toContainText("הטוקן תקין");
@@ -52,7 +53,8 @@ test("RiseUp: sync, approve one, ignore one, approve the rest, status", async ({
   await page.goto("/expenses");
   await page.getByTestId("inbox-strip").click();
   await expect(page).toHaveURL(/\/expenses\/inbox$/);
-  const rows = page.getByTestId("inbox").getByRole("listitem");
+  // Only this spec's rows (unique shop name + the two from the fake server): other specs may add rows.
+  const rows = page.getByTestId("inbox").getByRole("listitem").filter({ hasText: new RegExp(`${shopName}|מסעדה|קפה`) });
   await expect(rows).toHaveCount(3);
   const shop = rows.filter({ hasText: shopName });
   const food = rows.filter({ hasText: "מסעדה" });
