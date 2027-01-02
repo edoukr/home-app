@@ -54,7 +54,15 @@ import { ToastKeeper } from "../toast-keeper";
 import { CostList } from "../cost-list";
 import { ProjectForm, type ProjectValues } from "../project-form";
 
-export const metadata = { title: "פרויקט" };
+export async function generateMetadata(props: PageProps<"/projects/[id]">) {
+  await connection();
+  const id = (await props.params).id;
+  const db = getDb();
+  const project = await getProject(db, id);
+  if (project) return { title: project.name };
+  if (await deletedProjectName(db, id)) return { title: "הפרויקט נמחק" };
+  return { title: "פרויקט" };
+}
 
 function List({
   projectId,
