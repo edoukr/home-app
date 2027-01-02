@@ -55,8 +55,22 @@ describe("buying a project item logs an expense (#912)", () => {
     expect(await buyProjectItem(db, pid, task.item.id, "5")).toEqual({ notFound: true });
     expect(await buyProjectItem(db, pid, "nope", "5")).toEqual({ notFound: true });
     await buyProjectItem(db, pid, id, "5");
-    expect(await buyProjectItem(db, pid, id, "7")).toEqual({ ok: true });
     expect(await expenses(db)).toHaveLength(1);
+  });
+
+  it("says so, with the amount, when the other phone already bought it (#1825)", async () => {
+    const { db, pid, id } = await setup("350.50");
+    await buyProjectItem(db, pid, id, "340");
+    expect(await buyProjectItem(db, pid, id, "350.50")).toEqual({ ok: false, alreadyBought: true, error: "כבר סומן כנקנה בטלפון השני (₪340)" });
+    expect(await expenses(db)).toHaveLength(1);
+    expect((await listProjectItems(db, pid)).find((i) => i.id === id)?.price).toBe(34000);
+  });
+
+  it("omits the amount when the bought item has none", async () => {
+    const { db, pid, id } = await setup();
+    await setItemDone(db, pid, id, true);
+    await db.repo<{ id: string; price: number | null }>("project-items").update(id, { price: null });
+    expect(await buyProjectItem(db, pid, id, "5")).toEqual({ ok: false, alreadyBought: true, error: "כבר סומן כנקנה בטלפון השני" });
   });
 
   it("unticking removes the expense; a plain tick and untick log none", async () => {
